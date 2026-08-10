@@ -30,7 +30,6 @@ public partial class MainWindow
     private const string GlyphCut = "\uE8C6";
     private const string GlyphCopy = "\uE8C8";
     private const string GlyphRename = "\uE8AC";
-    private const string GlyphShare = "\uE72D";
     private const string GlyphDelete = "\uE74D";
     private const string GlyphOpen = "\uE8E5";
     private const string GlyphNewTab = "\uE8A7";

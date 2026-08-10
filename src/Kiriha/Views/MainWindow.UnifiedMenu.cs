@@ -217,14 +217,6 @@ public partial class MainWindow
         });
         header.Add(new ExplorerMenuEntry
         {
-            Text = LocalizationService.Text("Text.Command.Share"),
-            Glyph = GlyphShare,
-            // フォルダーだけと分かっている対象では共有シートを開けない（Windows 側の制約）
-            IsEnabled = target.AllDirectories != true,
-            Invoke = () => SharePaths(vm, paths),
-        });
-        header.Add(new ExplorerMenuEntry
-        {
             Text = LocalizationService.Text("Text.Common.Delete"),
             Glyph = GlyphDelete,
             IsEnabled = canModify,
@@ -244,6 +236,12 @@ public partial class MainWindow
         excludedVerbs.Add("rename");
         excludedVerbs.Add("delete");
         excludedVerbs.Add("properties");
+
+        // 共有は自前項目を廃止した後も除外し続ける。理由は重複ではなく、この項目が Kiriha からは
+        // 動かせないため: ModernSharing ハンドラーは表示先ウィンドウを CMINVOKECOMMANDINFOEX.hwnd
+        // ではなくエクスプローラーのサイトチェーンから取るので、自前ホストの IContextMenu::InvokeCommand
+        // では ERROR_INVALID_WINDOW_HANDLE (0x80070578) になる（2026-08-11 実測）。並べると
+        // 「押しても何も起きない項目」になるので出さない。
         excludedVerbs.Add("Windows.Share");
         excludedVerbs.Add("Windows.ModernShare");
     }
@@ -415,23 +413,6 @@ public partial class MainWindow
         if (target.Paths.FirstOrDefault(p => !IsDriveRoot(p)) is { } path)
         {
             _ = RenamePathAsync(target.ViewModel, path);
-        }
-    }
-
-    /// <summary>共有シート。フォルダーは Windows 側が受け付けないので、ファイルだけを渡す。</summary>
-    private void SharePaths(MainWindowViewModel vm, IReadOnlyList<string> paths)
-    {
-        var files = paths.Where(File.Exists).ToList();
-        if (files.Count == 0)
-        {
-            SetPathStatus(vm, LocalizationService.Text("Text.Share.FoldersNotSupported"));
-            return;
-        }
-
-        var hwnd = TryGetPlatformHandle()?.Handle ?? 0;
-        if (!ShareService.Show(hwnd, files))
-        {
-            SetPathStatus(vm, LocalizationService.Text("Text.Share.OpenFailed"));
         }
     }
 
