@@ -2,6 +2,19 @@
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">Copiar</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">Recortar</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">Colar</x:String>
+  <x:String x:Key="StringScrollBarScrollHere" xml:space="preserve">Rolar até aqui</x:String>
+  <x:String x:Key="StringScrollBarTop" xml:space="preserve">Início</x:String>
+  <x:String x:Key="StringScrollBarBottom" xml:space="preserve">Fim</x:String>
+  <x:String x:Key="StringScrollBarPageUp" xml:space="preserve">Página anterior</x:String>
+  <x:String x:Key="StringScrollBarPageDown" xml:space="preserve">Próxima página</x:String>
+  <x:String x:Key="StringScrollBarScrollUp" xml:space="preserve">Rolar para cima</x:String>
+  <x:String x:Key="StringScrollBarScrollDown" xml:space="preserve">Rolar para baixo</x:String>
+  <x:String x:Key="StringScrollBarLeftEdge" xml:space="preserve">Início</x:String>
+  <x:String x:Key="StringScrollBarRightEdge" xml:space="preserve">Fim</x:String>
+  <x:String x:Key="StringScrollBarPageLeft" xml:space="preserve">Página anterior</x:String>
+  <x:String x:Key="StringScrollBarPageRight" xml:space="preserve">Próxima página</x:String>
+  <x:String x:Key="StringScrollBarScrollLeft" xml:space="preserve">Rolar para a esquerda</x:String>
+  <x:String x:Key="StringScrollBarScrollRight" xml:space="preserve">Rolar para a direita</x:String>
   <x:String x:Key="Text.A11y.OpenSubfolders" xml:space="preserve">Mostrar subpastas</x:String>
   <x:String x:Key="Text.A11y.ResizeVerticalTabs" xml:space="preserve">Redimensionar a barra de guias vertical</x:String>
   <x:String x:Key="Text.A11y.ToggleSidebar" xml:space="preserve">Mostrar ou ocultar a barra lateral</x:String>
@@ -27,6 +40,7 @@
   <x:String x:Key="Text.Column.AutoFitAll" xml:space="preserve">Ajustar a largura de todas as colunas</x:String>
   <x:String x:Key="Text.Column.AutoFitThis" xml:space="preserve">Ajustar a largura desta coluna</x:String>
   <x:String x:Key="Text.Column.Created" xml:space="preserve">Data de criação</x:String>
+  <x:String x:Key="Text.Column.Location" xml:space="preserve">Local</x:String>
   <x:String x:Key="Text.Column.Modified" xml:space="preserve">Data de modificação</x:String>
   <x:String x:Key="Text.Column.Name" xml:space="preserve">Nome</x:String>
   <x:String x:Key="Text.Column.Size" xml:space="preserve">Tamanho</x:String>
@@ -48,7 +62,6 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">Atualizar</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">Renomear</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">Renomear (F2)</x:String>
-  <x:String x:Key="Text.Command.Share" xml:space="preserve">Compartilhar</x:String>
   <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">Mostrar/ocultar a barra lateral (Acesso rápido / árvore)</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">Classificar</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">Exibir</x:String>
@@ -197,6 +210,8 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Não foi possível desfazer a criação da nova pasta: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item(ns) copiado(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Falha ao excluir ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Os seguintes processos estão usando este arquivo: {0}&#10;Deseja encerrá-los e continuar a exclusão?</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Arquivo em uso</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Falha na operação de arquivos ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} item(ns) movido(s)</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Falha ao colar ({0})</x:String>
@@ -322,12 +337,6 @@
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Se desativado, na próxima vez o Kiriha abrirá com o tamanho e a posição padrão.</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integração com o Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Segundos por salto ao retroceder ou avançar o vídeo</x:String>
-  <x:String x:Key="Text.Share.FileCount" xml:space="preserve">{0} arquivo(s)</x:String>
-  <x:String x:Key="Text.Share.FoldersNotSupported" xml:space="preserve">Não é possível compartilhar pastas (selecione arquivos)</x:String>
-  <x:String x:Key="Text.Share.NoItems" xml:space="preserve">Não há nada para compartilhar</x:String>
-  <x:String x:Key="Text.Share.OpenFailed" xml:space="preserve">Não foi possível abrir o painel de compartilhamento</x:String>
-  <x:String x:Key="Text.Share.PrepareFailed" xml:space="preserve">Não foi possível preparar os dados para compartilhar</x:String>
-  <x:String x:Key="Text.Share.SelectFiles" xml:space="preserve">Selecione os arquivos que deseja compartilhar</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Favoritos</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">Unidades</x:String>
   <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">Acesso rápido</x:String>
@@ -385,6 +394,7 @@
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">Classificar as guias por caminho</x:String>
   <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">Desafixar todas as guias</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">Caminho copiado: {0}</x:String>
+  <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">Local: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Data de modificação: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Tamanho: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Tipo: {0}</x:String>

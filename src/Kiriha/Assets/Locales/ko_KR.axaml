@@ -2,6 +2,19 @@
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">복사</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">잘라내기</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">붙여넣기</x:String>
+  <x:String x:Key="StringScrollBarScrollHere" xml:space="preserve">여기로 스크롤</x:String>
+  <x:String x:Key="StringScrollBarTop" xml:space="preserve">처음</x:String>
+  <x:String x:Key="StringScrollBarBottom" xml:space="preserve">끝</x:String>
+  <x:String x:Key="StringScrollBarPageUp" xml:space="preserve">한 페이지 위로</x:String>
+  <x:String x:Key="StringScrollBarPageDown" xml:space="preserve">한 페이지 아래로</x:String>
+  <x:String x:Key="StringScrollBarScrollUp" xml:space="preserve">위로 스크롤</x:String>
+  <x:String x:Key="StringScrollBarScrollDown" xml:space="preserve">아래로 스크롤</x:String>
+  <x:String x:Key="StringScrollBarLeftEdge" xml:space="preserve">처음</x:String>
+  <x:String x:Key="StringScrollBarRightEdge" xml:space="preserve">끝</x:String>
+  <x:String x:Key="StringScrollBarPageLeft" xml:space="preserve">한 페이지 왼쪽으로</x:String>
+  <x:String x:Key="StringScrollBarPageRight" xml:space="preserve">한 페이지 오른쪽으로</x:String>
+  <x:String x:Key="StringScrollBarScrollLeft" xml:space="preserve">왼쪽으로 스크롤</x:String>
+  <x:String x:Key="StringScrollBarScrollRight" xml:space="preserve">오른쪽으로 스크롤</x:String>
   <x:String x:Key="Text.A11y.OpenSubfolders" xml:space="preserve">하위 폴더 표시</x:String>
   <x:String x:Key="Text.A11y.ResizeVerticalTabs" xml:space="preserve">세로 탭 표시줄 너비 조정</x:String>
   <x:String x:Key="Text.A11y.ToggleSidebar" xml:space="preserve">사이드바 표시/숨기기</x:String>
@@ -27,6 +40,7 @@
   <x:String x:Key="Text.Column.AutoFitAll" xml:space="preserve">모든 열 너비 자동 조정</x:String>
   <x:String x:Key="Text.Column.AutoFitThis" xml:space="preserve">이 열 너비 자동 조정</x:String>
   <x:String x:Key="Text.Column.Created" xml:space="preserve">만든 날짜</x:String>
+  <x:String x:Key="Text.Column.Location" xml:space="preserve">위치</x:String>
   <x:String x:Key="Text.Column.Modified" xml:space="preserve">수정한 날짜</x:String>
   <x:String x:Key="Text.Column.Name" xml:space="preserve">이름</x:String>
   <x:String x:Key="Text.Column.Size" xml:space="preserve">크기</x:String>
@@ -48,7 +62,6 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">새로 고침</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">이름 바꾸기</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">이름 바꾸기 (F2)</x:String>
-  <x:String x:Key="Text.Command.Share" xml:space="preserve">공유</x:String>
   <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">사이드바 표시/숨기기 (즐겨찾기 / 트리)</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">정렬</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">보기</x:String>
@@ -197,6 +210,8 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">새 폴더 만들기를 취소하지 못했습니다: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0}개 항목을 복사했습니다</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">삭제하지 못했습니다({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">다음 프로세스가 이 파일을 사용하고 있습니다: {0}&#10;종료하고 삭제를 계속할까요?</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">파일이 사용 중입니다</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">파일 작업에 실패했습니다({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0}개 항목을 이동했습니다</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">붙여넣지 못했습니다({0})</x:String>
@@ -322,12 +337,6 @@
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">끄면 다음에는 기본 크기·위치로 시작합니다.</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows 통합</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">동영상 되감기·빨리 감기 초 수</x:String>
-  <x:String x:Key="Text.Share.FileCount" xml:space="preserve">파일 {0}개</x:String>
-  <x:String x:Key="Text.Share.FoldersNotSupported" xml:space="preserve">폴더는 공유할 수 없습니다(파일을 선택해 주세요)</x:String>
-  <x:String x:Key="Text.Share.NoItems" xml:space="preserve">공유할 항목이 없습니다</x:String>
-  <x:String x:Key="Text.Share.OpenFailed" xml:space="preserve">공유 창을 열지 못했습니다</x:String>
-  <x:String x:Key="Text.Share.PrepareFailed" xml:space="preserve">공유할 데이터를 준비하지 못했습니다</x:String>
-  <x:String x:Key="Text.Share.SelectFiles" xml:space="preserve">공유할 파일을 선택해 주세요</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">즐겨찾기</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">드라이브 목록</x:String>
   <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">즐겨찾기</x:String>
@@ -385,6 +394,7 @@
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">탭을 경로순으로 정렬</x:String>
   <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">모든 탭 고정 해제</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">경로를 복사했습니다: {0}</x:String>
+  <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">위치: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">수정한 날짜: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">크기: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">유형: {0}</x:String>

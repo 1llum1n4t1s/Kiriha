@@ -2,6 +2,19 @@
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">Копіювати</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">Вирізати</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">Вставити</x:String>
+  <x:String x:Key="StringScrollBarScrollHere" xml:space="preserve">Прокрутити сюди</x:String>
+  <x:String x:Key="StringScrollBarTop" xml:space="preserve">Початок</x:String>
+  <x:String x:Key="StringScrollBarBottom" xml:space="preserve">Кінець</x:String>
+  <x:String x:Key="StringScrollBarPageUp" xml:space="preserve">На сторінку вгору</x:String>
+  <x:String x:Key="StringScrollBarPageDown" xml:space="preserve">На сторінку вниз</x:String>
+  <x:String x:Key="StringScrollBarScrollUp" xml:space="preserve">Прокрутити вгору</x:String>
+  <x:String x:Key="StringScrollBarScrollDown" xml:space="preserve">Прокрутити вниз</x:String>
+  <x:String x:Key="StringScrollBarLeftEdge" xml:space="preserve">Початок</x:String>
+  <x:String x:Key="StringScrollBarRightEdge" xml:space="preserve">Кінець</x:String>
+  <x:String x:Key="StringScrollBarPageLeft" xml:space="preserve">На сторінку ліворуч</x:String>
+  <x:String x:Key="StringScrollBarPageRight" xml:space="preserve">На сторінку праворуч</x:String>
+  <x:String x:Key="StringScrollBarScrollLeft" xml:space="preserve">Прокрутити ліворуч</x:String>
+  <x:String x:Key="StringScrollBarScrollRight" xml:space="preserve">Прокрутити праворуч</x:String>
   <x:String x:Key="Text.A11y.OpenSubfolders" xml:space="preserve">Показати підпапки</x:String>
   <x:String x:Key="Text.A11y.ResizeVerticalTabs" xml:space="preserve">Змінити ширину вертикальної панелі вкладок</x:String>
   <x:String x:Key="Text.A11y.ToggleSidebar" xml:space="preserve">Показати або сховати бічну панель</x:String>
@@ -27,6 +40,7 @@
   <x:String x:Key="Text.Column.AutoFitAll" xml:space="preserve">Підібрати ширину всіх стовпців</x:String>
   <x:String x:Key="Text.Column.AutoFitThis" xml:space="preserve">Підібрати ширину цього стовпця</x:String>
   <x:String x:Key="Text.Column.Created" xml:space="preserve">Дата створення</x:String>
+  <x:String x:Key="Text.Column.Location" xml:space="preserve">Розташування</x:String>
   <x:String x:Key="Text.Column.Modified" xml:space="preserve">Дата змінення</x:String>
   <x:String x:Key="Text.Column.Name" xml:space="preserve">Ім'я</x:String>
   <x:String x:Key="Text.Column.Size" xml:space="preserve">Розмір</x:String>
@@ -48,7 +62,6 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">Оновити</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">Перейменувати</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">Перейменувати (F2)</x:String>
-  <x:String x:Key="Text.Command.Share" xml:space="preserve">Поділитися</x:String>
   <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">Показати/сховати бічну панель (Швидкий доступ / дерево)</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">Сортувати</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">Вигляд</x:String>
@@ -197,6 +210,8 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Не вдалося скасувати створення нової папки: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">Скопійовано об'єктів: {0}</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Не вдалося видалити ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Наступні процеси використовують цей файл: {0}&#10;Закрити їх і продовжити видалення?</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Файл використовується</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Не вдалося виконати файлову операцію ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">Переміщено об'єктів: {0}</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Не вдалося вставити ({0})</x:String>
@@ -322,12 +337,6 @@
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Якщо вимкнено, наступного разу Kiriha відкриється з типовим розміром і положенням.</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Інтеграція з Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Секунд на один крок перемотування відео</x:String>
-  <x:String x:Key="Text.Share.FileCount" xml:space="preserve">файлів: {0}</x:String>
-  <x:String x:Key="Text.Share.FoldersNotSupported" xml:space="preserve">Папками не можна поділитися (виберіть файли)</x:String>
-  <x:String x:Key="Text.Share.NoItems" xml:space="preserve">Немає чим поділитися</x:String>
-  <x:String x:Key="Text.Share.OpenFailed" xml:space="preserve">Не вдалося відкрити панель спільного доступу</x:String>
-  <x:String x:Key="Text.Share.PrepareFailed" xml:space="preserve">Не вдалося підготувати дані для надсилання</x:String>
-  <x:String x:Key="Text.Share.SelectFiles" xml:space="preserve">Виберіть файли, якими хочете поділитися</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Закладки</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">Диски</x:String>
   <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">Швидкий доступ</x:String>
@@ -385,6 +394,7 @@
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">Сортувати вкладки за шляхом</x:String>
   <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">Відкріпити всі вкладки</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">Шлях скопійовано: {0}</x:String>
+  <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">Розташування: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Дата змінення: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Розмір: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Тип: {0}</x:String>

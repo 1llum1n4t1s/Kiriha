@@ -2,6 +2,19 @@
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">复制</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">剪切</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">粘贴</x:String>
+  <x:String x:Key="StringScrollBarScrollHere" xml:space="preserve">滚动到此处</x:String>
+  <x:String x:Key="StringScrollBarTop" xml:space="preserve">顶部</x:String>
+  <x:String x:Key="StringScrollBarBottom" xml:space="preserve">底部</x:String>
+  <x:String x:Key="StringScrollBarPageUp" xml:space="preserve">上一页</x:String>
+  <x:String x:Key="StringScrollBarPageDown" xml:space="preserve">下一页</x:String>
+  <x:String x:Key="StringScrollBarScrollUp" xml:space="preserve">向上滚动</x:String>
+  <x:String x:Key="StringScrollBarScrollDown" xml:space="preserve">向下滚动</x:String>
+  <x:String x:Key="StringScrollBarLeftEdge" xml:space="preserve">左边缘</x:String>
+  <x:String x:Key="StringScrollBarRightEdge" xml:space="preserve">右边缘</x:String>
+  <x:String x:Key="StringScrollBarPageLeft" xml:space="preserve">左一页</x:String>
+  <x:String x:Key="StringScrollBarPageRight" xml:space="preserve">右一页</x:String>
+  <x:String x:Key="StringScrollBarScrollLeft" xml:space="preserve">向左滚动</x:String>
+  <x:String x:Key="StringScrollBarScrollRight" xml:space="preserve">向右滚动</x:String>
   <x:String x:Key="Text.A11y.OpenSubfolders" xml:space="preserve">显示子文件夹</x:String>
   <x:String x:Key="Text.A11y.ResizeVerticalTabs" xml:space="preserve">调整垂直标签栏宽度</x:String>
   <x:String x:Key="Text.A11y.ToggleSidebar" xml:space="preserve">显示或隐藏侧边栏</x:String>
@@ -27,6 +40,7 @@
   <x:String x:Key="Text.Column.AutoFitAll" xml:space="preserve">自动调整所有列宽</x:String>
   <x:String x:Key="Text.Column.AutoFitThis" xml:space="preserve">自动调整此列宽</x:String>
   <x:String x:Key="Text.Column.Created" xml:space="preserve">创建日期</x:String>
+  <x:String x:Key="Text.Column.Location" xml:space="preserve">位置</x:String>
   <x:String x:Key="Text.Column.Modified" xml:space="preserve">修改日期</x:String>
   <x:String x:Key="Text.Column.Name" xml:space="preserve">名称</x:String>
   <x:String x:Key="Text.Column.Size" xml:space="preserve">大小</x:String>
@@ -48,7 +62,6 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">刷新</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">重命名</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">重命名 (F2)</x:String>
-  <x:String x:Key="Text.Command.Share" xml:space="preserve">共享</x:String>
   <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">显示/隐藏侧边栏（快速访问 / 树状视图）</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">排序</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">查看</x:String>
@@ -197,6 +210,8 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">无法撤销新建文件夹: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">已复制 {0} 个项目</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">删除失败（{0}）</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">以下进程正在使用此文件: {0}&#10;是否关闭它们并继续删除？</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">文件正在使用中</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">文件操作失败（{0}）</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">已移动 {0} 个项目</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">粘贴失败（{0}）</x:String>
@@ -322,12 +337,6 @@
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">关闭后，下次将以默认大小和位置启动。</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows 集成</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">视频快进快退的秒数</x:String>
-  <x:String x:Key="Text.Share.FileCount" xml:space="preserve">{0} 个文件</x:String>
-  <x:String x:Key="Text.Share.FoldersNotSupported" xml:space="preserve">无法共享文件夹（请选择文件）</x:String>
-  <x:String x:Key="Text.Share.NoItems" xml:space="preserve">没有可共享的项目</x:String>
-  <x:String x:Key="Text.Share.OpenFailed" xml:space="preserve">无法打开共享面板</x:String>
-  <x:String x:Key="Text.Share.PrepareFailed" xml:space="preserve">无法准备要共享的数据</x:String>
-  <x:String x:Key="Text.Share.SelectFiles" xml:space="preserve">请选择要共享的文件</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">书签</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">驱动器</x:String>
   <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">快速访问</x:String>
@@ -385,6 +394,7 @@
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">按路径排序标签页</x:String>
   <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">取消固定所有标签页</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">已复制路径: {0}</x:String>
+  <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">位置: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">修改日期: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">大小: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">类型: {0}</x:String>

@@ -2,6 +2,19 @@
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">Copier</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">Couper</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">Coller</x:String>
+  <x:String x:Key="StringScrollBarScrollHere" xml:space="preserve">Défiler jusqu'ici</x:String>
+  <x:String x:Key="StringScrollBarTop" xml:space="preserve">Haut</x:String>
+  <x:String x:Key="StringScrollBarBottom" xml:space="preserve">Bas</x:String>
+  <x:String x:Key="StringScrollBarPageUp" xml:space="preserve">Page précédente</x:String>
+  <x:String x:Key="StringScrollBarPageDown" xml:space="preserve">Page suivante</x:String>
+  <x:String x:Key="StringScrollBarScrollUp" xml:space="preserve">Défiler vers le haut</x:String>
+  <x:String x:Key="StringScrollBarScrollDown" xml:space="preserve">Défiler vers le bas</x:String>
+  <x:String x:Key="StringScrollBarLeftEdge" xml:space="preserve">Gauche</x:String>
+  <x:String x:Key="StringScrollBarRightEdge" xml:space="preserve">Droite</x:String>
+  <x:String x:Key="StringScrollBarPageLeft" xml:space="preserve">Page précédente</x:String>
+  <x:String x:Key="StringScrollBarPageRight" xml:space="preserve">Page suivante</x:String>
+  <x:String x:Key="StringScrollBarScrollLeft" xml:space="preserve">Défiler vers la gauche</x:String>
+  <x:String x:Key="StringScrollBarScrollRight" xml:space="preserve">Défiler vers la droite</x:String>
   <x:String x:Key="Text.A11y.OpenSubfolders" xml:space="preserve">Afficher les sous-dossiers</x:String>
   <x:String x:Key="Text.A11y.ResizeVerticalTabs" xml:space="preserve">Redimensionner la barre d'onglets verticale</x:String>
   <x:String x:Key="Text.A11y.ToggleSidebar" xml:space="preserve">Afficher ou masquer le volet latéral</x:String>
@@ -27,6 +40,7 @@
   <x:String x:Key="Text.Column.AutoFitAll" xml:space="preserve">Ajuster la largeur de toutes les colonnes</x:String>
   <x:String x:Key="Text.Column.AutoFitThis" xml:space="preserve">Ajuster la largeur de cette colonne</x:String>
   <x:String x:Key="Text.Column.Created" xml:space="preserve">Date de création</x:String>
+  <x:String x:Key="Text.Column.Location" xml:space="preserve">Emplacement</x:String>
   <x:String x:Key="Text.Column.Modified" xml:space="preserve">Date de modification</x:String>
   <x:String x:Key="Text.Column.Name" xml:space="preserve">Nom</x:String>
   <x:String x:Key="Text.Column.Size" xml:space="preserve">Taille</x:String>
@@ -48,7 +62,6 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">Actualiser</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">Renommer</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">Renommer (F2)</x:String>
-  <x:String x:Key="Text.Command.Share" xml:space="preserve">Partager</x:String>
   <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">Afficher/masquer le volet latéral (Accès rapide / arborescence)</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">Trier</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">Affichage</x:String>
@@ -197,6 +210,8 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Impossible d'annuler la création du nouveau dossier : {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} élément(s) copié(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Échec de la suppression ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Les processus suivants utilisent ce fichier : {0}&#10;Voulez-vous les fermer et continuer la suppression ?</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Fichier en cours d'utilisation</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Échec de l'opération sur les fichiers ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} élément(s) déplacé(s)</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Échec du collage ({0})</x:String>
@@ -322,12 +337,6 @@
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Si cette option est désactivée, Kiriha s'ouvrira la prochaine fois avec sa taille et sa position par défaut.</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Intégration Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Secondes par saut lors du retour ou de l'avance rapide</x:String>
-  <x:String x:Key="Text.Share.FileCount" xml:space="preserve">{0} fichier(s)</x:String>
-  <x:String x:Key="Text.Share.FoldersNotSupported" xml:space="preserve">Les dossiers ne peuvent pas être partagés (veuillez sélectionner des fichiers)</x:String>
-  <x:String x:Key="Text.Share.NoItems" xml:space="preserve">Il n'y a rien à partager</x:String>
-  <x:String x:Key="Text.Share.OpenFailed" xml:space="preserve">Impossible d'ouvrir le volet de partage</x:String>
-  <x:String x:Key="Text.Share.PrepareFailed" xml:space="preserve">Impossible de préparer les données à partager</x:String>
-  <x:String x:Key="Text.Share.SelectFiles" xml:space="preserve">Sélectionnez les fichiers à partager</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Favoris</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">Lecteurs</x:String>
   <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">Accès rapide</x:String>
@@ -385,6 +394,7 @@
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">Trier les onglets par chemin</x:String>
   <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">Détacher tous les onglets</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">Chemin copié : {0}</x:String>
+  <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">Emplacement : {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Date de modification : {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Taille : {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Type : {0}</x:String>

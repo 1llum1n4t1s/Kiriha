@@ -2,6 +2,19 @@
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">நகலெடு</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">வெட்டு</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">ஒட்டு</x:String>
+  <x:String x:Key="StringScrollBarScrollHere" xml:space="preserve">இங்கே உருட்டு</x:String>
+  <x:String x:Key="StringScrollBarTop" xml:space="preserve">மேல்</x:String>
+  <x:String x:Key="StringScrollBarBottom" xml:space="preserve">கீழ்</x:String>
+  <x:String x:Key="StringScrollBarPageUp" xml:space="preserve">ஒரு பக்கம் மேலே</x:String>
+  <x:String x:Key="StringScrollBarPageDown" xml:space="preserve">ஒரு பக்கம் கீழே</x:String>
+  <x:String x:Key="StringScrollBarScrollUp" xml:space="preserve">மேலே உருட்டு</x:String>
+  <x:String x:Key="StringScrollBarScrollDown" xml:space="preserve">கீழே உருட்டு</x:String>
+  <x:String x:Key="StringScrollBarLeftEdge" xml:space="preserve">இடது ஓரம்</x:String>
+  <x:String x:Key="StringScrollBarRightEdge" xml:space="preserve">வலது ஓரம்</x:String>
+  <x:String x:Key="StringScrollBarPageLeft" xml:space="preserve">ஒரு பக்கம் இடதுபுறம்</x:String>
+  <x:String x:Key="StringScrollBarPageRight" xml:space="preserve">ஒரு பக்கம் வலதுபுறம்</x:String>
+  <x:String x:Key="StringScrollBarScrollLeft" xml:space="preserve">இடதுபுறம் உருட்டு</x:String>
+  <x:String x:Key="StringScrollBarScrollRight" xml:space="preserve">வலதுபுறம் உருட்டு</x:String>
   <x:String x:Key="Text.A11y.OpenSubfolders" xml:space="preserve">துணைக் கோப்புறைகளைக் காட்டு</x:String>
   <x:String x:Key="Text.A11y.ResizeVerticalTabs" xml:space="preserve">செங்குத்து தாவல் பட்டையின் அகலத்தை மாற்று</x:String>
   <x:String x:Key="Text.A11y.ToggleSidebar" xml:space="preserve">பக்கப்பட்டியைக் காட்டு அல்லது மறை</x:String>
@@ -27,6 +40,7 @@
   <x:String x:Key="Text.Column.AutoFitAll" xml:space="preserve">அனைத்து நெடுவரிசைகளின் அகலத்தையும் தானாகச் சரிசெய்</x:String>
   <x:String x:Key="Text.Column.AutoFitThis" xml:space="preserve">இந்த நெடுவரிசையின் அகலத்தைத் தானாகச் சரிசெய்</x:String>
   <x:String x:Key="Text.Column.Created" xml:space="preserve">உருவாக்கிய தேதி</x:String>
+  <x:String x:Key="Text.Column.Location" xml:space="preserve">இடம்</x:String>
   <x:String x:Key="Text.Column.Modified" xml:space="preserve">மாற்றிய தேதி</x:String>
   <x:String x:Key="Text.Column.Name" xml:space="preserve">பெயர்</x:String>
   <x:String x:Key="Text.Column.Size" xml:space="preserve">அளவு</x:String>
@@ -48,7 +62,6 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">புதுப்பி</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">பெயர் மாற்று</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">பெயர் மாற்று (F2)</x:String>
-  <x:String x:Key="Text.Command.Share" xml:space="preserve">பகிர்</x:String>
   <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">பக்கப்பட்டியைக் காட்டு/மறை (விரைவு அணுகல் / மரம்)</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">அடுக்கு</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">காட்சி</x:String>
@@ -197,6 +210,8 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">புதிய கோப்புறை உருவாக்கத்தை மீளமைக்க முடியவில்லை: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} உருப்படிகள் நகலெடுக்கப்பட்டன</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">நீக்குதல் தோல்வியடைந்தது ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">பின்வரும் செயல்முறைகள் இந்தக் கோப்பைப் பயன்படுத்துகின்றன: {0}&#10;அவற்றை மூடிவிட்டு நீக்குதலைத் தொடரவா?</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">கோப்பு பயன்பாட்டில் உள்ளது</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">கோப்புச் செயல்பாடு தோல்வியடைந்தது ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} உருப்படிகள் நகர்த்தப்பட்டன</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">ஒட்டுதல் தோல்வியடைந்தது ({0})</x:String>
@@ -322,12 +337,6 @@
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">முடக்கினால், அடுத்த முறை இயல்பு அளவிலும் இடத்திலும் தொடங்கும்.</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows ஒருங்கிணைப்பு</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">காணொளியை முன்/பின் நகர்த்தும் விநாடிகள்</x:String>
-  <x:String x:Key="Text.Share.FileCount" xml:space="preserve">{0} கோப்புகள்</x:String>
-  <x:String x:Key="Text.Share.FoldersNotSupported" xml:space="preserve">கோப்புறைகளைப் பகிர முடியாது (கோப்புகளைத் தேர்ந்தெடுக்கவும்)</x:String>
-  <x:String x:Key="Text.Share.NoItems" xml:space="preserve">பகிர எதுவும் இல்லை</x:String>
-  <x:String x:Key="Text.Share.OpenFailed" xml:space="preserve">பகிர்வுப் பலகத்தைத் திறக்க முடியவில்லை</x:String>
-  <x:String x:Key="Text.Share.PrepareFailed" xml:space="preserve">பகிரும் தரவைத் தயாரிக்க முடியவில்லை</x:String>
-  <x:String x:Key="Text.Share.SelectFiles" xml:space="preserve">பகிர விரும்பும் கோப்புகளைத் தேர்ந்தெடுக்கவும்</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">புத்தகக்குறிகள்</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">இயக்ககங்கள்</x:String>
   <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">விரைவு அணுகல்</x:String>
@@ -385,6 +394,7 @@
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">தாவல்களைப் பாதை வரிசையில் அடுக்கு</x:String>
   <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">அனைத்து தாவல்களின் பொருத்தத்தையும் நீக்கு</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">பாதை நகலெடுக்கப்பட்டது: {0}</x:String>
+  <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">இடம்: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">மாற்றிய தேதி: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">அளவு: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">வகை: {0}</x:String>

@@ -2,6 +2,19 @@
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">Kopieren</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">Ausschneiden</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">Einfügen</x:String>
+  <x:String x:Key="StringScrollBarScrollHere" xml:space="preserve">Hier verschieben</x:String>
+  <x:String x:Key="StringScrollBarTop" xml:space="preserve">Anfang</x:String>
+  <x:String x:Key="StringScrollBarBottom" xml:space="preserve">Ende</x:String>
+  <x:String x:Key="StringScrollBarPageUp" xml:space="preserve">Eine Seite nach oben</x:String>
+  <x:String x:Key="StringScrollBarPageDown" xml:space="preserve">Eine Seite nach unten</x:String>
+  <x:String x:Key="StringScrollBarScrollUp" xml:space="preserve">Nach oben</x:String>
+  <x:String x:Key="StringScrollBarScrollDown" xml:space="preserve">Nach unten</x:String>
+  <x:String x:Key="StringScrollBarLeftEdge" xml:space="preserve">Anfang</x:String>
+  <x:String x:Key="StringScrollBarRightEdge" xml:space="preserve">Ende</x:String>
+  <x:String x:Key="StringScrollBarPageLeft" xml:space="preserve">Eine Seite nach links</x:String>
+  <x:String x:Key="StringScrollBarPageRight" xml:space="preserve">Eine Seite nach rechts</x:String>
+  <x:String x:Key="StringScrollBarScrollLeft" xml:space="preserve">Nach links</x:String>
+  <x:String x:Key="StringScrollBarScrollRight" xml:space="preserve">Nach rechts</x:String>
   <x:String x:Key="Text.A11y.OpenSubfolders" xml:space="preserve">Unterordner anzeigen</x:String>
   <x:String x:Key="Text.A11y.ResizeVerticalTabs" xml:space="preserve">Breite der vertikalen Tableiste ändern</x:String>
   <x:String x:Key="Text.A11y.ToggleSidebar" xml:space="preserve">Seitenleiste ein-/ausblenden</x:String>
@@ -27,6 +40,7 @@
   <x:String x:Key="Text.Column.AutoFitAll" xml:space="preserve">Breite aller Spalten anpassen</x:String>
   <x:String x:Key="Text.Column.AutoFitThis" xml:space="preserve">Breite dieser Spalte anpassen</x:String>
   <x:String x:Key="Text.Column.Created" xml:space="preserve">Erstelldatum</x:String>
+  <x:String x:Key="Text.Column.Location" xml:space="preserve">Ort</x:String>
   <x:String x:Key="Text.Column.Modified" xml:space="preserve">Änderungsdatum</x:String>
   <x:String x:Key="Text.Column.Name" xml:space="preserve">Name</x:String>
   <x:String x:Key="Text.Column.Size" xml:space="preserve">Größe</x:String>
@@ -48,7 +62,6 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">Aktualisieren</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">Umbenennen</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">Umbenennen (F2)</x:String>
-  <x:String x:Key="Text.Command.Share" xml:space="preserve">Teilen</x:String>
   <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">Seitenleiste ein-/ausblenden (Schnellzugriff / Baum)</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">Sortieren</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">Ansicht</x:String>
@@ -197,6 +210,8 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Das Erstellen des neuen Ordners konnte nicht rückgängig gemacht werden: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} Element(e) kopiert</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Löschen fehlgeschlagen ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Die folgenden Prozesse verwenden diese Datei: {0}&#10;Sollen sie beendet werden, um mit dem Löschen fortzufahren?</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Datei wird verwendet</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Der Dateivorgang ist fehlgeschlagen ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} Element(e) verschoben</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Einfügen fehlgeschlagen ({0})</x:String>
@@ -322,12 +337,6 @@
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Wenn deaktiviert, startet Kiriha beim nächsten Mal mit Standardgröße und -position.</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows-Integration</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Sekunden pro Sprung beim Vor- und Zurückspulen</x:String>
-  <x:String x:Key="Text.Share.FileCount" xml:space="preserve">{0} Datei(en)</x:String>
-  <x:String x:Key="Text.Share.FoldersNotSupported" xml:space="preserve">Ordner können nicht geteilt werden (bitte Dateien auswählen)</x:String>
-  <x:String x:Key="Text.Share.NoItems" xml:space="preserve">Es gibt nichts zu teilen</x:String>
-  <x:String x:Key="Text.Share.OpenFailed" xml:space="preserve">Das Teilen-Fenster konnte nicht geöffnet werden</x:String>
-  <x:String x:Key="Text.Share.PrepareFailed" xml:space="preserve">Die Daten zum Teilen konnten nicht vorbereitet werden</x:String>
-  <x:String x:Key="Text.Share.SelectFiles" xml:space="preserve">Wählen Sie die Dateien aus, die Sie teilen möchten</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Lesezeichen</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">Laufwerke</x:String>
   <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">Schnellzugriff</x:String>
@@ -385,6 +394,7 @@
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">Tabs nach Pfad sortieren</x:String>
   <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">Alle Tabs lösen</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">Pfad kopiert: {0}</x:String>
+  <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">Ort: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Änderungsdatum: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Größe: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Typ: {0}</x:String>

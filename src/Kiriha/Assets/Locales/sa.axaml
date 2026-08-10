@@ -2,6 +2,19 @@
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">प्रतिलिख</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">छिन्धि</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">लेपय</x:String>
+  <x:String x:Key="StringScrollBarScrollHere" xml:space="preserve">अत्र चालय</x:String>
+  <x:String x:Key="StringScrollBarTop" xml:space="preserve">उपरि</x:String>
+  <x:String x:Key="StringScrollBarBottom" xml:space="preserve">अधः</x:String>
+  <x:String x:Key="StringScrollBarPageUp" xml:space="preserve">एकं पृष्ठम् उपरि चालय</x:String>
+  <x:String x:Key="StringScrollBarPageDown" xml:space="preserve">एकं पृष्ठम् अधः चालय</x:String>
+  <x:String x:Key="StringScrollBarScrollUp" xml:space="preserve">उपरि चालय</x:String>
+  <x:String x:Key="StringScrollBarScrollDown" xml:space="preserve">अधः चालय</x:String>
+  <x:String x:Key="StringScrollBarLeftEdge" xml:space="preserve">वामम्</x:String>
+  <x:String x:Key="StringScrollBarRightEdge" xml:space="preserve">दक्षिणम्</x:String>
+  <x:String x:Key="StringScrollBarPageLeft" xml:space="preserve">एकं पृष्ठम् वामं चालय</x:String>
+  <x:String x:Key="StringScrollBarPageRight" xml:space="preserve">एकं पृष्ठम् दक्षिणं चालय</x:String>
+  <x:String x:Key="StringScrollBarScrollLeft" xml:space="preserve">वामं चालय</x:String>
+  <x:String x:Key="StringScrollBarScrollRight" xml:space="preserve">दक्षिणं चालय</x:String>
   <x:String x:Key="Text.A11y.OpenSubfolders" xml:space="preserve">उपसञ्चिकाकोष्ठान् दर्शय</x:String>
   <x:String x:Key="Text.A11y.ResizeVerticalTabs" xml:space="preserve">ऊर्ध्वपत्रपट्टिकायाः विस्तारं परिवर्तय</x:String>
   <x:String x:Key="Text.A11y.ToggleSidebar" xml:space="preserve">पार्श्वपट्टिकां दर्शय वा गोपय</x:String>
@@ -27,6 +40,7 @@
   <x:String x:Key="Text.Column.AutoFitAll" xml:space="preserve">सर्वेषां स्तम्भानां विस्तारं स्वयं समायोजय</x:String>
   <x:String x:Key="Text.Column.AutoFitThis" xml:space="preserve">अस्य स्तम्भस्य विस्तारं स्वयं समायोजय</x:String>
   <x:String x:Key="Text.Column.Created" xml:space="preserve">रचनादिनाङ्कः</x:String>
+  <x:String x:Key="Text.Column.Location" xml:space="preserve">स्थानम्</x:String>
   <x:String x:Key="Text.Column.Modified" xml:space="preserve">परिवर्तनदिनाङ्कः</x:String>
   <x:String x:Key="Text.Column.Name" xml:space="preserve">नाम</x:String>
   <x:String x:Key="Text.Column.Size" xml:space="preserve">परिमाणम्</x:String>
@@ -48,7 +62,6 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">नवीकुरु</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">नाम परिवर्तय</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">नाम परिवर्तय (F2)</x:String>
-  <x:String x:Key="Text.Command.Share" xml:space="preserve">विभाजय</x:String>
   <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">पार्श्वपट्टिकां दर्शय/गोपय (शीघ्रप्रवेशः / वृक्षः)</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">क्रमय</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">दृश्यम्</x:String>
@@ -197,6 +210,8 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">नवीनकोष्ठरचनायाः निवर्तनं न शक्यते: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} वस्तूनि प्रतिलिखितानि</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">अपनयनं विफलम् ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">एताः प्रक्रियाः इमां सञ्चिकां उपयुञ्जते: {0}&#10;किं ताः पिधाय अपनयनं अनुवर्तयितुम् इच्छसि?</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">सञ्चिका उपयोगे अस्ति</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">सञ्चिकाकर्म विफलम् ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} वस्तूनि स्थानान्तरितानि</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">लेपनं विफलम् ({0})</x:String>
@@ -322,12 +337,6 @@
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">निष्क्रिये सति अग्रिमवारं प्रामाणिकपरिमाणेन स्थानेन च आरभते।</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows संयोगः</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">चलच्चित्रस्य शीघ्रगमने प्रत्यावर्तने च सेकण्डाः</x:String>
-  <x:String x:Key="Text.Share.FileCount" xml:space="preserve">{0} सञ्चिकाः</x:String>
-  <x:String x:Key="Text.Share.FoldersNotSupported" xml:space="preserve">कोष्ठानि विभाजयितुं न शक्यन्ते (सञ्चिकाः चिनु)</x:String>
-  <x:String x:Key="Text.Share.NoItems" xml:space="preserve">विभाजनाय किमपि नास्ति</x:String>
-  <x:String x:Key="Text.Share.OpenFailed" xml:space="preserve">विभाजनपटलं न उद्घाटितम्</x:String>
-  <x:String x:Key="Text.Share.PrepareFailed" xml:space="preserve">विभाजनदत्तांशः न सज्जीकृतः</x:String>
-  <x:String x:Key="Text.Share.SelectFiles" xml:space="preserve">विभाजयितुम् इष्टाः सञ्चिकाः चिनु</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">चिह्नानि</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">चालकाः</x:String>
   <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">शीघ्रप्रवेशः</x:String>
@@ -385,6 +394,7 @@
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">पत्राणि मार्गेण क्रमय</x:String>
   <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">सर्वेषां पत्राणां स्थापनं मुञ्च</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">मार्गः प्रतिलिखितः: {0}</x:String>
+  <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">स्थानम्: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">परिवर्तनदिनाङ्कः: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">परिमाणम्: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">प्रकारः: {0}</x:String>

@@ -2,6 +2,19 @@
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">Kopyahin</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">I-cut</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">I-paste</x:String>
+  <x:String x:Key="StringScrollBarScrollHere" xml:space="preserve">Mag-scroll Dito</x:String>
+  <x:String x:Key="StringScrollBarTop" xml:space="preserve">Itaas</x:String>
+  <x:String x:Key="StringScrollBarBottom" xml:space="preserve">Ibaba</x:String>
+  <x:String x:Key="StringScrollBarPageUp" xml:space="preserve">Isang Pahina Pataas</x:String>
+  <x:String x:Key="StringScrollBarPageDown" xml:space="preserve">Isang Pahina Pababa</x:String>
+  <x:String x:Key="StringScrollBarScrollUp" xml:space="preserve">Mag-scroll Pataas</x:String>
+  <x:String x:Key="StringScrollBarScrollDown" xml:space="preserve">Mag-scroll Pababa</x:String>
+  <x:String x:Key="StringScrollBarLeftEdge" xml:space="preserve">Kaliwa</x:String>
+  <x:String x:Key="StringScrollBarRightEdge" xml:space="preserve">Kanan</x:String>
+  <x:String x:Key="StringScrollBarPageLeft" xml:space="preserve">Isang Pahina Pakaliwa</x:String>
+  <x:String x:Key="StringScrollBarPageRight" xml:space="preserve">Isang Pahina Pakanan</x:String>
+  <x:String x:Key="StringScrollBarScrollLeft" xml:space="preserve">Mag-scroll Pakaliwa</x:String>
+  <x:String x:Key="StringScrollBarScrollRight" xml:space="preserve">Mag-scroll Pakanan</x:String>
   <x:String x:Key="Text.A11y.OpenSubfolders" xml:space="preserve">Ipakita ang mga subfolder</x:String>
   <x:String x:Key="Text.A11y.ResizeVerticalTabs" xml:space="preserve">Baguhin ang lapad ng patayong tab bar</x:String>
   <x:String x:Key="Text.A11y.ToggleSidebar" xml:space="preserve">Ipakita o itago ang sidebar</x:String>
@@ -27,6 +40,7 @@
   <x:String x:Key="Text.Column.AutoFitAll" xml:space="preserve">Iakma ang lapad ng lahat ng column</x:String>
   <x:String x:Key="Text.Column.AutoFitThis" xml:space="preserve">Iakma ang lapad ng column na ito</x:String>
   <x:String x:Key="Text.Column.Created" xml:space="preserve">Petsa ng paggawa</x:String>
+  <x:String x:Key="Text.Column.Location" xml:space="preserve">Lokasyon</x:String>
   <x:String x:Key="Text.Column.Modified" xml:space="preserve">Petsa ng pagbabago</x:String>
   <x:String x:Key="Text.Column.Name" xml:space="preserve">Pangalan</x:String>
   <x:String x:Key="Text.Column.Size" xml:space="preserve">Laki</x:String>
@@ -48,7 +62,6 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">I-refresh</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">Palitan ang pangalan</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">Palitan ang pangalan (F2)</x:String>
-  <x:String x:Key="Text.Command.Share" xml:space="preserve">Ibahagi</x:String>
   <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">Ipakita/itago ang sidebar (Quick access / tree)</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">Ayusin</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">Tingnan</x:String>
@@ -197,6 +210,8 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Hindi ma-undo ang paggawa ng bagong folder: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item ang nakopya</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Nabigo ang pagtanggal ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Ginagamit ng mga sumusunod na proseso ang file na ito: {0}&#10;Isara ang mga ito at ipagpatuloy ang pagtanggal?</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Ginagamit ang File</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Nabigo ang operasyon sa file ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} item ang nailipat</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Nabigo ang pag-paste ({0})</x:String>
@@ -322,12 +337,6 @@
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Kapag naka-off, bubukas ang Kiriha sa default na laki at posisyon sa susunod.</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integrasyon sa Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Segundo bawat lundag kapag nagre-rewind o nagfa-fast forward</x:String>
-  <x:String x:Key="Text.Share.FileCount" xml:space="preserve">{0} file</x:String>
-  <x:String x:Key="Text.Share.FoldersNotSupported" xml:space="preserve">Hindi maibabahagi ang mga folder (pumili ng mga file)</x:String>
-  <x:String x:Key="Text.Share.NoItems" xml:space="preserve">Walang maibabahagi</x:String>
-  <x:String x:Key="Text.Share.OpenFailed" xml:space="preserve">Hindi mabuksan ang share sheet</x:String>
-  <x:String x:Key="Text.Share.PrepareFailed" xml:space="preserve">Hindi maihanda ang datos na ibabahagi</x:String>
-  <x:String x:Key="Text.Share.SelectFiles" xml:space="preserve">Piliin ang mga file na nais mong ibahagi</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Mga Bookmark</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">Mga drive</x:String>
   <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">Quick access</x:String>
@@ -385,6 +394,7 @@
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">Ayusin ang mga tab ayon sa path</x:String>
   <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">Alisin sa pagka-pin ang lahat ng tab</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">Nakopya ang path: {0}</x:String>
+  <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">Lokasyon: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Petsa ng pagbabago: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Laki: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Uri: {0}</x:String>

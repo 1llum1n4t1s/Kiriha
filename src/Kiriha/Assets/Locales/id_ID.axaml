@@ -2,6 +2,19 @@
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">Salin</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">Potong</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">Tempel</x:String>
+  <x:String x:Key="StringScrollBarScrollHere" xml:space="preserve">Gulir ke Sini</x:String>
+  <x:String x:Key="StringScrollBarTop" xml:space="preserve">Atas</x:String>
+  <x:String x:Key="StringScrollBarBottom" xml:space="preserve">Bawah</x:String>
+  <x:String x:Key="StringScrollBarPageUp" xml:space="preserve">Satu Halaman ke Atas</x:String>
+  <x:String x:Key="StringScrollBarPageDown" xml:space="preserve">Satu Halaman ke Bawah</x:String>
+  <x:String x:Key="StringScrollBarScrollUp" xml:space="preserve">Gulir ke Atas</x:String>
+  <x:String x:Key="StringScrollBarScrollDown" xml:space="preserve">Gulir ke Bawah</x:String>
+  <x:String x:Key="StringScrollBarLeftEdge" xml:space="preserve">Kiri</x:String>
+  <x:String x:Key="StringScrollBarRightEdge" xml:space="preserve">Kanan</x:String>
+  <x:String x:Key="StringScrollBarPageLeft" xml:space="preserve">Satu Halaman ke Kiri</x:String>
+  <x:String x:Key="StringScrollBarPageRight" xml:space="preserve">Satu Halaman ke Kanan</x:String>
+  <x:String x:Key="StringScrollBarScrollLeft" xml:space="preserve">Gulir ke Kiri</x:String>
+  <x:String x:Key="StringScrollBarScrollRight" xml:space="preserve">Gulir ke Kanan</x:String>
   <x:String x:Key="Text.A11y.OpenSubfolders" xml:space="preserve">Tampilkan subfolder</x:String>
   <x:String x:Key="Text.A11y.ResizeVerticalTabs" xml:space="preserve">Ubah lebar bilah tab vertikal</x:String>
   <x:String x:Key="Text.A11y.ToggleSidebar" xml:space="preserve">Tampilkan atau sembunyikan bilah sisi</x:String>
@@ -27,6 +40,7 @@
   <x:String x:Key="Text.Column.AutoFitAll" xml:space="preserve">Sesuaikan lebar semua kolom</x:String>
   <x:String x:Key="Text.Column.AutoFitThis" xml:space="preserve">Sesuaikan lebar kolom ini</x:String>
   <x:String x:Key="Text.Column.Created" xml:space="preserve">Tanggal dibuat</x:String>
+  <x:String x:Key="Text.Column.Location" xml:space="preserve">Lokasi</x:String>
   <x:String x:Key="Text.Column.Modified" xml:space="preserve">Tanggal diubah</x:String>
   <x:String x:Key="Text.Column.Name" xml:space="preserve">Nama</x:String>
   <x:String x:Key="Text.Column.Size" xml:space="preserve">Ukuran</x:String>
@@ -48,7 +62,6 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">Segarkan</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">Ganti nama</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">Ganti nama (F2)</x:String>
-  <x:String x:Key="Text.Command.Share" xml:space="preserve">Bagikan</x:String>
   <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">Tampilkan/sembunyikan bilah sisi (Akses cepat / pohon)</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">Urutkan</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">Tampilan</x:String>
@@ -197,6 +210,8 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Tidak dapat membatalkan pembuatan folder baru: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item disalin</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Gagal menghapus ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Proses berikut sedang menggunakan berkas ini: {0}&#10;Tutup proses tersebut dan lanjutkan penghapusan?</x:String>
+  <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Berkas Sedang Digunakan</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Operasi berkas gagal ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} item dipindahkan</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Gagal menempel ({0})</x:String>
@@ -322,12 +337,6 @@
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Jika dimatikan, Kiriha akan dibuka dengan ukuran dan posisi bawaan pada kali berikutnya.</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integrasi Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Detik per lompatan saat memundurkan atau memajukan video</x:String>
-  <x:String x:Key="Text.Share.FileCount" xml:space="preserve">{0} berkas</x:String>
-  <x:String x:Key="Text.Share.FoldersNotSupported" xml:space="preserve">Folder tidak dapat dibagikan (silakan pilih berkas)</x:String>
-  <x:String x:Key="Text.Share.NoItems" xml:space="preserve">Tidak ada yang bisa dibagikan</x:String>
-  <x:String x:Key="Text.Share.OpenFailed" xml:space="preserve">Tidak dapat membuka panel berbagi</x:String>
-  <x:String x:Key="Text.Share.PrepareFailed" xml:space="preserve">Tidak dapat menyiapkan data untuk dibagikan</x:String>
-  <x:String x:Key="Text.Share.SelectFiles" xml:space="preserve">Pilih berkas yang ingin dibagikan</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Markah</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">Drive</x:String>
   <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">Akses cepat</x:String>
@@ -385,6 +394,7 @@
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">Urutkan tab menurut jalur</x:String>
   <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">Lepas sematan semua tab</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">Jalur disalin: {0}</x:String>
+  <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">Lokasi: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Tanggal diubah: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Ukuran: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Jenis: {0}</x:String>
