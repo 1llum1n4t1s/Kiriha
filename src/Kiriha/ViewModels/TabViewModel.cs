@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.Collections.Concurrent;
+using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Media;
@@ -26,6 +27,7 @@ public static class SortKeys
     public const string Created = "Created";
     public const string Type = "Type";
     public const string Size = "Size";
+    public const string Location = "Location";
 }
 
 /// <summary>1 タブ分の状態（現在パス・エントリ一覧・履歴・表示モード・固定状態）を持つ ViewModel。</summary>
@@ -106,6 +108,15 @@ public partial class TabViewModel : ObservableObject
     /// <summary>クリップボード操作の結果をウィンドウ上のトーストで知らせる要求（購読者は MainWindow 1 つ）。</summary>
     public static event Action<TabViewModel, ToastRequest>? ToastRequested;
 
+    /// <summary>削除が使用中エラー（共有違反 / ロック違反）で失敗したとき、ロック中プロセスを閉じて
+    /// 削除を続行してよいかの確認要求（購読者は MainWindow 1 つ）。確認ダイアログの結果を非同期で
+    /// 待つ必要があるため、他の static イベントと異なり戻り値付きの Func にしている。
+    /// 購読者がいない場合（?.Invoke が null）は呼び出し元が従来通りのエラー表示にフォールバックする。
+    /// 第一引数はトースト等の他イベントに合わせた名残で、ハンドラーはタブに紐づく情報を使っていない
+    /// （確認メッセージはロック中プロセス名だけで組み立つ）。ツリー / お気に入り経由の削除は選択タブを
+    /// 持たないことがあるため null を許容する。</summary>
+    public static event Func<TabViewModel?, IReadOnlyList<LockingProcessInfo>, Task<bool>>? DeleteLockedByProcessRequested;
+
     /// <summary>一覧の行を見せる要求。Center が true なら画面中央へ、false なら最小移動で収める。</summary>
     /// <param name="Entry">見せたい行。</param>
     /// <param name="Center">一覧の中央へスクロールするか。</param>
@@ -126,19 +137,26 @@ public partial class TabViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(
-        nameof(IsSortByName), nameof(IsSortByModified), nameof(IsSortByCreated), nameof(IsSortByType), nameof(IsSortBySize),
-        nameof(NameSortGlyph), nameof(ModifiedSortGlyph), nameof(TypeSortGlyph), nameof(SizeSortGlyph), nameof(CreatedSortGlyph))]
+        nameof(IsSortByName), nameof(IsSortByModified), nameof(IsSortByCreated), nameof(IsSortByType), nameof(IsSortBySize), nameof(IsSortByLocation),
+        nameof(NameSortGlyph), nameof(ModifiedSortGlyph), nameof(TypeSortGlyph), nameof(SizeSortGlyph), nameof(CreatedSortGlyph), nameof(LocationSortGlyph))]
     private string _sortKey = SortKeys.Name;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(
         nameof(IsSortAscending), nameof(IsSortDescending),
-        nameof(NameSortGlyph), nameof(ModifiedSortGlyph), nameof(TypeSortGlyph), nameof(SizeSortGlyph), nameof(CreatedSortGlyph))]
+        nameof(NameSortGlyph), nameof(ModifiedSortGlyph), nameof(TypeSortGlyph), nameof(SizeSortGlyph), nameof(CreatedSortGlyph), nameof(LocationSortGlyph))]
     private bool _sortAscendingFlag = true;
 
     /// <summary>検索ボックスの内容（現在のフォルダー内をインクリメンタル絞り込み）。</summary>
     [ObservableProperty]
     private string _searchText = "";
+
+    /// <summary>サブフォルダーを含む再帰検索の結果を表示中か(詳細表示の「場所」列の表示切替に使う)。
+    /// SearchRecursiveAsync が結果を反映する直前に true にする。通常のフォルダー内容へ戻る経路
+    /// (ApplyFilter・NavigateToAsync 経由の移動 / 再読み込み)はすべて ApplyFilter を通るため、
+    /// そこで false へ戻す一箇所に集約している。</summary>
+    [ObservableProperty]
+    private bool _isSearchResults;
 
     /// <summary>
     /// 詳細表示の列ヘッダーへ掛ける横方向のずらし（一覧の横スクロールに追従させる）。
@@ -171,6 +189,10 @@ public partial class TabViewModel : ObservableObject
 
     [ObservableProperty]
     private double _colCreatedWidth = 170;
+
+    /// <summary>「場所」列（再帰検索結果でだけ表示）の幅。</summary>
+    [ObservableProperty]
+    private double _colLocationWidth = 200;
 
     /// <summary>列の表示 / 非表示（ヘッダー右クリックで切替、エクスプローラー互換）。</summary>
     [ObservableProperty]
@@ -2036,6 +2058,9 @@ public partial class TabViewModel : ObservableObject
                         IsDirectory = isDir,
                         Size = size,
                         Modified = modified,
+                        // 検索結果だけが持つ「場所」列用の親フォルダーパス。通常のフォルダー表示では
+                        // FileSystemService.GetEntries 側が Location を指定しないので空文字列のまま。
+                        Location = Path.GetDirectoryName(item.FullName) ?? "",
                         MaterialIconKey = useMaterialIcons
                             ? MaterialIconService.ResolveIconKey(name, isDir, preferLight)
                             : "",
@@ -2068,6 +2093,8 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
+        // ここから先が「検索結果を表示している」区間の開始点。詳細表示の「場所」列はこのフラグで出す。
+        IsSearchResults = true;
         ReplaceEntries(ApplySort(results));
 
         StatusText = truncated
@@ -2203,6 +2230,8 @@ public partial class TabViewModel : ObservableObject
     partial void OnColTypeWidthChanged(double value) => SaveFolderViewSettings();
 
     partial void OnColSizeWidthChanged(double value) => SaveFolderViewSettings();
+
+    partial void OnColLocationWidthChanged(double value) => SaveFolderViewSettings();
 
     public async Task EnsureThumbnailAsync(FileSystemEntry entry)
     {
@@ -2361,12 +2390,14 @@ public partial class TabViewModel : ObservableObject
     public string TypeSortGlyph => SortGlyph(SortKeys.Type);
     public string SizeSortGlyph => SortGlyph(SortKeys.Size);
     public string CreatedSortGlyph => SortGlyph(SortKeys.Created);
+    public string LocationSortGlyph => SortGlyph(SortKeys.Location);
 
     public bool IsSortByName => SortKey == SortKeys.Name;
     public bool IsSortByModified => SortKey == SortKeys.Modified;
     public bool IsSortByCreated => SortKey == SortKeys.Created;
     public bool IsSortByType => SortKey == SortKeys.Type;
     public bool IsSortBySize => SortKey == SortKeys.Size;
+    public bool IsSortByLocation => SortKey == SortKeys.Location;
     public bool IsSortAscending => SortAscendingFlag;
     public bool IsSortDescending => !SortAscendingFlag;
 
@@ -2598,6 +2629,7 @@ public partial class TabViewModel : ObservableObject
             new(this, SortKeys.Created, "Text.Column.Created"),
             new(this, SortKeys.Type, "Text.Column.Type"),
             new(this, SortKeys.Size, "Text.Column.Size"),
+            new(this, SortKeys.Location, "Text.Column.Location"),
         ];
         IsSettingsTab = isSettingsTab;
         IsDropPreview = isDropPreview;
@@ -3146,6 +3178,12 @@ public partial class TabViewModel : ObservableObject
     /// <summary>検索テキストで現在のフォルダー内容を絞り込む。</summary>
     private void ApplyFilter()
     {
+        // ApplyFilter が組み立てるのは常に現在のフォルダー直下（_allEntries）だけの一覧で、
+        // サブフォルダーを含む再帰結果ではない。NavigateToAsync の移動・再読み込み、検索語を
+        // 空へ戻したときの絞り込み解除、フォルダー監視の差分反映後の再絞り込みなど、
+        // 「検索結果を離れる」経路はすべてここを通るため、ここを唯一の false 復帰点にする。
+        IsSearchResults = false;
+
         var query = SearchText.Trim();
         IEnumerable<FileSystemEntry> filteredQuery = _allEntries;
         if (query.Length > 0)
@@ -3600,6 +3638,9 @@ public partial class TabViewModel : ObservableObject
             SortKeys.Size => SortAscendingFlag
                 ? grouped.ThenBy(e => e.Size ?? -1)
                 : grouped.ThenByDescending(e => e.Size ?? -1),
+            SortKeys.Location => SortAscendingFlag
+                ? grouped.ThenBy(e => e.Location, StringComparer.CurrentCultureIgnoreCase)
+                : grouped.ThenByDescending(e => e.Location, StringComparer.CurrentCultureIgnoreCase),
             _ => SortAscendingFlag
                 ? grouped.ThenBy(e => e.SortName, StringComparer.CurrentCultureIgnoreCase)
                 : grouped.ThenByDescending(e => e.SortName, StringComparer.CurrentCultureIgnoreCase),
@@ -3804,16 +3845,18 @@ public partial class TabViewModel : ObservableObject
     public bool CanCopySelectedPath => !IsSettingsTab && HasSelection;
 
     /// <summary>
-    /// ドライブは切り取り / コピー / 削除 / 名前変更の対象にしない（誤操作防止）。
-    /// クリップボードへ載せた時点で、貼り付け先でドライブ中身の移動・コピーになり得るため、
-    /// 削除だけでなくコピーも同じ判定で塞ぐ。
+    /// ドライブ・UNC 共有ルートは切り取り / コピー / 削除 / 名前変更の対象にしない（誤操作防止）。
+    /// クリップボードへ載せた時点で、貼り付け先でドライブ・共有中身の移動・コピーになり得るため、
+    /// 削除だけでなくコピーも同じ判定で塞ぐ。「ルートか」の判定は WindowsPathIdentity.IsRoot が
+    /// 唯一の正本（統一メニュー・ドラッグと同じ）。IsDrive は PC ビューのドライブ行にしか立たず、
+    /// ネットワーク一覧で選択した \\server\share 行を通してしまうため使わない。
     /// </summary>
-    private bool HasModifiableSelection => _selection.Count > 0 && _selection.All(e => !e.IsDrive);
+    private bool HasModifiableSelection => _selection.Count > 0 && _selection.All(e => !WindowsPathIdentity.IsRoot(e.FullPath));
 
-    /// <summary>クリップボード・削除に渡してよい選択（ドライブを除いたもの）。</summary>
-    private List<FileSystemEntry> ModifiableSelection => _selection.Where(e => !e.IsDrive).ToList();
+    /// <summary>クリップボード・削除に渡してよい選択（ドライブ・共有ルートを除いたもの）。</summary>
+    private List<FileSystemEntry> ModifiableSelection => _selection.Where(e => !WindowsPathIdentity.IsRoot(e.FullPath)).ToList();
 
-    private bool HasSingleSelection => _selection.Count == 1 && !_selection[0].IsDrive;
+    private bool HasSingleSelection => _selection.Count == 1 && !WindowsPathIdentity.IsRoot(_selection[0].FullPath);
 
     /// <summary>新規作成が可能か（PC ビューでは不可）。</summary>
     public bool CanCreateNew => CurrentPath != FileSystemService.ComputerPath && !IsSettingsTab;
@@ -3944,6 +3987,13 @@ public partial class TabViewModel : ObservableObject
         var result = await Task.Run(() => FileOperationService.DeleteToRecycleBin(targets, permanent, recycled));
         if (!result.IsSuccess)
         {
+            // 使用中エラー（共有違反 / ロック違反）なら、ロック中プロセスを閉じてからの再試行を試みる。
+            // それ以外の失敗・再試行できない事情のときは failure がそのまま戻る。
+            result = await RetryAfterClosingLockingProcessesAsync(this, targets, permanent, recycled, result);
+        }
+
+        if (!result.IsSuccess)
+        {
             if (!result.IsCancelled) StatusText = LocalizationService.Text("Text.Op.DeleteFailed", FormatOpError(result.NativeErrorCode));
             return;
         }
@@ -3956,6 +4006,80 @@ public partial class TabViewModel : ObservableObject
         {
             SelectedEntry = Entries[Math.Min(anchorIndex, Entries.Count - 1)];
         }
+    }
+
+    /// <summary>共有違反（Win32 の ERROR_SHARING_VIOLATION=32 / ERROR_LOCK_VIOLATION=33、または
+    /// FOF_NOERRORUI 指定時に IFileOperation が返す COPYENGINE 固有の共有違反 HRESULT）で
+    /// 削除が失敗したときだけの追加処理。Restart Manager でロック中プロセスを調べ、見つかれば
+    /// <see cref="DeleteLockedByProcessRequested"/> で確認したうえで終了し、削除を再試行する。
+    /// それ以外のエラーコード・購読者なし・ロック中プロセスなし・確認で拒否のいずれかに該当する場合は、
+    /// <paramref name="failure"/> をそのまま返す（呼び出し側は従来通りのエラー表示にフォールバックする）。
+    ///
+    /// COPYENGINE_E_SHARING_VIOLATION (0x80270027) は実測で確認した値: FileOperationService が
+    /// FOFX_EARLYFAILURE | FOF_NOERRORUI を指定しているため、シェル標準の「使用中のファイル」
+    /// 再試行ダイアログは出ず、PerformOperations はこの HRESULT をそのまま返す
+    /// （ToErrorCode は HRESULT_FROM_WIN32 形式 0x8007xxxx だけを Win32 番号へ戻すため、
+    /// このコピーエンジン固有コードは変換されずそのまま NativeErrorCode に載る）。</summary>
+    private const int CopyEngineSharingViolation = unchecked((int)0x80270027);
+
+    /// <summary>ファイル一覧の <see cref="DeleteCoreAsync"/> だけでなく、統一メニュー経由（ツリー /
+    /// お気に入り / 一覧の右クリック削除）の <c>MainWindow.PathOperations.DeletePathsAsync</c> からも
+    /// 呼ばれる共通処理。削除の入口が増えてもロック解除フローが漏れないよう static で共有する。
+    /// <paramref name="owner"/> はイベント購読側の互換のためだけに残しており、ツリー / お気に入り
+    /// 経由では選択中のタブが無いこともあるため null を渡してよい。</summary>
+    internal static async Task<FileOperationResult> RetryAfterClosingLockingProcessesAsync(
+        TabViewModel? owner, List<string> targets, bool permanent, List<RecycledItem> recycled, FileOperationResult failure)
+    {
+        if (failure.NativeErrorCode is not (32 or 33) && failure.NativeErrorCode != CopyEngineSharingViolation)
+        {
+            return failure;
+        }
+
+        var lockingProcesses = await Task.Run(() => ProcessLockService.GetLockingProcesses(targets));
+        if (lockingProcesses.Count == 0 || DeleteLockedByProcessRequested is not { } handler)
+        {
+            return failure;
+        }
+
+        if (!await handler(owner, lockingProcesses))
+        {
+            return failure;
+        }
+
+        foreach (var process in lockingProcesses)
+        {
+            try
+            {
+                using var proc = Process.GetProcessById(process.ProcessId);
+                // 確認ダイアログ表示中にロック元プロセスが終了し、同じ PID が別プロセスへ
+                // 再利用されている可能性がある。開始時刻が一致する場合だけ終了する。
+                if (proc.StartTime.ToUniversalTime() != process.StartTimeUtc)
+                {
+                    continue;
+                }
+
+                // 子プロセス（印刷スプーラの子プロセスやシェル拡張等）が同じファイルを別途開いている
+                // ことがあり、対象プロセスだけ終了しても子が生き残ってハンドルが残ると 300ms 待機後の
+                // 再削除がまた共有違反になる。ユーザーは既に終了を承諾しているので子孫ごと終了する。
+                proc.Kill(entireProcessTree: true);
+            }
+            catch (ArgumentException)
+            {
+                // 対象プロセスが既に終了している。他のプロセスの終了は続行する。
+            }
+            catch (Win32Exception)
+            {
+                // 権限不足などで終了できなかった。他のプロセスの終了は続行する。
+            }
+            catch (InvalidOperationException)
+            {
+                // Kill 呼び出し時点で既に終了していた場合など。他のプロセスの終了は続行する。
+            }
+        }
+
+        // プロセス終了が削除対象のハンドル解放に反映されるまでの猶予。
+        await Task.Delay(300);
+        return await Task.Run(() => FileOperationService.DeleteToRecycleBin(targets, permanent, recycled));
     }
 
     /// <summary>Ctrl+Z。直近の削除をごみ箱から元の場所へ戻す（エクスプローラーと同じ挙動）。
@@ -4086,29 +4210,6 @@ public partial class TabViewModel : ObservableObject
         if (target != FileSystemService.ComputerPath)
         {
             FileOperationService.ShowProperties(target);
-        }
-    }
-
-    [RelayCommand]
-    private void Share()
-    {
-        // Explorer の「共有」と同じ ModernSharing ハンドラー（Windows.ModernShare verb）で
-        // Windows 標準の共有シートを開く（WinRT プロジェクションに依存しない）。
-        var targets = _selection.Where(e => !e.IsDirectory).Select(e => e.FullPath).ToList();
-        if (targets.Count == 0)
-        {
-            StatusText = _selection.Count > 0
-                ? LocalizationService.Text("Text.Share.FoldersNotSupported")
-                : LocalizationService.Text("Text.Share.SelectFiles");
-            return;
-        }
-
-        var hwnd = (Avalonia.Application.Current?.ApplicationLifetime
-                as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?
-            .MainWindow?.TryGetPlatformHandle()?.Handle ?? 0;
-        if (!ShareService.Show(hwnd, targets))
-        {
-            StatusText = LocalizationService.Text("Text.Share.OpenFailed");
         }
     }
 

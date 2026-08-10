@@ -486,8 +486,6 @@
                                         VerticalAlignment="Center" Command="{Binding PasteCommand}" />
                                 <Button Classes="cmd cmdicon" Content="&#xE8AC;" ToolTip.Tip="{DynamicResource Text.Command.RenameTip}" AutomationProperties.Name="{DynamicResource Text.Command.Rename}"
                                         VerticalAlignment="Center" Command="{Binding RenameCommand}" />
-                                <Button Classes="cmd cmdicon" Content="&#xE72D;" ToolTip.Tip="{DynamicResource Text.Command.Share}" AutomationProperties.Name="{DynamicResource Text.Command.Share}"
-                                        VerticalAlignment="Center" Command="{Binding ShareCommand}" />
                                 <Button Classes="cmd cmdicon" Content="&#xE74D;" ToolTip.Tip="{DynamicResource Text.Command.DeleteTip}" AutomationProperties.Name="{DynamicResource Text.Common.Delete}"
                                         VerticalAlignment="Center" Command="{Binding DeleteCommand}" />
                                 <Button Classes="cmd cmdicon" Content="&#xE946;" ToolTip.Tip="{DynamicResource Text.Command.PropertiesTip}"
@@ -1055,6 +1053,9 @@
                                                                            Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).SizeText}" FontSize="12.5" Padding="6,0,6,0"
                                                                            Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"
                                                                            TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                                                                <TextBlock IsVisible="{Binding IsLocation}" IsHitTestVisible="False"
+                                                                           Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).Location}" FontSize="12.5" Padding="6,0,0,0"
+                                                                           Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
                                                             </Panel>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>

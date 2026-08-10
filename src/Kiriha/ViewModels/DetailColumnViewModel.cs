@@ -32,6 +32,7 @@ public partial class DetailColumnViewModel : ObservableObject
     public bool IsCreated => Key == "Created";
     public bool IsType => Key == "Type";
     public bool IsSize => Key == "Size";
+    public bool IsLocation => Key == "Location";
 
     public double Width
     {
@@ -42,6 +43,7 @@ public partial class DetailColumnViewModel : ObservableObject
             "Created" => Owner.ColCreatedWidth,
             "Type" => Owner.ColTypeWidth,
             "Size" => Owner.ColSizeWidth,
+            "Location" => Owner.ColLocationWidth,
             _ => 100,
         };
         set
@@ -53,10 +55,12 @@ public partial class DetailColumnViewModel : ObservableObject
                 case "Created": Owner.ColCreatedWidth = Math.Max(60, value); break;
                 case "Type": Owner.ColTypeWidth = Math.Max(60, value); break;
                 case "Size": Owner.ColSizeWidth = Math.Max(60, value); break;
+                case "Location": Owner.ColLocationWidth = Math.Max(60, value); break;
             }
         }
     }
 
+    /// <summary>「場所」だけは常設 5 列と違い、再帰検索の結果を表示中だけ出す列。</summary>
     public bool IsVisible => Key switch
     {
         "Name" => true,
@@ -64,6 +68,7 @@ public partial class DetailColumnViewModel : ObservableObject
         "Created" => Owner.ShowColCreated,
         "Type" => Owner.ShowColType,
         "Size" => Owner.ShowColSize,
+        "Location" => Owner.IsSearchResults,
         _ => false,
     };
 
@@ -74,17 +79,19 @@ public partial class DetailColumnViewModel : ObservableObject
         "Created" => Owner.CreatedSortGlyph,
         "Type" => Owner.TypeSortGlyph,
         "Size" => Owner.SizeSortGlyph,
+        "Location" => Owner.LocationSortGlyph,
         _ => "",
     };
 
     private void Owner_PropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         if (e.PropertyName is nameof(TabViewModel.ColNameWidth) or nameof(TabViewModel.ColModifiedWidth)
-            or nameof(TabViewModel.ColCreatedWidth) or nameof(TabViewModel.ColTypeWidth) or nameof(TabViewModel.ColSizeWidth))
+            or nameof(TabViewModel.ColCreatedWidth) or nameof(TabViewModel.ColTypeWidth) or nameof(TabViewModel.ColSizeWidth)
+            or nameof(TabViewModel.ColLocationWidth))
             OnPropertyChanged(nameof(Width));
 
         if (e.PropertyName is nameof(TabViewModel.ShowColModified) or nameof(TabViewModel.ShowColCreated)
-            or nameof(TabViewModel.ShowColType) or nameof(TabViewModel.ShowColSize))
+            or nameof(TabViewModel.ShowColType) or nameof(TabViewModel.ShowColSize) or nameof(TabViewModel.IsSearchResults))
             OnPropertyChanged(nameof(IsVisible));
 
         if (e.PropertyName is nameof(TabViewModel.SortKey) or nameof(TabViewModel.SortAscendingFlag))

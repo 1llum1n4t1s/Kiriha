@@ -165,6 +165,9 @@ public sealed class AppSettings
 
     public double ColSizeWidth { get; set; } = 100;
 
+    /// <summary>「場所」列（再帰検索結果でだけ表示）の幅。次回起動時に復元。</summary>
+    public double ColLocationWidth { get; set; } = 200;
+
     /// <summary>詳細表示の列の表示 / 非表示（ヘッダー右クリックで切替、次回起動時に復元）。</summary>
     public bool ShowColModified { get; set; } = true;
 

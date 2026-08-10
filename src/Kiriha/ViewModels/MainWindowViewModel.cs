@@ -1178,6 +1178,7 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.ColCreatedWidth = 170;
         _settings.ColTypeWidth = 140;
         _settings.ColSizeWidth = 100;
+        _settings.ColLocationWidth = 200;
         _settings.ShowColModified = true;
         _settings.ShowColCreated = false;
         _settings.ShowColType = true;
@@ -1827,6 +1828,7 @@ public partial class MainWindowViewModel : ObservableObject
             ColCreatedWidth = _settings.ColCreatedWidth,
             ColTypeWidth = _settings.ColTypeWidth,
             ColSizeWidth = _settings.ColSizeWidth,
+            ColLocationWidth = _settings.ColLocationWidth,
             ShowColModified = _settings.ShowColModified,
             ShowColCreated = _settings.ShowColCreated,
             ShowColType = _settings.ShowColType,
@@ -1864,6 +1866,7 @@ public partial class MainWindowViewModel : ObservableObject
                 [SortKeys.Created] = _settings.ColCreatedWidth,
                 [SortKeys.Type] = _settings.ColTypeWidth,
                 [SortKeys.Size] = _settings.ColSizeWidth,
+                [SortKeys.Location] = _settings.ColLocationWidth,
             },
         };
 
@@ -1920,7 +1923,8 @@ public partial class MainWindowViewModel : ObservableObject
             _settings.DefaultIconSize = tab.IconSize;
         }
         else if (e.PropertyName is nameof(TabViewModel.ColNameWidth) or nameof(TabViewModel.ColModifiedWidth)
-                 or nameof(TabViewModel.ColCreatedWidth) or nameof(TabViewModel.ColTypeWidth) or nameof(TabViewModel.ColSizeWidth))
+                 or nameof(TabViewModel.ColCreatedWidth) or nameof(TabViewModel.ColTypeWidth) or nameof(TabViewModel.ColSizeWidth)
+                 or nameof(TabViewModel.ColLocationWidth))
         {
             // Thumb ドラッグ中に高頻度で発火するため、SidebarWidth と同様に即時保存はせず終了時にまとめて保存する
             _settings.ColNameWidth = tab.ColNameWidth;
@@ -1928,6 +1932,7 @@ public partial class MainWindowViewModel : ObservableObject
             _settings.ColCreatedWidth = tab.ColCreatedWidth;
             _settings.ColTypeWidth = tab.ColTypeWidth;
             _settings.ColSizeWidth = tab.ColSizeWidth;
+            _settings.ColLocationWidth = tab.ColLocationWidth;
         }
         else if (e.PropertyName == nameof(TabViewModel.CurrentPath))
         {

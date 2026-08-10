@@ -205,6 +205,12 @@
 
             <SolidColorBrush x:Key="DialogAccentTintBrush" Color="Transparent" />
 
+            <!-- Fluent 既定は非ホバー時にスクロールバーの Thumb を幅 1/8 へ縮小するオーバーレイ演出だが、
+                 実測（UI Automation）で幅 3px まで縮むため、ホバー前提の当たり判定が実用上つかめない。
+                 エクスプローラー同様につかめる太さで常時表示する（変形なし = none）。 -->
+            <TransformOperations x:Key="VerticalSmallScrollThumbScaleTransform">none</TransformOperations>
+            <TransformOperations x:Key="HorizontalSmallScrollThumbScaleTransform">none</TransformOperations>
+
 
             <!-- 独自描画コンテキストメニュー（Windows 11 風）の ControlTheme。ポップアップは別の
                  PopupRoot に載るため、Window の StyleInclude ではなくアプリ全体のリソースに置く。 -->

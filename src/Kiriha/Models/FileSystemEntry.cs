@@ -18,6 +18,10 @@ public partial class FileSystemEntry : ObservableObject
     /// <summary>ドライブ一覧（PC 表示）での 1 行かどうか。</summary>
     public bool IsDrive { get; init; }
 
+    /// <summary>再帰検索結果での親フォルダーパス（「場所」列用）。通常のフォルダー表示では空文字列のまま。
+    /// 検索結果の行として生成されたときだけ SearchRecursiveAsync が設定する。</summary>
+    public string Location { get; init; } = "";
+
     // 以下は同じファイルでも読み直しのたびに変わりうる値。行を作り直さずその場で更新できるよう
     // 変更通知付きにしてある（作り直すと一覧ごと差し替わって点滅するため。UpdateFrom を参照）。
 
@@ -210,7 +214,10 @@ public partial class FileSystemEntry : ObservableObject
     public string RowTooltip
         => $"{Name}\n" + LocalizationService.Text("Text.Tooltip.Type", TypeText)
            + (Size is { } s ? "\n" + LocalizationService.Text("Text.Tooltip.Size", FormatSize(s)) : "")
-           + (Modified is { } m ? "\n" + LocalizationService.Text("Text.Tooltip.Modified", m.ToString("yyyy/MM/dd HH:mm:ss")) : "");
+           + (Modified is { } m ? "\n" + LocalizationService.Text("Text.Tooltip.Modified", m.ToString("yyyy/MM/dd HH:mm:ss")) : "")
+           // 検索結果の行だけ Location を持つので、これを目印にフルパスを併記する
+           // （通常のフォルダー表示ではどのフォルダーを見ているか自明なので付けない）。
+           + (Location.Length > 0 ? "\n" + LocalizationService.Text("Text.Tooltip.Location", FullPath) : "");
 
     /// <summary>ドライブのファイルシステム（NTFS 等）。</summary>
     [ObservableProperty]
