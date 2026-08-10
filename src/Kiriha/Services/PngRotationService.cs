@@ -102,8 +102,18 @@ internal static class PngRotationService
             return false;
         }
 
-        var raw = Inflate(compressed, height * (1 + (width * pixelBytes)));
-        if (raw.Length < height * (1 + (long)width * pixelBytes))
+        // IHDR の寸法は展開前の自己申告に過ぎない。展開後サイズをここで検算せずに Inflate へそのまま
+        // 渡すと、寸法と食い違う IDAT（zip bomb 型を含む）が展開後サイズに際限のない巨大配列確保・
+        // OOM を引き起こしうる。8K の 16bit RGBA（7680x4320x8 ≈ 265MB）は通し、それを大きく超える
+        // 入力だけ展開前に拒否する。
+        const long MaxRawBytes = 512L * 1024 * 1024;
+        var expectedLength = (long)height * (1 + ((long)width * pixelBytes));
+        if (expectedLength <= 0 || expectedLength > MaxRawBytes)
+        {
+            return false;
+        }
+
+        if (!TryInflate(compressed, expectedLength, MaxRawBytes, out var raw) || raw.Length < expectedLength)
         {
             return false;
         }
@@ -149,13 +159,31 @@ internal static class PngRotationService
         return false;
     }
 
-    private static byte[] Inflate(byte[] compressed, int expectedLength)
+    /// <summary>zlib 展開を <paramref name="maxLength"/> で打ち切りながら行う。IDAT が寸法から
+    /// 期待される量を大きく超えて展開されるとき（zip bomb 型、または IHDR 詐称）は false を返す。</summary>
+    private static bool TryInflate(byte[] compressed, long expectedLength, long maxLength, out byte[] raw)
     {
+        raw = [];
         using var source = new MemoryStream(compressed, writable: false);
         using var zlib = new ZLibStream(source, CompressionMode.Decompress);
-        using var output = new MemoryStream(Math.Max(expectedLength, 1024));
-        zlib.CopyTo(output);
-        return output.ToArray();
+        using var output = new MemoryStream((int)Math.Clamp(expectedLength, 1024, maxLength));
+
+        var buffer = new byte[81920];
+        long total = 0;
+        int read;
+        while ((read = zlib.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            total += read;
+            if (total > maxLength)
+            {
+                return false;
+            }
+
+            output.Write(buffer, 0, read);
+        }
+
+        raw = output.ToArray();
+        return true;
     }
 
     private static byte[] Deflate(byte[] raw)

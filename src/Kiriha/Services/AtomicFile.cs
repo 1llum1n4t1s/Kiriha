@@ -78,6 +78,24 @@ internal static class AtomicFile
             // ReplaceFile を実装しないファイルシステム（クラウド同期ドライブなど）向けの退避路。
             // MoveFileEx 相当なので、こちらも「置き換わるか元のまま」のどちらかで中途半端にはならない。
             Logger.Log($"置き換えに失敗したため移動で差し替えます: {destination}（{ex.GetType().Name}）", LogLevel.Debug);
+
+            // File.Replace は backupPath へ旧内容を残すが、この経路は素の Move なので明示的にコピー
+            // しないと退避されない。設定 JSON のように呼び出し側が backupPath を「壊れたとき読み戻す
+            // 先」として当てにしているため、ここで欠けると復旧できなくなる。destination の入れ替えより
+            // 前にコピーし、退避自体が失敗しても本処理は続行する（バックアップの欠落は本体の書き込み
+            // 失敗より軽い）。
+            if (backupPath is not null)
+            {
+                try
+                {
+                    File.Copy(destination, backupPath, overwrite: true);
+                }
+                catch (Exception backupEx)
+                {
+                    Logger.Log($"退避コピーに失敗しました: {backupPath}（{backupEx.GetType().Name}）", LogLevel.Debug);
+                }
+            }
+
             File.Move(temporary, destination, overwrite: true);
         }
     }

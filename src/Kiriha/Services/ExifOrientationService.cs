@@ -59,7 +59,11 @@ internal static class ExifOrientationService
             if (TryLocate(bytes, out var location))
             {
                 var next = Advance(location.Value, clockwise);
-                WriteOrientationInPlace(path, location.ValueOffset, location.BigEndian, next);
+                WriteOrientationValue(bytes, location.ValueOffset, location.BigEndian, next);
+                // メモリ上で 2 バイトを書き換えた全体を原子的に置き換える（InsertOrientationApp1 と同じ
+                // 契約）。読み取ったバイト列に対してオフセットを計算しているので、ファイルへ直接
+                // in-place 書き込みするより、読み取り後の外部変更に対して安全。
+                AtomicFile.WriteAllBytes(path, bytes);
                 return true;
             }
 
@@ -88,24 +92,19 @@ internal static class ExifOrientationService
         return clockwise ? ClockwiseMap[value] : CounterClockwiseMap[value];
     }
 
-    /// <summary>ファイル内の Orientation 値 2 バイトだけを上書きする。</summary>
-    private static void WriteOrientationInPlace(string path, int valueOffset, bool bigEndian, int value)
+    /// <summary>読み込み済みバイト列上の Orientation 値 2 バイトだけを書き換える。</summary>
+    private static void WriteOrientationValue(byte[] bytes, int valueOffset, bool bigEndian, int value)
     {
-        using var stream = new FileStream(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite);
-        stream.Position = valueOffset;
-        Span<byte> buffer = stackalloc byte[2];
         if (bigEndian)
         {
-            buffer[0] = (byte)(value >> 8);
-            buffer[1] = (byte)value;
+            bytes[valueOffset] = (byte)(value >> 8);
+            bytes[valueOffset + 1] = (byte)value;
         }
         else
         {
-            buffer[0] = (byte)value;
-            buffer[1] = (byte)(value >> 8);
+            bytes[valueOffset] = (byte)value;
+            bytes[valueOffset + 1] = (byte)(value >> 8);
         }
-
-        stream.Write(buffer);
     }
 
     /// <summary>Orientation だけを持つ最小の Exif APP1 を SOI 直後へ挿入して書き戻す。</summary>

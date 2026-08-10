@@ -123,6 +123,9 @@ public partial class MainWindow : Window
         // 切り取り / コピーの結果トースト
         TabViewModel.ToastRequested += OnTabToastRequested;
 
+        // 削除が使用中エラーで失敗したとき、ロック中プロセスを閉じて続行するかの確認
+        TabViewModel.DeleteLockedByProcessRequested += OnTabDeleteLockedByProcessRequested;
+
         // ギャラリー表示からの Esc 復帰。ListBox が Escape を内部処理（選択解除）で消費するため、
         // トンネル段階で先に拾う。テキスト入力中（検索・パス編集）は各自の Esc 処理を優先する。
         AddHandler(KeyDownEvent, GalleryEscape_KeyDown, RoutingStrategies.Tunnel);
@@ -4660,6 +4663,16 @@ public partial class MainWindow : Window
         {
             ShowActionToast(request.Label, request.Message);
         }
+    }
+
+    /// <summary>削除が使用中エラー（共有違反 / ロック違反）で失敗したとき、ロック中プロセスを閉じて
+    /// 削除を続行してよいか確認する。同名プロセスはまとめてカンマ区切りで表示する。</summary>
+    private async Task<bool> OnTabDeleteLockedByProcessRequested(TabViewModel? tab, IReadOnlyList<LockingProcessInfo> processes)
+    {
+        var names = string.Join(", ", processes.Select(p => p.ProcessName).Distinct(StringComparer.OrdinalIgnoreCase));
+        return await ConfirmAsync(
+            LocalizationService.Text("Text.Op.DeleteLockedTitle"),
+            LocalizationService.Text("Text.Op.DeleteLockedMessage", names));
     }
 
     /// <summary>指定行までスクロールする要求（上の階層へ戻ったとき・先頭一致ジャンプ）。</summary>

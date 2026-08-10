@@ -154,7 +154,17 @@ public partial class MainWindow
         }
 
         var recycled = new List<RecycledItem>();
-        var result = await Task.Run(() => FileOperationService.DeleteToRecycleBin(paths, permanent: false, recycled));
+        var targets = paths.ToList();
+        var result = await Task.Run(() => FileOperationService.DeleteToRecycleBin(targets, permanent: false, recycled));
+        if (!result.IsSuccess)
+        {
+            // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じく、使用中エラーならロック中プロセスを
+            // 閉じてからの再試行を試みる。ツリー / お気に入り経由には選択中タブが無いこともあるため
+            // MainWindowViewModel.SelectedTab（null 許容）をそのまま渡す。
+            result = await TabViewModel.RetryAfterClosingLockingProcessesAsync(
+                vm.SelectedTab, targets, permanent: false, recycled, result);
+        }
+
         if (!result.IsSuccess)
         {
             if (!result.IsCancelled)

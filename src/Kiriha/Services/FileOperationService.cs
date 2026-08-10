@@ -27,6 +27,16 @@ internal static partial class FileOperationService
     private const uint FofRenameOnCollision = 0x0008;
     /// <summary>削除を「ごみ箱へ」にする（FOFX_RECYCLEONDELETE）。FOF_ALLOWUNDO と併せて指定する。</summary>
     private const uint FofxRecycleOnDelete = 0x00080000;
+    /// <summary>エラー発生時にシェル標準の「使用中のファイル」再試行ダイアログを出さず、即座に HRESULT を返す
+    /// （FOFX_EARLYFAILURE）。これを指定しないと共有違反時にシェルが独自ダイアログでブロックしてしまい、
+    /// PerformOperations はユーザーがそこでキャンセルするまで ERROR_SHARING_VIOLATION を返せない
+    /// ―― つまり呼び出し側（ロック中プロセスを検出して終了確認する処理）に制御が渡らない。
+    /// 実測で確認済み: FOFX_EARLYFAILURE 単体では「使用中のファイル」ダイアログは抑制されない。
+    /// FOF_NOERRORUI と併用して初めてダイアログなしで即座に HRESULT が返る
+    /// （FOF_NOERRORUI 単体だとエラーは「無視して続行」扱いになってしまうため、両方が必要）。</summary>
+    private const uint FofxEarlyFailure = 0x00100000;
+    /// <summary>エラー時にシェルのエラー UI（使用中ダイアログ等）を出さない（FOF_NOERRORUI）。</summary>
+    private const uint FofNoErrorUi = 0x0400;
 
     private static readonly Guid ClsidFileOperation = new("3ad05575-8857-4850-9277-11b85bdb8e09");
     private static readonly Guid IidIFileOperation = new("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8");
@@ -70,7 +80,7 @@ internal static partial class FileOperationService
         // 完全削除は復元しようがないので、シンクも張らない
         var sink = permanent || recycled is null ? null : new DeleteRecycleSink();
         var result = Execute(
-            permanent ? 0 : FofAllowUndo | FofxRecycleOnDelete,
+            (permanent ? 0 : FofAllowUndo | FofxRecycleOnDelete) | FofxEarlyFailure | FofNoErrorUi,
             "削除",
             (operation, _) =>
             {
