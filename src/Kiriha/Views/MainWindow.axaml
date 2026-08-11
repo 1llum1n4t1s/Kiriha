@@ -1063,7 +1063,14 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </ListBox>
-                                    <Border Width="30" HorizontalAlignment="Right" Background="Transparent"
+                                    <!-- 選択解除の右端ストリップ。上の ListBox と同じ Panel に後から重なるので、
+                                         幅は一覧が空けている右マージン 8px ぴったりに収める。ここを広げると
+                                         一覧の内側にある縦スクロールバー（Fluent 既定 20px）まで覆ってしまい、
+                                         押下をこの Border が奪って Thumb を掴めなくなる（ポインタも届かないので
+                                         ホバーで太くなる Fluent の動きまで死ぬ）。溝を押したときの選択解除自体は
+                                         親 Panel の FileListSurface_PointerPressed が担うので、幅を詰めても
+                                         動作は変わらない。この Border はツールチップの提示が役目。 -->
+                                    <Border Width="8" HorizontalAlignment="Right" Background="Transparent"
                                             IsVisible="{Binding IsDetailsView}"
                                             PointerPressed="FileListClearArea_PointerPressed"
                                             ToolTip.Tip="{DynamicResource Text.Status.ClearSelectionTip}" />
