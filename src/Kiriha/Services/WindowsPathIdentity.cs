@@ -31,6 +31,22 @@ internal sealed class WindowsPathIdentity : IEqualityComparer<string>
         return Path.TrimEndingDirectorySeparator(CollapseSeparators(unified));
     }
 
+    /// <summary>
+    /// <c>C:</c> のようなドライブ相対表記を、そのドライブの直下（<c>C:\</c>）へ直す。
+    ///
+    /// Windows では <c>C:</c> は「ドライブ直下」ではなく「そのプロセスにおける C: のカレントディレクトリ」で、
+    /// <c>Directory.Exists("C:")</c> は true、<c>Path.GetFullPath("C:")</c> はカレントディレクトリを返す（実測）。
+    /// そのまま開くと、エクスプローラーが <c>C:\</c> を開くのに対して Kiriha はインストール先を開いてしまう。
+    /// アドレスバー・起動引数・二重起動の受け渡しなど、外から来た文字列を <c>Path.GetFullPath</c> へ
+    /// 通すすべての経路でここを先に通す（＝この変換の実装をここ 1 つに保つ）。
+    ///
+    /// それ以外の文字列は変更せずそのまま返す。
+    /// </summary>
+    internal static string ExpandDriveRelative(string path)
+        => path.Length == 2 && path[1] == ':' && char.IsAsciiLetter(path[0])
+            ? path + Path.DirectorySeparatorChar
+            : path;
+
     /// <summary>連続した区切りを1つへ畳む。UNC の先頭 <c>\\</c> だけは意味を持つので保持する。</summary>
     private static string CollapseSeparators(string path)
     {

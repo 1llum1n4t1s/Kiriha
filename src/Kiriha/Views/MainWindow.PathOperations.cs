@@ -165,6 +165,10 @@ public partial class MainWindow
                 vm.SelectedTab, targets, permanent: false, recycled, result);
         }
 
+        // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じく、失敗時でも部分成功分は Ctrl+Z で戻せるように
+        // 積んでおく（複数指定の一部だけ消えて中断した分。PushDelete は 0 件なら何もしない）。
+        FileUndoService.PushDelete(recycled);
+
         if (!result.IsSuccess)
         {
             if (!result.IsCancelled)
@@ -172,11 +176,15 @@ public partial class MainWindow
                 SetPathStatus(vm, LocalizationService.Text("Text.Op.DeleteFailed", FormatPathOpError(result.NativeErrorCode)));
             }
 
+            // 部分的に消えているならツリーと一覧の見た目が実体と食い違うので反映する。
+            if (recycled.Count > 0)
+            {
+                await AfterPathMutationAsync(vm);
+            }
+
             return;
         }
 
-        // 一覧の削除と同じく Ctrl+Z で戻せるようにする
-        FileUndoService.PushDelete(recycled);
         await AfterPathMutationAsync(vm);
     }
 

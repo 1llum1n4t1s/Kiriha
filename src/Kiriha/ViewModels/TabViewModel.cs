@@ -1691,10 +1691,26 @@ public partial class TabViewModel : ObservableObject
         {
             var (count, size, capped) = await Task.Run(() =>
             {
-                var options = new EnumerationOptions { IgnoreInaccessible = true, RecurseSubdirectories = true };
+                // SumFolderSizesAsync と同じパターン。AttributesToSkip=0 と ShouldRecursePredicate の
+                // 意図もそちらのコメント参照（ジャンクション先へは潜らない・クラウドプレースホルダーは数える）。
+                var options = new EnumerationOptions
+                {
+                    IgnoreInaccessible = true,
+                    RecurseSubdirectories = true,
+                    AttributesToSkip = 0,
+                };
+                var files = new System.IO.Enumeration.FileSystemEnumerable<long>(
+                    entry.FullPath,
+                    (ref SysEntry e) => e.Length,
+                    options)
+                {
+                    ShouldIncludePredicate = (ref SysEntry e) => !e.IsDirectory,
+                    ShouldRecursePredicate = (ref SysEntry e) => (e.Attributes & FileAttributes.ReparsePoint) == 0,
+                };
+
                 long total = 0;
                 var n = 0;
-                foreach (var file in new DirectoryInfo(entry.FullPath).EnumerateFiles("*", options))
+                foreach (var fileSize in files)
                 {
                     if (token.IsCancellationRequested || n >= 20000)
                     {
@@ -1702,7 +1718,7 @@ public partial class TabViewModel : ObservableObject
                     }
 
                     n++;
-                    total += file.Length;
+                    total += fileSize;
                 }
 
                 return (n, total, false);
@@ -2018,7 +2034,40 @@ public partial class TabViewModel : ObservableObject
                     RecurseSubdirectories = true,
                     AttributesToSkip = showHidden ? FileAttributes.System : FileAttributes.Hidden | FileAttributes.System,
                 };
-                foreach (var item in new DirectoryInfo(root).EnumerateFileSystemInfos("*", options))
+
+                // SumFolderSizesAsync と同じパターン。ShouldRecursePredicate でジャンクション先へは潜らない
+                // （そうしないと循環参照や巨大なリンク先で「検索中」が終わらなくなる）。
+                // SysEntry は FindNextFile 由来のメタデータをそのまま返すので、FileInfo/DirectoryInfo の
+                // プロパティアクセスと違って追加の I/O を伴わず、途中で消えたファイルでも例外になりにくい。
+                var matches = new System.IO.Enumeration.FileSystemEnumerable<FileSystemEntry>(
+                    root,
+                    (ref SysEntry e) =>
+                    {
+                        var name = e.FileName.ToString();
+                        var isDir = e.IsDirectory;
+                        return new FileSystemEntry
+                        {
+                            Name = name,
+                            DisplayName = !isDir && !showExt && Path.GetFileNameWithoutExtension(name) is { Length: > 0 } stem ? stem : name,
+                            FullPath = e.ToFullPath(),
+                            IsDirectory = isDir,
+                            Size = isDir ? null : e.Length,
+                            Modified = e.LastWriteTimeUtc.LocalDateTime,
+                            // 検索結果だけが持つ「場所」列用の親フォルダーパス。通常のフォルダー表示では
+                            // FileSystemService.GetEntries 側が Location を指定しないので空文字列のまま。
+                            Location = e.Directory.ToString(),
+                            MaterialIconKey = useMaterialIcons
+                                ? MaterialIconService.ResolveIconKey(name, isDir, preferLight)
+                                : "",
+                        };
+                    },
+                    options)
+                {
+                    ShouldIncludePredicate = (ref SysEntry e) => e.FileName.Contains(query, StringComparison.OrdinalIgnoreCase),
+                    ShouldRecursePredicate = (ref SysEntry e) => (e.Attributes & FileAttributes.ReparsePoint) == 0,
+                };
+
+                foreach (var item in matches)
                 {
                     if (cts.IsCancellationRequested)
                     {
@@ -2031,40 +2080,7 @@ public partial class TabViewModel : ObservableObject
                         break;
                     }
 
-                    var name = item.Name;
-                    if (!name.Contains(query, StringComparison.OrdinalIgnoreCase))
-                    {
-                        continue;
-                    }
-
-                    var isDir = item is DirectoryInfo;
-                    long? size = null;
-                    DateTime? modified = null;
-                    try
-                    {
-                        size = item is FileInfo file ? file.Length : null;
-                        modified = item.LastWriteTime;
-                    }
-                    catch
-                    {
-                        // 情報が取れなくても一覧には出す
-                    }
-
-                    list.Add(new FileSystemEntry
-                    {
-                        Name = name,
-                        DisplayName = !isDir && !showExt && Path.GetFileNameWithoutExtension(name) is { Length: > 0 } stem ? stem : name,
-                        FullPath = item.FullName,
-                        IsDirectory = isDir,
-                        Size = size,
-                        Modified = modified,
-                        // 検索結果だけが持つ「場所」列用の親フォルダーパス。通常のフォルダー表示では
-                        // FileSystemService.GetEntries 側が Location を指定しないので空文字列のまま。
-                        Location = Path.GetDirectoryName(item.FullName) ?? "",
-                        MaterialIconKey = useMaterialIcons
-                            ? MaterialIconService.ResolveIconKey(name, isDir, preferLight)
-                            : "",
-                    });
+                    list.Add(item);
                 }
 
                 return (list, wasTruncated);
@@ -2253,6 +2269,9 @@ public partial class TabViewModel : ObservableObject
             || ShellImageThumbnailExtensions.Contains(extension);
         if ((!isImage && !isPdf && !useShellThumbnail)
             || (isImage && entry.Size is null or > 32 * 1024 * 1024)
+            // PDF は pdfium へ渡す前に全体をメモリへ載せるので、画像と同じくサイズで先に弾く
+            // （ここを抜くと巨大なスキャン PDF が並んだフォルダーで同時実行ぶんの巨大配列が積み上がる）。
+            || (isPdf && entry.Size is null or > PdfThumbnailService.MaxFileBytes)
             || !scope.Loading.TryAdd(entry.FullPath, 0))
         {
             return;
@@ -2614,6 +2633,9 @@ public partial class TabViewModel : ObservableObject
         bool isDropPreview = false,
         Func<FolderViewSettings>? defaultViewSettings = null)
     {
+        // 起動引数・ショートカット・セッション復元などから `C:/Users` のような表記が渡ることがある。
+        // エクスプローラーのアドレスバーは常に `\` で表示するので、入口で正規形へ直しておく。
+        initialPath = WindowsPathIdentity.Normalize(initialPath);
         _options = options;
         _folderViewSettings = folderViewSettings;
         _defaultViewSettings = defaultViewSettings;
@@ -2796,6 +2818,10 @@ public partial class TabViewModel : ObservableObject
     public async Task NavigateToAsync(string path, bool record = true)
     {
         if (_isDetached) return;
+
+        // 区切りが `/` のままだとアドレスバー・パンくず・タイトルにそのまま出てしまう。
+        // エクスプローラーと同じく `\` 表記へ揃えてから、以降の CurrentPath / 各種キーに使う。
+        path = WindowsPathIdentity.Normalize(path);
 
         // 固定タブは現在の階層そのものを表す。更新（同一パスの再読み込み）だけはこのタブ内で行い、
         // フォルダー・パンくず・アドレス入力などからの別階層への移動は所有元へ新規タブとして委譲する。
@@ -3587,10 +3613,11 @@ public partial class TabViewModel : ObservableObject
             return input;
         }
 
-        // "C:" → "C:\"（ドライブ直下）
-        if (input.Length == 2 && input[1] == ':' && char.IsAsciiLetter(input[0]))
+        // "C:" → "C:\"（ドライブ直下）。判定と変換は WindowsPathIdentity に 1 つだけ置く
+        // （起動引数やシェル経由の経路も同じ変換を通す必要があるため）。
+        if (WindowsPathIdentity.ExpandDriveRelative(input) is var expanded && expanded != input)
         {
-            return input + Path.DirectorySeparatorChar;
+            return expanded;
         }
 
         try
@@ -3992,14 +4019,19 @@ public partial class TabViewModel : ObservableObject
             result = await RetryAfterClosingLockingProcessesAsync(this, targets, permanent, recycled, result);
         }
 
+        // Ctrl+Z で戻せるようにごみ箱側の項目を控える（完全削除では空のまま）。
+        // 失敗時にも積む: 複数選択の一部だけ消えて中断した場合、その分は実際にごみ箱へ入っているので
+        // 戻せなければならない（PushDelete は 0 件なら何もしない）。
+        FileUndoService.PushDelete(recycled);
+
         if (!result.IsSuccess)
         {
             if (!result.IsCancelled) StatusText = LocalizationService.Text("Text.Op.DeleteFailed", FormatOpError(result.NativeErrorCode));
+            // 部分的に消えているなら一覧の見た目が実体と食い違うので読み直す。
+            if (recycled.Count > 0) await NavigateToAsync(CurrentPath, record: false);
             return;
         }
 
-        // Ctrl+Z で戻せるようにごみ箱側の項目を控える（完全削除では空のまま）
-        FileUndoService.PushDelete(recycled);
         await NavigateToAsync(CurrentPath, record: false);
 
         if (anchorIndex >= 0 && Entries.Count > 0)
@@ -4079,7 +4111,21 @@ public partial class TabViewModel : ObservableObject
 
         // プロセス終了が削除対象のハンドル解放に反映されるまでの猶予。
         await Task.Delay(300);
-        return await Task.Run(() => FileOperationService.DeleteToRecycleBin(targets, permanent, recycled));
+
+        // 再試行は「まだ残っているパス」だけにする。FOFX_EARLYFAILURE の中断までに消えた項目を
+        // そのまま渡すと、FileOperationService が IShellItem を作る時点で ERROR_FILE_NOT_FOUND を投げ、
+        // キューを積み切る前に失敗する ―― つまりロックを解除した本命のファイルへ到達しないまま
+        // 再試行全体が無駄になる（消えた項目が先頭に並んでいるケースで必ず起きる）。
+        var remaining = await Task.Run(() =>
+            targets.Where(path => File.Exists(path) || Directory.Exists(path)).ToList());
+        if (remaining.Count == 0)
+        {
+            // 結果的に全部消えている。呼び出し側が部分成功分の後始末（Undo 登録・一覧更新）へ
+            // 進めるよう成功として返す。
+            return new FileOperationResult(FileOperationOutcome.Success, 0);
+        }
+
+        return await Task.Run(() => FileOperationService.DeleteToRecycleBin(remaining, permanent, recycled));
     }
 
     /// <summary>Ctrl+Z。直近の削除をごみ箱から元の場所へ戻す（エクスプローラーと同じ挙動）。
@@ -4097,16 +4143,21 @@ public partial class TabViewModel : ObservableObject
             await NavigateToAsync(CurrentPath, record: false);
             StatusText = LocalizationService.Text("Text.Op.Undone", recycled.Count);
         }
-        else if (result.IsCancelled)
-        {
-            // 利用者が確認ダイアログで「キャンセル」を選んだだけなので、項目はごみ箱に残っている。
-            // 履歴を消してしまうと、もう一度 Ctrl+Z を押しても二度と戻せなくなる。
-            FileUndoService.PushDelete(recycled);
-        }
         else
         {
-            // 戻せなかった分は履歴へ戻さない（ごみ箱を空にした後などは何度試しても失敗するため）
-            StatusText = LocalizationService.Text("Text.Op.UndoFailed", FormatOpError(result.NativeErrorCode));
+            // Cancelled（確認ダイアログでのキャンセル）だけでなく Failed（共有違反・一時的なアクセス拒否
+            // など）でも履歴へ戻す。RestoreFromRecycleBin は FOF_NOERRORUI を指定していないため、
+            // ここに Failed で来るのはシェルの標準ダイアログでも救えなかったケースに限られるが、
+            // その大半は「まだごみ箱にはある」一時的な失敗（宛先が読み取り専用・ロック中など）で、
+            // 対象がもうごみ箱に無いケース（空にした後）と実行時に確実には見分けられない。
+            // 見分けられない以上、消して詰まらせるより残す方が安全 ―― 恒久的に戻せない項目が残っても、
+            // 履歴は LIFO なので後続の Ctrl+Z（別の削除の取り消し）を塞がず、この項目はもう一度
+            // Ctrl+Z したときに同じ失敗を表示するだけで実害はない。
+            FileUndoService.PushDelete(recycled);
+            if (!result.IsCancelled)
+            {
+                StatusText = LocalizationService.Text("Text.Op.UndoFailed", FormatOpError(result.NativeErrorCode));
+            }
         }
     }
 

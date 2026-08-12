@@ -98,7 +98,12 @@ internal static partial class FileOperationService
             destination: null,
             sink);
 
-        if (sink is not null && result.IsSuccess)
+        // 成否に関わらず回収する。FOFX_EARLYFAILURE は「最初の失敗で中断」なので、
+        // 複数選択のうち先に処理された項目は既にごみ箱へ入っている。成功時だけ受け取っていたときは、
+        // その部分成功が呼び出し側へ渡らず Ctrl+Z で戻せなかった（＝ごみ箱から手で戻すしかなかった）。
+        // シンクは deleteResult >= 0 かつごみ箱側の項目が取れたものだけを積むので、
+        // 失敗した項目が混ざることはない（DeleteRecycleSink.PostDeleteItem 参照）。
+        if (sink is not null)
         {
             recycled!.AddRange(sink.Recycled);
         }

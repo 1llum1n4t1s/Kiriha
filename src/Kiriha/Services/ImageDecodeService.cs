@@ -35,20 +35,31 @@ internal static class ImageDecodeService
             return null;
         }
 
-        Bitmap bitmap;
-        using (var stream = new MemoryStream(bytes, writable: false))
+        try
         {
-            // 元より大きい幅を要求すると、デコード時に一度引き伸ばした上で描画時にもう一度
-            // 拡大されることになり、ぼけるだけでメモリも余計に食う（横 500px の画像を
-            // 2560 幅で持つと 1 枚 26MB）。元の幅が分かる形式では、それを超えない幅で頼む。
-            var source = TryReadPixelWidth(bytes);
-            var target = source > 0 ? Math.Min(width, source) : width;
-            bitmap = Bitmap.DecodeToWidth(stream, target);
-        }
+            Bitmap bitmap;
+            using (var stream = new MemoryStream(bytes, writable: false))
+            {
+                // 元より大きい幅を要求すると、デコード時に一度引き伸ばした上で描画時にもう一度
+                // 拡大されることになり、ぼけるだけでメモリも余計に食う（横 500px の画像を
+                // 2560 幅で持つと 1 枚 26MB）。元の幅が分かる形式では、それを超えない幅で頼む。
+                var source = TryReadPixelWidth(bytes);
+                var target = source > 0 ? Math.Min(width, source) : width;
+                bitmap = Bitmap.DecodeToWidth(stream, target);
+            }
 
-        var orientation = ExifOrientationService.ReadOrientation(bytes);
-        var oriented = orientation <= 1 ? bitmap : ApplyOrientation(bitmap, orientation);
-        return sharpen ? ContrastAdaptiveSharpenService.Apply(oriented) : oriented;
+            var orientation = ExifOrientationService.ReadOrientation(bytes);
+            var oriented = orientation <= 1 ? bitmap : ApplyOrientation(bitmap, orientation);
+            return sharpen ? ContrastAdaptiveSharpenService.Apply(oriented) : oriented;
+        }
+        catch (Exception ex)
+        {
+            // 破損画像・非対応形式などで Bitmap.DecodeToWidth が投げるデコード例外はここで止める。
+            // メソッド名が Try* である以上、呼び出し側は「失敗時は null」という契約を前提に
+            // catch を省略しうる（PdfThumbnailService.TryGetThumbnail と同じ形に揃える）。
+            Logger.Log($"画像をデコードできませんでした: {path} ({ex.GetType().Name}: {ex.Message})", LogLevel.Debug);
+            return null;
+        }
     }
 
     /// <summary>

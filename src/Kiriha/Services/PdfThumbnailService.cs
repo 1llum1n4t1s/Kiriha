@@ -7,10 +7,25 @@ namespace Kiriha.Services;
 /// <summary>PDF の先頭ページを、環境の Shell 拡張に依存せずサムネイル化する。</summary>
 internal static class PdfThumbnailService
 {
+    /// <summary>
+    /// サムネイル化を諦めるファイルサイズ。pdfium へ渡す前に全体をメモリへ読み切る作りなので、
+    /// 巨大なスキャン PDF が並んだフォルダーでは同時実行ぶんの巨大配列が積み上がる。
+    /// 画像側の上限（32MB）より緩いのは、PDF は 1 ファイルが大きくなりやすい一方で
+    /// 表示に使うのは先頭ページだけであり、実運用のスキャン PDF を取りこぼしたくないため。
+    /// </summary>
+    public const long MaxFileBytes = 64 * 1024 * 1024;
+
     public static Bitmap? TryGetThumbnail(string path, int width)
     {
         try
         {
+            // 呼び出し側（一覧）は列挙済みのサイズで先に弾くが、そこを通らない経路や
+            // 列挙後に差し替えられた場合に備えて、実ファイルのサイズでもう一度見る。
+            if (new FileInfo(path).Length > MaxFileBytes)
+            {
+                return null;
+            }
+
             // pdfium もネイティブ側から managed ストリームを読み返すため、
             // 途中の I/O 例外でプロセスが落ちないようメモリへ読み切ってから渡す（ImageDecodeService 参照）。
             if (ImageDecodeService.TryReadAllBytes(path) is not { } bytes)

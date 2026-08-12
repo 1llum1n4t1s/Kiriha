@@ -1,3 +1,4 @@
+using Kiriha.Services;
 using Kiriha.ViewModels;
 using Xunit;
 
@@ -52,6 +53,27 @@ public class TypedPathResolutionTests
     {
         Assert.Equal(@"C:\Users\IMT", TabViewModel.ResolveTypedPath(@"C:\Users\IMT\", @"C:\"));
         Assert.Equal(@"C:\", TabViewModel.ResolveTypedPath(@"C:\", @"C:\Users"));
+    }
+
+    [Fact]
+    public void ドライブ相対表記はドライブ直下へ直す()
+    {
+        // アドレスバー・起動引数・二重起動の受け渡しが共有する変換。素の GetFullPath だと
+        // プロセスのカレントディレクトリ（インストール先）になってしまう経路の予防線。
+        Assert.Equal(@"C:\", WindowsPathIdentity.ExpandDriveRelative("C:"));
+        Assert.Equal(@"d:\", WindowsPathIdentity.ExpandDriveRelative("d:"));
+        // それ以外は素通し
+        Assert.Equal(@"C:\Users", WindowsPathIdentity.ExpandDriveRelative(@"C:\Users"));
+        Assert.Equal("docs", WindowsPathIdentity.ExpandDriveRelative("docs"));
+        Assert.Equal("", WindowsPathIdentity.ExpandDriveRelative(""));
+        Assert.Equal("1:", WindowsPathIdentity.ExpandDriveRelative("1:"));
+    }
+
+    [Fact]
+    public void スラッシュ区切りの入力はバックスラッシュ表記になる()
+    {
+        Assert.Equal(@"C:\Users\IMT\dev", TabViewModel.ResolveTypedPath("C:/Users/IMT/dev", @"C:\"));
+        Assert.Equal(@"C:\Users\IMT\dev", TabViewModel.ResolveTypedPath("IMT/dev", @"C:\Users"));
     }
 
     [Fact]

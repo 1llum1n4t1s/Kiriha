@@ -2772,17 +2772,20 @@ public partial class MainWindowViewModel : ObservableObject
     /// 並べ替えと設定の保存まで走る。</summary>
     public void PinFolderTabs(IEnumerable<string> paths)
     {
-        foreach (var path in paths.Where(Directory.Exists))
+        foreach (var path in paths.Select(WindowsPathIdentity.ExpandDriveRelative).Where(Directory.Exists))
         {
             AddTab(Path.GetFullPath(path), pinned: true);
         }
     }
 
-    /// <summary>Explorer または二重起動から渡されたフォルダーを新しいタブで開く。</summary>
+    /// <summary>Explorer または二重起動から渡されたフォルダーを新しいタブで開く。
+    /// <c>kiriha C:</c> のようなドライブ相対表記は、エクスプローラー同様ドライブ直下として扱う
+    /// （素の <see cref="Path.GetFullPath(string)"/> だとインストール先が開いてしまう。
+    /// <see cref="WindowsPathIdentity.ExpandDriveRelative"/> 参照）。</summary>
     public bool OpenShellPaths(IEnumerable<string> paths)
     {
         var opened = false;
-        foreach (var path in paths.Where(Directory.Exists))
+        foreach (var path in paths.Select(WindowsPathIdentity.ExpandDriveRelative).Where(Directory.Exists))
         {
             SelectedTab = AddTab(Path.GetFullPath(path), pinned: false);
             opened = true;
