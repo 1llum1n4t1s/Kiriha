@@ -1430,6 +1430,7 @@
                                                     </Button>
                                                     <Button Grid.Column="1" Classes="videobtn"
                                                             Command="{Binding ToggleVideoPlaybackCommand}"
+                                                            AutomationProperties.Name="{DynamicResource Text.Video.PlayPauseTip}"
                                                             ToolTip.Tip="{DynamicResource Text.Video.PlayPauseTip}">
                                                         <Panel>
                                                             <TextBlock Classes="fico" FontSize="15" Text="&#xE768;"
@@ -1448,11 +1449,13 @@
                                                                Classes="videotime" Margin="6,0,8,0" />
                                                     <Slider Grid.Column="4" Classes="videoseek" VerticalAlignment="Center"
                                                             Minimum="0" Maximum="{Binding VideoDurationSeconds}"
+                                                            AutomationProperties.Name="{DynamicResource Text.Video.SeekTip}"
                                                             Value="{Binding VideoPositionSeconds, Mode=TwoWay}" />
                                                     <TextBlock Grid.Column="5" Text="{Binding VideoDurationText}"
                                                                Classes="videotime" Margin="8,0,4,0" />
                                                     <Button Grid.Column="6" Classes="videobtn"
                                                             Command="{Binding ToggleVideoMuteCommand}"
+                                                            AutomationProperties.Name="{DynamicResource Text.Video.MuteTip}"
                                                             ToolTip.Tip="{DynamicResource Text.Video.MuteTip}">
                                                         <Panel>
                                                             <TextBlock Classes="fico" FontSize="14" Text="&#xE767;"
@@ -1463,11 +1466,13 @@
                                                     </Button>
                                                     <Slider Grid.Column="7" Classes="videovolume" VerticalAlignment="Center"
                                                             Width="82" Minimum="0" Maximum="1"
+                                                            AutomationProperties.Name="{DynamicResource Text.Video.VolumeTip}"
                                                             ToolTip.Tip="{DynamicResource Text.Video.VolumeTip}"
                                                             Value="{Binding VideoVolume, Mode=TwoWay}" />
                                                     <Button Grid.Column="8" Classes="videobtn"
                                                             Command="{Binding ToggleVideoLoopCommand}"
                                                             Classes.active="{Binding IsVideoLooping}"
+                                                            AutomationProperties.Name="{DynamicResource Text.Video.LoopTip}"
                                                             ToolTip.Tip="{DynamicResource Text.Video.LoopTip}">
                                                         <TextBlock Classes="fico" FontSize="14" Text="&#xE8EE;" />
                                                     </Button>
@@ -1697,6 +1702,7 @@
                                             IsVisible="{Binding IsIconsView}"
                                             Focusable="False"
                                             VerticalAlignment="Center"
+                                            AutomationProperties.Name="{DynamicResource Text.Status.IconSizeTip}"
                                             ToolTip.Tip="{DynamicResource Text.Status.IconSizeTip}" />
                                     <!-- エクスプローラー右下と同じ表示切替ボタン -->
                                     <Button Classes="cmd cmdicon" Width="26" Height="22" FontSize="12"

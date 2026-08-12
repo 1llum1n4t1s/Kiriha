@@ -164,6 +164,7 @@
   <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">கொள்முதலின்போது வழங்கப்பட்ட உரிமக் குறியீட்டை உள்ளிடவும்.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">குறியீடு தவறானது அல்லது காலாவதியானது. புதிய குறியீட்டை அனுப்பவும்.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">இந்த உரிமக் குறியீடு சரியில்லை. நகலெடுக்கும்போது எழுத்துகள் விடுபட்டதா அல்லது கூடுதல் இடைவெளி வந்ததா எனப் பாருங்கள்.</x:String>
+  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">உரிமத் தகவலைச் சேமிக்க முடியவில்லை. காலி இடத்தையும் அனுமதிகளையும் சரிபார்த்து மீண்டும் முயலுங்கள்.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">இந்த மின்னஞ்சல் முகவரிக்கான கொள்முதல் காணப்படவில்லை. வாங்கும்போது பயன்படுத்திய முகவரியைச் சரிபார்க்கவும்.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">கொள்முதல் பக்கத்தைத் திறக்க முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயலவும்.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">உலாவியில் கொள்முதல் பக்கம் திறக்கப்பட்டது. முடிந்ததும், மேலே உள்ள மின்னஞ்சல் புலத்தில் இருந்து செயல்படுத்தலாம்.</x:String>
@@ -417,6 +418,7 @@
   <x:String x:Key="Text.Type.LocalDisk" xml:space="preserve">உள்ளூர் வட்டு</x:String>
   <x:String x:Key="Text.Type.LocalDiskFormat" xml:space="preserve">உள்ளூர் வட்டு ({0})</x:String>
   <x:String x:Key="Text.Video.SeekBack" xml:space="preserve">பின்னோக்கி (இடது அம்பு)</x:String>
+  <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">இயக்க நிலை</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">முன்னோக்கி (வலது அம்பு)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">இந்த வீடியோவை இயக்க முடியவில்லை (பொருந்தும் கோடெக் கிடைக்கவில்லை)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">இயக்கு / இடைநிறுத்து (Space)</x:String>
@@ -431,6 +433,7 @@
   <x:String x:Key="Text.Update.IgnoreThisVersion" xml:space="preserve">இந்தப் பதிப்பைத் தவிர்</x:String>
   <x:String x:Key="Text.Update.Title" xml:space="preserve">மென்பொருள் புதுப்பிப்பு</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">நீங்கள் சமீபத்திய பதிப்பைப் பயன்படுத்துகிறீர்கள்</x:String>
+  <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">இந்த நகல் Velopack மூலம் நிறுவப்படாததால் புதுப்பிப்புகளைச் சரிபார்க்க முடியாது.</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">சுருக்கக் காட்சி</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">விவரங்கள்</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">மிகப் பெரிய சின்னங்கள்</x:String>

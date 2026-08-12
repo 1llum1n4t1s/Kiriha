@@ -164,6 +164,7 @@
   <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Enter the license key issued when you purchased.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">That code is incorrect or has expired. Please send a new code.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">That license key is not valid. Check that nothing was cut off or that no extra spaces were copied.</x:String>
+  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Could not save the license information. Check free space and permissions, then try again.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">No purchase was found for this email address. Please check the address you used at purchase.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Could not open the purchase page. Please try again later.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">The purchase page is open in your browser. Once you're done, activate using the email field above.</x:String>
@@ -417,6 +418,7 @@
   <x:String x:Key="Text.Type.LocalDisk" xml:space="preserve">Local Disk</x:String>
   <x:String x:Key="Text.Type.LocalDiskFormat" xml:space="preserve">Local Disk ({0})</x:String>
   <x:String x:Key="Text.Video.SeekBack" xml:space="preserve">Rewind (Left arrow)</x:String>
+  <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">Playback position</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">Fast forward (Right arrow)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">This video cannot be played (no matching codec was found)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">Play / pause (Space)</x:String>
@@ -431,6 +433,7 @@
   <x:String x:Key="Text.Update.IgnoreThisVersion" xml:space="preserve">Skip this version</x:String>
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Software update</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">You are on the latest version</x:String>
+  <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">Updates cannot be checked because this copy was not installed with Velopack.</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Compact view</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Details</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Extra large icons</x:String>

@@ -23,6 +23,10 @@ public static class ThemeService
     public static readonly ThemeVariant Dim = new("Dim", ThemeVariant.Dark);
 
     private static bool _acrylicEnabled;
+    private static Color? _lastAppliedAccent;
+    private static ThemeVariant? _lastAppliedVariant;
+    private static bool? _lastAppliedAcrylic;
+    private static int _applyScheduled;
 
     public static void Initialize(Application app, bool acrylicEnabled)
     {
@@ -32,7 +36,7 @@ public static class ThemeService
         var platformSettings = app.PlatformSettings;
         if (platformSettings is not null)
         {
-            platformSettings.ColorValuesChanged += (_, _) => Dispatcher.UIThread.Post(() => Apply(app));
+            platformSettings.ColorValuesChanged += (_, _) => ScheduleApply(app);
         }
 
         // Win32 クラシックメニュー（シェルコンテキストメニュー等）もアプリの実効テーマへ追従させる。
@@ -58,6 +62,22 @@ public static class ThemeService
     /// 自分のウィンドウにも同じ透明度設定を掛けるかの判断に使う。</summary>
     public static bool IsAcrylicEnabled => _acrylicEnabled;
 
+    /// <summary>短時間に重複する OS 通知を UI キューの1回へまとめる。Avalonia 12.1.1 の
+    /// Win32 backend は Popup 作成時にも通知するため、色が同じなら Apply 側でも打ち切る。</summary>
+    private static void ScheduleApply(Application app)
+    {
+        if (Interlocked.Exchange(ref _applyScheduled, 1) != 0)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(() =>
+        {
+            Interlocked.Exchange(ref _applyScheduled, 0);
+            Apply(app);
+        });
+    }
+
     private static void Apply(Application app)
     {
         Color accent;
@@ -74,6 +94,18 @@ public static class ThemeService
         {
             return; // 取得できなければ Fluent 既定色のまま
         }
+
+        var variant = app.ActualThemeVariant;
+        if (_lastAppliedAccent == accent
+            && _lastAppliedVariant == variant
+            && _lastAppliedAcrylic == _acrylicEnabled)
+        {
+            return;
+        }
+
+        _lastAppliedAccent = accent;
+        _lastAppliedVariant = variant;
+        _lastAppliedAcrylic = _acrylicEnabled;
 
         // Fluent テーマの選択色・チェック色・フォーカスリングなどがアクセントカラーになる
         app.Resources["SystemAccentColor"] = accent;

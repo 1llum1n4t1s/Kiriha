@@ -29,6 +29,9 @@ internal static partial class Program
     /// <summary>ハンドラが登録されないまま貯まり続けないよう上限を設ける（受信側の引数上限と同じ考え方）。</summary>
     private const int MaxPendingActivations = 8;
 
+    /// <summary>Windows の拡張パス上限を超える入力を起動通知へ保持しない。</summary>
+    private const int MaxActivationArgumentLength = 32767;
+
     /// <summary>起動引数（フォルダーパスを渡すとそのフォルダーをタブで開く）。</summary>
     public static string[] StartupArgs { get; private set; } = [];
 
@@ -143,13 +146,14 @@ internal static partial class Program
                 // （正規クライアントは接続直後に AutoFlush で一括送信するため通常は瞬時に完了する）
                 using var readTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 using var reader = new StreamReader(server, leaveOpen: true);
-                var count = int.TryParse(await reader.ReadLineAsync(readTimeout.Token), out var parsed)
+                var count = int.TryParse(await ReadActivationLineAsync(reader, 2, readTimeout.Token), out var parsed)
                     ? Math.Clamp(parsed, 0, 32)
                     : 0;
                 var args = new string[count];
                 for (var i = 0; i < count; i++)
                 {
-                    args[i] = await reader.ReadLineAsync(readTimeout.Token) ?? string.Empty;
+                    args[i] = await ReadActivationLineAsync(
+                        reader, MaxActivationArgumentLength, readTimeout.Token) ?? string.Empty;
                 }
 
                 Action<string[]>? handler;
@@ -170,6 +174,35 @@ internal static partial class Program
                 Logger.LogException("既存ウィンドウの起動通知を受信できませんでした", ex);
                 await Task.Delay(500);
             }
+        }
+    }
+
+    /// <summary>改行までを上限付きで読む。同一ユーザーの異常なクライアントが巨大な1行で
+    /// <see cref="StreamReader"/> のバッファを際限なく増やさないため、超過時は接続を破棄する。</summary>
+    internal static async Task<string?> ReadActivationLineAsync(
+        StreamReader reader, int maxLength, CancellationToken cancellationToken)
+    {
+        var result = new System.Text.StringBuilder(Math.Min(maxLength, 256));
+        var buffer = new char[1];
+        while (true)
+        {
+            var read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken);
+            if (read == 0)
+            {
+                return result.Length == 0 ? null : result.ToString().TrimEnd('\r');
+            }
+
+            if (buffer[0] == '\n')
+            {
+                return result.ToString().TrimEnd('\r');
+            }
+
+            if (result.Length >= maxLength)
+            {
+                throw new InvalidDataException($"起動引数が上限 {maxLength} 文字を超えています");
+            }
+
+            result.Append(buffer[0]);
         }
     }
 
@@ -197,10 +230,11 @@ internal static partial class Program
     /// <summary>
     /// 相対パスの引数を、送信側の作業ディレクトリを基準に絶対パスへ直す。
     ///
-    /// 受け取った側は自分の作業ディレクトリで <c>Directory.Exists</c> / <c>Path.GetFullPath</c> を
-    /// 掛けるため、そのまま送ると「<c>kiriha .</c>」のような相対指定が既存インスタンスの
+    /// 受け取った側は自分の作業ディレクトリで <c>Path.GetFullPath</c> を掛けるため、そのまま送ると
+    /// 「<c>kiriha .</c>」のような相対指定が既存インスタンスの
     /// 作業ディレクトリ（通常はインストール先）として解決され、別のフォルダーが開くか何も開かない。
-    /// 引数がパスとは限らないので、送信側でディレクトリとして解決できたものだけを変換する。
+    /// ファイルシステムへの実在確認は切断中のネットワークでブロックするため、文字列として
+    /// 正規化できるものだけを変換し、実在確認は受信側タブの非同期列挙へ任せる。
     /// </summary>
     private static string ToAbsoluteDirectoryArgument(string arg)
     {
@@ -208,8 +242,7 @@ internal static partial class Program
         {
             // "C:" のようなドライブ相対表記はここで直しておく。GetFullPath だけだと送信側プロセスの
             // カレントディレクトリになり、受け取った側はエクスプローラーと違う場所を開いてしまう。
-            var full = Path.GetFullPath(WindowsPathIdentity.ExpandDriveRelative(arg));
-            return Directory.Exists(full) ? full : arg;
+            return WindowsPathIdentity.TryNormalizeShellPath(arg, out var full) ? full : arg;
         }
         catch
         {

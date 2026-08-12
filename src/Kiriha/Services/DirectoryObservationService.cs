@@ -60,6 +60,7 @@ internal static class DirectoryObservationService
         private readonly string _path;
         private FileSystemWatcher _watcher;
         private CancellationTokenSource? _debounce;
+        private CancellationTokenSource? _restartCts;
 
         /// <summary>配信待ちの変更（パス→種類）。同じパスの重複は合流させる。</summary>
         private readonly Dictionary<string, DirectoryChangeKind> _pending = new(WindowsPathIdentity.Instance);
@@ -102,33 +103,65 @@ internal static class DirectoryObservationService
             Logger.LogException($"フォルダー監視でエラーが発生しました: {_path}", e.GetException());
             // FileSystemWatcher は Error 後にイベントを出さなくなることがある（ネットワーク瞬断・
             // バッファ溢れ等）。共有中の全タブが監視を失ったままにならないよう作り直して復旧する。
-            _ = RestartWatcherAsync();
-        }
-
-        private async Task RestartWatcherAsync()
-        {
-            await Task.Delay(2000);
-            var restarted = false;
             lock (Gate)
             {
-                if (_disposed) return;
-                try
+                if (_disposed || _restartCts is not null)
                 {
-                    _watcher.Dispose();
-                    _watcher = CreateWatcher();
-                    restarted = true;
+                    return;
                 }
-                catch (Exception ex)
+
+                _restartCts = new CancellationTokenSource();
+                _ = RestartWatcherAsync(_restartCts);
+            }
+        }
+
+        private async Task RestartWatcherAsync(CancellationTokenSource restartCts)
+        {
+            var delays = new[] { 2000, 4000, 8000, 16000, 30000 };
+            try
+            {
+                for (var attempt = 0; ; attempt++)
                 {
-                    // パス消失（アンマウント等）なら復旧不能。購読解除に任せる。
-                    Logger.LogException($"フォルダー監視を再開できませんでした: {_path}", ex);
+                    var delay = delays[Math.Min(attempt, delays.Length - 1)];
+                    await Task.Delay(delay, restartCts.Token);
+                    var restarted = false;
+                    lock (Gate)
+                    {
+                        if (_disposed) return;
+                        try
+                        {
+                            _watcher.Dispose();
+                            _watcher = CreateWatcher();
+                            restarted = true;
+                        }
+                        catch (Exception ex)
+                        {
+                            Logger.LogException($"フォルダー監視を再開できませんでした: {_path}", ex);
+                        }
+                    }
+
+                    if (restarted)
+                    {
+                        // 停止中に見逃した変更は差分では埋められないため、全体の読み直しを依頼する
+                        RequestFullReload();
+                        return;
+                    }
                 }
             }
-
-            if (restarted)
+            catch (OperationCanceledException)
             {
-                // 停止中に見逃した変更は差分では埋められないため、全体の読み直しを依頼する
-                RequestFullReload();
+                // 購読解除時の停止は正常終了。
+            }
+            finally
+            {
+                lock (Gate)
+                {
+                    if (ReferenceEquals(_restartCts, restartCts))
+                    {
+                        _restartCts.Dispose();
+                        _restartCts = null;
+                    }
+                }
             }
         }
 
@@ -243,6 +276,7 @@ internal static class DirectoryObservationService
         {
             // Unsubscribe から Gate ロック下で呼ばれる。再起動処理との競合は _disposed で防ぐ。
             _disposed = true;
+            _restartCts?.Cancel();
             _debounce?.Cancel();
             _debounce?.Dispose();
             _watcher.Dispose();

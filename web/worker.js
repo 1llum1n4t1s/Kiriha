@@ -37,8 +37,11 @@ export default {
           },
         });
       } catch (error) {
-        // 事後調査用に照会条件を残す（アプリ側は非 2xx を一時異常として猶予期間で継続する）
-        console.error(`失効照会プロキシが hub へ到達できません: ${search}`, error);
+        // purchase ID を含むクエリや URL 付き例外をログへ残さず、障害種別だけを構造化して記録する。
+        console.error({
+          event: "license_check_proxy_failed",
+          errorType: error instanceof Error ? error.name : "UnknownError",
+        });
         return new Response(JSON.stringify({ error: "上流に到達できません" }), {
           status: 502,
           headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" },

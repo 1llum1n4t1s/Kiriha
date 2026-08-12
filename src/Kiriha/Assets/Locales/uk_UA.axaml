@@ -164,6 +164,7 @@
   <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Введіть ліцензійний ключ, виданий під час покупки.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Код неправильний або прострочений. Надішліть код ще раз.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Цей ліцензійний ключ недійсний. Перевірте, чи не загубилися символи й чи не скопіювалися зайві пробіли.</x:String>
+  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Не вдалося зберегти дані ліцензії. Перевірте вільне місце та дозволи й повторіть спробу.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Покупку з цією адресою ел. пошти не знайдено. Перевірте адресу, указану під час покупки.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Не вдалося відкрити сторінку покупки. Спробуйте пізніше.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">Сторінку покупки відкрито у браузері. Після покупки активуйте через поле ел. пошти вище.</x:String>
@@ -417,6 +418,7 @@
   <x:String x:Key="Text.Type.LocalDisk" xml:space="preserve">Локальний диск</x:String>
   <x:String x:Key="Text.Type.LocalDiskFormat" xml:space="preserve">Локальний диск ({0})</x:String>
   <x:String x:Key="Text.Video.SeekBack" xml:space="preserve">Назад (стрілка вліво)</x:String>
+  <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">Позиція відтворення</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">Уперед (стрілка вправо)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">Це відео не вдалося відтворити (не знайдено відповідного кодека)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">Відтворити / пауза (Пробіл)</x:String>
@@ -431,6 +433,7 @@
   <x:String x:Key="Text.Update.IgnoreThisVersion" xml:space="preserve">Пропустити цю версію</x:String>
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Оновлення програми</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">У вас найновіша версія</x:String>
+  <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">Перевірка оновлень недоступна, оскільки цю копію не встановлено через Velopack.</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Компактний вигляд</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Таблиця</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Величезні значки</x:String>

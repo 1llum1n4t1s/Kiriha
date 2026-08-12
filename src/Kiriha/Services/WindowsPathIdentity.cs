@@ -47,6 +47,29 @@ internal sealed class WindowsPathIdentity : IEqualityComparer<string>
             ? path + Path.DirectorySeparatorChar
             : path;
 
+    /// <summary>
+    /// シェル・起動引数として渡された文字列を、ファイルシステムへ問い合わせず絶対パスへ直す。
+    /// 実在確認は <c>TabViewModel.NavigateToAsync</c> のバックグラウンド列挙へ任せる。
+    /// </summary>
+    internal static bool TryNormalizeShellPath(string? path, out string normalized)
+    {
+        normalized = "";
+        if (string.IsNullOrWhiteSpace(path) || path[0] == '-')
+        {
+            return false;
+        }
+
+        try
+        {
+            normalized = Normalize(Path.GetFullPath(ExpandDriveRelative(path)));
+            return normalized.Length > 0;
+        }
+        catch
+        {
+            return false;
+        }
+    }
+
     /// <summary>連続した区切りを1つへ畳む。UNC の先頭 <c>\\</c> だけは意味を持つので保持する。</summary>
     private static string CollapseSeparators(string path)
     {

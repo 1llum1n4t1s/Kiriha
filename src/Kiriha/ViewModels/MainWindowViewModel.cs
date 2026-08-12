@@ -1396,14 +1396,11 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void ReopenClosedTab()
     {
-        while (_closedTabPaths.Count > 0)
+        if (_closedTabPaths.Count > 0)
         {
             var path = _closedTabPaths.Pop();
-            if (path == FileSystemService.ComputerPath || Directory.Exists(path))
-            {
-                OpenInNewTab(path);
-                return;
-            }
+            // 消失・切断パスの確認はタブのバックグラウンド列挙へ任せる。
+            OpenInNewTab(path);
         }
     }
 
@@ -1428,6 +1425,7 @@ public partial class MainWindowViewModel : ObservableObject
         _settings = SettingsService.Load();
         // 表示言語はウィンドウ構築前に確定させる（MainWindow の DynamicResource が初回解決される前）。
         LocalizationService.SetLocale(_settings.Locale);
+        LocalizationService.Changed += OnLocalizationChanged;
         _folderViewSettings = new FolderViewSettingsService();
         Options = new ShellOptions
         {
@@ -1662,14 +1660,18 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        if (LicenseService.ActivateKey(LicenseKeyInput))
+        switch (LicenseService.ActivateKey(LicenseKeyInput))
         {
-            LicenseKeyInput = "";
-            LicenseMessage = LocalizationService.Text("Text.License.Msg.Activated");
-        }
-        else
-        {
-            LicenseMessage = LocalizationService.Text("Text.License.Msg.InvalidKey");
+            case LicenseActivationResult.Activated:
+                LicenseKeyInput = "";
+                LicenseMessage = LocalizationService.Text("Text.License.Msg.Activated");
+                break;
+            case LicenseActivationResult.StorageError:
+                LicenseMessage = LocalizationService.Text("Text.License.Msg.SaveFailed");
+                break;
+            default:
+                LicenseMessage = LocalizationService.Text("Text.License.Msg.InvalidKey");
+                break;
         }
 
         OnLicenseStateChanged();
@@ -1804,8 +1806,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>新しいタブの既定フォルダー（設定 > 起動フォルダー、無効ならユーザーフォルダー）。</summary>
     private string NewTabPath
-        => _settings.StartupPath is { Length: > 0 } p && Directory.Exists(p)
-            ? p
+        => _settings.StartupPath is { Length: > 0 } p
+            && WindowsPathIdentity.TryNormalizeShellPath(p, out var normalized)
+            ? normalized
             : Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
 
     [RelayCommand]
@@ -2570,6 +2573,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>プロセス終了時に呼ぶ。保留中の記憶を書き切って遅延保存タイマーを止める。</summary>
     public void Shutdown()
     {
+        LocalizationService.Changed -= OnLocalizationChanged;
         try
         {
             _folderViewSettings.Dispose();
@@ -2650,10 +2654,7 @@ public partial class MainWindowViewModel : ObservableObject
             }
         }
 
-        if (path == FileSystemService.ComputerPath || Directory.Exists(path))
-        {
-            OpenInNewTab(path);
-        }
+        OpenInNewTab(path);
     }
 
     /// <summary>タブを上下に 1 つ移動する（Ctrl+Shift+PgUp/PgDn）。</summary>
@@ -2766,9 +2767,9 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var pinnedCount = Tabs.Count(t => t.IsPinned);
         index = Math.Clamp(index, pinnedCount, Tabs.Count);
-        foreach (var path in paths.Where(Directory.Exists))
+        foreach (var path in NormalizeShellPaths(paths))
         {
-            var tab = AddTab(Path.GetFullPath(path), pinned: false);
+            var tab = AddTab(path, pinned: false);
             MoveTab(tab, Math.Min(index, Tabs.Count - 1));
             SelectedTab = tab;
             index = Tabs.IndexOf(tab) + 1;
@@ -2780,9 +2781,9 @@ public partial class MainWindowViewModel : ObservableObject
     public void OpenFolderTabs(IEnumerable<string> paths)
     {
         TabViewModel? last = null;
-        foreach (var path in paths.Where(Directory.Exists))
+        foreach (var path in NormalizeShellPaths(paths))
         {
-            last = AddTab(Path.GetFullPath(path), pinned: false);
+            last = AddTab(path, pinned: false);
         }
 
         if (last is not null)
@@ -2798,9 +2799,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// 並べ替えと設定の保存まで走る。</summary>
     public void PinFolderTabs(IEnumerable<string> paths)
     {
-        foreach (var path in paths.Select(WindowsPathIdentity.ExpandDriveRelative).Where(Directory.Exists))
+        foreach (var path in NormalizeShellPaths(paths))
         {
-            AddTab(Path.GetFullPath(path), pinned: true);
+            AddTab(path, pinned: true);
         }
     }
 
@@ -2811,13 +2812,33 @@ public partial class MainWindowViewModel : ObservableObject
     public bool OpenShellPaths(IEnumerable<string> paths)
     {
         var opened = false;
-        foreach (var path in paths.Select(WindowsPathIdentity.ExpandDriveRelative).Where(Directory.Exists))
+        foreach (var path in NormalizeShellPaths(paths))
         {
-            SelectedTab = AddTab(Path.GetFullPath(path), pinned: false);
+            SelectedTab = AddTab(path, pinned: false);
             opened = true;
         }
 
         return opened;
+    }
+
+    private void OnLocalizationChanged(object? sender, EventArgs e)
+    {
+        // SidebarItem の見出し・名称・ツールチップは C# で生成済みの文字列なので、
+        // DynamicResource と違って辞書交換だけでは変わらない。現在の言語で再構築する。
+        RefreshSidebar();
+    }
+
+    /// <summary>起動・DnD・一括操作のパスを I/O 無しで正規化する。存在確認は各タブの
+    /// NavigateToAsync がバックグラウンドで行い、消失済みなら PC へフォールバックする。</summary>
+    private static IEnumerable<string> NormalizeShellPaths(IEnumerable<string> paths)
+    {
+        foreach (var path in paths)
+        {
+            if (WindowsPathIdentity.TryNormalizeShellPath(path, out var normalized))
+            {
+                yield return normalized;
+            }
+        }
     }
 
     /// <summary>タブ右クリックに追加した一括管理操作を実行する。</summary>

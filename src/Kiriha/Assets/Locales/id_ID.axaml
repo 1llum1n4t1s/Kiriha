@@ -164,6 +164,7 @@
   <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Masukkan kunci lisensi yang diterbitkan saat pembelian.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Kode salah atau sudah kedaluwarsa. Silakan kirim kode baru.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Kunci lisensi tersebut tidak valid. Periksa apakah ada karakter yang terpotong atau spasi berlebih saat menyalin.</x:String>
+  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Informasi lisensi tidak dapat disimpan. Periksa ruang kosong dan izin, lalu coba lagi.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Pembelian dengan alamat email ini tidak ditemukan. Periksa alamat yang Anda pakai saat membeli.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Tidak dapat membuka halaman pembelian. Coba lagi nanti.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">Halaman pembelian terbuka di browser. Setelah selesai, aktifkan lewat kolom email di atas.</x:String>
@@ -417,6 +418,7 @@
   <x:String x:Key="Text.Type.LocalDisk" xml:space="preserve">Disk lokal</x:String>
   <x:String x:Key="Text.Type.LocalDiskFormat" xml:space="preserve">Disk lokal ({0})</x:String>
   <x:String x:Key="Text.Video.SeekBack" xml:space="preserve">Mundur (panah kiri)</x:String>
+  <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">Posisi pemutaran</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">Maju cepat (panah kanan)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">Video ini tidak dapat diputar (tidak ada codec yang cocok)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">Putar / jeda (Spasi)</x:String>
@@ -431,6 +433,7 @@
   <x:String x:Key="Text.Update.IgnoreThisVersion" xml:space="preserve">Lewati versi ini</x:String>
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Pembaruan perangkat lunak</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">Anda sudah memakai versi terbaru</x:String>
+  <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">Pembaruan tidak dapat diperiksa karena salinan ini tidak dipasang dengan Velopack.</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Tampilan ringkas</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Detail</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Ikon sangat besar</x:String>

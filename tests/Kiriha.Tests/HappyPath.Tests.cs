@@ -136,9 +136,10 @@ public class FileSystemEntryHappyTests
     public void 日時列は分までの書式になり未設定のとき空文字になること()
         => CultureScope.With("", () =>
         {
-            var entry = File("memo.txt", modified: new DateTime(2026, 7, 25, 9, 5, 30));
+            var modified = new DateTime(2026, 7, 25, 9, 5, 30);
+            var entry = File("memo.txt", modified: modified);
 
-            Assert.Equal("2026/07/25 09:05", entry.ModifiedText);
+            Assert.Equal(modified.ToString("g", System.Globalization.CultureInfo.CurrentCulture), entry.ModifiedText);
             Assert.Equal("", entry.CreatedText);
         });
 
@@ -146,10 +147,11 @@ public class FileSystemEntryHappyTests
     public void ツールチップは名前と種類とサイズと秒付き日時を含むこと()
         => CultureScope.With("", () =>
         {
-            var entry = File("memo.txt", size: 2048, modified: new DateTime(2026, 7, 25, 9, 5, 30));
+            var modified = new DateTime(2026, 7, 25, 9, 5, 30);
+            var entry = File("memo.txt", size: 2048, modified: modified);
 
             Assert.Equal(
-                "memo.txt\n種類: TXT ファイル\nサイズ: 2 KB\n更新日時: 2026/07/25 09:05:30",
+                $"memo.txt\n種類: TXT ファイル\nサイズ: 2 KB\n更新日時: {modified.ToString("G", System.Globalization.CultureInfo.CurrentCulture)}",
                 entry.RowTooltip);
         });
 

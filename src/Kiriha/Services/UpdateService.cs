@@ -62,7 +62,7 @@ public static class UpdateService
                     {
                         await ShowInfoAsync(
                             owner, settings.UseAcrylicBackground,
-                            "開発環境での実行のため、更新チェックをスキップしました。");
+                            LocalizationService.Text("Text.Update.NotInstalled"));
                     }
 
                     return;
@@ -127,7 +127,7 @@ public static class UpdateService
     {
         var ok = new Button
         {
-            Content = "OK",
+            Content = LocalizationService.Text("Text.Common.Close"),
             IsDefault = true,
             MinWidth = 80,
             HorizontalContentAlignment = HorizontalAlignment.Center,

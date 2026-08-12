@@ -164,6 +164,7 @@
   <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Introduce la clave de licencia emitida en el momento de la compra.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">El código es incorrecto o ha caducado. Solicita un código nuevo.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Esa clave de licencia no es válida. Comprueba que no falte ningún carácter ni se hayan copiado espacios de más.</x:String>
+  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">No se pudo guardar la información de licencia. Comprueba el espacio libre y los permisos e inténtalo de nuevo.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">No se encontró ninguna compra con este correo. Comprueba la dirección que usaste en la compra.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">No se pudo abrir la página de compra. Inténtalo de nuevo más tarde.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">Se abrió la página de compra en el navegador. Cuando termines, actívala desde el campo de correo de arriba.</x:String>
@@ -417,6 +418,7 @@
   <x:String x:Key="Text.Type.LocalDisk" xml:space="preserve">Disco local</x:String>
   <x:String x:Key="Text.Type.LocalDiskFormat" xml:space="preserve">Disco local ({0})</x:String>
   <x:String x:Key="Text.Video.SeekBack" xml:space="preserve">Retroceder (flecha izquierda)</x:String>
+  <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">Posición de reproducción</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">Avanzar (flecha derecha)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">No se puede reproducir este vídeo (no se encontró un códec compatible)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">Reproducir / pausar (Espacio)</x:String>
@@ -431,6 +433,7 @@
   <x:String x:Key="Text.Update.IgnoreThisVersion" xml:space="preserve">Omitir esta versión</x:String>
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Actualización de software</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">Ya tienes la última versión</x:String>
+  <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">No se pueden buscar actualizaciones porque esta copia no se instaló con Velopack.</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Vista compacta</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Detalles</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Iconos muy grandes</x:String>

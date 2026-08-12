@@ -61,6 +61,7 @@ public partial class MainWindow : Window
 
     /// <summary>直前の PointerMoved で適用したマーキー選択集合。同一なら全件走査と選択適用を省略する。</summary>
     private HashSet<FileSystemEntry>? _lastMarqueeSelected;
+    private Dictionary<FileSystemEntry, int>? _marqueeDisplayOrder;
     private Point _marqueeStartPoint;
     private KeyModifiers _marqueeModifiers;
     private bool _marqueeActive;
@@ -451,6 +452,22 @@ public partial class MainWindow : Window
                 if (tab is { IsSettingsTab: false })
                 {
                     tab.ViewMode = ViewMode.Details;
+                }
+
+                break;
+            case Key.Add when ctrl:
+            case Key.OemPlus when ctrl:
+                if (tab is { IsIconsView: true })
+                {
+                    tab.IconSize = Math.Clamp(tab.IconSize + 8, 24, 160);
+                }
+
+                break;
+            case Key.Subtract when ctrl:
+            case Key.OemMinus when ctrl:
+                if (tab is { IsIconsView: true })
+                {
+                    tab.IconSize = Math.Clamp(tab.IconSize - 8, 24, 160);
                 }
 
                 break;
@@ -3640,6 +3657,9 @@ public partial class MainWindow : Window
         _marqueePointer = e.Pointer;
         _marqueeModifiers = e.KeyModifiers;
         _marqueeSelectionBaseline = listBox.SelectedItems?.OfType<FileSystemEntry>().ToHashSet() ?? [];
+        _marqueeDisplayOrder = listBox.DataContext is TabViewModel tab
+            ? tab.Entries.Select((entry, index) => (entry, index)).ToDictionary(pair => pair.entry, pair => pair.index)
+            : null;
 
         if (GetMarqueeSurfaceBounds() is not { } surfaceBounds)
         {
@@ -3732,8 +3752,8 @@ public partial class MainWindow : Window
         }
         _lastMarqueeSelected = selected;
 
-        var ordered = listBox.DataContext is TabViewModel tab
-            ? tab.Entries.Where(selected.Contains)
+        IEnumerable<FileSystemEntry> ordered = _marqueeDisplayOrder is { } displayOrder
+            ? selected.OrderBy(entry => displayOrder.GetValueOrDefault(entry, int.MaxValue))
             : selected;
         ApplyBulkSelection(listBox, ordered);
         e.Handled = true;
@@ -3782,6 +3802,7 @@ public partial class MainWindow : Window
         _marqueePointer = null;
         _marqueeSelectionBaseline = [];
         _lastMarqueeSelected = null;
+        _marqueeDisplayOrder = null;
         _marqueeModifiers = KeyModifiers.None;
         _marqueeActive = false;
         FileSelectionRectangle.IsVisible = false;

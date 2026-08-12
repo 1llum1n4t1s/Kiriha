@@ -206,15 +206,18 @@ public partial class FileSystemEntry : ObservableObject
     /// </summary>
     public string SortName => IsDrive ? FullPath : Name;
 
-    public string ModifiedText => Modified?.ToString("yyyy/MM/dd HH:mm") ?? "";
+    public string ModifiedText => Modified?.ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "";
 
-    public string CreatedText => Created?.ToString("yyyy/MM/dd HH:mm") ?? "";
+    public string CreatedText => Created?.ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "";
 
     /// <summary>行のツールチップ（秒付き日時などの詳細）。</summary>
     public string RowTooltip
         => $"{Name}\n" + LocalizationService.Text("Text.Tooltip.Type", TypeText)
            + (Size is { } s ? "\n" + LocalizationService.Text("Text.Tooltip.Size", FormatSize(s)) : "")
-           + (Modified is { } m ? "\n" + LocalizationService.Text("Text.Tooltip.Modified", m.ToString("yyyy/MM/dd HH:mm:ss")) : "")
+           + (Modified is { } m
+               ? "\n" + LocalizationService.Text(
+                   "Text.Tooltip.Modified", m.ToString("G", System.Globalization.CultureInfo.CurrentCulture))
+               : "")
            // 検索結果の行だけ Location を持つので、これを目印にフルパスを併記する
            // （通常のフォルダー表示ではどのフォルダーを見ているか自明なので付けない）。
            + (Location.Length > 0 ? "\n" + LocalizationService.Text("Text.Tooltip.Location", FullPath) : "");

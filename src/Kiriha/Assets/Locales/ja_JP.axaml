@@ -164,6 +164,7 @@
   <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">購入時に発行されたライセンスキーを入力してください。</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">コードが違うか、有効期限が切れています。もう一度コードを送ってください。</x:String>
   <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">ライセンスキーが正しくありません。コピーの際に欠けや余分な空白がないかご確認ください。</x:String>
+  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">ライセンス情報を保存できませんでした。空き容量やアクセス権を確認して、もう一度お試しください。</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">このメールアドレスでのご購入が見つかりませんでした。購入時のアドレスをご確認ください。</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">購入ページを開けませんでした。時間をおいてもう一度お試しください。</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">ブラウザーで購入ページを開きました。購入が終わったら、上のメールアドレス欄から認証できます。</x:String>
@@ -417,6 +418,7 @@
   <x:String x:Key="Text.Type.LocalDisk" xml:space="preserve">ローカル ディスク</x:String>
   <x:String x:Key="Text.Type.LocalDiskFormat" xml:space="preserve">ローカル ディスク ({0})</x:String>
   <x:String x:Key="Text.Video.SeekBack" xml:space="preserve">巻き戻し（←）</x:String>
+  <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">再生位置</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">早送り（→）</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">この動画は再生できません（対応するコーデックが見つかりませんでした）</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">再生 / 一時停止 (Space)</x:String>
@@ -431,6 +433,7 @@
   <x:String x:Key="Text.Update.IgnoreThisVersion" xml:space="preserve">このバージョンをスキップ</x:String>
   <x:String x:Key="Text.Update.Title" xml:space="preserve">ソフトウェアの更新</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">お使いのバージョンは最新です</x:String>
+  <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">この実行環境は Velopack でインストールされていないため、更新を確認できません。</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">コンパクトビュー</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">詳細</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">特大アイコン</x:String>

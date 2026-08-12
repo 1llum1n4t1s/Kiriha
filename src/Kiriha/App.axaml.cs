@@ -74,7 +74,9 @@ public partial class App : Application
                 Services.ShellMenuSession.WarmUp();
 
                 // 「起動時にタスクトレイに格納する」ON: 開いた直後に隠す（Discord 相当）。
-                var startingMinimizedToTray = viewModel.OptStartMinimizedToTray && !Program.StartupArgs.Any(Directory.Exists);
+                // 引数の実在確認は切断中ネットワークで UI を止めるため行わない。
+                // 引数が1つでもあれば、利用者がウィンドウを開く意図で起動したものとして扱う。
+                var startingMinimizedToTray = viewModel.OptStartMinimizedToTray && Program.StartupArgs.Length == 0;
                 if (startingMinimizedToTray)
                 {
                     mainWindow.Hide();
@@ -140,7 +142,15 @@ public partial class App : Application
         TrayIcon.SetIcons(this, icons);
 
         void UpdateVisibility() => trayIcon.IsVisible = viewModel.OptMinimizeToTray || viewModel.OptStartMinimizedToTray;
+        void UpdateLocale(object? sender, EventArgs args)
+        {
+            openItem.Header = Services.LocalizationService.Text("Text.Tray.Open");
+            exitItem.Header = Services.LocalizationService.Text("Text.Tray.Exit");
+        }
+
         UpdateVisibility();
+        Services.LocalizationService.Changed += UpdateLocale;
+        desktop.ShutdownRequested += (_, _) => Services.LocalizationService.Changed -= UpdateLocale;
         viewModel.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName is nameof(MainWindowViewModel.OptMinimizeToTray)

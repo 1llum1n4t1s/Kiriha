@@ -164,6 +164,7 @@
   <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Clavem licentiae in emptione datam insere.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Codex falsus est aut exspiravit. Codicem novum mitte.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Haec clavis licentiae non valet. Vide num litterae desint aut spatia superflua exscripta sint.</x:String>
+  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Notitia licentiae servari non potuit. Spatium et permissiones inspice, deinde iterum conare.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Nulla emptio huic inscriptioni electronicae inventa est. Inscriptionem in emptione adhibitam inspice.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Pagina emptionis aperiri non potuit. Postea itera.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">Pagina emptionis in navigatro aperta est. Emptione peracta, per campum inscriptionis supra positum licentiam confirma.</x:String>
@@ -417,6 +418,7 @@
   <x:String x:Key="Text.Type.LocalDisk" xml:space="preserve">Discus localis</x:String>
   <x:String x:Key="Text.Type.LocalDiskFormat" xml:space="preserve">Discus localis ({0})</x:String>
   <x:String x:Key="Text.Video.SeekBack" xml:space="preserve">Retro (sagitta sinistra)</x:String>
+  <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">Locus reproductionis</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">Prorsus (sagitta dextra)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">Haec pellicula agi non potest (nullus codec conveniens inventus est)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">Agere / intermittere (Space)</x:String>
@@ -431,6 +433,7 @@
   <x:String x:Key="Text.Update.IgnoreThisVersion" xml:space="preserve">Hanc versionem praeterire</x:String>
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Renovatio programmatis</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">Versione novissima uteris</x:String>
+  <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">Renovationes inspici non possunt quia hoc exemplar per Velopack non institutum est.</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Aspectus compactus</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Singula</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Imagunculae permagnae</x:String>

@@ -164,6 +164,7 @@
   <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">क्रयकाले दत्तां अनुज्ञाकुञ्चिकां प्रविशय।</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">सङ्केतः अशुद्धः अथवा कालातीतः। पुनः नूतनं सङ्केतं प्रेषयतु।</x:String>
   <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">इयम् अनुज्ञाकुञ्चिका न सम्यक्। प्रतिलेखनकाले किमपि अक्षरं लुप्तं वा अधिकम् अवकाशः आगतः इति पश्य।</x:String>
+  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">अनुज्ञासूचना रक्षितुं न शक्यते। रिक्तस्थानम् अनुमतिं च परीक्ष्य पुनः प्रयतस्व।</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">अस्य विद्युत्पत्रस्य कृते क्रयः न प्राप्तः। क्रयकाले प्रयुक्तम् अभिलेखं परीक्षतु।</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">क्रयपृष्ठं न उद्घाटितम्। कञ्चित्कालं यावत् प्रतीक्ष्य पुनः प्रयत्नं कुरु।</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">अन्वेषके क्रयपृष्ठम् उद्घाटितम्। क्रये समाप्ते उपरि स्थिते विद्युत्पत्रक्षेत्रे प्रमाणीकरणं कर्तुं शक्यते।</x:String>
@@ -417,6 +418,7 @@
   <x:String x:Key="Text.Type.LocalDisk" xml:space="preserve">स्थानीयं चक्रम्</x:String>
   <x:String x:Key="Text.Type.LocalDiskFormat" xml:space="preserve">स्थानीयं चक्रम् ({0})</x:String>
   <x:String x:Key="Text.Video.SeekBack" xml:space="preserve">प्रत्यावर्तनम् (वामबाणः)</x:String>
+  <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">प्रदर्शनस्थानम्</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">शीघ्रगमनम् (दक्षिणबाणः)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">इदं चलच्चित्रं न चालयितुं शक्यते (उपयुक्तः कोडेकः न प्राप्तः)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">चालय / विरमय (Space)</x:String>
@@ -431,6 +433,7 @@
   <x:String x:Key="Text.Update.IgnoreThisVersion" xml:space="preserve">इदं संस्करणं त्यज</x:String>
   <x:String x:Key="Text.Update.Title" xml:space="preserve">क्रमादेशनवीकरणम्</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">भवतः संस्करणम् नवीनतमम् अस्ति</x:String>
+  <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">इदं प्रतिरूपं Velopack द्वारा न संस्थापितम् अतः अद्यतनपरीक्षा न शक्यते।</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">संक्षिप्तदृश्यम्</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">विस्तारः</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">अतिबृहत्प्रतीकानि</x:String>

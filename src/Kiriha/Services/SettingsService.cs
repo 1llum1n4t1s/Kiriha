@@ -287,8 +287,8 @@ public static class SettingsService
 
             try
             {
-                return JsonSerializer.Deserialize(text, SettingsJsonContext.Default.AppSettings)
-                       ?? new AppSettings();
+                return Normalize(JsonSerializer.Deserialize(text, SettingsJsonContext.Default.AppSettings)
+                                 ?? new AppSettings());
             }
             catch (JsonException ex)
             {
@@ -318,6 +318,16 @@ public static class SettingsService
         {
             Logger.LogException("設定ファイルを保存できませんでした", ex);
         }
+    }
+
+    /// <summary>JSON の明示 null はプロパティ初期値を上書きするため、起動コードが列挙する
+    /// コレクションを必ず非 null に戻す。null 要素も同時に除き、設定同期・手編集に耐える。</summary>
+    private static AppSettings Normalize(AppSettings settings)
+    {
+        settings.PinnedPaths = settings.PinnedPaths?.OfType<string>().ToList() ?? [];
+        settings.OpenTabPaths = settings.OpenTabPaths?.OfType<string>().ToList() ?? [];
+        settings.Bookmarks = settings.Bookmarks?.OfType<Kiriha.Models.BookmarkNode>().ToList() ?? [];
+        return settings;
     }
 
     private static void PreserveCorruptSettings()

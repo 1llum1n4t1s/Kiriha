@@ -164,6 +164,7 @@
   <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">请输入购买时颁发的许可证密钥。</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">验证码不正确或已过期，请重新发送验证码。</x:String>
   <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">该许可证密钥无效。请检查复制时是否有字符缺失或多余空格。</x:String>
+  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">无法保存许可证信息。请检查可用空间和权限，然后重试。</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">未找到使用该邮箱的购买记录，请确认购买时使用的地址。</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">无法打开购买页面。请稍后重试。</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">已在浏览器中打开购买页面。购买完成后，可在上方的邮箱栏进行认证。</x:String>
@@ -417,6 +418,7 @@
   <x:String x:Key="Text.Type.LocalDisk" xml:space="preserve">本地磁盘</x:String>
   <x:String x:Key="Text.Type.LocalDiskFormat" xml:space="preserve">本地磁盘 ({0})</x:String>
   <x:String x:Key="Text.Video.SeekBack" xml:space="preserve">快退 (←)</x:String>
+  <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">播放位置</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">快进 (→)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">无法播放此视频（未找到匹配的编解码器）</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">播放 / 暂停 (Space)</x:String>
@@ -431,6 +433,7 @@
   <x:String x:Key="Text.Update.IgnoreThisVersion" xml:space="preserve">跳过此版本</x:String>
   <x:String x:Key="Text.Update.Title" xml:space="preserve">软件更新</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">你使用的已是最新版本</x:String>
+  <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">此副本不是通过 Velopack 安装的，因此无法检查更新。</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">紧凑视图</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">详细信息</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">超大图标</x:String>

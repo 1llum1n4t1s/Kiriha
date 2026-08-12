@@ -23,6 +23,14 @@ public enum LicenseState
     OnlineCheckRequired,
 }
 
+/// <summary>ライセンス有効化の検証・永続化結果。</summary>
+public enum LicenseActivationResult
+{
+    Activated,
+    InvalidKey,
+    StorageError,
+}
+
 /// <summary>
 /// 署名付きライセンスキーによる買い切りライセンス管理（外部ライセンス基盤に依存しない）。
 ///
@@ -81,6 +89,7 @@ public static class LicenseService
     public static event Action? StateChanged;
 
     private static string StatePath => Path.Combine(AppStoragePaths.Directory, "license.json");
+    private static string StateBackupPath => StatePath + ".bak";
 
     /// <summary>試用開始日時の記録先ファイル（レジストリと二重に記録して古い方を採用する）。</summary>
     private static string TrialFilePath => Path.Combine(AppStoragePaths.Directory, "trial.dat");
@@ -88,17 +97,24 @@ public static class LicenseService
     /// <summary>起動時に呼ぶ。ローカルのキー検証で即時に状態を決め、裏で失効リストを照会する。</summary>
     public static void Initialize()
     {
-        try
+        var canSave = true;
+        var loaded = new PersistedLicense();
+        if (File.Exists(StatePath))
         {
-            if (File.Exists(StatePath))
+            if (!TryLoadPersistedLicense(StatePath, "ライセンス情報", out loaded, out var isCorrupt))
             {
-                _persisted = JsonSerializer.Deserialize(
-                    File.ReadAllText(StatePath), LicenseJsonContext.Default.PersistedLicense) ?? new PersistedLicense();
+                canSave = isCorrupt && PreserveCorruptLicense();
+                _ = TryLoadPersistedLicense(StateBackupPath, "ライセンス情報のバックアップ", out loaded, out _);
             }
         }
-        catch (Exception ex)
+        else
         {
-            Logger.LogException("ライセンス情報の読み込みに失敗しました（試用状態で続行）", ex);
+            _ = TryLoadPersistedLicense(StateBackupPath, "ライセンス情報のバックアップ", out loaded, out _);
+        }
+
+        lock (Gate)
+        {
+            _persisted = loaded;
         }
 
         // 時計巻き戻し対策: 観測済み最大時刻を進める（保存は状態確定後にまとめて行う）
@@ -106,7 +122,10 @@ public static class LicenseService
         lock (Gate)
         {
             _persisted.MaxSeenUtc = now.ToString("O");
-            Save();
+            if (canSave)
+            {
+                _ = Save(_persisted);
+            }
         }
 
         RecomputeState();
@@ -223,28 +242,18 @@ public static class LicenseService
         return start;
     }
 
-    /// <summary>ライセンスキーを検証して有効化する。成功したら true（オフラインでも完結する）。</summary>
-    public static bool ActivateKey(string key)
+    /// <summary>ライセンスキーを検証し、永続化できた場合だけ有効化する（署名検証はオフラインで完結する）。</summary>
+    public static LicenseActivationResult ActivateKey(string key)
     {
         var trimmed = key.Trim();
         if (!TryParseAndVerify(trimmed, out _))
         {
-            return false;
+            return LicenseActivationResult.InvalidKey;
         }
 
-        var now = DateTime.UtcNow.ToString("O");
-        lock (Gate)
+        if (!PersistVerifiedActivation(trimmed, DateTime.UtcNow))
         {
-            // LastOnlineCheckUtc は「失効照会に成功した時刻」なので、ここでは立てない
-            // （有効化はオフラインでも完結するため、成功したとは限らない）。オフライン猶予の
-            // 起点は RecomputeState が ActivatedAtUtc で代用するので、猶予の長さは変わらない。
-            _persisted = new PersistedLicense
-            {
-                Key = trimmed,
-                MaxSeenUtc = now,
-                ActivatedAtUtc = now,
-            };
-            Save();
+            return LicenseActivationResult.StorageError;
         }
 
         // Email はここで代入しない。RecomputeState が同じ検証済みキーから Gate 内で
@@ -256,7 +265,41 @@ public static class LicenseService
 
         // 有効化直後にも失効リストを照会しておく（返金済みキーの使い回し対策）
         _ = CheckRevocationAsync();
-        return true;
+        return LicenseActivationResult.Activated;
+    }
+
+    /// <summary>署名検証済みキーを永続化し、成功した場合だけ現在状態へ確定する。</summary>
+    internal static bool PersistVerifiedActivation(string key, DateTime activatedAtUtc)
+    {
+        var now = activatedAtUtc.ToUniversalTime().ToString("O");
+        lock (Gate)
+        {
+            // LastOnlineCheckUtc は「失効照会に成功した時刻」なので、ここでは立てない。
+            var candidate = new PersistedLicense
+            {
+                Key = key,
+                MaxSeenUtc = now,
+                ActivatedAtUtc = now,
+            };
+            if (!Save(candidate))
+            {
+                return false;
+            }
+
+            _persisted = candidate;
+            return true;
+        }
+    }
+
+    internal static string? PersistedKeyForTests
+    {
+        get
+        {
+            lock (Gate)
+            {
+                return _persisted.Key;
+            }
+        }
     }
 
     /// <summary>
@@ -278,7 +321,7 @@ public static class LicenseService
 
             // 時計の巻き戻し対策として観測済み最大時刻だけは引き継ぐ。
             _persisted = new PersistedLicense { MaxSeenUtc = _persisted.MaxSeenUtc };
-            Save();
+            _ = Save(_persisted);
         }
 
         Logger.Log("ライセンス認証を解除しました（この PC のみ。購入は有効なまま）", LogLevel.Info);
@@ -394,7 +437,9 @@ public static class LicenseService
             }
 
             // 受け取ったキーも通常の認証と同じく署名検証を通す（サーバーを無条件に信頼しない）。
-            return ActivateKey(key) ? RecoveryRedeemResult.Activated : RecoveryRedeemResult.Unreachable;
+            return ActivateKey(key) == LicenseActivationResult.Activated
+                ? RecoveryRedeemResult.Activated
+                : RecoveryRedeemResult.Unreachable;
         }
         catch (Exception ex)
         {
@@ -509,7 +554,7 @@ public static class LicenseService
                     {
                         Logger.Log("ライセンスが失効しています（返金等）。ローカルのキーを無効化します", LogLevel.Warning);
                         _persisted = new PersistedLicense { MaxSeenUtc = DateTime.UtcNow.ToString("O") };
-                        Save();
+                        _ = Save(_persisted);
                         revoked = true;
                     }
                     else
@@ -538,7 +583,7 @@ public static class LicenseService
                 }
 
                 _persisted.LastOnlineCheckUtc = DateTime.UtcNow.ToString("O");
-                Save();
+                _ = Save(_persisted);
             }
 
             RecomputeState();
@@ -590,7 +635,7 @@ public static class LicenseService
         return null;
     }
 
-    private static void Save()
+    private static bool Save(PersistedLicense persisted)
     {
         try
         {
@@ -598,11 +643,63 @@ public static class LicenseService
             // 読み込み失敗（= 試用状態へフォールバック）で購入済みユーザーが再認証を強いられる。
             // 設定ファイルと同じく一時ファイル + 置き換えで、失敗しても直前の内容を残す。
             AtomicFile.WriteAllText(
-                StatePath, JsonSerializer.Serialize(_persisted, LicenseJsonContext.Default.PersistedLicense));
+                StatePath,
+                JsonSerializer.Serialize(persisted, LicenseJsonContext.Default.PersistedLicense),
+                StateBackupPath);
+            return true;
         }
         catch (Exception ex)
         {
             Logger.LogException("ライセンス情報の保存に失敗しました", ex);
+            return false;
+        }
+    }
+
+    private static bool TryLoadPersistedLicense(
+        string path, string label, out PersistedLicense persisted, out bool isCorrupt)
+    {
+        persisted = new PersistedLicense();
+        isCorrupt = false;
+        if (!File.Exists(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            persisted = JsonSerializer.Deserialize(
+                File.ReadAllText(path), LicenseJsonContext.Default.PersistedLicense)
+                ?? throw new JsonException("ライセンス情報のルートが null です");
+            return true;
+        }
+        catch (JsonException ex)
+        {
+            isCorrupt = true;
+            Logger.LogException($"{label}の内容が壊れています", ex);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException($"{label}を読み込めませんでした", ex);
+            return false;
+        }
+    }
+
+    /// <summary>壊れた購入情報を上書きせず、利用者が復旧できる名前へ移す。</summary>
+    private static bool PreserveCorruptLicense()
+    {
+        try
+        {
+            var corruptPath = Path.Combine(
+                Path.GetDirectoryName(StatePath)!,
+                $"license-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}.corrupt.json");
+            File.Move(StatePath, corruptPath);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException("壊れたライセンス情報を退避できませんでした", ex);
+            return false;
         }
     }
 

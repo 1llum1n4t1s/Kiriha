@@ -97,8 +97,11 @@ public static partial class WindowsIntegrationService
     {
         try
         {
-            using var key = Registry.CurrentUser.OpenSubKey($@"{ShellRoots[0]}\{AppName}");
-            return key is not null;
+            return ShellRoots.All(root =>
+            {
+                using var key = Registry.CurrentUser.OpenSubKey($@"{root}\{AppName}");
+                return key is not null;
+            });
         }
         catch
         {
@@ -107,44 +110,61 @@ public static partial class WindowsIntegrationService
     }
 
     /// <summary>エクスプローラー右クリックメニュー登録の ON/OFF を切り替える。</summary>
-    public static void SetExplorerMenuEnabled(bool enabled)
+    public static bool SetExplorerMenuEnabled(bool enabled)
     {
+        var previous = IsExplorerMenuEnabled();
         try
         {
-            if (enabled)
+            ApplyExplorerMenuEnabled(enabled);
+            if (IsExplorerMenuEnabled() != enabled)
             {
-                if (ExePath is not { } exe)
-                {
-                    return;
-                }
-
-                foreach (var root in ShellRoots)
-                {
-                    using var verbKey = Registry.CurrentUser.CreateSubKey($@"{root}\{AppName}");
-                    if (verbKey is null)
-                    {
-                        continue;
-                    }
-
-                    verbKey.SetValue(null, MenuLabel);       // メニューの表示名
-                    verbKey.SetValue("Icon", $"\"{exe}\"");  // メニュー左のアイコン
-                    using var cmd = verbKey.CreateSubKey("command");
-                    // "%V" は対象フォルダーのパスに展開される（Directory / Background 双方で有効）
-                    cmd?.SetValue(null, $"\"{exe}\" \"%V\"");
-                }
+                throw new IOException("右クリックメニュー登録の検証結果が要求状態と一致しません");
             }
-            else
-            {
-                foreach (var root in ShellRoots)
-                {
-                    Registry.CurrentUser.DeleteSubKeyTree($@"{root}\{AppName}", throwOnMissingSubKey: false);
-                }
-            }
+
+            return true;
         }
         catch (Exception ex)
         {
             // シェル拡張の登録は EDR / セキュリティソフトにブロックされることがある。ログには残す。
             Logger.LogException($"右クリックメニュー登録の変更に失敗しました (enabled={enabled})", ex);
+            TryRollbackExplorerMenu(previous);
+            return false;
+        }
+    }
+
+    private static void ApplyExplorerMenuEnabled(bool enabled)
+    {
+        var exe = enabled
+            ? ExePath ?? throw new InvalidOperationException("実行ファイルのパスを取得できません")
+            : null;
+        foreach (var root in ShellRoots)
+        {
+            var keyPath = $@"{root}\{AppName}";
+            if (!enabled)
+            {
+                Registry.CurrentUser.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
+                continue;
+            }
+
+            using var verbKey = Registry.CurrentUser.CreateSubKey(keyPath)
+                ?? throw new IOException($"レジストリキーを作成できません: {keyPath}");
+            verbKey.SetValue(null, MenuLabel);
+            verbKey.SetValue("Icon", $"\"{exe}\"");
+            using var cmd = verbKey.CreateSubKey("command")
+                ?? throw new IOException($"command キーを作成できません: {keyPath}");
+            cmd.SetValue(null, $"\"{exe}\" \"%V\"");
+        }
+    }
+
+    private static void TryRollbackExplorerMenu(bool enabled)
+    {
+        try
+        {
+            ApplyExplorerMenuEnabled(enabled);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException("右クリックメニュー登録を変更前の状態へ戻せませんでした", ex);
         }
     }
 
@@ -174,58 +194,79 @@ public static partial class WindowsIntegrationService
     /// </summary>
     public static bool SetDefaultFolderAppEnabled(bool enabled)
     {
+        var previous = IsDefaultFolderAppEnabled();
         try
         {
-            using var currentUser = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
-            var exe = ExePath;
-            if (enabled && exe is null)
+            ApplyDefaultFolderAppEnabled(enabled);
+            if (IsDefaultFolderAppEnabled() != enabled)
             {
-                return false;
+                throw new IOException("既定フォルダーアプリの検証結果が要求状態と一致しません");
             }
 
-            foreach (var className in DefaultOpenClasses)
-            {
-                var shellPath = ShellClassPath(className);
-                using var shell = currentUser.CreateSubKey(shellPath);
-                if (shell is null)
-                {
-                    return false;
-                }
-
-                if (enabled)
-                {
-                    SaveOriginalDefaultOnce(currentUser, className, shell);
-                    using var verb = shell.CreateSubKey(AppName);
-                    verb?.SetValue(null, MenuLabel);
-                    verb?.SetValue("Icon", $"\"{exe}\"");
-                    using var command = verb?.CreateSubKey("command");
-                    command?.SetValue(null, $"\"{exe}\" \"%1\"");
-                    shell.SetValue(null, AppName);
-                }
-                else
-                {
-                    // ユーザーが別のアプリへ変更した後は、その選択を上書きしない。
-                    if (string.Equals(shell.GetValue(null) as string, AppName, StringComparison.OrdinalIgnoreCase))
-                    {
-                        RestoreOriginalDefault(currentUser, className, shell);
-                    }
-
-                    shell.DeleteSubKeyTree(AppName, throwOnMissingSubKey: false);
-                }
-            }
-
-            if (!enabled)
-            {
-                currentUser.DeleteSubKeyTree(AssociationBackupPath, throwOnMissingSubKey: false);
-            }
-
-            SHChangeNotify(ShcneAssocChanged, ShcnfIdList, 0, 0);
-            return IsDefaultFolderAppEnabled() == enabled;
+            return true;
         }
         catch (Exception ex)
         {
             Logger.LogException("既定のフォルダーアプリ設定を変更できませんでした", ex);
+            TryRollbackDefaultFolderApp(previous);
             return false;
+        }
+    }
+
+    private static void ApplyDefaultFolderAppEnabled(bool enabled)
+    {
+        using var currentUser = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
+        var exe = enabled
+            ? ExePath ?? throw new InvalidOperationException("実行ファイルのパスを取得できません")
+            : null;
+
+        foreach (var className in DefaultOpenClasses)
+        {
+            var shellPath = ShellClassPath(className);
+            using var shell = currentUser.CreateSubKey(shellPath)
+                ?? throw new IOException($"レジストリキーを作成できません: {shellPath}");
+
+            if (enabled)
+            {
+                SaveOriginalDefaultOnce(currentUser, className, shell);
+                using var verb = shell.CreateSubKey(AppName)
+                    ?? throw new IOException($"open verb を作成できません: {className}");
+                verb.SetValue(null, MenuLabel);
+                verb.SetValue("Icon", $"\"{exe}\"");
+                using var command = verb.CreateSubKey("command")
+                    ?? throw new IOException($"command キーを作成できません: {className}");
+                command.SetValue(null, $"\"{exe}\" \"%1\"");
+                shell.SetValue(null, AppName);
+            }
+            else
+            {
+                // ユーザーが別のアプリへ変更した後は、その選択を上書きしない。
+                if (string.Equals(shell.GetValue(null) as string, AppName, StringComparison.OrdinalIgnoreCase))
+                {
+                    RestoreOriginalDefault(currentUser, className, shell);
+                }
+
+                shell.DeleteSubKeyTree(AppName, throwOnMissingSubKey: false);
+            }
+        }
+
+        if (!enabled)
+        {
+            currentUser.DeleteSubKeyTree(AssociationBackupPath, throwOnMissingSubKey: false);
+        }
+
+        SHChangeNotify(ShcneAssocChanged, ShcnfIdList, 0, 0);
+    }
+
+    private static void TryRollbackDefaultFolderApp(bool enabled)
+    {
+        try
+        {
+            ApplyDefaultFolderAppEnabled(enabled);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException("既定フォルダーアプリを変更前の状態へ戻せませんでした", ex);
         }
     }
 

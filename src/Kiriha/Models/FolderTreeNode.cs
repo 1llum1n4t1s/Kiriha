@@ -32,6 +32,7 @@ public partial class FolderTreeNode : ObservableObject
     public NodeKind Kind { get; init; } = NodeKind.Folder;
 
     private Task? _loadTask;
+    private int _loadGeneration;
 
     public ObservableCollection<FolderTreeNode> Children { get; } = [];
 
@@ -53,7 +54,15 @@ public partial class FolderTreeNode : ObservableObject
     /// <summary>子の列挙を開始し、完了を待てるようにする（初回のみ実列挙、以降は同じ Task を返す）。
     /// UI スレッドから呼ぶこと。</summary>
     public Task EnsureChildrenAsync()
-        => _loadTask ??= LoadChildrenAsync();
+    {
+        if (_loadTask is not null)
+        {
+            return _loadTask;
+        }
+
+        var generation = ++_loadGeneration;
+        return _loadTask = LoadChildrenAsync(generation);
+    }
 
     /// <summary>子を一度でも列挙し始めたか（「最新の情報に更新」で再列挙すべきノードの判定に使う）。</summary>
     public bool HasLoadedChildren => _loadTask is not null;
@@ -62,11 +71,12 @@ public partial class FolderTreeNode : ObservableObject
     /// UI スレッドから呼ぶこと。</summary>
     public Task ReloadChildrenAsync()
     {
-        _loadTask = LoadChildrenAsync();
+        var generation = ++_loadGeneration;
+        _loadTask = LoadChildrenAsync(generation);
         return _loadTask;
     }
 
-    private async Task LoadChildrenAsync()
+    private async Task LoadChildrenAsync(int generation)
     {
         var kind = Kind;
         var path = Path;
@@ -83,6 +93,13 @@ public partial class FolderTreeNode : ObservableObject
 
         await Dispatcher.UIThread.InvokeAsync(() =>
         {
+            // より新しい再列挙が始まっていれば、この結果は古い。遅い UNC の旧結果で
+            // 新しい Children を巻き戻さないよう、最新世代だけを反映する。
+            if (generation != _loadGeneration)
+            {
+                return;
+            }
+
             Children.Clear();
             foreach (var child in children)
             {

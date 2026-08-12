@@ -164,6 +164,7 @@
   <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Ilagay ang license key na ibinigay noong bumili ka.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Mali o expired na ang code. Magpadala ulit ng bagong code.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Hindi wasto ang license key na iyan. Tingnan kung may nawalang karakter o sobrang espasyong nakopya.</x:String>
+  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Hindi ma-save ang impormasyon ng lisensya. Suriin ang libreng espasyo at mga pahintulot, pagkatapos ay subukan muli.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Walang nahanap na pagbili para sa email na ito. Pakisuri ang address na ginamit sa pagbili.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Hindi mabuksan ang pahina ng pagbili. Subukan ulit mamaya.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">Nabuksan ang pahina ng pagbili sa browser. Kapag tapos na, i-activate gamit ang email field sa itaas.</x:String>
@@ -417,6 +418,7 @@
   <x:String x:Key="Text.Type.LocalDisk" xml:space="preserve">Local Disk</x:String>
   <x:String x:Key="Text.Type.LocalDiskFormat" xml:space="preserve">Local Disk ({0})</x:String>
   <x:String x:Key="Text.Video.SeekBack" xml:space="preserve">I-rewind (kaliwang arrow)</x:String>
+  <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">Posisyon ng pag-playback</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">I-fast forward (kanang arrow)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">Hindi mapatugtog ang video na ito (walang natagpuang tugmang codec)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">Patugtugin / i-pause (Space)</x:String>
@@ -431,6 +433,7 @@
   <x:String x:Key="Text.Update.IgnoreThisVersion" xml:space="preserve">Laktawan ang bersyong ito</x:String>
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Update ng software</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">Nasa pinakabagong bersyon ka na</x:String>
+  <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">Hindi masuri ang mga update dahil hindi na-install sa Velopack ang kopyang ito.</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Compact view</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Mga detalye</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Sobrang laking icon</x:String>

@@ -129,6 +129,7 @@ public partial class TabViewModel : ObservableObject
 
     private List<FileSystemEntry> _selection = new();
     private readonly HashSet<string> _pendingNewFolderPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly SemaphoreSlim _newItemGate = new(1, 1);
 
     public ObservableCollection<DetailColumnViewModel> DetailColumns { get; }
 
@@ -328,8 +329,8 @@ public partial class TabViewModel : ObservableObject
     private async void UpdateGalleryMetadata()
     {
         _metadataCts?.Cancel();
-        var cts = new CancellationTokenSource();
-        _metadataCts = cts;
+        _metadataCts?.Dispose();
+        _metadataCts = null;
 
         GalleryMetadata.Clear();
         GalleryMetadataEmpty = false;
@@ -340,11 +341,14 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
+        var cts = new CancellationTokenSource();
+        var token = cts.Token;
+        _metadataCts = cts;
         var path = entry.FullPath;
         List<(string Label, string Value)> items;
         try
         {
-            items = await Task.Run(() => ImageMetadataService.Read(path), cts.Token);
+            items = await Task.Run(() => ImageMetadataService.Read(path), token);
         }
         catch (OperationCanceledException)
         {
@@ -357,7 +361,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         // 取得中に選択が変わった / ギャラリーを抜けた場合は破棄する
-        if (cts.Token.IsCancellationRequested || SelectedEntry != entry || !IsGalleryView)
+        if (token.IsCancellationRequested || _isDetached || SelectedEntry != entry || !IsGalleryView)
         {
             return;
         }
@@ -373,6 +377,8 @@ public partial class TabViewModel : ObservableObject
     private void ClearGalleryMetadata()
     {
         _metadataCts?.Cancel();
+        _metadataCts?.Dispose();
+        _metadataCts = null;
         GalleryMetadata.Clear();
         GalleryMetadataEmpty = false;
     }
@@ -1783,11 +1789,9 @@ public partial class TabViewModel : ObservableObject
             // 変更を反映済みなので読み直さない（操作直後の明示 Refresh との二重走行防止）。
             if (batch.NeedsFullReload)
             {
-                if (LastListLoadStartUtc <= batch.LastEventUtc)
-                {
-                    NavigateTo(CurrentPath, record: false);
-                }
-
+                // Error 復帰や監視バッファ超過は、通知時刻にかかわらず停止中の取りこぼしを含み得る。
+                // 通常差分の重複抑止用時刻を流用せず、必ず全体を再列挙する。
+                NavigateTo(CurrentPath, record: false);
                 return;
             }
 
@@ -1885,7 +1889,9 @@ public partial class TabViewModel : ObservableObject
     /// <summary>取得し直した内容を母集合へ反映し、変化があれば並べ替え・絞り込みを通して一覧へ出す。</summary>
     private void ApplyResolvedChanges(List<(DirectoryChange Change, FileSystemEntry? Fresh)> resolved)
     {
-        var all = new List<FileSystemEntry>(_allEntries);
+        var removed = new HashSet<FileSystemEntry>();
+        var replacements = new Dictionary<FileSystemEntry, FileSystemEntry>();
+        var additions = new List<FileSystemEntry>();
         var changed = false;
 
         foreach (var (change, fresh) in resolved)
@@ -1894,7 +1900,7 @@ public partial class TabViewModel : ObservableObject
             if (fresh is null)
             {
                 // 消えた、あるいは隠し属性が付いて表示対象外になった
-                if (existing is null || !all.Remove(existing))
+                if (existing is null || !removed.Add(existing))
                 {
                     continue;
                 }
@@ -1907,7 +1913,7 @@ public partial class TabViewModel : ObservableObject
 
             if (existing is null)
             {
-                all.Add(fresh);
+                additions.Add(fresh);
                 changed = true;
                 continue;
             }
@@ -1915,13 +1921,7 @@ public partial class TabViewModel : ObservableObject
             if (!existing.IsSameRowAs(fresh))
             {
                 // 表示名や種別が変わった行は作り直す（同名で上書きされた場合など）
-                var index = all.IndexOf(existing);
-                if (index < 0)
-                {
-                    continue;
-                }
-
-                all[index] = fresh;
+                replacements[existing] = fresh;
                 existing.DisposeThumbnail();
                 existing.DisposeWindowsIcon();
                 changed = true;
@@ -1947,6 +1947,20 @@ public partial class TabViewModel : ObservableObject
         {
             return;
         }
+
+        // 各変更ごとの List.Remove / IndexOf を避け、母集合は一度だけ走査して再構築する。
+        // FileSystemWatcher の1バッチ（最大512件）でも O(n*k) にならない。
+        var all = new List<FileSystemEntry>(_allEntries.Count - removed.Count + additions.Count);
+        foreach (var existing in _allEntries)
+        {
+            if (removed.Contains(existing))
+            {
+                continue;
+            }
+
+            all.Add(replacements.GetValueOrDefault(existing) ?? existing);
+        }
+        all.AddRange(additions);
 
         SetAllEntries(ApplySort(all).ToList());
         ApplyFilter();
@@ -2399,7 +2413,23 @@ public partial class TabViewModel : ObservableObject
         _entryByPath = map;
     }
 
-    public bool HasNoEntries => Entries.Count == 0;
+    private bool _isLoadingEntries = true;
+    private bool _lastListLoadFailed;
+
+    /// <summary>実際に読み込みが完了した空フォルダーだけを空表示にする。
+    /// 読み込み中・失敗・検索0件は StatusText が状態を説明するため重ねて表示しない。</summary>
+    public bool HasNoEntries
+        => _allEntries.Count == 0
+           && !_isLoadingEntries
+           && !_lastListLoadFailed
+           && SearchText.Trim().Length == 0;
+
+    private void SetListLoadState(bool loading, bool failed)
+    {
+        _isLoadingEntries = loading;
+        _lastListLoadFailed = failed;
+        OnPropertyChanged(nameof(HasNoEntries));
+    }
 
     private string SortGlyph(string key)
         => SortKey == key ? (SortAscendingFlag ? "\uE70E" : "\uE70D") : "";
@@ -2708,6 +2738,11 @@ public partial class TabViewModel : ObservableObject
         _filterDebounceCts?.Dispose();
         _searchCts?.Cancel();
         _searchCts?.Dispose();
+        _metadataCts?.Cancel();
+        _metadataCts?.Dispose();
+        _metadataCts = null;
+        _viewportReloadTimer?.Stop();
+        _viewportReloadTimer = null;
         _selectionSizeCts?.Cancel();
         _selectionSizeCts?.Dispose();
         _selectionSizeCts = null;
@@ -2834,6 +2869,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         var generation = Interlocked.Increment(ref _navigationGeneration);
+        SetListLoadState(loading: true, failed: false);
         // 同一パスの再読み込み（更新）ではスクロール / 選択を維持する。
         // 選択の保持・復元自体は ReplaceEntries が全経路共通で行うため、ここでは
         // SelectedEntry（アンカー）だけを追加で復元する。
@@ -2864,6 +2900,10 @@ public partial class TabViewModel : ObservableObject
                     Logger.LogException($"フォルダーを開けませんでした: {path}", ex);
                     StatusText = LocalizationService.Text("Text.Nav.OpenFailed", ex.Message);
                     PathText = CurrentPath;
+                    if (generation == _navigationGeneration)
+                    {
+                        SetListLoadState(loading: false, failed: true);
+                    }
                     return;
                 }
 
@@ -2878,6 +2918,10 @@ public partial class TabViewModel : ObservableObject
                 Logger.LogException($"フォルダーを開けませんでした: {path}", ex);
                 StatusText = LocalizationService.Text("Text.Nav.OpenFailed", ex.Message);
                 PathText = CurrentPath;
+                if (generation == _navigationGeneration)
+                {
+                    SetListLoadState(loading: false, failed: true);
+                }
                 return;
             }
         }
@@ -2924,6 +2968,7 @@ public partial class TabViewModel : ObservableObject
         SearchText = "";
         _suppressSearchFilter = false;
         ApplyFilter();
+        SetListLoadState(loading: false, failed: false);
 
         // 読み直しではパンくずも選択の内訳も変わらない。作り直すとパンくずが毎回組み直されて
         // ちらつき、選択が残っているのに「n 個の項目を選択」だけ消える。
@@ -3109,6 +3154,7 @@ public partial class TabViewModel : ObservableObject
 
     partial void OnSearchTextChanged(string value)
     {
+        OnPropertyChanged(nameof(HasNoEntries));
         _searchCts?.Cancel();
         Interlocked.Increment(ref _searchGeneration);
         if (_suppressSearchFilter || _isDetached) return;
@@ -4336,12 +4382,26 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
+        var entered = false;
         try
         {
-            var path = GetUniquePath(LocalizationService.Text("Text.New.FolderName"), "");
-            Directory.CreateDirectory(path);
+            await _newItemGate.WaitAsync(_lifetimeCts.Token);
+            entered = true;
+            var currentPath = CurrentPath;
+            var baseName = LocalizationService.Text("Text.New.FolderName");
+            var path = await Task.Run(() =>
+            {
+                var unique = GetUniquePath(currentPath, baseName, "");
+                Directory.CreateDirectory(unique);
+                return unique;
+            }, _lifetimeCts.Token);
+            if (_isDetached || !WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
+            {
+                return;
+            }
+
             _pendingNewFolderPaths.Add(path);
-            await NavigateToAsync(CurrentPath, record: false);
+            await NavigateToAsync(currentPath, record: false);
 
             var created = Entries.FirstOrDefault(e => string.Equals(e.FullPath, path, StringComparison.OrdinalIgnoreCase));
             if (created is not null)
@@ -4350,16 +4410,27 @@ public partial class TabViewModel : ObservableObject
                 RenameRequested?.Invoke(this, created);
             }
         }
+        catch (OperationCanceledException)
+        {
+            // タブ破棄時は正常終了。
+        }
         catch (Exception ex)
         {
             StatusText = LocalizationService.Text("Text.New.CreateFailed", ex.Message);
+        }
+        finally
+        {
+            if (entered)
+            {
+                _newItemGate.Release();
+            }
         }
     }
 
     /// <summary>新規フォルダーの名前入力をキャンセルした場合だけ、作成済みの空フォルダーを取り消す。</summary>
     public async Task CancelPendingNewFolderAsync(FileSystemEntry entry)
     {
-        if (!_pendingNewFolderPaths.Remove(entry.FullPath) || !Directory.Exists(entry.FullPath))
+        if (!_pendingNewFolderPaths.Remove(entry.FullPath))
         {
             return;
         }
@@ -4367,8 +4438,26 @@ public partial class TabViewModel : ObservableObject
         try
         {
             // ダイアログ表示中に内容が追加されていた場合は IOException になり、誤削除しない。
-            Directory.Delete(entry.FullPath);
+            var deleted = await Task.Run(() =>
+            {
+                if (!Directory.Exists(entry.FullPath))
+                {
+                    return false;
+                }
+
+                Directory.Delete(entry.FullPath);
+                return true;
+            }, _lifetimeCts.Token);
+            if (!deleted)
+            {
+                return;
+            }
+
             await NavigateToAsync(CurrentPath, record: false);
+        }
+        catch (OperationCanceledException)
+        {
+            // タブ破棄時は正常終了。
         }
         catch (Exception ex)
         {
@@ -4436,37 +4525,59 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
+        var entered = false;
         try
         {
-            var path = GetUniquePath(LocalizationService.Text("Text.New.ItemName", template.DisplayName), template.Extension);
-            switch (template.Kind)
+            await _newItemGate.WaitAsync(_lifetimeCts.Token);
+            entered = true;
+            var currentPath = CurrentPath;
+            var baseName = LocalizationService.Text("Text.New.ItemName", template.DisplayName);
+            await Task.Run(() =>
             {
-                case NewItemKind.NullFile:
-                    File.WriteAllBytes(path, []);
-                    break;
-                case NewItemKind.Data:
-                    File.WriteAllBytes(path, template.Data ?? []);
-                    break;
-                case NewItemKind.TemplateFile:
-                    File.Copy(template.TemplatePath!, path);
-                    break;
-            }
+                var path = GetUniquePath(currentPath, baseName, template.Extension);
+                switch (template.Kind)
+                {
+                    case NewItemKind.NullFile:
+                        File.WriteAllBytes(path, []);
+                        break;
+                    case NewItemKind.Data:
+                        File.WriteAllBytes(path, template.Data ?? []);
+                        break;
+                    case NewItemKind.TemplateFile:
+                        File.Copy(template.TemplatePath!, path);
+                        break;
+                }
+            }, _lifetimeCts.Token);
 
-            await NavigateToAsync(CurrentPath, record: false);
+            if (!_isDetached && WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
+            {
+                await NavigateToAsync(currentPath, record: false);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // タブ破棄時は正常終了。
         }
         catch (Exception ex)
         {
             StatusText = LocalizationService.Text("Text.New.CreateFailed", ex.Message);
         }
+        finally
+        {
+            if (entered)
+            {
+                _newItemGate.Release();
+            }
+        }
     }
 
-    private string GetUniquePath(string baseName, string extension)
+    private static string GetUniquePath(string directory, string baseName, string extension)
     {
-        var candidate = Path.Combine(CurrentPath, baseName + extension);
+        var candidate = Path.Combine(directory, baseName + extension);
         var i = 2;
         while (File.Exists(candidate) || Directory.Exists(candidate))
         {
-            candidate = Path.Combine(CurrentPath, $"{baseName} ({i}){extension}");
+            candidate = Path.Combine(directory, $"{baseName} ({i}){extension}");
             i++;
         }
 
