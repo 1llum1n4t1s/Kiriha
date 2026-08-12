@@ -41,6 +41,7 @@ public sealed partial class BookmarkNode : ObservableObject
             _path = value;
             OnPropertyChanged();
             OnPropertyChanged(nameof(DisplayName));
+            OnPropertyChanged(nameof(TooltipText));
         }
     }
 
@@ -68,6 +69,14 @@ public sealed partial class BookmarkNode : ObservableObject
                 is { Length: > 0 } name ? name : path;
         }
     }
+
+    /// <summary>行のツールチップ。実体を指す項目はパスそのもの。</summary>
+    /// <remarks>
+    /// Path をそのまま出すと、実体を持たない項目（グループ分けフォルダーと「PC」）で空文字になる。
+    /// Avalonia は空文字でも null ではないためツールチップを開いてしまい、中身の無い箱が出る。
+    /// </remarks>
+    [JsonIgnore]
+    public string TooltipText => Path is { Length: > 0 } path ? path : DisplayName;
 
     // 以下は表示用で settings.json には出さない（[property: JsonIgnore]）。
     // アイコンの解決は Directory.Exists やシェル呼び出しを伴いバックグラウンドで行うため、

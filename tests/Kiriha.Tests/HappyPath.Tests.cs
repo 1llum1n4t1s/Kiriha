@@ -740,6 +740,45 @@ public class BookmarkDisplayNameHappyTests
     }
 }
 
+/// <summary>「PC」（ドライブ一覧）もお気に入りとして扱える。</summary>
+/// <remarks>
+/// 「PC」は実体を持たずパスが空文字なので、「パスの長さ＝実体の有無」で判断している場所に紛れ込むと
+/// 登録済みでも見つけられなくなる。そうなるとドロップのたびに同じ「PC」が増えていく
+/// （重複判定は <see cref="MainWindowViewModel.FindBookmarkByPath"/> に乗っている）。
+/// </remarks>
+public class ComputerBookmarkHappyTests
+{
+    [Fact]
+    public void 登録済みのPCはパスから見つけられる()
+    {
+        List<BookmarkNode> list =
+            [new BookmarkNode { Path = @"C:\dev" }, new BookmarkNode { Name = "PC", Path = "" }];
+
+        var found = MainWindowViewModel.FindBookmarkByPath(list, "");
+
+        Assert.NotNull(found);
+        Assert.Equal("PC", found!.DisplayName);
+    }
+
+    [Fact]
+    public void グループ分けフォルダーはPCの検索に引っかからない()
+    {
+        // Path が null のグループ分けフォルダーは実体を指さないので、空文字の検索の対象外
+        List<BookmarkNode> list = [new BookmarkNode { Name = "仕事", Children = [] }];
+
+        Assert.Null(MainWindowViewModel.FindBookmarkByPath(list, ""));
+    }
+
+    [Fact]
+    public void ツールチップは実体の無い項目では表示名を出す()
+    {
+        // 空文字のままだと Avalonia が中身の無いツールチップを開いてしまう
+        Assert.Equal(@"C:\dev\Kiriha", new BookmarkNode { Path = @"C:\dev\Kiriha" }.TooltipText);
+        Assert.Equal("PC", new BookmarkNode { Name = "PC", Path = "" }.TooltipText);
+        Assert.Equal("仕事", new BookmarkNode { Name = "仕事", Children = [] }.TooltipText);
+    }
+}
+
 /// <summary>
 /// お気に入りが settings.json を往復しても壊れない。
 /// </summary>

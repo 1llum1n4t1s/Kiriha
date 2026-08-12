@@ -490,8 +490,10 @@ public partial class MainWindow : Window
 
                 break;
             case Key.D when ctrl:
-                // Ctrl+D で現在のフォルダーをお気に入りに追加（Chrome 互換）
-                if (tab is { IsSettingsTab: false } && tab.CurrentPath != FileSystemService.ComputerPath)
+                // Ctrl+D で現在の場所をお気に入りに追加（Chrome 互換）。
+                // 「PC」（ドライブ一覧）も登録できる。設定タブは CurrentPath が「PC」と同じ空文字なので、
+                // ここで弾かないと設定画面から「PC」が登録されてしまう。
+                if (tab is { IsSettingsTab: false })
                 {
                     vm.AddBookmark(tab.CurrentPath);
                     vm.ShowBookmarksPane();
@@ -1451,15 +1453,19 @@ public partial class MainWindow : Window
         var mark = _bookmarkDropMark;
         ClearBookmarkDropMark();
 
-        // 設定タブと「PC」は実体のあるフォルダーを持たないので落とせない
-        if (tab.IsSettingsTab || tab.CurrentPath is not { Length: > 0 } path
-            || path == FileSystemService.ComputerPath)
+        // 設定タブは場所を持たないので落とせない（CurrentPath は「PC」と同じ空文字）
+        if (tab.IsSettingsTab)
         {
             return;
         }
 
+        var path = tab.CurrentPath;
+
+        // 「PC」（ドライブ一覧）は実体を持たないので、フォルダーへのファイル操作にはできない。
+        // お気に入りへの登録・並べ替えだけを通す。
         List<string> files = [path];
-        if (mark == BookmarkDropMark.Into && node is { } into && IsFileDropTargetBookmark(into)
+        if (path != FileSystemService.ComputerPath
+            && mark == BookmarkDropMark.Into && node is { } into && IsFileDropTargetBookmark(into)
             && !IsSelfDrop(files, into.Path!)
             && ViewModel?.SelectedTab is { } dropTab)
         {
@@ -1785,10 +1791,10 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>「…」メニューの「お気に入りに追加」。「PC」（ドライブ一覧）も登録できる。</summary>
     private void AddBookmark_Click(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel is { SelectedTab: { IsSettingsTab: false } tab } vm
-            && tab.CurrentPath != FileSystemService.ComputerPath)
+        if (ViewModel is { SelectedTab: { IsSettingsTab: false } tab } vm)
         {
             vm.AddBookmark(tab.CurrentPath);
             vm.ShowBookmarksPane();
@@ -2362,12 +2368,11 @@ public partial class MainWindow : Window
         return parent;
     }
 
-    /// <summary>現在のタブのフォルダーをお気に入りへ追加する（背景メニューとヘッダーボタンで共用）。</summary>
+    /// <summary>現在のタブの場所をお気に入りへ追加する（背景メニューとヘッダーボタンで共用）。
+    /// 「PC」（ドライブ一覧）も対象。設定タブの CurrentPath は「PC」と同じ空文字なので明示的に除く。</summary>
     private void AddCurrentBookmark()
     {
-        if (ViewModel is { } vm
-            && vm.SelectedTab is { } tab
-            && tab.CurrentPath != FileSystemService.ComputerPath)
+        if (ViewModel is { SelectedTab: { IsSettingsTab: false } tab } vm)
         {
             vm.AddBookmark(tab.CurrentPath);
         }

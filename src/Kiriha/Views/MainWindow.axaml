@@ -897,7 +897,7 @@
                                                     <Border Classes="bookmarkrow" Background="Transparent"
                                                             HorizontalAlignment="Stretch"
                                                             Classes.dropinto="{Binding IsDropInto}"
-                                                            ToolTip.Tip="{Binding Path}">
+                                                            ToolTip.Tip="{Binding TooltipText}">
                                                         <Panel>
                                                             <!-- 横スクロールバーを出さない代わりに、名前は残り幅で末尾を省略する。
                                                                  横並びの StackPanel では子が無限幅で測られて省略が効かないため Grid。 -->

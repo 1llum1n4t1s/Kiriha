@@ -2083,6 +2083,9 @@ public partial class MainWindowViewModel : ObservableObject
     /// シェルアイコンの取得はバックグラウンドで行い、結果だけを各ノードへ書き戻す。</summary>
     public async Task RefreshBookmarkIconsAsync()
     {
+        // 実体を持たない「PC」はアイコン解決の対象外なので、ここで先に付ける
+        ApplyComputerBookmarkIcons(_settings.Bookmarks);
+
         var generation = ++_bookmarkIconGeneration;
         var nodes = new List<BookmarkNode>();
         CollectBookmarkLinks(_settings.Bookmarks, nodes);
@@ -2136,6 +2139,25 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>「PC」（ドライブ一覧）のお気に入り項目へアイコンを付ける。
+    /// <see cref="CollectBookmarkLinks"/> は実体のあるパスだけを集めるため、ここを通さないと
+    /// 既定の 📁 のままになり、ただのフォルダーと見分けが付かなくなる。絵文字はサイドバーの「PC」と同じ。
+    /// アイコンセットが Material / Windows でも実体が無く画像は引けないので、絵文字のまま出す。</summary>
+    private static void ApplyComputerBookmarkIcons(List<BookmarkNode> nodes)
+    {
+        foreach (var node in nodes)
+        {
+            if (node.Children is { } children)
+            {
+                ApplyComputerBookmarkIcons(children);
+            }
+            else if (node.Path == FileSystemService.ComputerPath)
+            {
+                node.Icon = "🖥";
+            }
+        }
+    }
+
     /// <summary>UI スレッド外で実行する部分。パスごとに（絵文字, 画像アイコン, フォルダーか）を返す。</summary>
     private static List<(string Icon, Avalonia.Media.IImage? Image, bool IsDirectory)> ResolveBookmarkIcons(
         List<string> paths,
@@ -2183,7 +2205,8 @@ public partial class MainWindowViewModel : ObservableObject
         RefreshBookmarks();
     }
 
-    /// <summary>お気に入りへ追加（parent が null ならルート）。</summary>
+    /// <summary>お気に入りへ追加（parent が null ならルート）。
+    /// 「PC」（ドライブ一覧＝空文字パス）も登録できる。実体が無いだけで移動先としては有効な場所のため。</summary>
     public void AddBookmark(string path, BookmarkNode? parent = null)
     {
         var target = parent?.Children ?? _settings.Bookmarks;
@@ -2312,7 +2335,8 @@ public partial class MainWindowViewModel : ObservableObject
         return null;
     }
 
-    private static BookmarkNode? FindBookmarkByPath(List<BookmarkNode> list, string path)
+    /// <summary>お気に入りツリーからそのパスの項目を探す。テストから直接叩けるよう internal にしてある。</summary>
+    internal static BookmarkNode? FindBookmarkByPath(List<BookmarkNode> list, string path)
     {
         foreach (var node in list)
         {
@@ -2323,8 +2347,10 @@ public partial class MainWindowViewModel : ObservableObject
                     return found;
                 }
             }
-            else if (node.Path is { Length: > 0 } target && WindowsPathIdentity.Instance.Equals(target, path))
+            else if (node.Path is { } target && WindowsPathIdentity.Instance.Equals(target, path))
             {
+                // 空文字（「PC」）も対象にする。ここで弾くと、登録済みの「PC」を見つけられず
+                // ドロップのたびに同じ「PC」が増えていく（InsertBookmark の重複判定がここに乗っている）。
                 return node;
             }
         }
