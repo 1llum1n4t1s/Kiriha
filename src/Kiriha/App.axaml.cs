@@ -21,6 +21,10 @@ public partial class App : Application
     public override void Initialize()
     {
         AvaloniaXamlLoader.Load(this);
+
+        // App.axaml の TopLevel スタイルが参照する既定フォント。OS の UI フォント名は実行時にしか
+        // 分からないので、XAML 側は DynamicResource で受け、ここで実際の値を入れる。
+        Resources["AppFontFamily"] = new Avalonia.Media.FontFamily(Services.SystemUiFontService.FamilyName);
     }
 
     public override void OnFrameworkInitializationCompleted()

@@ -1746,7 +1746,7 @@
     <Border x:Name="ActionToast" IsVisible="False" Opacity="0" ZIndex="900"
             HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,92,0,0"
             Padding="11,8" CornerRadius="13"
-            Background="{DynamicResource ContentBg}"
+            Background="{DynamicResource ToastBg}"
             BorderBrush="{DynamicResource SystemAccentColor}" BorderThickness="2"
             BoxShadow="0 9 24 0 #62000000" IsHitTestVisible="False">
         <Border.Transitions>

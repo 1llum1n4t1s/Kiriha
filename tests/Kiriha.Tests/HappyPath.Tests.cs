@@ -532,6 +532,28 @@ public class EmojiIconHappyTests
     }
 }
 
+/// <summary>
+/// アプリ既定フォントに使う OS の UI フォント名。Win32 の LOGFONTW を固定長バッファで
+/// 受け取っているので、構造体の並びや NUL 終端の扱いを壊すとここで落ちる。
+/// ログ出力を実ユーザーのディレクトリへ書かないよう、保存先を差し替えた状態で呼ぶ。
+/// </summary>
+[Collection(AppStorageCollection.Name)]
+public class SystemUiFontHappyTests
+{
+    [Fact]
+    public void OSのUIフォント名を取得できる()
+    {
+        using var scope = new AppStorageScope();
+
+        var name = SystemUiFontService.FamilyName;
+
+        Assert.False(string.IsNullOrWhiteSpace(name));
+        // 固定長バッファをそのまま文字列化すると NUL が末尾に残り、フォント解決に失敗する。
+        Assert.DoesNotContain('\0', name);
+        Assert.Equal(name.Trim(), name);
+    }
+}
+
 /// <summary>お気に入りの一括削除（左ペインで複数選択して削除する経路の本体）。</summary>
 public class BookmarkBulkRemoveHappyTests
 {

@@ -10,8 +10,7 @@
         ExtendClientAreaTitleBarHeightHint="32"
         ExtendClientAreaToDecorationsHint="True"
         TransparencyLevelHint="AcrylicBlur"
-        WindowStartupLocation="CenterOwner"
-        FontFamily="Yu Gothic UI, Segoe UI, Microsoft YaHei, Malgun Gothic, Noto Sans CJK, sans-serif">
+        WindowStartupLocation="CenterOwner"><!-- フォントは指定しない（アプリ既定 = OS の UI フォント。SystemUiFontService 参照） -->
     <Window.Styles>
         <!-- Lhamiel のダイアログ用コントロール外観に限定して合わせる。 -->
         <Style Selector="TextBox.dialogInput">

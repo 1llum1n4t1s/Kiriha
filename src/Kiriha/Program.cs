@@ -1,4 +1,6 @@
 using Avalonia;
+using Avalonia.Media;
+using Avalonia.Media.Fonts;
 using Kiriha.Services;
 using System.Diagnostics;
 using System.IO.Pipes;
@@ -91,10 +93,24 @@ internal static partial class Program
         }
     }
 
+    /// <summary>
+    /// 既定フォントは OS の UI フォント（日本語環境なら游ゴシック UI）にする。
+    /// <c>WithInterFont</c> だけだと欧文フォントの Inter が全体の既定になり、日本語だけが
+    /// フォールバックで別フォントになるうえ、区切りの U+005C が `\` の字形で描かれて
+    /// エクスプローラー（`¥`）と食い違う。Inter は埋め込みのまま最後のフォールバックに残す。
+    /// </summary>
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
-            .WithInterFont();
+            .WithInterFont()
+            .With(new FontManagerOptions
+            {
+                DefaultFamilyName = SystemUiFontService.FamilyName,
+                // FontFallbacks は使わない。公式ドキュメントいわく「コードポイントの照合時に何より先に
+                // 適用される」ため、ここに欧文フォントを並べると ASCII が全部そちらへ取られ、
+                // 既定フォントを指定した意味が消える（実測: 先頭に Segoe UI を置くと `\` の字形に戻った）。
+                // OS のフォントに無い字は、プラットフォームのフォントフォールバックが拾う。
+            });
 
     public static void RegisterActivationHandler(Action<string[]> handler)
     {
@@ -190,7 +206,9 @@ internal static partial class Program
     {
         try
         {
-            var full = Path.GetFullPath(arg);
+            // "C:" のようなドライブ相対表記はここで直しておく。GetFullPath だけだと送信側プロセスの
+            // カレントディレクトリになり、受け取った側はエクスプローラーと違う場所を開いてしまう。
+            var full = Path.GetFullPath(WindowsPathIdentity.ExpandDriveRelative(arg));
             return Directory.Exists(full) ? full : arg;
         }
         catch

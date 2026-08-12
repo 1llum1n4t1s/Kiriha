@@ -205,6 +205,10 @@ public static class ThemeService
         // 不透明な TabStripBg を持つため、ここへ別の面を重ねず質感を連続させる。
         app.Resources["VerticalTabsSurfaceBg"] = new SolidColorBrush(Colors.Transparent);
         app.Resources["ContentBg"] = new SolidColorBrush(WithAlpha(content, _acrylicEnabled ? ContentAlpha : (byte)0xFF));
+        // 一時通知トースト（「コピーしました」など）の地色は、アクリル有効時も透かさない。
+        // ContentBg を共有すると本文の面の上にもう一枚 0x99 を重ねるだけになり、
+        // 背後のファイル名が透けて 1.8 秒で消える文言が読み切れなかった。
+        app.Resources["ToastBg"] = new SolidColorBrush(content);
         // 設定タブもファイル一覧と同じ「本文の面」。App.axaml の静的な不透明ブラシのままだと
         // アクリル有効時にここだけ濃さが揃わず、コンテンツ島から浮いて見える。
         var settingsPage = variant == OneDark

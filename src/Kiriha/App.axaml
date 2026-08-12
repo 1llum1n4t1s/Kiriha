@@ -18,6 +18,9 @@
                     <SolidColorBrush x:Key="TabSelectedBg" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="TabActiveBg" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="ContentBg" Color="#FFFFFF" />
+                    <!-- 一時通知トーストの地色。ContentBg と同色だが、アクリル有効時も透かさない
+                         （1.8 秒で消える通知なので、背後のファイル名が透けると読み切れない）。 -->
+                    <SolidColorBrush x:Key="ToastBg" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="OmniboxBg" Color="#F1F3F4" />
                     <SolidColorBrush x:Key="SidebarBg" Color="#F8F9FA" />
                     <SolidColorBrush x:Key="StatusBg" Color="#F8F9FA" />
@@ -62,6 +65,7 @@
                     <SolidColorBrush x:Key="TabHoverBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="TabActiveBg" Color="{StaticResource NeutralBase}" />
                     <SolidColorBrush x:Key="ContentBg" Color="{StaticResource NeutralSurface}" />
+                    <SolidColorBrush x:Key="ToastBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="OmniboxBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="SidebarBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="StatusBg" Color="{StaticResource NeutralSurface}" />
@@ -108,6 +112,7 @@
                     <SolidColorBrush x:Key="TabHoverBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="TabActiveBg" Color="{StaticResource NeutralBase}" />
                     <SolidColorBrush x:Key="ContentBg" Color="{StaticResource NeutralSurface}" />
+                    <SolidColorBrush x:Key="ToastBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="OmniboxBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="SidebarBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="StatusBg" Color="{StaticResource NeutralSurface}" />
@@ -152,6 +157,7 @@
                     <SolidColorBrush x:Key="TabHoverBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="TabActiveBg" Color="{StaticResource NeutralBase}" />
                     <SolidColorBrush x:Key="ContentBg" Color="{StaticResource NeutralSurface}" />
+                    <SolidColorBrush x:Key="ToastBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="OmniboxBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="SidebarBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="StatusBg" Color="{StaticResource NeutralSurface}" />
@@ -215,6 +221,16 @@
 
     <Application.Styles>
         <FluentTheme />
+
+        <!-- 既定フォントを OS の UI フォントにする（日本語環境なら游ゴシック UI）。
+             FontManagerOptions.DefaultFamilyName だけでは Fluent テーマ経由の既定に届かないため、
+             すべてのウィンドウ・ポップアップの根（TopLevel）へ流し込んで継承させる。
+             実際の値は App.Initialize が SystemUiFontService から入れる。
+             セレクタは `:is(...)` にする。Avalonia の型セレクタは完全一致なので、`TopLevel` と書くと
+             抽象型そのものにしか当たらず（Window / PopupRoot は派生型なので）1 か所も適用されない。 -->
+        <Style Selector=":is(TopLevel)">
+            <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
+        </Style>
     </Application.Styles>
 
 </Application>
