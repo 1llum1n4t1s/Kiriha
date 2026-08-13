@@ -3,6 +3,13 @@ using Kiriha.ViewModels;
 
 namespace Kiriha.Views;
 
+internal enum VirtualPasteInvocationResult
+{
+    NotApplicable,
+    Invoked,
+    Failed,
+}
+
 /// <summary>
 /// 「タブの選択」ではなく<b>渡されたパス</b>に対して働くファイル操作。
 /// </summary>
@@ -65,6 +72,36 @@ public partial class MainWindow
     private static async Task PasteIntoFolderAsync(MainWindowViewModel vm, string dest)
     {
         var files = ClipboardFileService.GetFiles(out var isCut);
+        var virtualPaste = TryInvokeVirtualPaste(
+            files,
+            files.Count == 0 && ClipboardFileService.HasVirtualFiles(),
+            dest,
+            destination => ShellContextMenuService.InvokeDirectoryBackgroundVerb(0, destination, "paste"));
+        if (virtualPaste == VirtualPasteInvocationResult.Failed)
+        {
+            SetPathStatus(vm, LocalizationService.Text("Text.Clipboard.VirtualPasteFailed"));
+            return;
+        }
+
+        if (virtualPaste == VirtualPasteInvocationResult.Invoked)
+        {
+            // Shell の貼り付けは非同期で完了する。該当フォルダーのタブは監視または既存の
+            // 時限再読み込みへ任せ、監視を持たないツリーは時間差で再列挙する。
+            foreach (var tab in vm.Tabs.Where(tab =>
+                         !tab.IsSettingsTab && WindowsPathIdentity.Instance.Equals(tab.CurrentPath, dest)))
+            {
+                RefreshAfterShellOperation(tab);
+            }
+
+            foreach (var delayMs in (int[])[500, 2000])
+            {
+                await Task.Delay(delayMs);
+                await vm.RefreshSidebarTreeAsync();
+            }
+
+            return;
+        }
+
         if (files.Count == 0)
         {
             return;
@@ -88,6 +125,26 @@ public partial class MainWindow
         }
 
         await AfterPathMutationAsync(vm);
+    }
+
+    /// <summary>
+    /// ローカルパスを持たない RDP / Outlook の仮想ファイルだけがある場合、フォルダー背景の
+    /// Shell paste verb へ委譲する。CF_HDROP が同時にある場合は通常のファイル操作を優先する。
+    /// </summary>
+    internal static VirtualPasteInvocationResult TryInvokeVirtualPaste(
+        IReadOnlyCollection<string> files,
+        bool hasVirtualFiles,
+        string destination,
+        Func<string, bool> invokePaste)
+    {
+        if (files.Count > 0 || !hasVirtualFiles)
+        {
+            return VirtualPasteInvocationResult.NotApplicable;
+        }
+
+        return invokePaste(destination)
+            ? VirtualPasteInvocationResult.Invoked
+            : VirtualPasteInvocationResult.Failed;
     }
 
     /// <summary>
