@@ -392,13 +392,12 @@
                                                 <TextBlock FontSize="13.5" FontWeight="SemiBold"
                                                            Foreground="{DynamicResource TextPrimary}"
                                                            Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseStatusText}" />
-                                                <!-- 認証済みなら購入導線・キー入力欄は不要なので非表示にする -->
+                                                <!-- 認証済みなら購入・メール認証導線は不要なので非表示にする -->
                                                 <TextBlock FontSize="12" TextWrapping="Wrap"
                                                            Foreground="{DynamicResource TextSecondary}"
                                                            IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}"
                                                            Text="{DynamicResource Text.License.PurchaseNote}" />
-                                                <!-- 既定の導線はメールアドレス + 6 桁コード。ライセンスキーは
-                                                     決済完了ページに 1 度出るだけで、別の PC では手元に無いことが多い。 -->
+                                                <!-- 全アプリ共通の認証導線はメールアドレス + 6 桁コードだけ。 -->
                                                 <TextBlock FontSize="12" TextWrapping="Wrap"
                                                            Foreground="{DynamicResource TextSecondary}"
                                                            IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}"
@@ -424,19 +423,6 @@
                                                     <Button Classes="cmd" Content="{DynamicResource Text.License.ResendCode}"
                                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendLicenseCodeCommand}"
                                                             IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}"
-                                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                                </StackPanel>
-                                                <!-- キーを持っている人・オフライン環境向けの退避経路。既定では畳んでおく。 -->
-                                                <Button Classes="cmd" Content="{DynamicResource Text.License.KeyFallback}"
-                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ToggleLicenseKeyEntryCommand}"
-                                                        HorizontalAlignment="Left" Background="Transparent" BorderThickness="0"
-                                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}" />
-                                                <StackPanel Orientation="Horizontal" Spacing="8"
-                                                            IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseKeyEntryVisible}">
-                                                    <TextBox Width="330" PlaceholderText="{DynamicResource Text.License.KeyPlaceholder}"
-                                                             Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseKeyInput}" />
-                                                    <Button Classes="cmd" Content="{DynamicResource Text.License.Activate}"
-                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ActivateLicenseCommand}"
                                                             BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
                                                 </StackPanel>
                                                 <TextBlock FontSize="12" TextWrapping="Wrap"

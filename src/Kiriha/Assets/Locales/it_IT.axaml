@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Disattiva solo questo computer. L'acquisto resta valido, quindi puoi riattivarlo quando vuoi con la stessa e-mail. Il periodo di prova non viene prolungato.</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">E-mail usata per l'acquisto</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">Esci</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">Inserisci invece una chiave di licenza</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">Chiave di licenza che inizia con KIRIHA-</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">La licenza non viene verificata online da più di 30 giorni. Collegati a Internet e premi «Verifica di nuovo online».</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">È necessario verificare la licenza online</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Per usare Kiriha è necessaria una licenza attivata (¥1,980, acquisto unico).</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">Questo computer è stato disattivato. Puoi riattivarlo quando vuoi con la stessa e-mail.</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Inserisci il codice a 6 cifre ricevuto via e-mail.</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Inserisci l'indirizzo e-mail usato per l'acquisto.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Inserisci la chiave di licenza rilasciata al momento dell'acquisto.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Il codice non è corretto o è scaduto. Richiedi un nuovo codice.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Questa chiave di licenza non è valida. Verifica che non manchino caratteri e che non siano stati copiati spazi in più.</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Impossibile salvare le informazioni della licenza. Controlla spazio libero e autorizzazioni, quindi riprova.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Nessun acquisto trovato per questo indirizzo e-mail. Controlla l'indirizzo usato per l'acquisto.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Impossibile aprire la pagina di acquisto. Riprova più tardi.</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Accesso negato)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Controlla aggiornamenti</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Vuoto)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">Nuova finestra</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Nessuna sottocartella)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Nessuno)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Mostra altre opzioni</x:String>

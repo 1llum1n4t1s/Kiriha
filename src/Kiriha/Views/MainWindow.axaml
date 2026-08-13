@@ -615,7 +615,6 @@
                                             <MenuItem Header="{DynamicResource Text.Common.CopyPath}" Click="CopyPath_Click" InputGesture="Ctrl+Shift+C" />
                                             <MenuItem Header="{DynamicResource Text.Common.Properties}" Command="{Binding ShowPropertiesCommand}" />
                                             <Separator />
-                                            <MenuItem Header="{DynamicResource Text.Menu.NewWindow}" Click="NewWindow_Click" InputGesture="Ctrl+N" />
                                             <!-- コマンドバーに並んでいた設定ボタンの移設先（Chrome の「⋮ > 設定」相当） -->
                                             <MenuItem Header="{DynamicResource Text.Command.Options}"
                                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenSettingsCommand}" />
@@ -956,7 +955,7 @@
                                     </ItemsControl.ItemsPanel>
                                     <ItemsControl.ItemTemplate>
                                         <DataTemplate x:DataType="vm:DetailColumnViewModel">
-                                            <Border Classes="detailcolumn" Width="{Binding Width}"
+                                            <Border Classes="detailcolumn" Width="{Binding DisplayWidth}"
                                                     Classes.dragging="{Binding IsDragging}"
                                                     Classes.droptarget="{Binding IsDropTarget}"
                                                     IsVisible="{Binding IsVisible}">
@@ -1009,7 +1008,7 @@
                                                     </ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate x:DataType="vm:DetailColumnViewModel">
-                                                            <Panel Width="{Binding Width}" IsVisible="{Binding IsVisible}">
+                                                            <Panel Width="{Binding DisplayWidth}" IsVisible="{Binding IsVisible}">
                                                                 <!-- 名前列だけを行の反応領域にする: 背景 Transparent で列幅全体をヒット対象にし、
                                                                      ホバー / 選択色もこの Border（namecell）にだけ乗せる -->
                                                                 <Border Classes="namecell" IsVisible="{Binding IsName}"
@@ -1798,8 +1797,8 @@
                 <TextBlock FontSize="12" TextWrapping="Wrap"
                            Foreground="{DynamicResource TextSecondary}"
                            Text="{DynamicResource Text.License.RecoverNote}" />
-                <!-- 設定タブと同じ導線（メールアドレス + 6 桁コード）。片方だけ直すと
-                     ロック中の利用者がキーを持っていないと詰むので、両方を揃えて保つ。 -->
+                <!-- 設定タブと同じメールアドレス + 6 桁コード導線。片方だけ直すと
+                     ロック中の利用者が認証できないので、両方を揃えて保つ。 -->
                 <StackPanel Orientation="Horizontal" Spacing="8">
                     <TextBox Width="280" PlaceholderText="{DynamicResource Text.License.EmailPlaceholder}"
                              Text="{Binding LicenseEmailInput}" />
@@ -1819,17 +1818,6 @@
                     <Button Classes="cmd" Content="{DynamicResource Text.License.ResendCode}"
                             Command="{Binding SendLicenseCodeCommand}"
                             IsEnabled="{Binding !IsLicenseBusy}"
-                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                </StackPanel>
-                <Button Classes="cmd" Content="{DynamicResource Text.License.KeyFallback}"
-                        Command="{Binding ToggleLicenseKeyEntryCommand}"
-                        HorizontalAlignment="Left" Background="Transparent" BorderThickness="0" />
-                <StackPanel Orientation="Horizontal" Spacing="8"
-                            IsVisible="{Binding IsLicenseKeyEntryVisible}">
-                    <TextBox Width="330" PlaceholderText="{DynamicResource Text.License.KeyPlaceholder}"
-                             Text="{Binding LicenseKeyInput}" />
-                    <Button Classes="cmd" Content="{DynamicResource Text.License.Activate}"
-                            Command="{Binding ActivateLicenseCommand}"
                             BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
                 </StackPanel>
                 <Button Classes="cmd" Content="{DynamicResource Text.License.Recheck}"

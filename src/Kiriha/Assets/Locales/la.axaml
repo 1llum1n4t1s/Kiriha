@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Solum hunc computatrum dissolvit. Emptio valida manet, itaque eadem inscriptione electronica quandocumque iterum licentiam confirmare potes. Tempus probationis non producitur.</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">Inscriptio electronica in emptione adhibita</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">Exire</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">Clavem licentiae directe inscribere</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">Clavis licentiae a KIRIHA- incipiens</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">Licentia plus quam XXX dies in linea non verificata est. Ad interrete te coniunge et «Iterum in linea verificare» preme.</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">Licentia in linea verificanda est</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Ad Kiriha utendum licentia activata requiritur (¥1,980, emptio unica).</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">Licentia huius computatri dissoluta est. Eadem inscriptione electronica quandocumque iterum confirmare potes.</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Codicem sex digitorum ex epistula insere.</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Inscriptionem electronicam in emptione adhibitam insere.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Clavem licentiae in emptione datam insere.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Codex falsus est aut exspiravit. Codicem novum mitte.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Haec clavis licentiae non valet. Vide num litterae desint aut spatia superflua exscripta sint.</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Notitia licentiae servari non potuit. Spatium et permissiones inspice, deinde iterum conare.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Nulla emptio huic inscriptioni electronicae inventa est. Inscriptionem in emptione adhibitam inspice.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Pagina emptionis aperiri non potuit. Postea itera.</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Aditus negatus)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Renovationes quaerere</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Vacuum)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">Fenestra nova</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Nullae subplicae)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Nihil)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Plures optiones monstrare</x:String>

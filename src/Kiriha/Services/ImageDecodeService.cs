@@ -239,10 +239,22 @@ internal static class ImageDecodeService
 
     /// <summary>ファイル全体をメモリへ読み込む。失敗したら（1 回だけ再試行したうえで）null を返す。</summary>
     public static byte[]? TryReadAllBytes(string path, CancellationToken token = default)
+        => TryReadAllBytesCore(path, maxBytesExclusive: null, token);
+
+    /// <summary>
+    /// 指定上限未満のファイルだけを全読み込みする。長さ確認後にファイルが増えた場合も、
+    /// 上限ぶんを超えて配列を拡張せず null を返す。
+    /// </summary>
+    public static byte[]? TryReadAllBytes(string path, long maxBytesExclusive, CancellationToken token = default)
+        => maxBytesExclusive > 0
+            ? TryReadAllBytesCore(path, maxBytesExclusive, token)
+            : null;
+
+    private static byte[]? TryReadAllBytesCore(string path, long? maxBytesExclusive, CancellationToken token)
     {
         try
         {
-            return File.ReadAllBytes(path);
+            return ReadAllBytes(path, maxBytesExclusive);
         }
         catch (IOException ex)
         {
@@ -268,12 +280,34 @@ internal static class ImageDecodeService
 
         try
         {
-            return File.ReadAllBytes(path);
+            return ReadAllBytes(path, maxBytesExclusive);
         }
         catch (Exception ex)
         {
             Logger.Log($"画像ファイルを読み込めませんでした（再試行後）: {path} ({ex.Message})", LogLevel.Debug);
             return null;
         }
+    }
+
+    private static byte[]? ReadAllBytes(string path, long? maxBytesExclusive)
+    {
+        if (maxBytesExclusive is null)
+        {
+            return File.ReadAllBytes(path);
+        }
+
+        using var stream = new FileStream(
+            path, FileMode.Open, FileAccess.Read, FileShare.Read,
+            bufferSize: 4096, FileOptions.SequentialScan);
+        var length = stream.Length;
+        if (length < 0 || length >= maxBytesExclusive || length > Array.MaxLength)
+        {
+            return null;
+        }
+
+        var bytes = GC.AllocateUninitializedArray<byte>((int)length);
+        stream.ReadExactly(bytes);
+        // 長さ確認後に追記されたファイルを、確認時点の長さで切って回転しない。
+        return stream.ReadByte() == -1 ? bytes : null;
     }
 }

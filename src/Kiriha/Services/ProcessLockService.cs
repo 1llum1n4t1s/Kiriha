@@ -8,6 +8,18 @@ namespace Kiriha.Services;
 /// 終了し、その PID が別プロセスへ再利用されると無関係なプロセスを終了しかねないため）。</summary>
 public readonly record struct LockingProcessInfo(string ProcessName, int ProcessId, DateTime StartTimeUtc);
 
+/// <summary>Restart Manager の RM_APP_TYPE 相当。</summary>
+internal enum RestartManagerApplicationType
+{
+    Unknown = 0,
+    MainWindow = 1,
+    OtherWindow = 2,
+    Service = 3,
+    Explorer = 4,
+    Console = 5,
+    Critical = 1000,
+}
+
 /// <summary>
 /// Windows Restart Manager API（Rstrtmgr.dll）で、指定パスを使用中のプロセスを調べる。
 /// ファイル削除が ERROR_SHARING_VIOLATION(32) / ERROR_LOCK_VIOLATION(33) で失敗したときに、
@@ -22,6 +34,33 @@ internal static partial class ProcessLockService
     private const int CchRmMaxSvcName = 63;
     private const int ErrorSuccess = 0;
     private const int ErrorMoreData = 234;
+
+    /// <summary>
+    /// Kiriha から終了を提案してよい Restart Manager の分類か。
+    /// 未分類・サービス・Explorer・Critical は、強制終了すると OS や無関係な機能へ
+    /// 波及しかねないため対象外にする。
+    /// </summary>
+    internal static bool CanTerminate(RestartManagerApplicationType applicationType)
+        => applicationType is RestartManagerApplicationType.MainWindow
+            or RestartManagerApplicationType.OtherWindow
+            or RestartManagerApplicationType.Console;
+
+    /// <summary>RM の分類が誤っていた場合にも終了してはいけない OS プロセス名。</summary>
+    internal static bool IsProtectedProcessName(string processName)
+        => processName.Equals("System", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("Registry", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("smss", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("csrss", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("wininit", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("logonui", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("lsass", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("services", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("winlogon", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("svchost", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("explorer", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("dwm", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("MsMpEng", StringComparison.OrdinalIgnoreCase)
+            || processName.Equals("SearchIndexer", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>指定パスを使用中のプロセスを列挙する。1 件も見つからない・API が使えない場合は空。</summary>
     public static IReadOnlyList<LockingProcessInfo> GetLockingProcesses(IReadOnlyList<string> paths)
@@ -85,7 +124,7 @@ internal static partial class ProcessLockService
             for (var i = 0; i < procInfoCount; i++)
             {
                 var pid = (int)processInfo[i].Process.ProcessId;
-                if (pid != currentProcessId)
+                if (pid != currentProcessId && CanTerminate(processInfo[i].ApplicationType))
                 {
                     var fileTime = ((long)processInfo[i].Process.StartTimeHigh << 32) | processInfo[i].Process.StartTimeLow;
                     var startTimeUtc = fileTime > 0 ? DateTime.FromFileTimeUtc(fileTime) : DateTime.MinValue;
@@ -145,7 +184,7 @@ internal static partial class ProcessLockService
         public RmUniqueProcess Process;
         public fixed char AppNameBuffer[CchRmMaxAppName + 1];
         public fixed char ServiceShortNameBuffer[CchRmMaxSvcName + 1];
-        public int ApplicationType;
+        public RestartManagerApplicationType ApplicationType;
         public uint AppStatus;
         public uint TsSessionId;
         public int Restartable;

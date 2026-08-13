@@ -82,7 +82,7 @@ public static class LicenseService
     public static string? Email { get; private set; }
     public static int TrialDaysLeft { get; private set; } = TrialDays;
 
-    /// <summary>購入ページ（Stripe Payment Link）。決済完了ページでキーが即時発行される。</summary>
+    /// <summary>購入ページ（Stripe Payment Link）。決済後は購入時メールの確認コードで認証する。</summary>
     public static string PurchaseUrl => $"{BaseUrl}/buy/kiriha";
 
     /// <summary>状態が変わったとき（UI 表示・ロック再評価用。UI スレッドで発火）。</summary>
@@ -243,7 +243,7 @@ public static class LicenseService
     }
 
     /// <summary>ライセンスキーを検証し、永続化できた場合だけ有効化する（署名検証はオフラインで完結する）。</summary>
-    public static LicenseActivationResult ActivateKey(string key)
+    private static LicenseActivationResult ActivateKey(string key)
     {
         var trimmed = key.Trim();
         if (!TryParseAndVerify(trimmed, out _))
@@ -329,19 +329,18 @@ public static class LicenseService
         NotifyStateChanged();
     }
 
-    // ===== メールアドレス + 確認コードでの認証（機種変更・2 台目） =====
+    // ===== メールアドレス + 確認コードでの認証 =====
     //
-    // ライセンスキーは「決済完了ページに 1 度だけ出る文字列」なので、別の PC で使うときに
-    // 手元に無いことが多い。そこで購入時のメールアドレスへ 6 桁コードを送り、コードと引き換えに
-    // hub が同じ署名キーを作り直して返す経路を用意する（利用者はキーを一切見ない）。
+    // 利用者向けの認証はこの経路だけ。購入時のメールアドレスへ 6 桁コードを送り、
+    // hub が返す署名済み権利証は内部で検証・保存する（利用者は文字列を一切見ない）。
     //
     // メールアドレスだけで通すことはしない。メールアドレスは秘密ではないので、それ単独を
     // 認証情報にすると「アドレスを知っている人＝ライセンスを取得できる人」になってしまう。
     // 「そのメールを受信できる」ことまで確かめて初めて本人とみなす。
     // 台数の制限は引き続き掛けない（買い切り 1 本で何台でも使える方針）。
 
-    private const string RecoverRequestUrl = $"{BaseUrl}/license/kiriha/recover/request";
-    private const string RecoverRedeemUrl = $"{BaseUrl}/license/kiriha/recover";
+    private const string AuthenticationRequestUrl = $"{BaseUrl}/license/kiriha/auth/request";
+    private const string AuthenticationVerifyUrl = $"{BaseUrl}/license/kiriha/auth/verify";
 
     /// <summary>確認コード送信の結果。</summary>
     public enum RecoveryRequestResult
@@ -381,7 +380,7 @@ public static class LicenseService
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(20) };
             using var res = await http.PostAsJsonAsync(
-                RecoverRequestUrl,
+                AuthenticationRequestUrl,
                 new RecoveryRequest { Email = email.Trim() },
                 LicenseJsonContext.Default.RecoveryRequest,
                 ct);
@@ -401,7 +400,7 @@ public static class LicenseService
         }
     }
 
-    /// <summary>確認コードを hub へ渡し、返ってきた署名キーでそのまま有効化する。</summary>
+    /// <summary>確認コードを hub へ渡し、返ってきた署名済み権利証を内部検証して有効化する。</summary>
     public static async Task<RecoveryRedeemResult> RedeemRecoveryCodeAsync(
         string email, string code, CancellationToken ct = default)
     {
@@ -409,7 +408,7 @@ public static class LicenseService
         {
             using var http = new HttpClient { Timeout = TimeSpan.FromSeconds(30) };
             using var res = await http.PostAsJsonAsync(
-                RecoverRedeemUrl,
+                AuthenticationVerifyUrl,
                 new RecoveryRequest { Email = email.Trim(), Code = code.Trim() },
                 LicenseJsonContext.Default.RecoveryRequest,
                 ct);
@@ -426,24 +425,24 @@ public static class LicenseService
 
             if (!res.IsSuccessStatusCode)
             {
-                Logger.Log($"ライセンス復元が HTTP {(int)res.StatusCode}", LogLevel.Warning);
+                Logger.Log($"ライセンス認証が HTTP {(int)res.StatusCode}", LogLevel.Warning);
                 return RecoveryRedeemResult.Unreachable;
             }
 
             var body = await res.Content.ReadFromJsonAsync(LicenseJsonContext.Default.RecoveryResponse, ct);
-            if (body?.Key is not { Length: > 0 } key)
+            if (body?.Credential is not { Length: > 0 } credential)
             {
                 return RecoveryRedeemResult.Unreachable;
             }
 
-            // 受け取ったキーも通常の認証と同じく署名検証を通す（サーバーを無条件に信頼しない）。
-            return ActivateKey(key) == LicenseActivationResult.Activated
+            // 受け取った権利証も署名検証を通す（サーバーを無条件に信頼しない）。
+            return ActivateKey(credential) == LicenseActivationResult.Activated
                 ? RecoveryRedeemResult.Activated
                 : RecoveryRedeemResult.Unreachable;
         }
         catch (Exception ex)
         {
-            Logger.Log($"ライセンス復元に失敗: {ex.Message}", LogLevel.Debug);
+            Logger.Log($"ライセンス認証に失敗: {ex.Message}", LogLevel.Debug);
             return RecoveryRedeemResult.Unreachable;
         }
     }
@@ -751,7 +750,7 @@ public static class LicenseService
         public string? Code { get; set; }
     }
 
-    internal sealed record RecoveryResponse([property: JsonPropertyName("key")] string? Key);
+    internal sealed record RecoveryResponse([property: JsonPropertyName("credential")] string? Credential);
 }
 
 [JsonSerializable(typeof(LicenseService.PersistedLicense))]

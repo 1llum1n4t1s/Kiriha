@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">अस्य गणकयन्त्रस्य एव अनुज्ञां निवारयति। क्रयः सिद्ध एव तिष्ठति, अतः तेनैव विद्युत्पत्राभिलेखेन कदापि पुनः प्रमाणीकर्तुं शक्यते। परीक्षणकालः न वर्धते।</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">क्रयकाले प्रयुक्तं विद्युत्पत्रम्</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">निर्गच्छ</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">अनुज्ञाकुञ्चिकां साक्षात् लिखतु</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">KIRIHA- इत्यनेन आरभमाणा अनुज्ञाकुञ्चिका</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">त्रिंशद्दिनेभ्यः अधिकं यावत् अनुज्ञापत्रं जालमाध्यमेन न परीक्षितम्। अन्तर्जालेन संयोज्य “पुनः जालमाध्यमेन परीक्षय” इति नुद।</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">अनुज्ञापत्रस्य जालपरीक्षा आवश्यका</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Kiriha इत्यस्य उपयोगाय सक्रियम् अनुज्ञापत्रम् आवश्यकम् (¥1,980, एकवारक्रयः)।</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">अस्य गणकयन्त्रस्य अनुज्ञा निवारिता। तेनैव विद्युत्पत्राभिलेखेन कदापि पुनः प्रमाणीकर्तुं शक्यते।</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">विद्युत्पत्रे प्राप्तं षड्अङ्कसङ्केतं लिखतु।</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">क्रयकाले प्रयुक्तं विद्युत्पत्राभिलेखं लिखतु।</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">क्रयकाले दत्तां अनुज्ञाकुञ्चिकां प्रविशय।</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">सङ्केतः अशुद्धः अथवा कालातीतः। पुनः नूतनं सङ्केतं प्रेषयतु।</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">इयम् अनुज्ञाकुञ्चिका न सम्यक्। प्रतिलेखनकाले किमपि अक्षरं लुप्तं वा अधिकम् अवकाशः आगतः इति पश्य।</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">अनुज्ञासूचना रक्षितुं न शक्यते। रिक्तस्थानम् अनुमतिं च परीक्ष्य पुनः प्रयतस्व।</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">अस्य विद्युत्पत्रस्य कृते क्रयः न प्राप्तः। क्रयकाले प्रयुक्तम् अभिलेखं परीक्षतु।</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">क्रयपृष्ठं न उद्घाटितम्। कञ्चित्कालं यावत् प्रतीक्ष्य पुनः प्रयत्नं कुरु।</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(प्रवेशः न शक्यते)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">नवीकरणं परीक्षय</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(रिक्तम्)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">नवीनं गवाक्षम्</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(उपसञ्चिकाकोष्ठानि न सन्ति)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(किमपि नास्ति)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">अधिकविकल्पान् दर्शय</x:String>

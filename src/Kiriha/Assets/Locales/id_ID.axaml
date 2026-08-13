@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Menonaktifkan komputer ini saja. Pembelian Anda tetap berlaku, jadi Anda bisa mengaktifkan lagi kapan saja dengan email yang sama. Masa coba tidak diperpanjang.</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">Email yang dipakai saat membeli</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">Keluar</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">Masukkan kunci lisensi saja</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">Kunci lisensi yang diawali KIRIHA-</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">Lisensi belum diverifikasi secara daring selama lebih dari 30 hari. Sambungkan ke internet lalu tekan “Verifikasi ulang secara daring”.</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">Lisensi perlu diverifikasi secara daring</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Untuk memakai Kiriha diperlukan lisensi yang aktif (¥1,980, sekali beli).</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">Komputer ini telah dinonaktifkan. Anda bisa mengaktifkan lagi kapan saja dengan email yang sama.</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Masukkan kode 6 digit dari email.</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Masukkan alamat email yang Anda pakai saat membeli.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Masukkan kunci lisensi yang diterbitkan saat pembelian.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Kode salah atau sudah kedaluwarsa. Silakan kirim kode baru.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Kunci lisensi tersebut tidak valid. Periksa apakah ada karakter yang terpotong atau spasi berlebih saat menyalin.</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Informasi lisensi tidak dapat disimpan. Periksa ruang kosong dan izin, lalu coba lagi.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Pembelian dengan alamat email ini tidak ditemukan. Periksa alamat yang Anda pakai saat membeli.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Tidak dapat membuka halaman pembelian. Coba lagi nanti.</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Akses ditolak)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Periksa pembaruan</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Kosong)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">Jendela baru</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Tidak ada subfolder)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Tidak ada)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Tampilkan opsi lainnya</x:String>

@@ -60,6 +60,36 @@ public partial class DetailColumnViewModel : ObservableObject
         }
     }
 
+    /// <summary>
+    /// 画面上で使う列幅。Komorebi の履歴一覧にある <c>Width="*"</c> の主列と同様に、
+    /// 名前列だけが固定列を除いた余りを埋める。ユーザーが指定した <see cref="Width"/> は
+    /// 下限として残すため、狭いウィンドウでは従来どおり横スクロールできる。
+    /// </summary>
+    public double DisplayWidth
+    {
+        get
+        {
+            if (!IsName)
+            {
+                return Width;
+            }
+
+            var otherVisibleWidths = Owner.DetailColumns
+                .Where(column => !column.IsName && column.IsVisible)
+                .Sum(column => column.Width);
+            return CalculateDisplayWidth(true, Width, Owner.DetailContentWidth, otherVisibleWidths);
+        }
+    }
+
+    internal static double CalculateDisplayWidth(
+        bool isFlexibleColumn,
+        double preferredWidth,
+        double availableWidth,
+        double otherVisibleWidths)
+        => isFlexibleColumn && double.IsFinite(availableWidth) && availableWidth > 0
+            ? Math.Max(preferredWidth, availableWidth - otherVisibleWidths)
+            : preferredWidth;
+
     /// <summary>「場所」だけは常設 5 列と違い、再帰検索の結果を表示中だけ出す列。</summary>
     public bool IsVisible => Key switch
     {
@@ -88,11 +118,20 @@ public partial class DetailColumnViewModel : ObservableObject
         if (e.PropertyName is nameof(TabViewModel.ColNameWidth) or nameof(TabViewModel.ColModifiedWidth)
             or nameof(TabViewModel.ColCreatedWidth) or nameof(TabViewModel.ColTypeWidth) or nameof(TabViewModel.ColSizeWidth)
             or nameof(TabViewModel.ColLocationWidth))
+        {
             OnPropertyChanged(nameof(Width));
+            OnPropertyChanged(nameof(DisplayWidth));
+        }
 
         if (e.PropertyName is nameof(TabViewModel.ShowColModified) or nameof(TabViewModel.ShowColCreated)
             or nameof(TabViewModel.ShowColType) or nameof(TabViewModel.ShowColSize) or nameof(TabViewModel.IsSearchResults))
+        {
             OnPropertyChanged(nameof(IsVisible));
+            OnPropertyChanged(nameof(DisplayWidth));
+        }
+
+        if (e.PropertyName == nameof(TabViewModel.DetailContentWidth))
+            OnPropertyChanged(nameof(DisplayWidth));
 
         if (e.PropertyName is nameof(TabViewModel.SortKey) or nameof(TabViewModel.SortAscendingFlag))
             OnPropertyChanged(nameof(SortGlyph));

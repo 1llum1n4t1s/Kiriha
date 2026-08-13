@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">仅解除本机的授权。购买仍然有效，可随时使用同一邮箱重新激活。试用期不会延长。</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">购买时使用的邮箱</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">退出</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">改为直接输入许可密钥</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">以 KIRIHA- 开头的许可证密钥</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">许可证已超过 30 天未在线验证。请连接到互联网，然后点击“重新在线验证”。</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">需要在线验证许可证</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">使用 Kiriha 需要已激活的许可证（¥1,980，一次性购买）。</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">已解除本机的授权。可随时使用同一邮箱重新激活。</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">请输入邮件中的 6 位验证码。</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">请输入购买时使用的邮箱地址。</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">请输入购买时颁发的许可证密钥。</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">验证码不正确或已过期，请重新发送验证码。</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">该许可证密钥无效。请检查复制时是否有字符缺失或多余空格。</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">无法保存许可证信息。请检查可用空间和权限，然后重试。</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">未找到使用该邮箱的购买记录，请确认购买时使用的地址。</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">无法打开购买页面。请稍后重试。</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(无法访问)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">检查更新</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(空)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">新建窗口</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(无子文件夹)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(无)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">显示更多选项</x:String>

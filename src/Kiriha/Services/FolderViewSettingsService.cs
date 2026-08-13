@@ -25,6 +25,9 @@ internal sealed class FolderViewSettings
 
 internal sealed class FolderViewSettingsStore
 {
+    public const int CurrentSchemaVersion = 1;
+
+    public int SchemaVersion { get; set; }
     public List<FolderViewSettings> Folders { get; set; } = [];
 }
 
@@ -178,6 +181,14 @@ internal sealed class FolderViewSettingsService : IDisposable
             return;
         }
 
+        // 名前列を残り幅へ追従させる列幅モデルへ切り替えたため、旧世代のフォルダー別設定は
+        // 個別変換せず全件切り捨てる。空の現行世代を書き戻し、旧バックアップからの復活も防ぐ。
+        if (store.SchemaVersion < FolderViewSettingsStore.CurrentSchemaVersion)
+        {
+            _dirty = true;
+            return;
+        }
+
         foreach (var entry in store.Folders)
         {
             var normalizedPath = NormalizePath(entry.Path);
@@ -258,6 +269,7 @@ internal sealed class FolderViewSettingsService : IDisposable
 
                 store = new FolderViewSettingsStore
                 {
+                    SchemaVersion = FolderViewSettingsStore.CurrentSchemaVersion,
                     Folders = _settings.Values
                         .OrderByDescending(value => value.UpdatedUtcTicks)
                         .Select(Clone)

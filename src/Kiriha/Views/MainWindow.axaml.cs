@@ -388,14 +388,6 @@ public partial class MainWindow : Window
             case Key.T when ctrl:
                 vm.NewTabCommand.Execute(null);
                 break;
-            case Key.N when ctrl:
-                // 新しいウィンドウ
-                if (Environment.ProcessPath is { } exe)
-                {
-                    System.Diagnostics.Process.Start(exe)?.Dispose();
-                }
-
-                break;
             case Key.C when ctrl && shift:
                 CopySelectedPaths(tab);
                 break;
@@ -842,14 +834,6 @@ public partial class MainWindow : Window
         {
             // ストリップは下側なので上ドラッグ（Y マイナス）で拡大
             vm.GalleryStripHeight = Math.Round(Math.Clamp(vm.GalleryStripHeight - e.Vector.Y, 54, 460));
-        }
-    }
-
-    private void NewWindow_Click(object? sender, RoutedEventArgs e)
-    {
-        if (Environment.ProcessPath is { } exe)
-        {
-            System.Diagnostics.Process.Start(exe)?.Dispose();
         }
     }
 
@@ -2427,9 +2411,16 @@ public partial class MainWindow : Window
             && list.FindDescendantOfType<ScrollViewer>() is { } scroll)
         {
             tab.SetDetailHeaderOffset(scroll.Offset.X);
+            tab.SetDetailContentWidth(Math.Max(0, scroll.Viewport.Width - DetailsHorizontalInsets));
             ReserveHorizontalScrollBarSpace(list, scroll);
         }
     }
+
+    /// <summary>
+    /// 詳細行の左右余白。ListBoxItem の左右 4px と、内容の左 8px を除くと、
+    /// ヘッダーの左 12px と列の開始位置が一致し、右端にも 4px だけ残る。
+    /// </summary>
+    private const double DetailsHorizontalInsets = 16;
 
     /// <summary>水平スクロールバーの高さ（Fluent の ScrollBar 太さ + 余白）。</summary>
     private const double HorizontalScrollBarReserve = 14;
@@ -2470,7 +2461,14 @@ public partial class MainWindow : Window
         {
             return;
         }
-        column.Width += e.Vector.X;
+        // 名前列が余剰幅を埋めている間は左へ縮めても空白を作らない。右へ広げたときは
+        // 画面上の幅を起点に保存幅へ切り替え、従来どおり横スクロールできるようにする。
+        if (column.IsName && column.DisplayWidth > column.Width && e.Vector.X < 0)
+        {
+            return;
+        }
+
+        column.Width = column.DisplayWidth + e.Vector.X;
     }
 
     private void DetailColumn_PointerPressed(object? sender, PointerPressedEventArgs e)

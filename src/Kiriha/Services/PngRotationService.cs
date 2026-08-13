@@ -34,7 +34,7 @@ internal static class PngRotationService
     {
         try
         {
-            if (ImageDecodeService.TryReadAllBytes(path) is not { } bytes)
+            if (ImageDecodeService.TryReadAllBytes(path, ImageRotationService.FileSizeLimit) is not { } bytes)
             {
                 return false;
             }

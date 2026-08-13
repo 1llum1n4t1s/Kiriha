@@ -1588,9 +1588,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     // ===== ライセンス（署名付きキー + 買い切り） =====
 
-    [ObservableProperty]
-    private string _licenseKeyInput = "";
-
     /// <summary>ライセンス欄に表示する案内・エラーメッセージ。</summary>
     [ObservableProperty]
     private string _licenseMessage = "";
@@ -1619,7 +1616,7 @@ public partial class MainWindowViewModel : ObservableObject
     public bool IsLicenseLocked
         => LicenseService.State is LicenseState.TrialExpired or LicenseState.OnlineCheckRequired;
 
-    /// <summary>認証済みでない（購入導線・キー入力欄を表示する状態）。</summary>
+    /// <summary>認証済みでない（購入導線・メール認証欄を表示する状態）。</summary>
     public bool IsNotLicensed => LicenseService.State != LicenseState.Licensed;
 
     /// <summary>認証済み（解除ボタンを表示する状態）。</summary>
@@ -1645,43 +1642,14 @@ public partial class MainWindowViewModel : ObservableObject
         LicenseEmailInput = "";
         LicenseCodeInput = "";
         IsLicenseCodeSent = false;
-        IsLicenseKeyEntryVisible = false;
         LicenseMessage = LocalizationService.Text("Text.License.Msg.Deactivated");
-        OnLicenseStateChanged();
-    }
-
-    /// <summary>入力されたライセンスキーを検証して有効化する（オフラインで完結）。</summary>
-    [RelayCommand]
-    private void ActivateLicense()
-    {
-        if (LicenseKeyInput.Trim().Length == 0)
-        {
-            LicenseMessage = LocalizationService.Text("Text.License.Msg.EnterKey");
-            return;
-        }
-
-        switch (LicenseService.ActivateKey(LicenseKeyInput))
-        {
-            case LicenseActivationResult.Activated:
-                LicenseKeyInput = "";
-                LicenseMessage = LocalizationService.Text("Text.License.Msg.Activated");
-                break;
-            case LicenseActivationResult.StorageError:
-                LicenseMessage = LocalizationService.Text("Text.License.Msg.SaveFailed");
-                break;
-            default:
-                LicenseMessage = LocalizationService.Text("Text.License.Msg.InvalidKey");
-                break;
-        }
-
         OnLicenseStateChanged();
     }
 
     // ===== メールアドレス + 確認コードでの認証 =====
     //
-    // 既定の導線はこちら。ライセンスキーは決済完了ページに 1 度出るだけで、別の PC では
-    // 手元に無いことがほとんどなので、購入時のメールアドレスから復元できるようにする。
-    // キーの直接入力は「キーを持っている人」「オフライン環境」のために残す。
+    // 利用者向けの認証導線はこれだけ。署名済み権利証は hub から受け取った後に
+    // LicenseService が内部検証・保存し、画面への表示や直接入力はさせない。
 
     [ObservableProperty]
     private string _licenseEmailInput = "";
@@ -1696,13 +1664,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>hub と通信中（ボタンの二度押しを防ぐ）。</summary>
     [ObservableProperty]
     private bool _isLicenseBusy;
-
-    /// <summary>ライセンスキーの直接入力欄を出しているか。既定はメール認証なので畳んでおく。</summary>
-    [ObservableProperty]
-    private bool _isLicenseKeyEntryVisible;
-
-    [RelayCommand]
-    private void ToggleLicenseKeyEntry() => IsLicenseKeyEntryVisible = !IsLicenseKeyEntryVisible;
 
     /// <summary>購入時のメールアドレスへ確認コードを送る。</summary>
     [RelayCommand]

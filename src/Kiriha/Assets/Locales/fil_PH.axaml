@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Ide-deactivate lang ang computer na ito. Mananatiling valid ang binili mo, kaya puwede kang mag-activate ulit anumang oras gamit ang parehong email. Hindi nadadagdagan ang trial period.</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">Email na ginamit sa pagbili</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">Lumabas</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">Maglagay na lang ng license key</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">License key na nagsisimula sa KIRIHA-</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">Mahigit 30 araw nang hindi na-verify online ang lisensya. Kumonekta sa internet at pindutin ang “I-verify ulit online”.</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">Kailangang i-verify online ang lisensya</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Kailangan ng aktibong lisensya para gamitin ang Kiriha (¥1,980, isahang bayad).</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">Na-deactivate ang computer na ito. Puwede kang mag-activate ulit anumang oras gamit ang parehong email.</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Ilagay ang 6-digit na code mula sa email.</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Ilagay ang email address na ginamit mo sa pagbili.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Ilagay ang license key na ibinigay noong bumili ka.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Mali o expired na ang code. Magpadala ulit ng bagong code.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Hindi wasto ang license key na iyan. Tingnan kung may nawalang karakter o sobrang espasyong nakopya.</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Hindi ma-save ang impormasyon ng lisensya. Suriin ang libreng espasyo at mga pahintulot, pagkatapos ay subukan muli.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Walang nahanap na pagbili para sa email na ito. Pakisuri ang address na ginamit sa pagbili.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Hindi mabuksan ang pahina ng pagbili. Subukan ulit mamaya.</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Tinanggihan ang pag-access)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Maghanap ng update</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Walang laman)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">Bagong window</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Walang subfolder)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Wala)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Ipakita ang iba pang mga opsyon</x:String>

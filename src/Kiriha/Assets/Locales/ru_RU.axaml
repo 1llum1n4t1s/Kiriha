@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Отвязывает только этот компьютер. Покупка остаётся действительной, поэтому вы можете активировать снова в любой момент с тем же адресом эл. почты. Пробный период не продлевается.</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">Эл. почта, указанная при покупке</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">Выйти</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">Ввести лицензионный ключ</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">Лицензионный ключ, начинающийся с KIRIHA-</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">Лицензия не проверялась онлайн более 30 дней. Подключитесь к интернету и нажмите «Проверить онлайн ещё раз».</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">Лицензию нужно проверить онлайн</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Для работы с Kiriha нужна активированная лицензия (¥1,980, разовая покупка).</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">Этот компьютер отвязан. Вы можете активировать снова в любой момент с тем же адресом эл. почты.</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Введите 6-значный код из письма.</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Введите адрес эл. почты, указанный при покупке.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Введите лицензионный ключ, выданный при покупке.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Код неверен или истёк. Отправьте код заново.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Этот лицензионный ключ недействителен. Проверьте, не потерялись ли символы и не скопировались ли лишние пробелы.</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Не удалось сохранить данные лицензии. Проверьте свободное место и разрешения, затем повторите попытку.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Покупка с этим адресом эл. почты не найдена. Проверьте адрес, указанный при покупке.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Не удалось открыть страницу покупки. Повторите попытку позже.</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Нет доступа)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Проверить обновления</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Пусто)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">Новое окно</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Нет вложенных папок)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Нет)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Показать дополнительные параметры</x:String>

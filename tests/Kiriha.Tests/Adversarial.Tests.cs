@@ -493,16 +493,50 @@ public class FolderViewSettingsServiceChaosTests
     }
 
     /// @severity=high
-    /// @description 列幅はフォルダーごとに記憶する。旧バージョンが書いた ColumnWidths 無しの
-    /// エントリや、手書きの null が混ざっていても落ちずに空として扱えること。
+    /// @description 新しい列幅モデルと整合しない既存ユーザーのフォルダー別設定は、
+    /// 個別変換せず全件切り捨て、現行世代の空ストアへ一度だけ移行する。
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 旧世代のフォルダー別設定を全件切り捨てて現行世代へ移行すること(bool backupから読み込む)
+    {
+        using var scope = new AppStorageScope();
+        const string oldStore = """
+            {"Folders":[
+              {"Path":"C:/old","ViewMode":"Icons","IconSize":160,"SortKey":"Size","SortAscending":false,"ColumnWidths":{"Name":640},"UpdatedUtcTicks":100}
+            ]}
+            """;
+        if (backupから読み込む)
+        {
+            File.WriteAllText(scope.FolderViewsPath, """{"Folders": [ 壊れた""");
+            File.WriteAllText(scope.FolderViewsPath + ".bak", oldStore);
+        }
+        else
+        {
+            File.WriteAllText(scope.FolderViewsPath, oldStore);
+        }
+
+        using var service = new FolderViewSettingsService();
+
+        Assert.False(service.TryGet(@"C:\old", out _));
+        service.Flush();
+
+        var migrated = TestFolderView.ReadStore(scope.FolderViewsPath);
+        Assert.Equal(FolderViewSettingsStore.CurrentSchemaVersion, migrated.SchemaVersion);
+        Assert.Empty(migrated.Folders);
+    }
+
+    /// @severity=high
+    /// @description 現行世代でも ColumnWidths を省略したエントリや手書きの null が混ざる可能性がある。
+    /// 読み込みで落ちず、空の列幅として正規化した後も列幅の変更を保存できること。
     [Fact]
-    public void 列幅を持たない旧形式の設定でも読み書きできること()
+    public void 現行世代で列幅を持たない設定でも読み書きできること()
     {
         using var scope = new AppStorageScope();
         File.WriteAllText(
             scope.FolderViewsPath,
             """
-            {"Folders":[
+            {"SchemaVersion":1,"Folders":[
               {"Path":"C:/old","ViewMode":"Details","IconSize":28,"SortKey":"Name","SortAscending":true,"UpdatedUtcTicks":100},
               {"Path":"C:/null","ViewMode":"Details","IconSize":28,"SortKey":"Name","SortAscending":true,"ColumnWidths":null,"UpdatedUtcTicks":100}
             ]}
@@ -515,7 +549,6 @@ public class FolderViewSettingsServiceChaosTests
         Assert.True(service.TryGet(@"C:\null", out var nulled));
         Assert.Empty(nulled.ColumnWidths);
 
-        // 列幅だけが違う設定も「変更あり」として保存対象になること（幅の変更が捨てられない）。
         service.Set(@"C:\old", new FolderViewSettings
         {
             ViewMode = "Details",
@@ -546,7 +579,7 @@ public class FolderViewSettingsServiceChaosTests
         File.WriteAllText(
             scope.FolderViewsPath,
             """
-            {"Folders":[
+            {"SchemaVersion":1,"Folders":[
               {"Path":"C:/work","ViewMode":"Icons","IconSize":160,"SortKey":"Size","SortAscending":false,"UpdatedUtcTicks":200},
               {"Path":"C:\\work","ViewMode":"List","IconSize":24,"SortKey":"Name","SortAscending":true,"UpdatedUtcTicks":100}
             ]}
@@ -568,7 +601,7 @@ public class FolderViewSettingsServiceChaosTests
         File.WriteAllText(
             scope.FolderViewsPath,
             """
-            {"Folders":[
+            {"SchemaVersion":1,"Folders":[
               {"Path":"C:\\work","ViewMode":"List","IconSize":24,"SortKey":"Name","SortAscending":true,"UpdatedUtcTicks":100},
               {"Path":"C:/work","ViewMode":"Icons","IconSize":160,"SortKey":"Size","SortAscending":false,"UpdatedUtcTicks":200}
             ]}
@@ -589,7 +622,7 @@ public class FolderViewSettingsServiceChaosTests
         File.WriteAllText(scope.FolderViewsPath, """{"Folders": [ 壊れた""");
         File.WriteAllText(
             scope.FolderViewsPath + ".bak",
-            "{\"Folders\":[{\"Path\":" + JsonSerializer.Serialize(SamplePath)
+            "{\"SchemaVersion\":1,\"Folders\":[{\"Path\":" + JsonSerializer.Serialize(SamplePath)
                 + ",\"ViewMode\":\"Icons\",\"IconSize\":160,\"SortKey\":\"Size\",\"SortAscending\":false,\"UpdatedUtcTicks\":123}]}");
 
         using var service = new FolderViewSettingsService();

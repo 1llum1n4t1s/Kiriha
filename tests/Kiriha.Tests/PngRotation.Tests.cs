@@ -282,6 +282,14 @@ public class PngRotationTests
         => Assert.Equal(expected, ImageRotationService.CanRotate(extension));
 
     [Fact]
+    public void CanRotate_既知の巨大画像だけをUI対象外にすること()
+    {
+        Assert.True(ImageRotationService.CanRotate(".png", fileSize: null));
+        Assert.True(ImageRotationService.CanRotate(".png", ImageRotationService.FileSizeLimit - 1));
+        Assert.False(ImageRotationService.CanRotate(".png", ImageRotationService.FileSizeLimit));
+    }
+
+    [Fact]
     public void ImageRotationService_RoutesPngToPixelRotation()
     {
         using var temp = new TempDirectory("png");
@@ -293,5 +301,36 @@ public class PngRotationTests
         var (width, height, _) = Decode(File.ReadAllBytes(path));
         Assert.Equal(2, width);
         Assert.Equal(3, height);
+    }
+
+    [Fact]
+    public void ImageRotationService_上限以上の入力を変更せず拒否すること()
+    {
+        using var temp = new TempDirectory("png-limit");
+        var path = temp.Combine("large.png");
+        var marker = BuildPng(2, 2, Coordinate);
+        using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            stream.Write(marker);
+            stream.SetLength(ImageRotationService.FileSizeLimit);
+        }
+
+        Assert.False(ImageRotationService.TryRotate(path, clockwise: true));
+        Assert.Equal(ImageRotationService.FileSizeLimit, new FileInfo(path).Length);
+        using var read = File.OpenRead(path);
+        var actualMarker = new byte[marker.Length];
+        read.ReadExactly(actualMarker);
+        Assert.Equal(marker, actualMarker);
+    }
+
+    [Fact]
+    public void 上限付き読み込みは超過ファイルを配列化しないこと()
+    {
+        using var temp = new TempDirectory("bounded-image-read");
+        var path = temp.Combine("input.bin");
+        File.WriteAllBytes(path, [1, 2, 3, 4, 5]);
+
+        Assert.Null(ImageDecodeService.TryReadAllBytes(path, maxBytesExclusive: 5));
+        Assert.Equal([1, 2, 3, 4, 5], ImageDecodeService.TryReadAllBytes(path, maxBytesExclusive: 6));
     }
 }

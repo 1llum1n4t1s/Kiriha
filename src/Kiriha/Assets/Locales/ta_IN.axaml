@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">இந்தக் கணினியின் உரிமத்தை மட்டும் நீக்குகிறது. உங்கள் கொள்முதல் செல்லுபடியாகவே இருக்கும், எனவே அதே மின்னஞ்சல் முகவரியுடன் எப்போது வேண்டுமானாலும் மீண்டும் செயல்படுத்தலாம். சோதனைக் காலம் நீட்டிக்கப்படாது.</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">வாங்கும்போது பயன்படுத்திய மின்னஞ்சல்</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">வெளியேறு</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">உரிம விசையை நேரடியாக உள்ளிடவும்</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">KIRIHA- என்று தொடங்கும் உரிமக் குறியீடு</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">உரிமம் 30 நாட்களுக்கு மேலாக ஆன்லைனில் சரிபார்க்கப்படவில்லை. இணையத்துடன் இணைத்து “மீண்டும் ஆன்லைனில் சரிபார்” என்பதை அழுத்தவும்.</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">உரிமத்தை ஆன்லைனில் சரிபார்க்க வேண்டும்</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Kiriha ஐப் பயன்படுத்த செயல்படுத்தப்பட்ட உரிமம் தேவை (¥1,980, ஒரு முறை கொள்முதல்).</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">இந்தக் கணினியின் உரிமம் நீக்கப்பட்டது. அதே மின்னஞ்சல் முகவரியுடன் எப்போது வேண்டுமானாலும் மீண்டும் செயல்படுத்தலாம்.</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">மின்னஞ்சலில் வந்த 6 இலக்க குறியீட்டை உள்ளிடவும்.</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">வாங்கும்போது பயன்படுத்திய மின்னஞ்சல் முகவரியை உள்ளிடவும்.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">கொள்முதலின்போது வழங்கப்பட்ட உரிமக் குறியீட்டை உள்ளிடவும்.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">குறியீடு தவறானது அல்லது காலாவதியானது. புதிய குறியீட்டை அனுப்பவும்.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">இந்த உரிமக் குறியீடு சரியில்லை. நகலெடுக்கும்போது எழுத்துகள் விடுபட்டதா அல்லது கூடுதல் இடைவெளி வந்ததா எனப் பாருங்கள்.</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">உரிமத் தகவலைச் சேமிக்க முடியவில்லை. காலி இடத்தையும் அனுமதிகளையும் சரிபார்த்து மீண்டும் முயலுங்கள்.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">இந்த மின்னஞ்சல் முகவரிக்கான கொள்முதல் காணப்படவில்லை. வாங்கும்போது பயன்படுத்திய முகவரியைச் சரிபார்க்கவும்.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">கொள்முதல் பக்கத்தைத் திறக்க முடியவில்லை. சிறிது நேரம் கழித்து மீண்டும் முயலவும்.</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(அணுக முடியவில்லை)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">புதுப்பிப்புகளைச் சரிபார்</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(காலி)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">புதிய சாளரம்</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(துணைக் கோப்புறைகள் இல்லை)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(எதுவும் இல்லை)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">மேலும் விருப்பங்களைக் காட்டு</x:String>

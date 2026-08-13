@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">이 PC의 인증만 해제합니다. 구매는 그대로 유효하므로 같은 이메일 주소로 언제든지 다시 인증할 수 있습니다. 체험 기간은 늘어나지 않습니다.</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">구매 시 사용한 이메일 주소</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">종료</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">라이선스 키 직접 입력</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">KIRIHA- 로 시작하는 라이선스 키</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">30일 넘게 온라인 확인이 되지 않았습니다. 인터넷에 연결한 뒤 「온라인으로 다시 확인」을 눌러 주세요.</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">라이선스의 온라인 확인이 필요합니다</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Kiriha를 사용하려면 인증된 라이선스가 필요합니다(¥1,980, 1회 구매).</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">이 PC의 라이선스 인증을 해제했습니다. 같은 이메일 주소로 언제든지 다시 인증할 수 있습니다.</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">이메일로 받은 6자리 코드를 입력하세요.</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">구매 시 사용한 이메일 주소를 입력하세요.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">구매 시 발급된 라이선스 키를 입력해 주세요.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">코드가 올바르지 않거나 만료되었습니다. 코드를 다시 보내주세요.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">라이선스 키가 올바르지 않습니다. 복사할 때 빠진 문자나 여분의 공백이 없는지 확인해 주세요.</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">라이선스 정보를 저장할 수 없습니다. 여유 공간과 권한을 확인한 후 다시 시도해 주세요.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">이 이메일 주소로 된 구매를 찾을 수 없습니다. 구매 시 사용한 주소를 확인하세요.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">구매 페이지를 열지 못했습니다. 잠시 후 다시 시도해 주세요.</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(액세스할 수 없음)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">업데이트 확인</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(비어 있음)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">새 창</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(하위 폴더 없음)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(없음)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">추가 옵션 표시</x:String>

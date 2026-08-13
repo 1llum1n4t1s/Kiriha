@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Відв'язує лише цей комп'ютер. Покупка залишається дійсною, тож ви можете активувати знову будь-коли з тією ж адресою ел. пошти. Пробний період не подовжується.</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">Ел. пошта, указана під час покупки</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">Вийти</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">Ввести ліцензійний ключ</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">Ліцензійний ключ, що починається з KIRIHA-</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">Ліцензію не перевіряли онлайн понад 30 днів. Підключіться до інтернету й натисніть «Перевірити онлайн ще раз».</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">Ліцензію потрібно перевірити онлайн</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Для роботи з Kiriha потрібна активована ліцензія (¥1,980, разова покупка).</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">Цей комп'ютер відв'язано. Ви можете активувати знову будь-коли з тією ж адресою ел. пошти.</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Введіть 6-значний код із листа.</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Введіть адресу ел. пошти, указану під час покупки.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">Введіть ліцензійний ключ, виданий під час покупки.</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Код неправильний або прострочений. Надішліть код ще раз.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">Цей ліцензійний ключ недійсний. Перевірте, чи не загубилися символи й чи не скопіювалися зайві пробіли.</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Не вдалося зберегти дані ліцензії. Перевірте вільне місце та дозволи й повторіть спробу.</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Покупку з цією адресою ел. пошти не знайдено. Перевірте адресу, указану під час покупки.</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Не вдалося відкрити сторінку покупки. Спробуйте пізніше.</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Немає доступу)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Перевірити оновлення</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Порожньо)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">Нове вікно</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Немає підпапок)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Немає)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Показати додаткові параметри</x:String>

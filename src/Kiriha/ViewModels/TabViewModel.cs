@@ -171,9 +171,22 @@ public partial class TabViewModel : ObservableObject
 
     private readonly TranslateTransform _detailHeaderTranslate = new();
 
+    private double _detailContentWidth;
+
+    /// <summary>詳細表示で列が利用できる横幅（一覧の余白を除いた ScrollViewer の表示幅）。</summary>
+    public double DetailContentWidth => _detailContentWidth;
+
     /// <summary>一覧の横スクロール量をヘッダーへ反映する（コードビハインドの ScrollChanged から）。</summary>
     public void SetDetailHeaderOffset(double offsetX)
         => _detailHeaderTranslate.X = -offsetX;
+
+    /// <summary>一覧の表示幅を実効列幅へ反映する（コードビハインドの ScrollChanged から）。</summary>
+    public void SetDetailContentWidth(double width)
+    {
+        width = Math.Max(0, width);
+        if (Math.Abs(_detailContentWidth - width) > 0.1)
+            SetProperty(ref _detailContentWidth, width, nameof(DetailContentWidth));
+    }
 
     /// <summary>詳細表示のカラム幅（ヘッダーの Thumb ドラッグで変更）。</summary>
     [ObservableProperty]
@@ -300,7 +313,7 @@ public partial class TabViewModel : ObservableObject
             ? Path.GetExtension(value.Name).ToLowerInvariant()
             : "";
         // 静止画は無劣化回転（保存あり）、動画は表示だけの回転。どちらもボタンは同じ。
-        CanRotateSelected = ImageRotationService.CanRotate(extension)
+        CanRotateSelected = ImageRotationService.CanRotate(extension, value?.Size)
             || VideoPlaybackSession.IsPlayable(extension);
 
         if (_previewEnabled || IsGalleryView)
@@ -4129,6 +4142,13 @@ public partial class TabViewModel : ObservableObject
             try
             {
                 using var proc = Process.GetProcessById(process.ProcessId);
+                // Restart Manager の分類を通過していても、OS の重要プロセス名なら終了しない。
+                // 分類値やシェル拡張側の報告が不正確だった場合の最後の防御。
+                if (ProcessLockService.IsProtectedProcessName(proc.ProcessName))
+                {
+                    continue;
+                }
+
                 // 確認ダイアログ表示中にロック元プロセスが終了し、同じ PID が別プロセスへ
                 // 再利用されている可能性がある。開始時刻が一致する場合だけ終了する。
                 if (proc.StartTime.ToUniversalTime() != process.StartTimeUtc)
@@ -4136,10 +4156,10 @@ public partial class TabViewModel : ObservableObject
                     continue;
                 }
 
-                // 子プロセス（印刷スプーラの子プロセスやシェル拡張等）が同じファイルを別途開いている
-                // ことがあり、対象プロセスだけ終了しても子が生き残ってハンドルが残ると 300ms 待機後の
-                // 再削除がまた共有違反になる。ユーザーは既に終了を承諾しているので子孫ごと終了する。
-                proc.Kill(entireProcessTree: true);
+                // Restart Manager がロック元として列挙した PID だけを終了する。子孫を一括終了すると、
+                // そのプロセスが起動した別用途のヘルパーまで巻き込みうる。子プロセス自身もロック元なら
+                // Restart Manager が別項目として返すため、このループで個別に扱える。
+                proc.Kill();
             }
             catch (ArgumentException)
             {

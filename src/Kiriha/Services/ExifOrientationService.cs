@@ -51,7 +51,7 @@ internal static class ExifOrientationService
     {
         try
         {
-            if (ImageDecodeService.TryReadAllBytes(path) is not { } bytes)
+            if (ImageDecodeService.TryReadAllBytes(path, ImageRotationService.FileSizeLimit) is not { } bytes)
             {
                 return false;
             }

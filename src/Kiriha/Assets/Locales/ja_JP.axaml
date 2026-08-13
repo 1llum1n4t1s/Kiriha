@@ -147,8 +147,6 @@
   <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">この PC の認証だけを解除します。購入は有効なままなので、同じメールアドレスでいつでも認証し直せます。試用期間は延びません。</x:String>
   <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">購入時のメールアドレス</x:String>
   <x:String x:Key="Text.License.Exit" xml:space="preserve">終了する</x:String>
-  <x:String x:Key="Text.License.KeyFallback" xml:space="preserve">ライセンスキーを直接入力する</x:String>
-  <x:String x:Key="Text.License.KeyPlaceholder" xml:space="preserve">KIRIHA- で始まるライセンスキー</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">30 日以上オンライン確認ができていません。インターネットに接続して「再確認」を押してください。</x:String>
   <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">ライセンスのオンライン確認が必要です</x:String>
   <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Kiriha のご利用にはライセンス認証（¥1,980 買い切り）が必要です。</x:String>
@@ -161,9 +159,7 @@
   <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">この PC のライセンス認証を解除しました。同じメールアドレスでいつでも認証し直せます。</x:String>
   <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">メールに届いた 6 桁のコードを入力してください。</x:String>
   <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">購入時のメールアドレスを入力してください。</x:String>
-  <x:String x:Key="Text.License.Msg.EnterKey" xml:space="preserve">購入時に発行されたライセンスキーを入力してください。</x:String>
   <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">コードが違うか、有効期限が切れています。もう一度コードを送ってください。</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidKey" xml:space="preserve">ライセンスキーが正しくありません。コピーの際に欠けや余分な空白がないかご確認ください。</x:String>
   <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">ライセンス情報を保存できませんでした。空き容量やアクセス権を確認して、もう一度お試しください。</x:String>
   <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">このメールアドレスでのご購入が見つかりませんでした。購入時のアドレスをご確認ください。</x:String>
   <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">購入ページを開けませんでした。時間をおいてもう一度お試しください。</x:String>
@@ -186,7 +182,6 @@
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(アクセスできません)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">更新の確認</x:String>
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(空)</x:String>
-  <x:String x:Key="Text.Menu.NewWindow" xml:space="preserve">新しいウィンドウ</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(サブフォルダーなし)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(なし)</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">その他のオプションを確認</x:String>
