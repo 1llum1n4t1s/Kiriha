@@ -188,6 +188,95 @@ public partial class TabViewModel : ObservableObject
             SetProperty(ref _detailContentWidth, width, nameof(DetailContentWidth));
     }
 
+    /// <summary>
+    /// 詳細列をドラッグ量だけ変更する。名前列は星幅なので、Komorebi の DataGrid と同じく
+    /// 右側の表示列へ逆向きに幅を受け渡し、一覧全体の充填を保つ。
+    /// </summary>
+    public void ResizeDetailColumn(DetailColumnViewModel column, double delta)
+    {
+        if (!double.IsFinite(delta) || Math.Abs(delta) < 0.01 || !DetailColumns.Contains(column))
+        {
+            return;
+        }
+
+        if (!column.IsName)
+        {
+            column.Width += delta;
+            return;
+        }
+
+        var columnIndex = DetailColumns.IndexOf(column);
+        var followingColumns = DetailColumns
+            .Skip(columnIndex + 1)
+            .Where(candidate => candidate.IsVisible)
+            .Reverse()
+            .ToArray();
+        if (followingColumns.Length == 0)
+        {
+            return;
+        }
+
+        var currentDisplayWidth = column.DisplayWidth;
+        if (delta < 0)
+        {
+            var requested = Math.Min(-delta, currentDisplayWidth - column.MinimumWidth);
+            var capacity = followingColumns.Sum(candidate =>
+                Math.Max(0, DetailColumnViewModel.MaximumWidth - candidate.Width));
+            var transferred = Math.Min(requested, capacity);
+            if (transferred <= 0)
+            {
+                return;
+            }
+
+            // 余白で伸びている間は保存幅を維持するが、それが新しい表示幅を妨げる場合だけ下げる。
+            column.Width = Math.Min(column.Width, currentDisplayWidth - transferred);
+            TransferFollowingColumnWidths(followingColumns, transferred, increase: true);
+            return;
+        }
+
+        var shrinkCapacity = followingColumns.Sum(candidate =>
+            Math.Max(0, candidate.Width - candidate.MinimumWidth));
+        var grown = Math.Min(delta, shrinkCapacity);
+        if (grown <= 0)
+        {
+            return;
+        }
+
+        // 保存幅が表示幅そのものなら、狭いウィンドウでも同じ境界を保てるよう一緒に更新する。
+        if (currentDisplayWidth <= column.Width + 0.1)
+        {
+            column.Width = currentDisplayWidth + grown;
+        }
+
+        TransferFollowingColumnWidths(followingColumns, grown, increase: false);
+    }
+
+    private static void TransferFollowingColumnWidths(
+        IReadOnlyList<DetailColumnViewModel> columns,
+        double amount,
+        bool increase)
+    {
+        var remaining = amount;
+        foreach (var column in columns)
+        {
+            var capacity = increase
+                ? Math.Max(0, DetailColumnViewModel.MaximumWidth - column.Width)
+                : Math.Max(0, column.Width - column.MinimumWidth);
+            var change = Math.Min(remaining, capacity);
+            if (change <= 0)
+            {
+                continue;
+            }
+
+            column.Width += increase ? change : -change;
+            remaining -= change;
+            if (remaining <= 0.01)
+            {
+                break;
+            }
+        }
+    }
+
     /// <summary>詳細表示のカラム幅（ヘッダーの Thumb ドラッグで変更）。</summary>
     [ObservableProperty]
     private double _colNameWidth = 300;
@@ -199,7 +288,7 @@ public partial class TabViewModel : ObservableObject
     private double _colTypeWidth = 140;
 
     [ObservableProperty]
-    private double _colSizeWidth = 100;
+    private double _colSizeWidth = 60;
 
     [ObservableProperty]
     private double _colCreatedWidth = 170;

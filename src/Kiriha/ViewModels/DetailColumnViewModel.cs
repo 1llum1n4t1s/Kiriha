@@ -34,6 +34,12 @@ public partial class DetailColumnViewModel : ObservableObject
     public bool IsSize => Key == "Size";
     public bool IsLocation => Key == "Location";
 
+    /// <summary>ユーザー操作で縮められる最小幅。</summary>
+    public double MinimumWidth => IsName ? 50 : 60;
+
+    /// <summary>フォルダー別設定へ保存できる最大幅。</summary>
+    internal const double MaximumWidth = 2000;
+
     public double Width
     {
         get => Key switch
@@ -48,14 +54,20 @@ public partial class DetailColumnViewModel : ObservableObject
         };
         set
         {
+            if (!double.IsFinite(value))
+            {
+                return;
+            }
+
+            value = Math.Clamp(value, MinimumWidth, MaximumWidth);
             switch (Key)
             {
-                case "Name": Owner.ColNameWidth = Math.Max(100, value); break;
-                case "Modified": Owner.ColModifiedWidth = Math.Max(60, value); break;
-                case "Created": Owner.ColCreatedWidth = Math.Max(60, value); break;
-                case "Type": Owner.ColTypeWidth = Math.Max(60, value); break;
-                case "Size": Owner.ColSizeWidth = Math.Max(60, value); break;
-                case "Location": Owner.ColLocationWidth = Math.Max(60, value); break;
+                case "Name": Owner.ColNameWidth = value; break;
+                case "Modified": Owner.ColModifiedWidth = value; break;
+                case "Created": Owner.ColCreatedWidth = value; break;
+                case "Type": Owner.ColTypeWidth = value; break;
+                case "Size": Owner.ColSizeWidth = value; break;
+                case "Location": Owner.ColLocationWidth = value; break;
             }
         }
     }
@@ -63,7 +75,7 @@ public partial class DetailColumnViewModel : ObservableObject
     /// <summary>
     /// 画面上で使う列幅。Komorebi の履歴一覧にある <c>Width="*"</c> の主列と同様に、
     /// 名前列だけが固定列を除いた余りを埋める。ユーザーが指定した <see cref="Width"/> は
-    /// 下限として残すため、狭いウィンドウでは従来どおり横スクロールできる。
+    /// 下限として残すため、狭いウィンドウでは横スクロールできる。
     /// </summary>
     public double DisplayWidth
     {

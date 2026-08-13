@@ -134,6 +134,37 @@ internal sealed class FolderViewSettingsService : IDisposable
         }
     }
 
+    /// <summary>
+    /// 旧世代の既定値のまま保存された列幅だけを新しい既定値へ置き換える。
+    /// ユーザーが手動で変えた幅はそのまま残す。
+    /// </summary>
+    public void ReplaceDefaultColumnWidth(string key, double oldDefault, double newDefault)
+    {
+        lock (_gate)
+        {
+            if (_disposed)
+            {
+                return;
+            }
+
+            var changed = false;
+            foreach (var settings in _settings.Values)
+            {
+                if (settings.ColumnWidths.TryGetValue(key, out var width) && width.Equals(oldDefault))
+                {
+                    settings.ColumnWidths[key] = newDefault;
+                    changed = true;
+                }
+            }
+
+            if (changed)
+            {
+                _dirty = true;
+                ScheduleSave();
+            }
+        }
+    }
+
     /// <summary>遅延保存を予約する。呼び出し元は破棄済みを弾いているが、
     /// タイマー操作の単一の出口として破棄済みガードもここに置く（_gate 内から呼ぶ）。</summary>
     private void ScheduleSave()
@@ -181,7 +212,7 @@ internal sealed class FolderViewSettingsService : IDisposable
             return;
         }
 
-        // 名前列を残り幅へ追従させる列幅モデルへ切り替えたため、旧世代のフォルダー別設定は
+        // v1.0.71 で列幅の保存形式を更新したため、旧世代のフォルダー別設定は
         // 個別変換せず全件切り捨てる。空の現行世代を書き戻し、旧バックアップからの復活も防ぐ。
         if (store.SchemaVersion < FolderViewSettingsStore.CurrentSchemaVersion)
         {

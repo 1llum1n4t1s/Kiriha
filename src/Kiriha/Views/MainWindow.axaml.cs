@@ -2461,14 +2461,7 @@ public partial class MainWindow : Window
         {
             return;
         }
-        // 名前列が余剰幅を埋めている間は左へ縮めても空白を作らない。右へ広げたときは
-        // 画面上の幅を起点に保存幅へ切り替え、従来どおり横スクロールできるようにする。
-        if (column.IsName && column.DisplayWidth > column.Width && e.Vector.X < 0)
-        {
-            return;
-        }
-
-        column.Width = column.DisplayWidth + e.Vector.X;
+        column.Owner.ResizeDetailColumn(column, e.Vector.X);
     }
 
     private void DetailColumn_PointerPressed(object? sender, PointerPressedEventArgs e)

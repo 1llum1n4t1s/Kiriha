@@ -163,7 +163,10 @@ public sealed class AppSettings
 
     public double ColTypeWidth { get; set; } = 140;
 
-    public double ColSizeWidth { get; set; } = 100;
+    public double ColSizeWidth { get; set; } = 60;
+
+    /// <summary>詳細表示の列幅既定値を移行した世代。0 は v1.0.71 以前の既定値。</summary>
+    public int DetailColumnDefaultsVersion { get; set; }
 
     /// <summary>「場所」列（再帰検索結果でだけ表示）の幅。次回起動時に復元。</summary>
     public double ColLocationWidth { get; set; } = 200;

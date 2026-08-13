@@ -567,6 +567,31 @@ public class FolderViewSettingsServiceChaosTests
         Assert.Equal(420, reloaded.ColumnWidths["Name"]);
     }
 
+    /// @severity=med
+    /// @description サイズ列の旧既定値だけを新しい既定値へ移し、手動調整済みの幅は維持する。
+    [Fact]
+    public void サイズ列の旧既定幅だけを60pxへ移行すること()
+    {
+        using var scope = new AppStorageScope();
+        File.WriteAllText(
+            scope.FolderViewsPath,
+            """
+            {"SchemaVersion":1,"Folders":[
+              {"Path":"C:/default","ColumnWidths":{"Size":100},"UpdatedUtcTicks":200},
+              {"Path":"C:/custom","ColumnWidths":{"Size":140},"UpdatedUtcTicks":100}
+            ]}
+            """);
+
+        using var service = new FolderViewSettingsService();
+        service.ReplaceDefaultColumnWidth("Size", 100, 60);
+        service.Flush();
+
+        Assert.True(service.TryGet(@"C:\default", out var defaultWidth));
+        Assert.Equal(60, defaultWidth.ColumnWidths["Size"]);
+        Assert.True(service.TryGet(@"C:\custom", out var customWidth));
+        Assert.Equal(140, customWidth.ColumnWidths["Size"]);
+    }
+
     /// @severity=high
     /// @description 区切り文字統一の強化以前に C:/work と C:\work の両方が記録されていた場合、
     /// 読み込み時に同じキーへ畳まれる。保存は新しい順に並ぶため素朴に代入すると古い方が勝ってしまう。

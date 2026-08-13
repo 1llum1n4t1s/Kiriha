@@ -11,6 +11,10 @@ namespace Kiriha.ViewModels;
 /// <summary>タブの集合・固定タブの永続化・共有表示オプションを管理するメインウィンドウの ViewModel。</summary>
 public partial class MainWindowViewModel : ObservableObject
 {
+    private const int CurrentDetailColumnDefaultsVersion = 1;
+    private const double LegacySizeColumnDefaultWidth = 100;
+    private const double SizeColumnDefaultWidth = 60;
+
     private readonly AppSettings _settings;
     private readonly FolderViewSettingsService _folderViewSettings;
 
@@ -1177,7 +1181,7 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.ColModifiedWidth = 160;
         _settings.ColCreatedWidth = 170;
         _settings.ColTypeWidth = 140;
-        _settings.ColSizeWidth = 100;
+        _settings.ColSizeWidth = 60;
         _settings.ColLocationWidth = 200;
         _settings.ShowColModified = true;
         _settings.ShowColCreated = false;
@@ -1420,6 +1424,32 @@ public partial class MainWindowViewModel : ObservableObject
         SidebarMode = Models.SidebarMode.Bookmarks;
     }
 
+    /// <summary>
+    /// v1.0.71 以前の既定値 100px が保存された「サイズ」列だけを 60px へ移す。
+    /// 既定値以外はユーザーが調整した幅なので変更しない。
+    /// </summary>
+    private void MigrateDetailColumnDefaults()
+    {
+        if (_settings.DetailColumnDefaultsVersion >= CurrentDetailColumnDefaultsVersion)
+        {
+            return;
+        }
+
+        if (_settings.ColSizeWidth.Equals(LegacySizeColumnDefaultWidth))
+        {
+            _settings.ColSizeWidth = SizeColumnDefaultWidth;
+        }
+
+        _folderViewSettings.ReplaceDefaultColumnWidth(
+            SortKeys.Size,
+            LegacySizeColumnDefaultWidth,
+            SizeColumnDefaultWidth);
+        _folderViewSettings.Flush();
+
+        _settings.DetailColumnDefaultsVersion = CurrentDetailColumnDefaultsVersion;
+        SettingsService.Save(_settings);
+    }
+
     public MainWindowViewModel()
     {
         _settings = SettingsService.Load();
@@ -1427,6 +1457,7 @@ public partial class MainWindowViewModel : ObservableObject
         LocalizationService.SetLocale(_settings.Locale);
         LocalizationService.Changed += OnLocalizationChanged;
         _folderViewSettings = new FolderViewSettingsService();
+        MigrateDetailColumnDefaults();
         Options = new ShellOptions
         {
             ShowHidden = _settings.ShowHidden,
