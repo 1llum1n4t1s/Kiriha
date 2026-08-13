@@ -75,6 +75,9 @@ public partial class MainWindow : Window
     private DetailColumnViewModel? _columnDropTarget;
     private Point _columnDragStart;
     private bool _columnDragActive;
+    private Thumb? _columnResizeThumb;
+    private Point _columnResizeStartPoint;
+    private double _columnResizeLastPointerX;
 
     /// <summary>サイドバーを右クリックで選択したときにフォルダー遷移を抑止するフラグ。</summary>
     private bool _suppressSidebarNav;
@@ -2455,13 +2458,55 @@ public partial class MainWindow : Window
         }
     }
 
-    private void ColumnThumb_DragDelta(object? sender, VectorEventArgs e)
+    private void ColumnThumb_DragStarted(object? sender, VectorEventArgs e)
     {
-        if (sender is not Thumb { DataContext: DetailColumnViewModel column })
+        ClearColumnResizeState();
+        if (sender is not Thumb { DataContext: DetailColumnViewModel } thumb)
         {
             return;
         }
-        column.Owner.ResizeDetailColumn(column, e.Vector.X);
+
+        _columnResizeStartPoint = new Point(e.Vector.X, e.Vector.Y);
+        if (thumb.TranslatePoint(_columnResizeStartPoint, this) is not { } pointer)
+        {
+            return;
+        }
+
+        _columnResizeThumb = thumb;
+        _columnResizeLastPointerX = pointer.X;
+    }
+
+    private void ColumnThumb_DragDelta(object? sender, VectorEventArgs e)
+    {
+        if (sender is not Thumb { DataContext: DetailColumnViewModel column } thumb
+            || !ReferenceEquals(thumb, _columnResizeThumb))
+        {
+            return;
+        }
+
+        // Thumb の Vector は押下開始点からの累積値で、しかも Thumb 自身がレイアウトで動くと
+        // その移動量まで混ざる。現在のローカル座標を Window 座標へ戻し、実カーソル差分だけを使う。
+        var currentLocalPoint = new Point(
+            _columnResizeStartPoint.X + e.Vector.X,
+            _columnResizeStartPoint.Y + e.Vector.Y);
+        if (thumb.TranslatePoint(currentLocalPoint, this) is not { } pointer)
+        {
+            return;
+        }
+
+        var delta = pointer.X - _columnResizeLastPointerX;
+        _columnResizeLastPointerX = pointer.X;
+        column.Owner.ResizeDetailColumn(column, delta);
+    }
+
+    private void ColumnThumb_DragCompleted(object? sender, VectorEventArgs e)
+        => ClearColumnResizeState();
+
+    private void ClearColumnResizeState()
+    {
+        _columnResizeThumb = null;
+        _columnResizeStartPoint = default;
+        _columnResizeLastPointerX = 0;
     }
 
     private void DetailColumn_PointerPressed(object? sender, PointerPressedEventArgs e)

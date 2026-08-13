@@ -969,7 +969,10 @@
                                                                        VerticalAlignment="Center" />
                                                         </StackPanel>
                                                     </Button>
-                                                    <Thumb Grid.Column="1" Classes="colsplit" DragDelta="ColumnThumb_DragDelta" />
+                                                    <Thumb Grid.Column="1" Classes="colsplit"
+                                                           DragStarted="ColumnThumb_DragStarted"
+                                                           DragDelta="ColumnThumb_DragDelta"
+                                                           DragCompleted="ColumnThumb_DragCompleted" />
                                                 </Grid>
                                             </Border>
                                         </DataTemplate>

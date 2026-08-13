@@ -74,8 +74,9 @@ public partial class DetailColumnViewModel : ObservableObject
 
     /// <summary>
     /// 画面上で使う列幅。Komorebi の履歴一覧にある <c>Width="*"</c> の主列と同様に、
-    /// 名前列だけが固定列を除いた余りを埋める。ユーザーが指定した <see cref="Width"/> は
-    /// 下限として残すため、狭いウィンドウでは横スクロールできる。
+    /// 名前列だけが固定列を除いた余りを埋める。測定後は保存幅を下限にせず、ウィンドウが
+    /// 狭くなればユーザーが以前調整した幅に関係なく <see cref="MinimumWidth"/> まで縮める。
+    /// <see cref="Width"/> は表示領域をまだ取得できない起動直後の仮幅としてだけ使う。
     /// </summary>
     public double DisplayWidth
     {
@@ -89,17 +90,18 @@ public partial class DetailColumnViewModel : ObservableObject
             var otherVisibleWidths = Owner.DetailColumns
                 .Where(column => !column.IsName && column.IsVisible)
                 .Sum(column => column.Width);
-            return CalculateDisplayWidth(true, Width, Owner.DetailContentWidth, otherVisibleWidths);
+            return CalculateDisplayWidth(true, Width, MinimumWidth, Owner.DetailLayoutWidth, otherVisibleWidths);
         }
     }
 
     internal static double CalculateDisplayWidth(
         bool isFlexibleColumn,
         double preferredWidth,
+        double minimumWidth,
         double availableWidth,
         double otherVisibleWidths)
         => isFlexibleColumn && double.IsFinite(availableWidth) && availableWidth > 0
-            ? Math.Max(preferredWidth, availableWidth - otherVisibleWidths)
+            ? Math.Max(minimumWidth, availableWidth - otherVisibleWidths)
             : preferredWidth;
 
     /// <summary>「場所」だけは常設 5 列と違い、再帰検索の結果を表示中だけ出す列。</summary>
@@ -142,7 +144,7 @@ public partial class DetailColumnViewModel : ObservableObject
             OnPropertyChanged(nameof(DisplayWidth));
         }
 
-        if (e.PropertyName == nameof(TabViewModel.DetailContentWidth))
+        if (e.PropertyName is nameof(TabViewModel.DetailContentWidth) or nameof(TabViewModel.DetailLayoutWidth))
             OnPropertyChanged(nameof(DisplayWidth));
 
         if (e.PropertyName is nameof(TabViewModel.SortKey) or nameof(TabViewModel.SortAscendingFlag))

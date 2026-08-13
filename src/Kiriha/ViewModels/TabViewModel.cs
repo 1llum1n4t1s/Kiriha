@@ -172,9 +172,16 @@ public partial class TabViewModel : ObservableObject
     private readonly TranslateTransform _detailHeaderTranslate = new();
 
     private double _detailContentWidth;
+    private double _detailPreferredContentWidth;
 
     /// <summary>詳細表示で列が利用できる横幅（一覧の余白を除いた ScrollViewer の表示幅）。</summary>
     public double DetailContentWidth => _detailContentWidth;
+
+    /// <summary>
+    /// 列の描画に使う横幅。固定列を右へ広げたとき、名前列を左へ押し縮めず一覧の横スクロールへ
+    /// 逃がせるよう、一時的に Viewport より広くなる。ウィンドウ幅が変わると Viewport へ戻す。
+    /// </summary>
+    public double DetailLayoutWidth => Math.Max(_detailContentWidth, _detailPreferredContentWidth);
 
     /// <summary>一覧の横スクロール量をヘッダーへ反映する（コードビハインドの ScrollChanged から）。</summary>
     public void SetDetailHeaderOffset(double offsetX)
@@ -185,7 +192,11 @@ public partial class TabViewModel : ObservableObject
     {
         width = Math.Max(0, width);
         if (Math.Abs(_detailContentWidth - width) > 0.1)
+        {
+            _detailPreferredContentWidth = 0;
             SetProperty(ref _detailContentWidth, width, nameof(DetailContentWidth));
+            OnPropertyChanged(nameof(DetailLayoutWidth));
+        }
     }
 
     /// <summary>
@@ -199,19 +210,23 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        if (!column.IsName)
-        {
-            column.Width += delta;
-            return;
-        }
-
         var columnIndex = DetailColumns.IndexOf(column);
         var followingColumns = DetailColumns
             .Skip(columnIndex + 1)
             .Where(candidate => candidate.IsVisible)
+            .ToArray();
+
+        if (!column.IsName)
+        {
+            ResizeFixedDetailColumn(column, delta, followingColumns);
+            return;
+        }
+
+        var followingFixedColumns = followingColumns
+            .Where(candidate => !candidate.IsName)
             .Reverse()
             .ToArray();
-        if (followingColumns.Length == 0)
+        if (followingFixedColumns.Length == 0)
         {
             return;
         }
@@ -220,7 +235,7 @@ public partial class TabViewModel : ObservableObject
         if (delta < 0)
         {
             var requested = Math.Min(-delta, currentDisplayWidth - column.MinimumWidth);
-            var capacity = followingColumns.Sum(candidate =>
+            var capacity = followingFixedColumns.Sum(candidate =>
                 Math.Max(0, DetailColumnViewModel.MaximumWidth - candidate.Width));
             var transferred = Math.Min(requested, capacity);
             if (transferred <= 0)
@@ -230,11 +245,11 @@ public partial class TabViewModel : ObservableObject
 
             // 余白で伸びている間は保存幅を維持するが、それが新しい表示幅を妨げる場合だけ下げる。
             column.Width = Math.Min(column.Width, currentDisplayWidth - transferred);
-            TransferFollowingColumnWidths(followingColumns, transferred, increase: true);
+            TransferFollowingColumnWidths(followingFixedColumns, transferred, increase: true);
             return;
         }
 
-        var shrinkCapacity = followingColumns.Sum(candidate =>
+        var shrinkCapacity = followingFixedColumns.Sum(candidate =>
             Math.Max(0, candidate.Width - candidate.MinimumWidth));
         var grown = Math.Min(delta, shrinkCapacity);
         if (grown <= 0)
@@ -248,7 +263,103 @@ public partial class TabViewModel : ObservableObject
             column.Width = currentDisplayWidth + grown;
         }
 
-        TransferFollowingColumnWidths(followingColumns, grown, increase: false);
+        TransferFollowingColumnWidths(followingFixedColumns, grown, increase: false);
+    }
+
+    /// <summary>
+    /// 固定列の右境界をドラッグ方向へそのまま動かす。右側の固定列と幅を受け渡し、それだけでは
+    /// 足りない拡大量は横スクロール可能な描画幅へ逃がすため、左側の名前列は動かない。
+    /// </summary>
+    private void ResizeFixedDetailColumn(
+        DetailColumnViewModel column,
+        double delta,
+        IReadOnlyList<DetailColumnViewModel> followingColumns)
+    {
+        // 末尾列の右端は一覧の外縁なので、右側へ幅を受け渡さず従来どおり列単体で調整する。
+        if (followingColumns.Count == 0)
+        {
+            column.Width += delta;
+            return;
+        }
+
+        var followingFixedColumns = followingColumns
+            .Where(candidate => !candidate.IsName)
+            .ToArray();
+        var nameFollows = followingColumns.FirstOrDefault(candidate => candidate.IsName);
+
+        if (delta > 0)
+        {
+            var requested = Math.Min(delta, DetailColumnViewModel.MaximumWidth - column.Width);
+            if (requested <= 0)
+            {
+                return;
+            }
+
+            var remaining = requested;
+            var nameCapacity = nameFollows is null
+                ? 0
+                : Math.Max(0, nameFollows.DisplayWidth - nameFollows.MinimumWidth);
+            var takenFromName = Math.Min(remaining, nameCapacity);
+            remaining -= takenFromName;
+
+            var fixedCapacity = followingFixedColumns.Sum(candidate =>
+                Math.Max(0, candidate.Width - candidate.MinimumWidth));
+            var takenFromFixed = Math.Min(remaining, fixedCapacity);
+            remaining -= takenFromFixed;
+
+            // 右側だけでは吸収できない分は一覧の Extent を広げ、名前列の左食い込みを防ぐ。
+            if (remaining > 0)
+            {
+                SetDetailPreferredContentWidth(DetailLayoutWidth + remaining);
+            }
+
+            column.Width += requested;
+            TransferFollowingColumnWidths(followingFixedColumns, takenFromFixed, increase: false);
+            return;
+        }
+
+        var shrinkRequested = Math.Min(-delta, column.Width - column.MinimumWidth);
+        if (shrinkRequested <= 0)
+        {
+            return;
+        }
+
+        var remainingShrink = shrinkRequested;
+        var overflow = Math.Max(0, DetailLayoutWidth - DetailContentWidth);
+        var removedFromOverflow = Math.Min(remainingShrink, overflow);
+        remainingShrink -= removedFromOverflow;
+
+        var givenToName = nameFollows is null ? 0 : remainingShrink;
+        remainingShrink -= givenToName;
+
+        var growCapacity = followingFixedColumns.Sum(candidate =>
+            Math.Max(0, DetailColumnViewModel.MaximumWidth - candidate.Width));
+        var givenToFixed = Math.Min(remainingShrink, growCapacity);
+        var applied = removedFromOverflow + givenToName + givenToFixed;
+        if (applied <= 0)
+        {
+            return;
+        }
+
+        if (removedFromOverflow > 0)
+        {
+            SetDetailPreferredContentWidth(DetailLayoutWidth - removedFromOverflow);
+        }
+
+        column.Width -= applied;
+        TransferFollowingColumnWidths(followingFixedColumns, givenToFixed, increase: true);
+    }
+
+    private void SetDetailPreferredContentWidth(double width)
+    {
+        width = width <= _detailContentWidth + 0.1 ? 0 : width;
+        if (Math.Abs(_detailPreferredContentWidth - width) <= 0.1)
+        {
+            return;
+        }
+
+        _detailPreferredContentWidth = width;
+        OnPropertyChanged(nameof(DetailLayoutWidth));
     }
 
     private static void TransferFollowingColumnWidths(
