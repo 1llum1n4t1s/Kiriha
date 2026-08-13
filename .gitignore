@@ -4,4 +4,5 @@ obj/
 .vs/
 .serena/
 local-release/
+.release-tools/
 .wrangler/

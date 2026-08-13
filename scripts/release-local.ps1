@@ -11,16 +11,19 @@
 # 使い方:
 #   pwsh scripts/release-local.ps1                # フルリリース (build + sign + upload + cleanup)
 #   pwsh scripts/release-local.ps1 -SkipUpload    # ビルド + 署名のみ (アップロードしない動作確認用)
+#   pwsh scripts/release-local.ps1 -PreflightOnly # 外部ツール・認証・R2 の事前確認のみ
 #   pwsh scripts/release-local.ps1 -Runtimes win-x64   # 対象 RID を絞る (テスト用)
 
 [CmdletBinding()]
 param(
     [switch]$SkipUpload,
+    [switch]$PreflightOnly,
     [string[]]$Runtimes = @('win-x64', 'win-arm64')
 )
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
+$ReleaseStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 
 $Bucket = 'kiriha-updates'
 $BaseUrl = 'https://kiriha.kagayoi.com'
@@ -39,13 +42,51 @@ $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
 $WorkDir = Join-Path $RepoRoot 'local-release'
 $ArtifactsDir = Join-Path $WorkDir 'artifacts'
+$WranglerToolDir = Join-Path $RepoRoot ".release-tools\wrangler-$WranglerVersion"
+$WranglerCommand = Join-Path $WranglerToolDir 'node_modules\.bin\wrangler.cmd'
 
 function Invoke-Native {
     param([string]$Description, [scriptblock]$Block)
+    $timer = [System.Diagnostics.Stopwatch]::StartNew()
     & $Block
-    if ($LASTEXITCODE -ne 0) {
-        throw "$Description が失敗しました (exit $LASTEXITCODE)"
+    $exitCode = $LASTEXITCODE
+    $timer.Stop()
+    Write-Host ("  ⏱️  {0}: {1:N1} 秒" -f $Description, $timer.Elapsed.TotalSeconds)
+    if ($exitCode -ne 0) {
+        throw "$Description が失敗しました (exit $exitCode)"
     }
+}
+
+function Initialize-Wrangler {
+    New-Item -ItemType Directory -Path $WranglerToolDir -Force | Out-Null
+    Invoke-Native 'Wrangler の準備' {
+        pnpm --dir $WranglerToolDir add --ignore-workspace --save-exact `
+            --allow-build=esbuild --allow-build=sharp --allow-build=workerd `
+            "wrangler@$WranglerVersion"
+    }
+    if (-not (Test-Path $WranglerCommand)) {
+        throw "Wrangler の実行ファイルが見つかりません: $WranglerCommand"
+    }
+
+    $versionOutput = @(& $WranglerCommand --version 2>&1)
+    $exitCode = $LASTEXITCODE
+    if ($exitCode -ne 0 -or $versionOutput -notcontains $WranglerVersion) {
+        throw "Wrangler $WranglerVersion の起動確認に失敗しました: $($versionOutput -join ' ')"
+    }
+    Write-Host "Wrangler: $WranglerVersion"
+
+    $bucketOutput = @(& $WranglerCommand r2 bucket list 2>&1 | ForEach-Object { $_.ToString() })
+    $exitCode = $LASTEXITCODE
+    $bucketPattern = "(?m)^name:\s+$([regex]::Escape($Bucket))\s*$"
+    if ($exitCode -ne 0 -or ($bucketOutput -join "`n") -notmatch $bucketPattern) {
+        throw "R2 bucket '$Bucket' の事前確認に失敗しました: $($bucketOutput -join ' ')"
+    }
+    Write-Host "R2 bucket: $Bucket"
+}
+
+function Invoke-Wrangler {
+    param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
+    & $WranglerCommand @Arguments
 }
 
 function Remove-WorkDirectory {
@@ -112,23 +153,88 @@ if (-not $SkipUpload) {
     if (-not $zoneResp.success -or @($zoneResp.result).Count -eq 0) { throw "Cloudflare zone '$ZoneName' の取得に失敗しました (トークンの zone:read 権限を確認してください)" }
     $zoneId = $zoneResp.result[0].id
     Write-Host "Cloudflare zone: $ZoneName ($zoneId)"
+    Initialize-Wrangler
+}
+
+if ($PreflightOnly) {
+    $ReleaseStopwatch.Stop()
+    Write-Host ("✅ リリース事前確認完了 ({0:N1} 秒)" -f $ReleaseStopwatch.Elapsed.TotalSeconds) -ForegroundColor Green
+    return
 }
 
 Remove-WorkDirectory
 New-Item -ItemType Directory -Path $ArtifactsDir -Force | Out-Null
 
+$publishPlans = @(
 foreach ($runtime in $Runtimes) {
     $config = $RuntimeMatrix[$runtime]
     if (-not $config) { throw "未対応のRuntimeIdentifierです: $runtime" }
-    $publishDir = Join-Path $WorkDir "publish-$runtime"
-
-    Write-Host "== publish: $runtime ==" -ForegroundColor Cyan
-    Invoke-Native "dotnet publish ($runtime)" {
-        dotnet publish src/Kiriha/Kiriha.csproj -c Release -r $runtime `
-            -p:PlatformTarget=$($config.PlatformTarget) -o $publishDir
+    [pscustomobject]@{
+        Runtime          = $runtime
+        PlatformTarget   = $config.PlatformTarget
+        Channel          = $config.Channel
+        PublishDir       = Join-Path $WorkDir "publish-$runtime"
+        BuildArtifactsDir = Join-Path $WorkDir "build-$runtime"
     }
-    if (-not (Test-Path (Join-Path $publishDir 'Kiriha.exe'))) {
-        throw "Kiriha.exe がpublish出力にありません: $runtime"
+})
+
+$publishStageTimer = [System.Diagnostics.Stopwatch]::StartNew()
+if ($publishPlans.Count -eq 1) {
+    $plan = $publishPlans[0]
+    Write-Host "== publish: $($plan.Runtime) ==" -ForegroundColor Cyan
+    Invoke-Native "dotnet publish ($($plan.Runtime))" {
+        dotnet publish src/Kiriha/Kiriha.csproj -c Release -r $plan.Runtime `
+            -p:PlatformTarget=$($plan.PlatformTarget) -o $plan.PublishDir `
+            --artifacts-path $plan.BuildArtifactsDir
+    }
+} else {
+    Write-Host "== publish: $($publishPlans.Runtime -join ', ') (並列) ==" -ForegroundColor Cyan
+    $publishScript = {
+        param($RepoRoot, $Runtime, $PlatformTarget, $PublishDir, $BuildArtifactsDir)
+        Set-Location $RepoRoot
+        $timer = [System.Diagnostics.Stopwatch]::StartNew()
+        $output = @(
+            & dotnet publish src/Kiriha/Kiriha.csproj -c Release -r $Runtime `
+                "-p:PlatformTarget=$PlatformTarget" -o $PublishDir `
+                --artifacts-path $BuildArtifactsDir 2>&1 |
+                ForEach-Object { $_.ToString() }
+        )
+        $exitCode = $LASTEXITCODE
+        $timer.Stop()
+        [pscustomobject]@{
+            Runtime  = $Runtime
+            ExitCode = $exitCode
+            Seconds  = $timer.Elapsed.TotalSeconds
+            Output   = $output
+        }
+    }
+
+    $jobs = @(
+        foreach ($plan in $publishPlans) {
+            Start-Job -ScriptBlock $publishScript -ArgumentList `
+                $RepoRoot, $plan.Runtime, $plan.PlatformTarget, $plan.PublishDir, $plan.BuildArtifactsDir
+        }
+    )
+    try {
+        $jobs | Wait-Job | Out-Null
+        foreach ($job in $jobs) {
+            $result = $job | Receive-Job
+            $result.Output | ForEach-Object { Write-Host $_ }
+            Write-Host ("  ⏱️  dotnet publish ({0}): {1:N1} 秒" -f $result.Runtime, $result.Seconds)
+            if ($job.State -ne 'Completed' -or $result.ExitCode -ne 0) {
+                throw "dotnet publish ($($result.Runtime)) が失敗しました (exit $($result.ExitCode))"
+            }
+        }
+    } finally {
+        $jobs | Remove-Job -Force
+    }
+}
+$publishStageTimer.Stop()
+Write-Host ("  ⏱️  publish 全体: {0:N1} 秒" -f $publishStageTimer.Elapsed.TotalSeconds)
+
+foreach ($plan in $publishPlans) {
+    if (-not (Test-Path (Join-Path $plan.PublishDir 'Kiriha.exe'))) {
+        throw "Kiriha.exe がpublish出力にありません: $($plan.Runtime)"
     }
 
     # README.txt 生成 (Markdown 記法を簡易除去してプレーンテキスト化)
@@ -143,10 +249,10 @@ foreach ($runtime in $Runtimes) {
     $content = $content -replace '(?m)^\|[-: ]+\|$', ''
     $content = $content -replace '(?m)^>\s*', ''
     $content = $content -replace '\r?\n{3,}', "`n`n"
-    [System.IO.File]::WriteAllText((Join-Path $publishDir 'README.txt'), $content.Trim(), [System.Text.Encoding]::UTF8)
+    [System.IO.File]::WriteAllText((Join-Path $plan.PublishDir 'README.txt'), $content.Trim(), [System.Text.Encoding]::UTF8)
 
-    Write-Host "== vpk pack + 署名: $runtime ==" -ForegroundColor Cyan
-    Invoke-Native "vpk pack ($runtime)" {
+    Write-Host "== vpk pack + 署名: $($plan.Runtime) ==" -ForegroundColor Cyan
+    Invoke-Native "vpk pack ($($plan.Runtime))" {
         vpk pack `
             --packId Kiriha `
             --packVersion $version `
@@ -154,9 +260,9 @@ foreach ($runtime in $Runtimes) {
             --packAuthors 'Kagayoi' `
             --mainExe Kiriha.exe `
             --icon (Join-Path 'src' 'Kiriha' 'icon' 'app.ico') `
-            --packDir $publishDir `
+            --packDir $plan.PublishDir `
             --outputDir $ArtifactsDir `
-            --channel $config.Channel `
+            --channel $plan.Channel `
             --shortcuts 'StartMenuRoot,Desktop' `
             --signParams $SignParams
     }
@@ -172,12 +278,15 @@ foreach ($exe in Get-ChildItem $ArtifactsDir -Filter '*.exe') {
 }
 
 if ($SkipUpload) {
+    $ReleaseStopwatch.Stop()
     Write-Host "`n✅ -SkipUpload 指定のためここで終了。成果物: $ArtifactsDir" -ForegroundColor Green
+    Write-Host ("⏱️  合計: {0:N1} 秒" -f $ReleaseStopwatch.Elapsed.TotalSeconds)
     Get-ChildItem $ArtifactsDir | Format-Table Name, @{n='Size(MB)'; e={[math]::Round($_.Length/1MB,1)}}
     return
 }
 
 Write-Host '== R2 アップロード ==' -ForegroundColor Cyan
+$uploadTimer = [System.Diagnostics.Stopwatch]::StartNew()
 $files = Get-ChildItem $ArtifactsDir -File
 $orderedFiles = @($files | Where-Object { $_.Name -notlike 'releases.*.json' }) +
     @($files | Where-Object { $_.Name -like 'releases.*.json' })
@@ -185,12 +294,14 @@ $uploaded = 0
 foreach ($file in $orderedFiles) {
     Write-Host "  ↑ $($file.Name)"
     Invoke-Native "R2 put ($($file.Name))" {
-        pnpm dlx "wrangler@$WranglerVersion" r2 object put "$Bucket/$($file.Name)" `
+        Invoke-Wrangler r2 object put "$Bucket/$($file.Name)" `
             --file $file.FullName --remote
     }
     $uploaded++
 }
+$uploadTimer.Stop()
 Write-Host "✅ R2 アップロード完了: $uploaded ファイル"
+Write-Host ("  ⏱️  R2 アップロード全体: {0:N1} 秒" -f $uploadTimer.Elapsed.TotalSeconds)
 
 # ---- Cloudflare エッジキャッシュのパージ ----
 # 固定名ファイル (Setup.exe / Portable.zip / RELEASES* / releases.*.json / assets.*.json) は
@@ -200,6 +311,7 @@ Write-Host "✅ R2 アップロード完了: $uploaded ファイル"
 # R2 アップロードは既に成功済みのため、パージ失敗はリリースを止めず warning-and-continue にする
 # (CDN は max-age 経過で自然に新版へ追従する)。
 Write-Host '== Cloudflare キャッシュパージ ==' -ForegroundColor Cyan
+$purgeTimer = [System.Diagnostics.Stopwatch]::StartNew()
 $purgeUrls = @($orderedFiles | Where-Object { $_.Name -notlike '*.nupkg' } | ForEach-Object { "$BaseUrl/$($_.Name)" })
 if ($purgeUrls.Count -gt 0) {
     try {
@@ -219,8 +331,11 @@ if ($purgeUrls.Count -gt 0) {
 } else {
     Write-Host '  パージ対象なし'
 }
+$purgeTimer.Stop()
+Write-Host ("  ⏱️  キャッシュパージ: {0:N1} 秒" -f $purgeTimer.Elapsed.TotalSeconds)
 
 Write-Host '== 配信確認 ==' -ForegroundColor Cyan
+$verificationTimer = [System.Diagnostics.Stopwatch]::StartNew()
 $verifyDir = Join-Path $WorkDir 'remote-verification'
 New-Item -ItemType Directory -Path $verifyDir -Force | Out-Null
 foreach ($runtime in $Runtimes) {
@@ -259,12 +374,15 @@ foreach ($setup in Get-ChildItem $ArtifactsDir -Filter '*-Setup.exe') {
     }
     Write-Host "  ✅ $($setup.Name): SHA256/署名"
 }
+$verificationTimer.Stop()
+Write-Host ("  ⏱️  配信確認全体: {0:N1} 秒" -f $verificationTimer.Elapsed.TotalSeconds)
 
 # ---- 旧バージョン nupkg のクリーンアップ (Aggressive 戦略) ----
 # ローカル artifacts の manifest (= 今アップロードしたものと同一) から keep set を作り、
 # R2 上の「.nupkg かつ manifest 外」だけを削除する。固定ファイル名 (Setup.exe /
 # Portable.zip / RELEASES* / releases.*.json / assets.*.json) は対象外なので安全。
 Write-Host '== 旧 nupkg クリーンアップ ==' -ForegroundColor Cyan
+$cleanupTimer = [System.Diagnostics.Stopwatch]::StartNew()
 $keep = @{}
 $manifests = Get-ChildItem $ArtifactsDir -Filter 'releases.*.json'
 if (-not $manifests) { throw 'artifacts に releases.*.json が見つかりません' }
@@ -335,5 +453,9 @@ if (-not $toDelete) {
     # 全件失敗は token 権限等の異常なので fail (一部失敗は次回リリースで再試行される)
     if ($failed -gt 0 -and $deleted -eq 0) { throw '旧 nupkg の削除がすべて失敗しました。API token の権限を確認してください。' }
 }
+$cleanupTimer.Stop()
+Write-Host ("  ⏱️  旧成果物クリーンアップ: {0:N1} 秒" -f $cleanupTimer.Elapsed.TotalSeconds)
 
+$ReleaseStopwatch.Stop()
 Write-Host "`n🎉 リリース完了: v$version → $BaseUrl" -ForegroundColor Green
+Write-Host ("⏱️  合計: {0:N1} 秒" -f $ReleaseStopwatch.Elapsed.TotalSeconds)
