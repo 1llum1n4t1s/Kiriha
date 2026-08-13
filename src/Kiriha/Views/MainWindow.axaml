@@ -985,7 +985,7 @@
                                     <!-- 詳細表示 -->
                                     <ListBox Classes="files details"
                                              Margin="0,0,8,0"
-                                             ScrollViewer.HorizontalScrollBarVisibility="Auto"
+                                             ScrollViewer.HorizontalScrollBarVisibility="{Binding DetailHorizontalScrollBarVisibility}"
                                              ScrollViewer.ScrollChanged="DetailsList_ScrollChanged"
                                              IsVisible="{Binding IsDetailsView}"
                                              ItemsSource="{Binding Entries}"

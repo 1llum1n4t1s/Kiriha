@@ -1,12 +1,25 @@
+using Avalonia.Controls.Primitives;
 using Kiriha.Models;
 using Kiriha.Services;
 using Kiriha.ViewModels;
+using Kiriha.Views;
 using Xunit;
 
 namespace Kiriha.Tests;
 
 public sealed class DetailColumnLayoutTests
 {
+    [Theory]
+    [InlineData(774.4, 774.4, false)]
+    [InlineData(774.8, 774.4, false)]
+    [InlineData(774.91, 774.4, true)]
+    [InlineData(double.NaN, 774.4, false)]
+    public void 実用上の超過がある場合だけ水平スクロールバーを表示すること(
+        double extentWidth,
+        double viewportWidth,
+        bool expected)
+        => Assert.Equal(expected, MainWindow.HasMeaningfulHorizontalOverflow(extentWidth, viewportWidth));
+
     [Theory]
     [InlineData(true, 300, 50, 1000, 570, 430)]
     [InlineData(true, 500, 50, 900, 570, 330)]
@@ -177,7 +190,7 @@ public sealed class DetailColumnLayoutTests
     }
 
     [Fact]
-    public void 種類列を広げる余地が右側に無くても名前列を縮めず横スクロールへ逃がすこと()
+    public void 種類列のドラッグ中だけ横スクロールへ逃がし完了後は余裕のある名前列へ戻すこと()
     {
         var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
         try
@@ -191,12 +204,39 @@ public sealed class DetailColumnLayoutTests
             Assert.Equal(640, name.DisplayWidth);
             Assert.Equal(180, type.Width);
             Assert.Equal(1040, tab.DetailColumns.Where(column => column.IsVisible).Sum(column => column.DisplayWidth));
+            Assert.Equal(ScrollBarVisibility.Auto, tab.DetailHorizontalScrollBarVisibility);
 
-            tab.ResizeDetailColumn(type, -40);
+            tab.CompleteDetailColumnResize();
 
-            Assert.Equal(640, name.DisplayWidth);
-            Assert.Equal(140, type.Width);
+            Assert.Equal(600, name.DisplayWidth);
+            Assert.Equal(180, type.Width);
             Assert.Equal(1000, tab.DetailColumns.Where(column => column.IsVisible).Sum(column => column.DisplayWidth));
+            Assert.Equal(ScrollBarVisibility.Disabled, tab.DetailHorizontalScrollBarVisibility);
+        }
+        finally
+        {
+            tab.Detach();
+        }
+    }
+
+    [Fact]
+    public void 最小列幅の合計が表示領域を超える場合はドラッグ完了後も横スクロールできること()
+    {
+        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
+        try
+        {
+            tab.SetDetailContentWidth(300);
+            var name = Assert.Single(tab.DetailColumns, column => column.IsName);
+            var type = Assert.Single(tab.DetailColumns, column => column.IsType);
+
+            tab.ResizeDetailColumn(type, 40);
+            tab.CompleteDetailColumnResize();
+
+            Assert.Equal(name.MinimumWidth, name.DisplayWidth);
+            Assert.True(
+                tab.DetailColumns.Where(column => column.IsVisible).Sum(column => column.DisplayWidth)
+                > tab.DetailContentWidth);
+            Assert.Equal(ScrollBarVisibility.Auto, tab.DetailHorizontalScrollBarVisibility);
         }
         finally
         {

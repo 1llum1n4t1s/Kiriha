@@ -2429,6 +2429,14 @@ public partial class MainWindow : Window
     private const double HorizontalScrollBarReserve = 14;
 
     /// <summary>
+    /// Avalonia の Auto 表示が等幅や小数丸めでもバーを残さないよう、実用上の超過だけを判定する。
+    /// </summary>
+    internal static bool HasMeaningfulHorizontalOverflow(double extentWidth, double viewportWidth)
+        => double.IsFinite(extentWidth)
+           && double.IsFinite(viewportWidth)
+           && extentWidth - viewportWidth > 0.5;
+
+    /// <summary>
     /// 水平スクロールバーが出ている間だけ、一覧の下端に同じ高さの余白を確保する。
     /// Avalonia のスクロールバーは内容の上に重なって描かれる（レイアウト上の場所を取らない）ため、
     /// 最下部までスクロールしても最後の 1 行がスクロールバーに隠れたままになる（実測: 詳細表示で
@@ -2442,7 +2450,9 @@ public partial class MainWindow : Window
             return;
         }
 
-        var needed = scroll.Extent.Width - scroll.Viewport.Width > 0.5 ? HorizontalScrollBarReserve : 0;
+        var needed = HasMeaningfulHorizontalOverflow(scroll.Extent.Width, scroll.Viewport.Width)
+            ? HorizontalScrollBarReserve
+            : 0;
         var padding = target.Padding;
         if (Math.Abs(padding.Bottom - needed) > 0.1)
         {
@@ -2500,7 +2510,15 @@ public partial class MainWindow : Window
     }
 
     private void ColumnThumb_DragCompleted(object? sender, VectorEventArgs e)
-        => ClearColumnResizeState();
+    {
+        if (sender is Thumb { DataContext: DetailColumnViewModel column }
+            && ReferenceEquals(sender, _columnResizeThumb))
+        {
+            column.Owner.CompleteDetailColumnResize();
+        }
+
+        ClearColumnResizeState();
+    }
 
     private void ClearColumnResizeState()
     {

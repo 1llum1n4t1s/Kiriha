@@ -3,6 +3,7 @@ using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
 using Avalonia;
+using Avalonia.Controls.Primitives;
 using Avalonia.Media;
 using Avalonia.Media.Imaging;
 using Avalonia.Threading;
@@ -157,6 +158,7 @@ public partial class TabViewModel : ObservableObject
     /// (ApplyFilter・NavigateToAsync 経由の移動 / 再読み込み)はすべて ApplyFilter を通るため、
     /// そこで false へ戻す一箇所に集約している。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private bool _isSearchResults;
 
     /// <summary>
@@ -178,6 +180,19 @@ public partial class TabViewModel : ObservableObject
     public double DetailContentWidth => _detailContentWidth;
 
     /// <summary>
+    /// 列の実効幅が表示領域を超える場合だけ水平スクロールを有効にする。
+    /// Avalonia の Auto は Extent と Viewport が同じでもバーの枠を残すことがあるため、
+    /// 余裕がある状態は Hidden ではなく Disabled にしてテンプレートごと無効化する。
+    /// </summary>
+    public ScrollBarVisibility DetailHorizontalScrollBarVisibility
+        => HasDetailHorizontalOverflow ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
+
+    internal bool HasDetailHorizontalOverflow
+        => _detailContentWidth > 0
+           && DetailColumns.Where(column => column.IsVisible).Sum(column => column.DisplayWidth)
+              - _detailContentWidth > 0.5;
+
+    /// <summary>
     /// 列の描画に使う横幅。固定列を右へ広げたとき、名前列を左へ押し縮めず一覧の横スクロールへ
     /// 逃がせるよう、一時的に Viewport より広くなる。ウィンドウ幅が変わると Viewport へ戻す。
     /// </summary>
@@ -196,6 +211,7 @@ public partial class TabViewModel : ObservableObject
             _detailPreferredContentWidth = 0;
             SetProperty(ref _detailContentWidth, width, nameof(DetailContentWidth));
             OnPropertyChanged(nameof(DetailLayoutWidth));
+            OnPropertyChanged(nameof(DetailHorizontalScrollBarVisibility));
         }
     }
 
@@ -265,6 +281,13 @@ public partial class TabViewModel : ObservableObject
 
         TransferFollowingColumnWidths(followingFixedColumns, grown, increase: false);
     }
+
+    /// <summary>
+    /// 固定列のドラッグ中だけ使った一時的な描画幅を解除する。表示領域に収まる余地があれば
+    /// 名前列が残り幅へ戻り、本当に最小幅の合計を超える場合だけ横スクロールが残る。
+    /// </summary>
+    internal void CompleteDetailColumnResize()
+        => SetDetailPreferredContentWidth(0);
 
     /// <summary>
     /// 固定列の右境界をドラッグ方向へそのまま動かす。右側の固定列と幅を受け渡し、それだけでは
@@ -360,6 +383,7 @@ public partial class TabViewModel : ObservableObject
 
         _detailPreferredContentWidth = width;
         OnPropertyChanged(nameof(DetailLayoutWidth));
+        OnPropertyChanged(nameof(DetailHorizontalScrollBarVisibility));
     }
 
     private static void TransferFollowingColumnWidths(
@@ -390,35 +414,45 @@ public partial class TabViewModel : ObservableObject
 
     /// <summary>詳細表示のカラム幅（ヘッダーの Thumb ドラッグで変更）。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private double _colNameWidth = 300;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private double _colModifiedWidth = 160;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private double _colTypeWidth = 140;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private double _colSizeWidth = 60;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private double _colCreatedWidth = 170;
 
     /// <summary>「場所」列（再帰検索結果でだけ表示）の幅。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private double _colLocationWidth = 200;
 
     /// <summary>列の表示 / 非表示（ヘッダー右クリックで切替、エクスプローラー互換）。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private bool _showColModified = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private bool _showColType = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private bool _showColSize = true;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private bool _showColCreated;
 
     /// <summary>検索ボックスのプレースホルダー（エクスプローラー同様「○○の検索」）。</summary>
