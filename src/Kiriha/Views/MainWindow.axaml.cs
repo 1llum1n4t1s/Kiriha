@@ -20,6 +20,9 @@ namespace Kiriha.Views;
 
 public partial class MainWindow : Window
 {
+    private const string MaximizeGlyph = "\uE922";
+    private const string RestoreGlyph = "\uE923";
+
     private PointerPressedEventArgs? _dragPressArgs;
     private ListBox? _dragListBox;
     private SidebarLink? _dragSidebarLink;
@@ -95,6 +98,7 @@ public partial class MainWindow : Window
     public MainWindow()
     {
         InitializeComponent();
+        UpdateMaximizeRestoreGlyph(WindowState);
 
         // DnD 受け入れ（DragDrop.AllowDrop を立てた要素からバブルしてくる）
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
@@ -307,6 +311,7 @@ public partial class MainWindow : Window
             }
 
             ApplyWindowDecorations(state);
+            UpdateMaximizeRestoreGlyph(state);
             if (ViewModel is { } vm)
             {
                 // 最大化中はギャラリーの余白・角丸・輪郭を落として画面の端まで使う
@@ -326,6 +331,13 @@ public partial class MainWindow : Window
         => WindowDecorations = state is WindowState.Maximized or WindowState.FullScreen
             ? WindowDecorations.None
             : WindowDecorations.BorderOnly;
+
+    /// <summary>最大化状態では、同じボタンが「元に戻す」操作になることをグリフでも示す。</summary>
+    private void UpdateMaximizeRestoreGlyph(WindowState state)
+        => MaximizeRestoreButton.Content = GetMaximizeRestoreGlyph(state);
+
+    internal static string GetMaximizeRestoreGlyph(WindowState state)
+        => state == WindowState.Maximized ? RestoreGlyph : MaximizeGlyph;
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {

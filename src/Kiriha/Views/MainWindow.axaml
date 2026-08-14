@@ -92,7 +92,7 @@
             <StackPanel Grid.Column="2" Orientation="Horizontal"
                         HorizontalAlignment="Right" VerticalAlignment="Top">
                 <Button Classes="caption" Content="&#xE921;" Click="Minimize_Click" AutomationProperties.Name="{DynamicResource Text.Caption.Minimize}" />
-                <Button Classes="caption" Content="&#xE922;" Click="MaximizeRestore_Click" AutomationProperties.Name="{DynamicResource Text.Caption.MaximizeRestore}" />
+                <Button x:Name="MaximizeRestoreButton" Classes="caption" Content="&#xE922;" Click="MaximizeRestore_Click" AutomationProperties.Name="{DynamicResource Text.Caption.MaximizeRestore}" />
                 <Button Classes="caption close" Content="&#xE8BB;" Click="Close_Click" AutomationProperties.Name="{DynamicResource Text.Common.Close}" />
             </StackPanel>
         </Grid>
