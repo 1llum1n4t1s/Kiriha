@@ -283,6 +283,22 @@
             <Setter Property="FontFamily" Value="Segoe Fluent Icons,Segoe MDL2 Assets" />
         </Style>
 
+        <!-- ステータスバー右下の表示切替。現在の表示モードはアクセントの面・枠・
+             アイコン色を組み合わせ、ホバー中にも選択状態が消えないようにする。 -->
+        <Style Selector="Button.statusview.active">
+            <Setter Property="Foreground" Value="{DynamicResource SystemAccentColor}" />
+        </Style>
+        <Style Selector="Button.statusview.active /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSelectionBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+        <Style Selector="Button.statusview.active:pointerover /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSelectionBrush}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+
         <!-- パンくずのセグメントボタン -->
         <Style Selector="Button.crumb">
             <Setter Property="Background" Value="Transparent" />

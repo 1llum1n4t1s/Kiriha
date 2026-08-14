@@ -1707,15 +1707,21 @@
                                             AutomationProperties.Name="{DynamicResource Text.Status.IconSizeTip}"
                                             ToolTip.Tip="{DynamicResource Text.Status.IconSizeTip}" />
                                     <!-- エクスプローラー右下と同じ表示切替ボタン -->
-                                    <Button Classes="cmd cmdicon" Width="26" Height="22" FontSize="12"
+                                    <Button Classes="cmd cmdicon statusview"
+                                            Classes.active="{Binding IsViewDetails}"
+                                            Width="26" Height="22" FontSize="12"
                                             Content="&#xE8FD;" ToolTip.Tip="{DynamicResource Text.Status.DetailsViewTip}" AutomationProperties.Name="{DynamicResource Text.Status.DetailsViewTip}"
                                             Command="{Binding SetViewModeCommand}" CommandParameter="Details" />
-                                    <Button Classes="cmd cmdicon" Width="26" Height="22" FontSize="12"
+                                    <Button Classes="cmd cmdicon statusview"
+                                            Classes.active="{Binding IsViewLarge}"
+                                            Width="26" Height="22" FontSize="12"
                                             Content="&#xE8A9;" ToolTip.Tip="{DynamicResource Text.Status.LargeIconsTip}" AutomationProperties.Name="{DynamicResource Text.Status.LargeIconsTip}"
                                             Command="{Binding SetViewModeCommand}" CommandParameter="LargeIcons" />
                                     <!-- ギャラリー表示。以前はサイズスライダー最大で入る隠し動作だったので、
                                          ここに出して「表示モードのひとつ」だと分かるようにする -->
-                                    <Button Classes="cmd cmdicon" Width="26" Height="22" FontSize="12"
+                                    <Button Classes="cmd cmdicon statusview"
+                                            Classes.active="{Binding IsViewGallery}"
+                                            Width="26" Height="22" FontSize="12"
                                             Content="&#xE91B;" ToolTip.Tip="{DynamicResource Text.Status.GalleryViewTip}" AutomationProperties.Name="{DynamicResource Text.Status.GalleryViewTip}"
                                             IsEnabled="{Binding CanChangeViewMode}"
                                             Command="{Binding SetViewModeCommand}" CommandParameter="Gallery" />
