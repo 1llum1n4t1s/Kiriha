@@ -56,4 +56,19 @@ public class ShellLinkTests
 
         Assert.DoesNotContain(@"\", name);
     }
+
+    [Fact]
+    public void 作成したフォルダーショートカットのリンク先を解決できる()
+    {
+        using var temp = new TempDirectory("shell-link-resolve");
+        var target = temp.CreateSubDirectory("target");
+        var shortcuts = temp.CreateSubDirectory("shortcuts");
+
+        var result = ShellLinkService.Create([target], shortcuts);
+        var shortcut = Assert.Single(Directory.EnumerateFiles(shortcuts, "*.lnk"));
+
+        Assert.True(result.IsSuccess);
+        Assert.True(ShellLinkService.TryResolveTarget(shortcut, out var resolved));
+        Assert.True(WindowsPathIdentity.Instance.Equals(target, resolved));
+    }
 }

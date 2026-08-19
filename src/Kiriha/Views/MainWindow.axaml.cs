@@ -65,9 +65,18 @@ public partial class MainWindow : Window
     /// <summary>直前の PointerMoved で適用したマーキー選択集合。同一なら全件走査と選択適用を省略する。</summary>
     private HashSet<FileSystemEntry>? _lastMarqueeSelected;
     private Dictionary<FileSystemEntry, int>? _marqueeDisplayOrder;
+    private readonly Dictionary<FileSystemEntry, Rect> _marqueeKnownItemBounds = [];
     private Point _marqueeStartPoint;
+    private Point _marqueeStartContentPoint;
+    private Point _marqueeCurrentPoint;
     private KeyModifiers _marqueeModifiers;
     private bool _marqueeActive;
+    private ScrollViewer? _marqueeScrollViewer;
+    private DispatcherTimer? _marqueeScrollTimer;
+    private int _marqueeScrollX;
+    private int _marqueeScrollY;
+    private const double MarqueeAutoScrollZone = 32;
+    private const double MarqueeAutoScrollStep = 16;
 
     private TabViewModel? _tabDragTab;
     private Point _tabDragStart;
@@ -122,7 +131,7 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, FileListOpen_PointerPressed,
             RoutingStrategies.Bubble, handledEventsToo: true);
 
-        // 同一パス再読み込み（F5・シェル verb 後の保険リフレッシュ等）後の複数選択復元
+        // 再読み込み・表示モード切替・タブ再選択後の複数選択復元
         TabViewModel.SelectionRestoreRequested += OnTabSelectionRestoreRequested;
 
         // 上の階層へ戻ったとき・先頭一致ジャンプのスクロール（スクロールは ListBox 側の機能）
@@ -175,6 +184,10 @@ public partial class MainWindow : Window
                         // 設定タブでアイコンセットを切り替えた後にタブへ戻った場合など、
                         // 表示済みの行へ Windows アイコンを確実に読み込む（レイアウト確定後に実行）
                         Dispatcher.UIThread.Post(() => LoadRealizedWindowsIcons(vm), DispatcherPriority.Background);
+                        if (vm.SelectedTab is { Selection.Count: > 1 } selectedTab)
+                        {
+                            QueueSelectionRestore(selectedTab, selectedTab.Selection);
+                        }
                     }
                 };
             }
@@ -189,6 +202,10 @@ public partial class MainWindow : Window
             // プラットフォーム側へ届かない（実測: 枠ぶん 7px はみ出した 2062x1118 のまま）。
             // ハンドルができたここでもう一度そろえる。
             ApplyWindowDecorations(WindowState);
+            if (TryGetPlatformHandle() is { } handle)
+            {
+                FileOperationService.SetOwnerWindow(handle.Handle);
+            }
             if (ViewModel is { } vm) _ = vm.RefreshSidebarAsync();
         };
         Opened += onFirstOpened;
@@ -357,6 +374,12 @@ public partial class MainWindow : Window
         }
 
         base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        FileOperationService.SetOwnerWindow(0);
+        base.OnClosed(e);
     }
 
     // ===== タスクトレイ =====
@@ -2619,12 +2642,9 @@ public partial class MainWindow : Window
         }
 
         // 行内・背景の操作コントロールの連打では開かない（チェックボックス、スクロールバー等）
-        for (var v = source; v is not null && !ReferenceEquals(v, list); v = v.GetVisualParent() as Visual)
+        if (IsEmbeddedFileListControl(source, list))
         {
-            if (v is CheckBox or ScrollBar or Button or TextBox or Thumb)
-            {
-                return;
-            }
+            return;
         }
 
         if (!IsDetailsBackgroundColumnHit(list, e.Source)
@@ -2640,6 +2660,20 @@ public partial class MainWindow : Window
 
         // 背景のダブルクリック（設定で動作を選択）
         ExecuteBackgroundClickAction(tab, ViewModel?.OptBackgroundDoubleClickAction);
+    }
+
+    private static bool IsEmbeddedFileListControl(Visual source, ListBox list)
+    {
+        for (var visual = source; visual is not null && !ReferenceEquals(visual, list);
+             visual = visual.GetVisualParent() as Visual)
+        {
+            if (visual is CheckBox or ScrollBar or Button or TextBox or Thumb)
+            {
+                return true;
+            }
+        }
+
+        return false;
     }
 
     /// <summary>
@@ -2714,7 +2748,9 @@ public partial class MainWindow : Window
 
     private void FileList_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        if (sender is ListBox { DataContext: TabViewModel tab } listBox && listBox.IsVisible
+        if (sender is ListBox { DataContext: TabViewModel tab } listBox
+            && listBox.IsEffectivelyVisible
+            && ReferenceEquals(ViewModel?.SelectedTab, tab)
             && !_bulkSelectionLists.Contains(listBox))
         {
             tab.SetSelection(listBox.SelectedItems?.OfType<FileSystemEntry>().ToList() ?? []);
@@ -3196,11 +3232,12 @@ public partial class MainWindow : Window
                 // アプリケーションキー / Shift+F10 で選択項目のシェルメニュー
                 if (listBox.SelectedItem is FileSystemEntry sel)
                 {
+                    var selection = ResolveContextSelection(listBox, sel);
                     // マウスポインターは無関係な場所にあり得るので、一覧の左上あたりを基準に出す。
                     // Shift+F10 の Shift は「メニューを開く」操作の一部なので拡張 verb 扱いにはしない。
                     var origin = listBox.TranslatePoint(new Point(80, 80), this) ?? new Point(200, 200);
                     ShowShellContextMenu(
-                        tab, [sel.FullPath], this.PointToScreen(origin),
+                        tab, selection.Select(entry => entry.FullPath).ToList(), this.PointToScreen(origin),
                         extendedVerbs: false,
                         anchor: new Rect(origin, new Size(1, 1)));
                     e.Handled = true;
@@ -3208,9 +3245,9 @@ public partial class MainWindow : Window
 
                 break;
             case Key.Enter:
-                if (listBox.SelectedItem is FileSystemEntry entry)
+                if (GetListSelection(listBox).Count > 0)
                 {
-                    tab.Open(entry);
+                    OpenFileListSelection(tab, listBox);
                     e.Handled = true;
                 }
 
@@ -3219,6 +3256,45 @@ public partial class MainWindow : Window
                 tab.GoUpCommand.Execute(null);
                 e.Handled = true;
                 break;
+        }
+    }
+
+    private static List<FileSystemEntry> GetListSelection(ListBox listBox)
+    {
+        var selected = listBox.SelectedItems?.OfType<FileSystemEntry>().ToList() ?? [];
+        if (selected.Count == 0 && listBox.SelectedItem is FileSystemEntry anchor)
+        {
+            selected.Add(anchor);
+        }
+
+        return selected;
+    }
+
+    private static List<FileSystemEntry> ResolveContextSelection(ListBox listBox, FileSystemEntry anchor)
+    {
+        var selected = GetListSelection(listBox);
+        return selected.Count > 1 && selected.Contains(anchor) ? selected : [anchor];
+    }
+
+    private void OpenFileListSelection(TabViewModel tab, ListBox listBox)
+    {
+        var selected = GetListSelection(listBox);
+        if (selected.Count == 1)
+        {
+            tab.Open(selected[0]);
+            return;
+        }
+
+        foreach (var entry in selected)
+        {
+            if (entry.IsDirectory)
+            {
+                ViewModel?.OpenInNewTab(entry.FullPath);
+            }
+            else
+            {
+                tab.Open(entry);
+            }
         }
     }
 
@@ -3266,6 +3342,15 @@ public partial class MainWindow : Window
         var isFileList = listBox?.Classes.Contains("files") == true
                          || listBox?.Classes.Contains("icons") == true;
 
+        if (listBox is not null && isFileList && source is not null
+            && IsEmbeddedFileListControl(source, listBox))
+        {
+            // チェックボックス等の固有操作をドラッグ候補・クリック確定へ持ち込まない。
+            // 特にチェックボックスは IsSelected の TwoWay バインディングによるトグルへ任せる。
+            ResetDragSource();
+            return;
+        }
+
         // 詳細表示の「名前」列より右は行として扱わず、背景と同じく範囲選択を開始する
         if (listBox is not null && isFileList && item is not null
             && IsDetailsBackgroundColumnHit(listBox, e.Source))
@@ -3291,19 +3376,34 @@ public partial class MainWindow : Window
             var noSelectionModifiers = !e.KeyModifiers.HasFlag(KeyModifiers.Control)
                                        && !e.KeyModifiers.HasFlag(KeyModifiers.Shift);
             var currentSelection = listBox.SelectedItems?.OfType<FileSystemEntry>().ToList();
-            _dragSelectionSnapshot = isRightPress
-                // 右ドラッグは押下時点で対象が確定する（未選択の項目を押したらその1件だけ）。
-                // 右クリックの選択反映はリリース時のため、ここで解決しないと直前の選択を引きずる。
-                ? (item.IsSelected && currentSelection is { Count: > 0 } rightSelection
+            if (isRightPress)
+            {
+                // 右押下は Kiriha 側で対象を同期的に確定し、ListBoxItem の既定選択処理へ渡さない。
+                // 既定処理後に Dispatcher で戻す方式では、選択外の項目にフォーカス枠が残って
+                // 選択表示と食い違う。選択済みなら集合を維持し、未選択ならその1件へ替える。
+                _dragSelectionSnapshot = item.IsSelected && currentSelection is { Count: > 0 } rightSelection
                     ? rightSelection
-                    : [pressedEntry])
-                : (noSelectionModifiers && item.IsSelected && currentSelection is { Count: > 1 } selected
+                    : [pressedEntry];
+                if (!item.IsSelected)
+                {
+                    ApplyBulkSelection(listBox, _dragSelectionSnapshot);
+                }
+
+                item.Focus();
+                e.Handled = true;
+            }
+            else
+            {
+                _dragSelectionSnapshot = noSelectionModifiers
+                                         && item.IsSelected
+                                         && currentSelection is { Count: > 1 } selected
                     ? selected
-                    : null);
+                    : null;
+            }
             _dragStartPoint = e.GetPosition(this);
             _dragInProgress = false;
 
-            if (_dragSelectionSnapshot is { } snapshot)
+            if (!isRightPress && _dragSelectionSnapshot is { } snapshot)
             {
                 // Explorer と同じく、押下では複数選択を崩さない（クリック確定＝リリース時に1件へ縮める）。
                 // ListBox 既定処理がこの後のバブルで選択を1件へ縮めるため、イベント処理後に復元する。
@@ -3734,6 +3834,12 @@ public partial class MainWindow : Window
         }
 
         _marqueeStartPoint = ClampToRect(e.GetPosition(FileSelectionOverlay), surfaceBounds);
+        _marqueeCurrentPoint = _marqueeStartPoint;
+        _marqueeStartContentPoint = listBox.ItemsPanelRoot is { } itemsPanel
+            ? e.GetPosition(itemsPanel)
+            : _marqueeStartPoint;
+        _marqueeKnownItemBounds.Clear();
+        _marqueeScrollViewer = listBox.FindDescendantOfType<ScrollViewer>();
         if (!_marqueeModifiers.HasFlag(KeyModifiers.Control))
         {
             ApplyBulkSelection(listBox, []);
@@ -3756,6 +3862,7 @@ public partial class MainWindow : Window
         }
 
         var current = ClampToRect(e.GetPosition(FileSelectionOverlay), surfaceBounds);
+        _marqueeCurrentPoint = current;
         if (!_marqueeActive
             && Math.Abs(current.X - _marqueeStartPoint.X) < 4
             && Math.Abs(current.Y - _marqueeStartPoint.Y) < 4)
@@ -3764,29 +3871,51 @@ public partial class MainWindow : Window
         }
 
         _marqueeActive = true;
-        var selectionBounds = RectFromPoints(_marqueeStartPoint, current);
+        UpdateMarqueeAutoScroll(current);
+        ApplyMarqueeSelection(current);
+        e.Handled = true;
+    }
+
+    private void ApplyMarqueeSelection(Point current)
+    {
+        if (_marqueeListBox is not { } listBox)
+        {
+            return;
+        }
+
+        // 実体化された行を ItemsPanel 座標で記録する。自動スクロールで仮想化された行が
+        // 入れ替わっても、通過済みの行は同じコンテンツ座標の矩形として判定し続けられる。
+        if (listBox.ItemsPanelRoot is not { } itemsPanel)
+        {
+            return;
+        }
+
+        var visualStart = itemsPanel.TranslatePoint(_marqueeStartContentPoint, FileSelectionOverlay)
+                          ?? _marqueeStartPoint;
+        var selectionBounds = RectFromPoints(visualStart, current);
         Canvas.SetLeft(FileSelectionRectangle, selectionBounds.X);
         Canvas.SetTop(FileSelectionRectangle, selectionBounds.Y);
         FileSelectionRectangle.Width = selectionBounds.Width;
         FileSelectionRectangle.Height = selectionBounds.Height;
         FileSelectionRectangle.IsVisible = true;
 
-        // 実体化済みの行コンテナは ItemsPanel の直接の子なので、そこだけを見る。
-        // GetVisualDescendants() だと行テンプレート内の全要素（詳細表示は 1 行あたり数十個）まで
-        // 再帰列挙することになり、ドラッグ中は毎回のポインター移動でそれが走ってしまう。
-        var containers = listBox.ItemsPanelRoot?.Children ?? [];
-        var intersecting = new HashSet<FileSystemEntry>();
+        var containers = itemsPanel.Children;
         foreach (var container in containers.OfType<ListBoxItem>())
         {
-            if (!container.IsEffectivelyVisible
-                || container.DataContext is not FileSystemEntry entry
-                || container.TranslatePoint(default, FileSelectionOverlay) is not { } origin)
+            if (container.IsEffectivelyVisible
+                && container.DataContext is FileSystemEntry entry
+                && container.TranslatePoint(default, itemsPanel) is { } origin)
             {
-                continue;
+                _marqueeKnownItemBounds[entry] = new Rect(origin, container.Bounds.Size);
             }
+        }
 
-            var itemBounds = new Rect(origin, container.Bounds.Size);
-            if (selectionBounds.Intersects(itemBounds))
+        var currentContent = FileSelectionOverlay.TranslatePoint(current, itemsPanel) ?? current;
+        var contentSelectionBounds = RectFromPoints(_marqueeStartContentPoint, currentContent);
+        var intersecting = new HashSet<FileSystemEntry>();
+        foreach (var (entry, itemBounds) in _marqueeKnownItemBounds)
+        {
+            if (contentSelectionBounds.Intersects(itemBounds))
             {
                 intersecting.Add(entry);
             }
@@ -3813,7 +3942,6 @@ public partial class MainWindow : Window
         // （PointerMoved は高頻度で、大量ファイルのフォルダーでは毎回の全走査が応答性に響く）
         if (_lastMarqueeSelected is not null && _lastMarqueeSelected.SetEquals(selected))
         {
-            e.Handled = true;
             return;
         }
         _lastMarqueeSelected = selected;
@@ -3822,7 +3950,70 @@ public partial class MainWindow : Window
             ? selected.OrderBy(entry => displayOrder.GetValueOrDefault(entry, int.MaxValue))
             : selected;
         ApplyBulkSelection(listBox, ordered);
-        e.Handled = true;
+    }
+
+    private void UpdateMarqueeAutoScroll(Point current)
+    {
+        if (_marqueeListBox is not { } listBox
+            || _marqueeScrollViewer is not { } viewer
+            || FileSelectionOverlay.TranslatePoint(current, listBox) is not { } local)
+        {
+            StopMarqueeAutoScroll();
+            return;
+        }
+
+        _marqueeScrollX = viewer.Extent.Width > viewer.Viewport.Width + 0.5
+            ? local.X < MarqueeAutoScrollZone ? -1
+            : local.X > listBox.Bounds.Width - MarqueeAutoScrollZone ? 1
+            : 0
+            : 0;
+        _marqueeScrollY = viewer.Extent.Height > viewer.Viewport.Height + 0.5
+            ? local.Y < MarqueeAutoScrollZone ? -1
+            : local.Y > listBox.Bounds.Height - MarqueeAutoScrollZone ? 1
+            : 0
+            : 0;
+
+        if (_marqueeScrollX == 0 && _marqueeScrollY == 0)
+        {
+            _marqueeScrollTimer?.Stop();
+            return;
+        }
+
+        if (_marqueeScrollTimer is null)
+        {
+            _marqueeScrollTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(50) };
+            _marqueeScrollTimer.Tick += (_, _) =>
+            {
+                if (_marqueeListBox is null || _marqueeScrollViewer is not { } activeViewer)
+                {
+                    StopMarqueeAutoScroll();
+                    return;
+                }
+
+                var previous = activeViewer.Offset;
+                activeViewer.Offset = new Vector(
+                    previous.X + MarqueeAutoScrollStep * _marqueeScrollX,
+                    previous.Y + MarqueeAutoScrollStep * _marqueeScrollY);
+                if (activeViewer.Offset == previous)
+                {
+                    _marqueeScrollTimer.Stop();
+                    return;
+                }
+
+                Dispatcher.UIThread.Post(
+                    () => ApplyMarqueeSelection(_marqueeCurrentPoint),
+                    DispatcherPriority.Background);
+            };
+        }
+
+        _marqueeScrollTimer.Start();
+    }
+
+    private void StopMarqueeAutoScroll()
+    {
+        _marqueeScrollX = 0;
+        _marqueeScrollY = 0;
+        _marqueeScrollTimer?.Stop();
     }
 
     private Rect? GetMarqueeSurfaceBounds()
@@ -3869,8 +4060,11 @@ public partial class MainWindow : Window
         _marqueeSelectionBaseline = [];
         _lastMarqueeSelected = null;
         _marqueeDisplayOrder = null;
+        _marqueeKnownItemBounds.Clear();
         _marqueeModifiers = KeyModifiers.None;
         _marqueeActive = false;
+        StopMarqueeAutoScroll();
+        _marqueeScrollViewer = null;
         FileSelectionRectangle.IsVisible = false;
         FileSelectionRectangle.Width = 0;
         FileSelectionRectangle.Height = 0;
@@ -4086,7 +4280,7 @@ public partial class MainWindow : Window
         var current = tabs.IndexOf(_tabDropPreviewTab);
         if (current < 0)
         {
-            tabs.Insert(Math.Clamp(insertIndex, pinnedCount, tabs.Count), _tabDropPreviewTab);
+            vm.InsertTransientTab(_tabDropPreviewTab, Math.Clamp(insertIndex, pinnedCount, tabs.Count));
             return;
         }
 
@@ -4095,7 +4289,7 @@ public partial class MainWindow : Window
         target = Math.Clamp(target, pinnedCount, tabs.Count - 1);
         if (target != current)
         {
-            tabs.Move(current, target);
+            vm.MoveTab(_tabDropPreviewTab, target);
         }
     }
 
@@ -4160,7 +4354,7 @@ public partial class MainWindow : Window
     {
         if (_tabDropPreviewTab is { } preview)
         {
-            ViewModel?.Tabs.Remove(preview);
+            ViewModel?.RemoveTransientTab(preview);
             preview.Detach();
             _tabDropPreviewTab = null;
         }
@@ -4195,8 +4389,7 @@ public partial class MainWindow : Window
         if (listBox?.Classes.Contains("sidebar") == true)
         {
             if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>()?.DataContext
-                is SidebarLink { IsShellCommand: false } link
-                && link.Path != FileSystemService.ComputerPath)
+                is SidebarLink link && IsSidebarFileDropTarget(link))
             {
                 refreshTab = ViewModel?.SelectedTab;
                 return link.Path;
@@ -4206,14 +4399,26 @@ public partial class MainWindow : Window
         }
 
         // ファイル一覧
-        if (listBox?.DataContext is TabViewModel tab && tab.CurrentPath != FileSystemService.ComputerPath)
+        if (listBox?.DataContext is TabViewModel tab)
         {
+            var target = ResolveDropTarget(e, tab);
+            if (string.IsNullOrEmpty(target))
+            {
+                return null;
+            }
+
             refreshTab = tab;
-            return ResolveDropTarget(e, tab);
+            return target;
         }
 
         return null;
     }
+
+    internal static bool IsSidebarFileDropTarget(SidebarLink link)
+        => !link.IsShellCommand
+           && !link.IsFile
+           && !string.IsNullOrWhiteSpace(link.Path)
+           && link.Path != FileSystemService.ComputerPath;
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
@@ -4277,11 +4482,11 @@ public partial class MainWindow : Window
         // タブバー全域は「新しいタブで開く」（タブ行の上下どちら寄りかで挿入位置を決める）
         if (IsOnVerticalTabStrip(e))
         {
-            if (TryGetDraggedFolder(files, out var firstFolder))
+            if (TryGetDraggedFolders(files, out var folders))
             {
                 e.DragEffects = DragDropEffects.Copy;
                 UpdateFileDropVisual(e, DragDropEffects.Copy, isBookmark: false, isTabOpen: true);
-                UpdateTabDropPreview(firstFolder, ResolveTabStripDropZone(e));
+                UpdateTabDropPreview(folders[0], ResolveTabStripDropZone(e));
             }
             else
             {
@@ -4309,38 +4514,41 @@ public partial class MainWindow : Window
     /// <summary>ドラッグ中の項目自身が宛先になっているか（フォルダーを自分自身の行へ落とす等）。
     /// エクスプローラーと同じく反応させない。</summary>
     private static bool IsSelfDrop(IReadOnlyList<string> files, string destination)
-        => files.Any(file => WindowsPathIdentity.Instance.Equals(file, destination));
+        => files.Any(file => WindowsPathIdentity.IsSelfOrDescendant(file, destination));
 
     private string? _dragFolderCheckKey;
-    private string? _dragFolderCheckFirstFolder;
+    private IReadOnlyList<string>? _dragFolderCheckFolders;
+    private string? _dropTargetLinkCheckKey;
+    private string? _dropTargetLinkFolder;
+    private bool _dropTargetLinkResolved;
 
     /// <summary>ドラッグ中のパス群に含まれる最初のフォルダーを返す。DragOver はポインタ移動のたびに
     /// 発火するため同期の Directory.Exists は使わず（切断中のネットワークパスで UI がブロックする、
     /// ResolveAnyDropTarget と同じ方針）、ドラッグセッションごとに 1 回だけバックグラウンドで判定して
     /// 以降はキャッシュを返す。判定完了までは「フォルダーなし」として扱う。</summary>
-    private bool TryGetDraggedFolder(IReadOnlyList<string> files, out string firstFolder)
+    private bool TryGetDraggedFolders(IReadOnlyList<string> files, out IReadOnlyList<string> folders)
     {
         var key = string.Join("|", files);
         if (!string.Equals(key, _dragFolderCheckKey, StringComparison.OrdinalIgnoreCase))
         {
             _dragFolderCheckKey = key;
-            _dragFolderCheckFirstFolder = null;
+            _dragFolderCheckFolders = null;
             var snapshot = files.ToArray();
             _ = Task.Run(() =>
             {
-                var folder = snapshot.FirstOrDefault(Directory.Exists);
+                var existingFolders = snapshot.Where(Directory.Exists).ToList();
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (string.Equals(key, _dragFolderCheckKey, StringComparison.OrdinalIgnoreCase))
                     {
-                        _dragFolderCheckFirstFolder = folder;
+                        _dragFolderCheckFolders = existingFolders;
                     }
                 });
             });
         }
 
-        firstFolder = _dragFolderCheckFirstFolder ?? "";
-        return firstFolder.Length > 0;
+        folders = _dragFolderCheckFolders ?? [];
+        return folders.Count > 0;
     }
 
     private void OnDragLeave(object? sender, DragEventArgs e)
@@ -4353,6 +4561,7 @@ public partial class MainWindow : Window
             {
                 UpdateTabHoverSwitch(null);
                 ClearFileDropVisual();
+                ResetDropResolutionCaches();
             }
         }, TimeSpan.FromMilliseconds(45));
     }
@@ -4377,6 +4586,7 @@ public partial class MainWindow : Window
         var bookmarkDropNode = _bookmarkDropNode;
         var bookmarkDropMark = _bookmarkDropMark;
         ClearFileDropVisual();
+        Dispatcher.UIThread.Post(ResetDropResolutionCaches, DispatcherPriority.Background);
         if (files.Count == 0)
         {
             return;
@@ -4415,7 +4625,9 @@ public partial class MainWindow : Window
         if (isOnTabStrip)
         {
             e.Handled = true;
-            ViewModel?.OpenFolderTabsAt(files, previewIndex is >= 0 ? previewIndex.Value : tabStripDropZone);
+            _ = ViewModel?.OpenFolderTabsAtAsync(
+                files,
+                previewIndex is >= 0 ? previewIndex.Value : tabStripDropZone);
             return;
         }
 
@@ -4519,8 +4731,7 @@ public partial class MainWindow : Window
         return item?.DataContext switch
         {
             FileSystemEntry { IsDirectory: true } => item,
-            SidebarLink { IsShellCommand: false, Path: var path }
-                when path != FileSystemService.ComputerPath => item,
+            SidebarLink link when IsSidebarFileDropTarget(link) => item,
             _ => null,
         };
     }
@@ -4545,12 +4756,82 @@ public partial class MainWindow : Window
            ?? [];
 
     /// <summary>フォルダー行の上ならそのフォルダー、それ以外は現在のフォルダーへドロップ。</summary>
-    private static string ResolveDropTarget(DragEventArgs e, TabViewModel tab)
+    private string? ResolveDropTarget(DragEventArgs e, TabViewModel tab)
     {
         var item = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>();
-        return item?.DataContext is FileSystemEntry { IsDirectory: true } entry
-            ? entry.FullPath
-            : tab.CurrentPath;
+        if (item?.DataContext is not FileSystemEntry entry)
+        {
+            return ResolveFileListDropTargetPath(tab.CurrentPath, null, false, null);
+        }
+
+        string? linkedFolder = null;
+        if (!entry.IsDirectory
+            && string.Equals(Path.GetExtension(entry.FullPath), ".lnk", StringComparison.OrdinalIgnoreCase)
+            && TryGetLinkedDropTarget(entry.FullPath, out var resolvedFolder))
+        {
+            linkedFolder = resolvedFolder;
+        }
+
+        return ResolveFileListDropTargetPath(
+            tab.CurrentPath, entry.FullPath, entry.IsDirectory, linkedFolder);
+    }
+
+    internal static string? ResolveFileListDropTargetPath(
+        string currentPath,
+        string? entryPath,
+        bool entryIsDirectory,
+        string? linkedFolder)
+    {
+        if (entryPath is not null && entryIsDirectory)
+        {
+            return entryPath;
+        }
+
+        if (entryPath is not null
+            && string.Equals(Path.GetExtension(entryPath), ".lnk", StringComparison.OrdinalIgnoreCase)
+            && !string.IsNullOrEmpty(linkedFolder))
+        {
+            return linkedFolder;
+        }
+
+        return string.IsNullOrEmpty(currentPath) ? null : currentPath;
+    }
+
+    private bool TryGetLinkedDropTarget(string shortcutPath, out string folder)
+    {
+        if (!WindowsPathIdentity.Instance.Equals(shortcutPath, _dropTargetLinkCheckKey))
+        {
+            _dropTargetLinkCheckKey = shortcutPath;
+            _dropTargetLinkFolder = null;
+            _dropTargetLinkResolved = false;
+            _ = Task.Run(() =>
+            {
+                var resolved = ShellLinkService.TryResolveTarget(shortcutPath, out var target)
+                               && Directory.Exists(target)
+                    ? target
+                    : null;
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (WindowsPathIdentity.Instance.Equals(shortcutPath, _dropTargetLinkCheckKey))
+                    {
+                        _dropTargetLinkFolder = resolved;
+                        _dropTargetLinkResolved = true;
+                    }
+                });
+            });
+        }
+
+        folder = _dropTargetLinkFolder ?? "";
+        return _dropTargetLinkResolved && folder.Length > 0;
+    }
+
+    private void ResetDropResolutionCaches()
+    {
+        _dragFolderCheckKey = null;
+        _dragFolderCheckFolders = null;
+        _dropTargetLinkCheckKey = null;
+        _dropTargetLinkFolder = null;
+        _dropTargetLinkResolved = false;
     }
 
     /// <summary>エクスプローラーと同じ既定則: 同一ドライブ = 移動 / 別ドライブ = コピー。Ctrl でコピー、Shift で移動を強制。</summary>
@@ -4635,8 +4916,8 @@ public partial class MainWindow : Window
         {
             // Explorer と同じく、複数選択中の項目を右クリックした場合は選択を維持し、
             // メニューの verb（削除・コピー・送る等）を選択全体に対して実行する。
-            var selected = listBox.SelectedItems?.OfType<FileSystemEntry>().ToList();
-            if (selected is { Count: > 1 } && selected.Contains(entry))
+            var selected = ResolveContextSelection(listBox, entry);
+            if (selected.Count > 1)
             {
                 ShowShellContextMenu(tab, selected.Select(s => s.FullPath).ToList(), e);
             }
@@ -4736,16 +5017,25 @@ public partial class MainWindow : Window
 
     /// <summary>再読み込み後の複数選択復元（選択の実体は ListBox が持つため View 側で適用する）。</summary>
     private void OnTabSelectionRestoreRequested(TabViewModel tab, IReadOnlyList<FileSystemEntry> entries)
+        => QueueSelectionRestore(tab, entries);
+
+    private void QueueSelectionRestore(TabViewModel tab, IReadOnlyList<FileSystemEntry> entries)
     {
-        if (!ReferenceEquals(ViewModel?.SelectedTab, tab))
+        if (entries.Count <= 1)
         {
             return;
         }
 
-        if (FindActiveFileList() is { } listBox)
+        var snapshot = entries.ToList();
+        Dispatcher.UIThread.Post(() =>
         {
-            ApplyBulkSelection(listBox, entries);
-        }
+            if (ReferenceEquals(ViewModel?.SelectedTab, tab)
+                && FindActiveFileList() is { DataContext: TabViewModel activeTab } listBox
+                && ReferenceEquals(activeTab, tab))
+            {
+                ApplyBulkSelection(listBox, snapshot);
+            }
+        }, DispatcherPriority.Background);
     }
 
     /// <summary>切り取り / コピーの結果トースト（表示中のタブの操作だけ出す）。</summary>

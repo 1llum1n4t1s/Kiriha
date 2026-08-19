@@ -18,6 +18,9 @@ internal static partial class ShellLinkService
     private const int EFail = unchecked((int)0x80004005);
     private const uint CoinitApartmentThreaded = 0x2;
     private const uint ClsctxInprocServer = 0x1;
+    private const uint StgmRead = 0;
+    private const uint SlgpRawPath = 0x4;
+    private const int MaxPathChars = 32768;
 
     /// <summary>指定した各パスへのショートカットを destDir に作る。1 件でも失敗したらそこで打ち切る。</summary>
     public static FileOperationResult Create(IReadOnlyList<string> targets, string destDir)
@@ -54,6 +57,65 @@ internal static partial class ShellLinkService
             {
                 CoUninitialize();
             }
+        }
+    }
+
+    /// <summary>.lnk のリンク先を読み取る。UI は出さず、解決できないリンクは false。</summary>
+    public static bool TryResolveTarget(string shortcutPath, out string target)
+    {
+        target = "";
+        if (!string.Equals(Path.GetExtension(shortcutPath), ".lnk", StringComparison.OrdinalIgnoreCase))
+        {
+            return false;
+        }
+
+        var initializeResult = CoInitializeEx(0, CoinitApartmentThreaded);
+        var shouldUninitialize = initializeResult >= 0;
+        if (initializeResult < 0 && initializeResult != RpcEChangedMode)
+        {
+            return false;
+        }
+
+        nint instance = 0;
+        nint buffer = 0;
+        IShellLinkW? link = null;
+        try
+        {
+            var hr = CoCreateInstance(ClsidShellLink, 0, ClsctxInprocServer, IidIShellLinkW, out instance);
+            if (hr < 0 || instance == 0)
+            {
+                return false;
+            }
+
+            link = (IShellLinkW)ComWrappers.GetOrCreateObjectForComInstance(instance, CreateObjectFlags.None);
+            Marshal.Release(instance);
+            instance = 0;
+
+            if (((IPersistFile)link).Load(shortcutPath, StgmRead) < 0)
+            {
+                return false;
+            }
+
+            buffer = Marshal.AllocHGlobal(MaxPathChars * sizeof(char));
+            if (link.GetPath(buffer, MaxPathChars, 0, SlgpRawPath) < 0)
+            {
+                return false;
+            }
+
+            target = Environment.ExpandEnvironmentVariables(Marshal.PtrToStringUni(buffer) ?? "");
+            return target.Length > 0;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException($"ショートカットのリンク先を解決できませんでした: {shortcutPath}", ex);
+            return false;
+        }
+        finally
+        {
+            if (buffer != 0) Marshal.FreeHGlobal(buffer);
+            if (instance != 0) Marshal.Release(instance);
+            ComRelease.Release(link);
+            if (shouldUninitialize) CoUninitialize();
         }
     }
 

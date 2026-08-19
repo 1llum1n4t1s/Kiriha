@@ -3,6 +3,8 @@ using System.Text;
 using System.Text.Json;
 using Kiriha.Models;
 using Kiriha.Services;
+using Kiriha.ViewModels;
+using Kiriha.Views;
 using Xunit;
 
 namespace Kiriha.Tests;
@@ -122,5 +124,157 @@ public sealed class PresentationRegressionTests
             Assert.Equal(value.ToString("g", culture), entry.ModifiedText);
             Assert.Equal(value.ToString("g", culture), entry.CreatedText);
         });
+    }
+}
+
+[Collection(AppStorageCollection.Name)]
+public sealed class FileListOperationRegressionTests
+{
+    [Theory]
+    [InlineData(@"C:\photos", @"C:\photos", true)]
+    [InlineData(@"C:\photos", @"C:\photos\2026\image.jpg", true)]
+    [InlineData(@"C:\photos", @"C:\photos2\image.jpg", false)]
+    [InlineData(@"C:/photos/", @"C:\photos\child", true)]
+    public void 自分自身または子孫へのドロップをパス境界込みで判定すること(
+        string source,
+        string destination,
+        bool expected)
+        => Assert.Equal(expected, WindowsPathIdentity.IsSelfOrDescendant(source, destination));
+
+    [Fact]
+    public void タブへ開く候補は実在フォルダーだけに限定すること()
+    {
+        using var temp = new TempDirectory("drop-tabs");
+        var folder = temp.CreateSubDirectory("folder");
+        var file = temp.CreateFile("file.txt");
+
+        var actual = MainWindowViewModel.FilterExistingFolderPaths([file, folder, folder]);
+
+        Assert.Equal([folder], actual);
+    }
+
+    [Theory]
+    [InlineData(false, false, @"C:\work", true)]
+    [InlineData(false, true, @"C:\work\recent.txt", false)]
+    [InlineData(true, false, "shell:RecycleBinFolder", false)]
+    [InlineData(false, false, "", false)]
+    public void サイドバーのドロップ先は実フォルダー項目だけに限定すること(
+        bool isShellCommand,
+        bool isFile,
+        string path,
+        bool expected)
+    {
+        var link = new SidebarLink
+        {
+            Name = "target",
+            Path = path,
+            Icon = "folder",
+            IsShellCommand = isShellCommand,
+            IsFile = isFile,
+        };
+
+        Assert.Equal(expected, MainWindow.IsSidebarFileDropTarget(link));
+    }
+
+    [Fact]
+    public void PC一覧のドライブ行はドロップ先として解決すること()
+        => Assert.Equal(
+            @"D:\",
+            MainWindow.ResolveFileListDropTargetPath("", @"D:\", true, null));
+
+    [Fact]
+    public void 未解決のショートカット行は現在のフォルダーへ落とすこと()
+        => Assert.Equal(
+            @"C:\work",
+            MainWindow.ResolveFileListDropTargetPath(
+                @"C:\work", @"C:\work\target.lnk", false, null));
+
+    [Fact]
+    public void 解決済みのフォルダーショートカット行はリンク先へ落とすこと()
+        => Assert.Equal(
+            @"D:\target",
+            MainWindow.ResolveFileListDropTargetPath(
+                @"C:\work", @"C:\work\target.lnk", false, @"D:\target"));
+
+    [Theory]
+    [InlineData(@"C:\temp\song #1.mp3")]
+    [InlineData(@"C:\temp\percent%25.txt")]
+    [InlineData(@"C:\temp\query?.txt")]
+    public void Windows絶対パスのUriは予約文字をLocalPathから欠落させないこと(string path)
+        => Assert.Equal(path, new Uri(path).LocalPath);
+
+    [Fact]
+    public void 表示モード切替は複数選択の復元を要求すること()
+    {
+        using var scope = new AppStorageScope();
+        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
+        FileSystemEntry[] selection =
+        [
+            new() { Name = "a.txt", DisplayName = "a.txt", FullPath = @"C:\work\a.txt", IsDirectory = false },
+            new() { Name = "b.txt", DisplayName = "b.txt", FullPath = @"C:\work\b.txt", IsDirectory = false },
+        ];
+        tab.SetSelection(selection);
+        IReadOnlyList<FileSystemEntry>? requested = null;
+        void Capture(TabViewModel owner, IReadOnlyList<FileSystemEntry> entries)
+        {
+            if (ReferenceEquals(owner, tab)) requested = entries;
+        }
+
+        TabViewModel.SelectionRestoreRequested += Capture;
+        try
+        {
+            tab.ViewMode = ViewMode.List;
+        }
+        finally
+        {
+            TabViewModel.SelectionRestoreRequested -= Capture;
+        }
+
+        Assert.Equal(selection, requested);
+    }
+
+    [Fact]
+    public void 同一フォルダーへのコピードロップは自動リネーム対象として残すこと()
+    {
+        var source = @"C:\work\sample.txt";
+
+        var (effective, renameOnCollision) = TabViewModel.PrepareDropOperation(
+            [source], @"C:\work", move: false);
+
+        Assert.Equal([source], effective);
+        Assert.True(renameOnCollision);
+    }
+
+    [Fact]
+    public void 同一フォルダーへの移動ドロップだけを除外すること()
+    {
+        var (effective, renameOnCollision) = TabViewModel.PrepareDropOperation(
+            [@"C:\work\same.txt", @"C:\other\move.txt"], @"C:\work", move: true);
+
+        Assert.Equal([@"C:\other\move.txt"], effective);
+        Assert.False(renameOnCollision);
+    }
+
+    [Theory]
+    [InlineData(@"C:\photos", @"C:\photos", @"D:\archive", @"D:\archive\photos")]
+    [InlineData(@"C:\photos", @"C:\photos\2026", @"D:\archive", @"D:\archive\photos\2026")]
+    public void 表示中フォルダーまたは祖先の移動後パスを追跡すること(
+        string source,
+        string currentPath,
+        string destination,
+        string expected)
+        => Assert.Equal(
+            expected,
+            TabViewModel.ResolveMovedCurrentPath([source], currentPath, destination, move: true));
+
+    [Fact]
+    public void 移動先の新パスが見つからない場合は移動先フォルダーへ戻ること()
+    {
+        var existing = new HashSet<string>(WindowsPathIdentity.Instance) { @"D:\archive" };
+
+        var actual = TabViewModel.ResolveMovedFolderNavigationTarget(
+            @"D:\archive\photos", @"D:\archive", @"C:\photos", existing.Contains);
+
+        Assert.Equal(@"D:\archive", actual);
     }
 }

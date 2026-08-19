@@ -136,4 +136,25 @@ internal sealed class WindowsPathIdentity : IEqualityComparer<string>
         var root = Path.GetPathRoot(path);
         return !string.IsNullOrEmpty(root) && Instance.Equals(root, path);
     }
+
+    /// <summary><paramref name="target"/> が <paramref name="candidate"/> 自身またはその子孫か。</summary>
+    internal static bool IsSelfOrDescendant(string? candidate, string? target)
+    {
+        var parent = Normalize(candidate);
+        var child = Normalize(target);
+        if (parent.Length == 0 || child.Length == 0)
+        {
+            return false;
+        }
+
+        if (Instance.Equals(parent, child))
+        {
+            return true;
+        }
+
+        var prefix = parent.EndsWith(Path.DirectorySeparatorChar)
+            ? parent
+            : parent + Path.DirectorySeparatorChar;
+        return child.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
+    }
 }

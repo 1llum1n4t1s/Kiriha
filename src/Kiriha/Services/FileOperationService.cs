@@ -23,6 +23,10 @@ internal readonly record struct FileOperationResult(FileOperationOutcome Outcome
 /// </summary>
 internal static partial class FileOperationService
 {
+    private static nint _ownerWindow;
+
+    public static void SetOwnerWindow(nint owner)
+        => Interlocked.Exchange(ref _ownerWindow, owner);
     private const uint FofAllowUndo = 0x0040;
     private const uint FofRenameOnCollision = 0x0008;
     /// <summary>削除を「ごみ箱へ」にする（FOFX_RECYCLEONDELETE）。FOF_ALLOWUNDO と併せて指定する。</summary>
@@ -219,7 +223,13 @@ internal static partial class FileOperationService
         {
             try
             {
-                result = ExecuteCore(flags, operationName, queue, destination, sink);
+                result = ExecuteCore(
+                    flags,
+                    operationName,
+                    queue,
+                    destination,
+                    sink,
+                    Interlocked.CompareExchange(ref _ownerWindow, 0, 0));
             }
             catch (Exception ex)
             {
@@ -248,7 +258,8 @@ internal static partial class FileOperationService
         string operationName,
         Func<IFileOperation, IShellItem?, int> queue,
         string? destination,
-        IFileOperationProgressSink? sink)
+        IFileOperationProgressSink? sink,
+        nint ownerWindow)
     {
         var initializeResult = CoInitializeEx(0, CoinitApartmentThreaded);
         var shouldUninitialize = initializeResult >= 0;
@@ -287,6 +298,15 @@ internal static partial class FileOperationService
             if (hr < 0)
             {
                 return Fail(operationName, hr, destination);
+            }
+
+            if (ownerWindow != 0)
+            {
+                hr = operation.SetOwnerWindow(ownerWindow);
+                if (hr < 0)
+                {
+                    return Fail(operationName, hr, destination);
+                }
             }
 
             // シンクは操作単位で 1 回だけ登録する（項目ごとの DeleteItem に渡す必要はない）。

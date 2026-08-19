@@ -363,22 +363,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>candidate が target 自身またはその祖先ディレクトリかどうか。</summary>
     private static bool IsSelfOrAncestorOf(string candidate, string target)
-    {
-        if (candidate.Length == 0)
-        {
-            return false;
-        }
-
-        // ルート ("C:\") は TrimEndingDirectorySeparator で区切りが残るため、二重付与しないように整える
-        var prefix = Path.TrimEndingDirectorySeparator(candidate);
-        if (!prefix.EndsWith(Path.DirectorySeparatorChar))
-        {
-            prefix += Path.DirectorySeparatorChar;
-        }
-
-        return WindowsPathIdentity.Instance.Equals(candidate, target)
-               || target.StartsWith(prefix, StringComparison.OrdinalIgnoreCase);
-    }
+        => WindowsPathIdentity.IsSelfOrDescendant(candidate, target);
 
     private void EnsureSidebarTree()
     {
@@ -1993,12 +1978,21 @@ public partial class MainWindowViewModel : ObservableObject
     /// SelectedTab を参照する IsVisible バインディングが軒並み既定値（表示）へ戻り、
     /// タブ一覧とギャラリーの Exif パネルが同時に出るなど表示が壊れるため、移動後に明示的に復元する。</summary>
     private void MoveTabPreservingSelection(int from, int to)
+        => MutateTabsPreservingSelection(() => Tabs.Move(from, to));
+
+    internal void InsertTransientTab(TabViewModel tab, int index)
+        => MutateTabsPreservingSelection(() => Tabs.Insert(Math.Clamp(index, 0, Tabs.Count), tab));
+
+    internal void RemoveTransientTab(TabViewModel tab)
+        => MutateTabsPreservingSelection(() => Tabs.Remove(tab));
+
+    private void MutateTabsPreservingSelection(Action mutation)
     {
         var previousSelection = SelectedTab;
         _isMovingTab = true;
         try
         {
-            Tabs.Move(from, to);
+            mutation();
             if (!ReferenceEquals(SelectedTab, previousSelection))
             {
                 SelectedTab = previousSelection;
@@ -2755,11 +2749,18 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>フォルダー群を指定位置へ新しいタブとして開いて選択する（タブバーへのドロップ用）。
     /// 固定タブブロックより前には挿入しない。</summary>
-    public void OpenFolderTabsAt(IEnumerable<string> paths, int index)
+    public async Task OpenFolderTabsAtAsync(IEnumerable<string> paths, int index)
+    {
+        var snapshot = paths.ToArray();
+        var folders = await Task.Run(() => FilterExistingFolderPaths(snapshot));
+        OpenFolderTabsAtCore(folders, index);
+    }
+
+    private void OpenFolderTabsAtCore(IReadOnlyList<string> paths, int index)
     {
         var pinnedCount = Tabs.Count(t => t.IsPinned);
         index = Math.Clamp(index, pinnedCount, Tabs.Count);
-        foreach (var path in NormalizeShellPaths(paths))
+        foreach (var path in paths)
         {
             var tab = AddTab(path, pinned: false);
             MoveTab(tab, Math.Min(index, Tabs.Count - 1));
@@ -2767,6 +2768,12 @@ public partial class MainWindowViewModel : ObservableObject
             index = Tabs.IndexOf(tab) + 1;
         }
     }
+
+    internal static List<string> FilterExistingFolderPaths(IEnumerable<string> paths)
+        => NormalizeShellPaths(paths)
+            .Where(Directory.Exists)
+            .Distinct(WindowsPathIdentity.Instance)
+            .ToList();
 
     /// <summary>選択したフォルダー群をまとめて末尾のタブとして開く（ファイル一覧の右クリック用）。
     /// 開いた順に並べ、最後の 1 つを選択状態にする。</summary>

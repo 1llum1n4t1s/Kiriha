@@ -97,7 +97,7 @@ public partial class TabViewModel : ObservableObject
     /// <summary>名前の変更 UI の表示要求（View 側でダイアログを出す）。</summary>
     public event EventHandler<FileSystemEntry>? RenameRequested;
 
-    /// <summary>同一パス再読み込み後に複数選択の復元を View（ListBox 所有側）へ依頼する。
+    /// <summary>再読み込み・表示モード切替後に複数選択の復元を View（ListBox 所有側）へ依頼する。
     /// タブは動的に生成・破棄されるため、購読管理が単純な static イベントにしている
     /// （ClipboardFileService.CutStateChanged と同じ方式。購読者は MainWindow 1 つ）。</summary>
     public static event Action<TabViewModel, IReadOnlyList<FileSystemEntry>>? SelectionRestoreRequested;
@@ -2431,6 +2431,13 @@ public partial class TabViewModel : ObservableObject
 
     partial void OnViewModeChanged(ViewMode value)
     {
+        // 表示モードごとに別の ListBox が選択の実体を持つため、切り替え前の集合を
+        // 新しく表示される一覧へ渡す。SelectedItem バインディングだけでは複数選択を復元できない。
+        if (_selection.Count > 1)
+        {
+            SelectionRestoreRequested?.Invoke(this, _selection.ToList());
+        }
+
         // 表示メニューのプリセットをスライダー値に反映
         IconSize = value switch
         {
@@ -3097,7 +3104,10 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    public async Task NavigateToAsync(string path, bool record = true)
+    public async Task NavigateToAsync(
+        string path,
+        bool record = true,
+        bool allowPinnedPathUpdate = false)
     {
         if (_isDetached) return;
 
@@ -3107,7 +3117,8 @@ public partial class TabViewModel : ObservableObject
 
         // 固定タブは現在の階層そのものを表す。更新（同一パスの再読み込み）だけはこのタブ内で行い、
         // フォルダー・パンくず・アドレス入力などからの別階層への移動は所有元へ新規タブとして委譲する。
-        if (IsPinned && !IsSettingsTab && !WindowsPathIdentity.Instance.Equals(path, CurrentPath))
+        if (IsPinned && !allowPinnedPathUpdate && !IsSettingsTab
+            && !WindowsPathIdentity.Instance.Equals(path, CurrentPath))
         {
             IsEditingPath = false;
             PathText = CurrentPath == FileSystemService.ComputerPath ? "PC" : CurrentPath;
@@ -3563,11 +3574,13 @@ public partial class TabViewModel : ObservableObject
         }
 
         var restored = _entries.Where(e => previousSelection.Contains(e.FullPath)).ToList();
-        if (restored.Count == 1)
+        if (restored.Count > 0)
         {
+            SetSelection(restored);
             SelectedEntry = restored[0];
         }
-        else if (restored.Count > 1)
+
+        if (restored.Count > 1)
         {
             // 複数選択の適用は ListBox（View 側）が持つためイベントで依頼する。
             // ItemsSource バインディングの再構築が選択適用を上書きしないよう、
@@ -4584,25 +4597,109 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        // 自分自身の場所へのドロップは無視（エクスプローラーと同じ）
-        var effective = files
-            .Where(f => !WindowsPathIdentity.Instance.Equals(Path.GetDirectoryName(f), destDir))
-            .ToList();
+        var (effective, renameOnCollision) = PrepareDropOperation(files, destDir, move);
         if (effective.Count == 0)
         {
             return;
         }
 
-        var result = await Task.Run(() => FileOperationService.CopyOrMove(effective, destDir, move));
+        var currentPathAtStart = CurrentPath;
+        var movedCurrentPath = ResolveMovedCurrentPath(effective, currentPathAtStart, destDir, move);
+        var result = await Task.Run(() => FileOperationService.CopyOrMove(
+            effective, destDir, move, renameOnCollision));
         if (result.IsSuccess)
         {
-            Refresh();
+            if (movedCurrentPath is not null
+                && WindowsPathIdentity.Instance.Equals(CurrentPath, currentPathAtStart))
+            {
+                var navigationTarget = await Task.Run(() => ResolveMovedFolderNavigationTarget(
+                    movedCurrentPath, destDir, currentPathAtStart, Directory.Exists));
+                await NavigateToAsync(
+                    navigationTarget,
+                    record: false,
+                    allowPinnedPathUpdate: true);
+            }
+            else
+            {
+                Refresh();
+            }
+
             StatusText = LocalizationService.Text(move ? "Text.Op.Moved" : "Text.Op.Copied", effective.Count);
         }
         else if (!result.IsCancelled)
         {
             StatusText = LocalizationService.Text("Text.Op.Failed", FormatOpError(result.NativeErrorCode));
         }
+    }
+
+    /// <summary>ドロップ元を実行対象へ正規化する。同一フォルダー内の移動だけを除外し、
+    /// コピーは Explorer と同じく自動リネームで複製する。</summary>
+    internal static (List<string> Effective, bool RenameOnCollision) PrepareDropOperation(
+        IReadOnlyList<string> files,
+        string destDir,
+        bool move)
+    {
+        var sameDirectory = files
+            .Where(file => WindowsPathIdentity.Instance.Equals(Path.GetDirectoryName(file), destDir))
+            .ToHashSet(WindowsPathIdentity.Instance);
+        var effective = move
+            ? files.Where(file => !sameDirectory.Contains(file)).ToList()
+            : files.ToList();
+        return (effective, !move && sameDirectory.Count > 0);
+    }
+
+    internal static string? ResolveMovedCurrentPath(
+        IReadOnlyList<string> sources,
+        string currentPath,
+        string destDir,
+        bool move)
+    {
+        if (!move || currentPath == FileSystemService.ComputerPath)
+        {
+            return null;
+        }
+
+        foreach (var source in sources)
+        {
+            if (!WindowsPathIdentity.IsSelfOrDescendant(source, currentPath))
+            {
+                continue;
+            }
+
+            var sourceName = Path.GetFileName(source.TrimEnd(Path.DirectorySeparatorChar));
+            if (sourceName.Length == 0)
+            {
+                return null;
+            }
+
+            var movedRoot = Path.Combine(destDir, sourceName);
+            var relative = Path.GetRelativePath(source, currentPath);
+            return relative == "." ? movedRoot : Path.Combine(movedRoot, relative);
+        }
+
+        return null;
+    }
+
+    internal static string ResolveMovedFolderNavigationTarget(
+        string expectedPath,
+        string destDir,
+        string previousPath,
+        Func<string, bool> directoryExists)
+    {
+        if (directoryExists(expectedPath))
+        {
+            return expectedPath;
+        }
+
+        if (directoryExists(destDir))
+        {
+            return destDir;
+        }
+
+        var parent = Path.GetDirectoryName(previousPath.TrimEnd(Path.DirectorySeparatorChar));
+        return parent is { Length: > 0 } && directoryExists(parent)
+            ? parent
+            : FileSystemService.ComputerPath;
     }
 
     /// <summary>右ボタンドラッグの「ショートカットをここに作成」。ドロップされたパスごとに .lnk を作る。</summary>
