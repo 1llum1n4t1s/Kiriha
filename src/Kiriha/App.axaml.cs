@@ -73,6 +73,11 @@ public partial class App : Application
                 // 実際に右クリックする前に捨て呼び出しを済ませておく（詳細は WarmUp のコメント）。
                 Services.ShellMenuSession.WarmUp();
 
+                // 右クリックメニューと既定フォルダーアプリの登録が崩れていれば直す。
+                // メニュー名の解決に Application.Resources を使うため、言語が確定するこの時点で行う
+                // （崩れていなければレジストリを読むだけで何も書かない）。
+                Services.WindowsIntegrationService.RepairShellRegistration();
+
                 // 「起動時にタスクトレイに格納する」ON: 開いた直後に隠す（Discord 相当）。
                 // 引数の実在確認は切断中ネットワークで UI を止めるため行わない。
                 // 引数が1つでもあれば、利用者がウィンドウを開く意図で起動したものとして扱う。

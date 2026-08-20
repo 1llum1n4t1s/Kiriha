@@ -2,9 +2,12 @@ using Avalonia;
 using Avalonia.Media;
 using Avalonia.Media.Fonts;
 using Kiriha.Services;
+using Microsoft.Win32.SafeHandles;
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Runtime.InteropServices;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using Velopack;
 
 namespace Kiriha;
@@ -31,6 +34,13 @@ internal static partial class Program
 
     /// <summary>Windows の拡張パス上限を超える入力を起動通知へ保持しない。</summary>
     private const int MaxActivationArgumentLength = 32767;
+
+    // 起動通知パイプの整合性ラベルを「中」へ下げるための定数（TryAllowMediumIntegrityClients 参照）。
+    // ML = mandatory label / NW = no-write-up / ME = medium mandatory level。
+    private const string MediumIntegritySddl = "S:(ML;;NW;;;ME)";
+    private const uint SddlRevision1 = 1;
+    private const int SeKernelObject = 6;
+    private const uint LabelSecurityInformation = 0x00000010;
 
     /// <summary>起動引数（フォルダーパスを渡すとそのフォルダーをタブで開く）。</summary>
     public static string[] StartupArgs { get; private set; } = [];
@@ -66,8 +76,7 @@ internal static partial class Program
                 // アンインストール後に削除済み EXE への参照を残さないよう、
                 // Kiriha が HKCU に追加した Windows 統合を同期的に解除する。
                 WindowsIntegrationService.SetStartupEnabled(false);
-                WindowsIntegrationService.SetExplorerMenuEnabled(false);
-                WindowsIntegrationService.SetDefaultFolderAppEnabled(false);
+                WindowsIntegrationService.DisableShellIntegration();
             })
             .Run();
 
@@ -132,15 +141,118 @@ internal static partial class Program
         }
     }
 
+    /// <summary>
+    /// 起動通知パイプの所有者・アクセス許可に使う SID。
+    ///
+    /// <see cref="WindowsIdentity.User"/> を使う（<see cref="WindowsIdentity.Owner"/> ではない）。
+    /// 昇格したプロセスのトークンは Owner が <c>BUILTIN\Administrators</c>（S-1-5-32-544）になり、
+    /// 同じユーザーでも非昇格プロセスと値が食い違う（実測: Windows 11 / .NET 10）。
+    /// <see cref="PipeOptions.CurrentUserOnly"/> はこの Owner で照合するため、
+    /// タスクマネージャー（マニフェストに <c>autoElevate=true</c> があり管理者では昇格して動く）や
+    /// 管理者権限の Visual Studio から「このフォルダを開く」で起動された Kiriha は、
+    /// 常駐中の Kiriha へパスを渡せず「フォルダーが開かない」まま終了していた。
+    /// User SID は昇格の有無で変わらないので、こちらを唯一の判定材料にする。
+    /// </summary>
+    private static SecurityIdentifier CurrentUserSid
+    {
+        get
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            return identity.User
+                ?? throw new InvalidOperationException("現在のユーザーの SID を取得できません");
+        }
+    }
+
+    /// <summary>
+    /// 起動通知の待受パイプを作る。<see cref="PipeOptions.CurrentUserOnly"/> は使わず、
+    /// 同じ保護（同一ユーザー以外は読み書きできない）を User SID の ACL で自前に用意する
+    /// （理由は <see cref="CurrentUserSid"/> 参照）。
+    /// </summary>
+    private static NamedPipeServerStream CreateActivationServer() => CreateActivationServer(ActivationPipeName);
+
+    /// <summary>本体。テストが実行中の Kiriha と衝突しないパイプ名で同じ設定を検証できるよう名前を受け取る。</summary>
+    internal static NamedPipeServerStream CreateActivationServer(string pipeName)
+    {
+        var user = CurrentUserSid;
+        var security = new PipeSecurity();
+        security.SetOwner(user);
+        security.AddAccessRule(new PipeAccessRule(user, PipeAccessRights.FullControl, AccessControlType.Allow));
+
+        var server = NamedPipeServerStreamAcl.Create(
+            pipeName, PipeDirection.In, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous,
+            inBufferSize: 0, outBufferSize: 0, security);
+        TryAllowMediumIntegrityClients(server.SafePipeHandle);
+        return server;
+    }
+
+    /// <summary>
+    /// Kiriha 自身が昇格して常駐しているときに、非昇格プロセスからの起動通知も受け取れるようにする。
+    ///
+    /// 昇格プロセスが作ったカーネルオブジェクトには「高」の整合性ラベルが付き、Windows の
+    /// no-write-up により中程度のプロセス（＝通常のエクスプローラーやアプリ）は書き込めない。
+    /// ACL を User SID にしても、このラベルが残る限り逆向き（昇格 Kiriha ← 非昇格の呼び出し元）は塞がる。
+    /// パイプで受け取るのは開くフォルダーのパスだけなので、ラベルを「中」まで下げて通す。
+    /// 低整合性（ブラウザーのサンドボックス等）からは引き続き書き込めない。
+    /// 非昇格時は既定のラベルのままでよいので何もしない。
+    /// </summary>
+    private static void TryAllowMediumIntegrityClients(SafePipeHandle handle)
+    {
+        try
+        {
+            using var identity = WindowsIdentity.GetCurrent();
+            if (!new WindowsPrincipal(identity).IsInRole(WindowsBuiltInRole.Administrator))
+            {
+                return;
+            }
+
+            if (!ConvertStringSecurityDescriptorToSecurityDescriptor(
+                    MediumIntegritySddl, SddlRevision1, out var descriptor, out _))
+            {
+                return;
+            }
+
+            try
+            {
+                if (GetSecurityDescriptorSacl(descriptor, out var present, out var sacl, out _) && present != 0)
+                {
+                    _ = SetSecurityInfo(
+                        handle.DangerousGetHandle(), SeKernelObject, LabelSecurityInformation,
+                        owner: 0, group: 0, dacl: 0, sacl);
+                }
+            }
+            finally
+            {
+                _ = LocalFree(descriptor);
+            }
+        }
+        catch (Exception ex)
+        {
+            // ラベル調整に失敗しても、同じ整合性レベルからの起動通知は従来どおり受け取れる。
+            Logger.LogException("起動通知パイプの整合性レベルを調整できませんでした", ex);
+        }
+    }
+
+    /// <summary>
+    /// 接続先が本当に同じユーザーの Kiriha か確かめる（<see cref="PipeOptions.CurrentUserOnly"/> の代替）。
+    /// 別ユーザーが同名パイプを先に作って起動引数を横取りするのを防ぐ。
+    /// </summary>
+    internal static void EnsureActivationServerOwnedByCurrentUser(NamedPipeClientStream client)
+    {
+        var owner = client.GetAccessControl().GetOwner(typeof(SecurityIdentifier));
+        if (owner is not SecurityIdentifier sid || sid != CurrentUserSid)
+        {
+            throw new UnauthorizedAccessException("起動通知パイプの所有者が現在のユーザーと一致しません");
+        }
+    }
+
     private static async Task ListenForActivationAsync()
     {
         while (true)
         {
             try
             {
-                await using var server = new NamedPipeServerStream(
-                    ActivationPipeName, PipeDirection.In, 1,
-                    PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly);
+                await using var server = CreateActivationServer();
                 await server.WaitForConnectionAsync();
                 // 接続後に書き込まないクライアントが待受を占有しないよう、読み取り全体に上限時間を設ける
                 // （正規クライアントは接続直後に AutoFlush で一括送信するため通常は瞬時に完了する）
@@ -155,6 +267,8 @@ internal static partial class Program
                     args[i] = await ReadActivationLineAsync(
                         reader, MaxActivationArgumentLength, readTimeout.Token) ?? string.Empty;
                 }
+
+                Logger.Log($"起動通知を受信しました: {(count == 0 ? "(引数なし)" : string.Join(" | ", args))}");
 
                 Action<string[]>? handler;
                 lock (ActivationGate)
@@ -211,8 +325,9 @@ internal static partial class Program
         try
         {
             using var client = new NamedPipeClientStream(
-                ".", ActivationPipeName, PipeDirection.Out, PipeOptions.CurrentUserOnly);
+                ".", ActivationPipeName, PipeDirection.Out, PipeOptions.None);
             client.Connect(1500);
+            EnsureActivationServerOwnedByCurrentUser(client);
             using var writer = new StreamWriter(client) { AutoFlush = true };
             var safeArgs = args.Take(32)
                 .Where(arg => !arg.Contains('\n') && !arg.Contains('\r'))
@@ -220,6 +335,7 @@ internal static partial class Program
                 .ToArray();
             writer.WriteLine(safeArgs.Length);
             foreach (var arg in safeArgs) writer.WriteLine(arg);
+            Logger.Log($"既存の Kiriha へ起動通知を送信しました: {safeArgs.Length} 件");
         }
         catch (Exception ex)
         {
@@ -311,4 +427,22 @@ internal static partial class Program
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AllowSetForegroundWindow(int processId);
+
+    [LibraryImport("advapi32.dll", EntryPoint = "ConvertStringSecurityDescriptorToSecurityDescriptorW",
+        StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool ConvertStringSecurityDescriptorToSecurityDescriptor(
+        string stringSecurityDescriptor, uint stringSdRevision, out nint securityDescriptor, out uint securityDescriptorSize);
+
+    [LibraryImport("advapi32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetSecurityDescriptorSacl(
+        nint securityDescriptor, out int saclPresent, out nint sacl, out int saclDefaulted);
+
+    [LibraryImport("advapi32.dll")]
+    private static partial uint SetSecurityInfo(
+        nint handle, int objectType, uint securityInfo, nint owner, nint group, nint dacl, nint sacl);
+
+    [LibraryImport("kernel32.dll")]
+    private static partial nint LocalFree(nint memory);
 }

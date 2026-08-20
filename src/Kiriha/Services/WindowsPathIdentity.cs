@@ -54,14 +54,20 @@ internal sealed class WindowsPathIdentity : IEqualityComparer<string>
     internal static bool TryNormalizeShellPath(string? path, out string normalized)
     {
         normalized = "";
-        if (string.IsNullOrWhiteSpace(path) || path[0] == '-')
+        if (path is null)
+        {
+            return false;
+        }
+
+        var trimmed = TrimShellQuotes(path);
+        if (trimmed.Length == 0 || trimmed[0] == '-')
         {
             return false;
         }
 
         try
         {
-            normalized = Normalize(Path.GetFullPath(ExpandDriveRelative(path)));
+            normalized = Normalize(Path.GetFullPath(ExpandDriveRelative(trimmed)));
             return normalized.Length > 0;
         }
         catch
@@ -69,6 +75,26 @@ internal sealed class WindowsPathIdentity : IEqualityComparer<string>
             return false;
         }
     }
+
+    /// <summary>
+    /// 外から来た文字列の前後にある引用符を落とす。
+    ///
+    /// レジストリのシェル verb は <c>"%1"</c> の形でパスを渡すが、対象が <c>C:\</c> や
+    /// <c>\\server\share\</c> のように区切りで終わると、コマンドラインの末尾が <c>\"</c> になる。
+    /// <c>CommandLineToArgvW</c>（＝.NET の <c>args</c>）はこれを「エスケープされた引用符」と解釈するため、
+    /// 引数に <c>"</c> が紛れ込む。実測（Windows 11）:
+    /// <c>"Kiriha.exe" "C:\"</c> → <c>args[0]</c> は <c>C:"</c>、
+    /// <c>"Kiriha.exe" "\\server\share\"</c> → <c>\\server\share"</c>。
+    /// このままでは <c>Path.GetFullPath</c> が別物のパスを作り、ドライブ直下や共有ルートを
+    /// 「Kiriha で開く」「既定のフォルダーアプリ」から開いても目的のフォルダーが出ない。
+    ///
+    /// Windows のパスに <c>"</c> は使えないので、前後の引用符は無条件に落として構わない。
+    /// エクスプローラーの「パスのコピー」も Kiriha の「フォルダーのパスをコピー」も引用符付きで
+    /// クリップボードへ入れるため、アドレスバーの解決
+    /// （<c>TabViewModel.ResolveTypedPath</c>）からも同じ規則で通す。実装はここ 1 つに保つこと。
+    /// </summary>
+    internal static string TrimShellQuotes(string path)
+        => path.Trim().Trim('"').Trim();
 
     /// <summary>連続した区切りを1つへ畳む。UNC の先頭 <c>\\</c> だけは意味を持つので保持する。</summary>
     private static string CollapseSeparators(string path)

@@ -1,4 +1,7 @@
 using System.Globalization;
+using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
 using System.Text.Json;
 using Kiriha.Models;
@@ -89,6 +92,42 @@ public sealed class ActivationPipeRegressionTests
         await Assert.ThrowsAsync<InvalidDataException>(
             () => Program.ReadActivationLineAsync(reader, 3, CancellationToken.None));
     }
+
+    /// <summary>
+    /// 待受パイプの所有者はトークンの Owner ではなく User SID であること。
+    /// 昇格プロセスの Owner は BUILTIN\Administrators になるため、
+    /// <c>PipeOptions.CurrentUserOnly</c> へ戻すとタスクマネージャーや管理者権限の Visual Studio から
+    /// 「このフォルダを開く」で起動された Kiriha が常駐中の Kiriha へパスを渡せなくなる。
+    /// </summary>
+    [Fact]
+    public void 待受パイプを昇格で値が変わらないUserSIDで保護すること()
+    {
+        using var server = Program.CreateActivationServer($"Kiriha.Activate.Test.{Guid.NewGuid():N}");
+        using var identity = WindowsIdentity.GetCurrent();
+
+        var owner = server.GetAccessControl().GetOwner(typeof(SecurityIdentifier)) as SecurityIdentifier;
+
+        Assert.Equal(identity.User?.Value, owner?.Value);
+    }
+
+    /// <summary>
+    /// 送信側は <c>PipeOptions.CurrentUserOnly</c> を使わず、接続後に自前で所有者を照合する。
+    /// その照合が同一ユーザーの待受を正しく受け入れること（＝横取り防止を保ったまま昇格をまたげること）。
+    /// </summary>
+    [Fact]
+    public async Task 同一ユーザーの待受へは所有者照合を通って接続できること()
+    {
+        var pipeName = $"Kiriha.Activate.Test.{Guid.NewGuid():N}";
+        using var server = Program.CreateActivationServer(pipeName);
+        var accepted = server.WaitForConnectionAsync();
+
+        using var client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.None);
+        await client.ConnectAsync(5000);
+        Program.EnsureActivationServerOwnedByCurrentUser(client);
+        await accepted.WaitAsync(TimeSpan.FromSeconds(5));
+
+        Assert.True(server.IsConnected);
+    }
 }
 
 public sealed class PresentationRegressionTests
@@ -100,6 +139,25 @@ public sealed class PresentationRegressionTests
 
         Assert.True(result);
         Assert.Equal(@"\\offline.invalid\share", normalized);
+    }
+
+    /// <summary>
+    /// シェル verb の <c>"%1"</c> は対象が区切りで終わると <c>"C:\"</c> という形になり、
+    /// <c>CommandLineToArgvW</c> が末尾の <c>\"</c> をエスケープと解釈して引数へ <c>"</c> を残す。
+    /// ドライブ直下や共有ルートを「Kiriha で開く」から開いても目的の場所が出ない原因なので、
+    /// 前後の引用符を落としてから正規化する。
+    /// </summary>
+    [Theory]
+    [InlineData(@"C:""", @"C:\")]
+    [InlineData(@"\\offline.invalid\share""", @"\\offline.invalid\share")]
+    [InlineData(@"C:\work\sub""", @"C:\work\sub")]
+    [InlineData(@"""C:\work\sub""", @"C:\work\sub")]
+    public void シェル引数に紛れ込む引用符を落として正規化すること(string argument, string expected)
+    {
+        var result = WindowsPathIdentity.TryNormalizeShellPath(argument, out var normalized);
+
+        Assert.True(result);
+        Assert.Equal(expected, normalized);
     }
 
     [Theory]
@@ -182,8 +240,11 @@ public sealed class FileListOperationRegressionTests
             @"D:\",
             MainWindow.ResolveFileListDropTargetPath("", @"D:\", true, null));
 
+    /// <summary>リンク先をフォルダーとしてたどれないショートカット（ファイルへのリンク・リンク切れ）は、
+    /// 他のファイル行と同じく現在のフォルダーへ落とす。解決が終わっていないだけの状態は
+    /// <c>MainWindow.CompleteFileDropAsync</c> が待つので、ここへは来ない。</summary>
     [Fact]
-    public void 未解決のショートカット行は現在のフォルダーへ落とすこと()
+    public void リンク先をたどれないショートカット行は現在のフォルダーへ落とすこと()
         => Assert.Equal(
             @"C:\work",
             MainWindow.ResolveFileListDropTargetPath(

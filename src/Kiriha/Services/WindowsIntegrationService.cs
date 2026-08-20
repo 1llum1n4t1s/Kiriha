@@ -25,20 +25,30 @@ public static partial class WindowsIntegrationService
     private static string RunKeyPath => AppStoragePaths.RegistryPath(@"Software\Microsoft\Windows\CurrentVersion\Run");
     private static string AssociationBackupPath => AppStoragePaths.RegistryPath(@"Software\Kiriha\ExplorerAssociationBackup");
 
-    // フォルダー本体の右クリックと、フォルダー内の空白（背景）の右クリックの両方に登録する。
-    private static string[] ShellRoots =>
-    [
-        AppStoragePaths.RegistryPath(@"Software\Classes\Directory\shell"),
-        AppStoragePaths.RegistryPath(@"Software\Classes\Directory\Background\shell"),
-    ];
+    /// <summary>フォルダー内の空白（背景）の右クリックを表すシェルクラス。</summary>
+    private const string BackgroundClassName = @"Directory\Background";
 
-    /// <summary>シェルクラス（Directory / Drive）の shell キーパス。</summary>
+    // フォルダー本体の右クリックと、フォルダー内の空白（背景）の右クリックの両方に登録する。
+    // 先頭の Directory\shell は既定フォルダーアプリと共有する（下の「エクスプローラー統合」の節を参照）。
+    private static string[] ShellRoots => [ShellClassPath("Directory"), ShellClassPath(BackgroundClassName)];
+
+    /// <summary>シェルクラス（Directory / Directory\Background / Drive）の shell キーパス。</summary>
     private static string ShellClassPath(string className)
         => AppStoragePaths.RegistryPath($@"Software\Classes\{className}\shell");
 
     // 実ファイルシステムのフォルダーとドライブだけを対象にする。
     // Folder クラスはコントロールパネル等の仮想シェル項目にも使われるため変更しない。
     private static readonly string[] DefaultOpenClasses = ["Directory", "Drive"];
+
+    /// <summary>
+    /// verb の command に使うパスの展開子。
+    ///
+    /// <c>%V</c> はフォルダー本体・フォルダー背景・ドライブのどれでも対象のパスへ展開される
+    /// （実測: Windows 11。ドライブ直下では <c>%1</c> と同じく <c>C:\</c> が渡る）。
+    /// フォルダー背景の右クリックだけは <c>%1</c> が使えないため、全ルートを <c>%V</c> で揃える。
+    /// ここを 1 つに固定しておかないと、共有キーの内容が「どちらの設定を後に切り替えたか」で変わる。
+    /// </summary>
+    private const string PathExpansion = "%V";
 
     /// <summary>現在の実行ファイルのフルパス（Velopack 配置でも current 配下で安定）。</summary>
     private static string? ExePath => Environment.ProcessPath;
@@ -90,18 +100,34 @@ public static partial class WindowsIntegrationService
         }
     }
 
-    // ===== エクスプローラー右クリックメニュー登録 =====
+    // ===== エクスプローラー統合（右クリックメニュー / 既定フォルダーアプリ）=====
+    //
+    // この 2 つの設定は Directory\shell\Kiriha という同じ verb キーを共有する。
+    //   Directory\Background\shell\Kiriha       … 右クリックメニュー専用（フォルダー内の空白の右クリック）
+    //   Directory\shell\Kiriha                  … 両方が使う（共有）
+    //   Drive\shell\Kiriha                      … 既定フォルダーアプリ専用
+    //   Directory\shell と Drive\shell の既定値 … 既定フォルダーアプリ専用
+    //
+    // 以前は片方の設定を切り替えるときに共有キーを無条件で作り直す / 消していたため、こう壊れた。
+    //   ・既定アプリ ON のまま右クリックメニューを OFF → 既定値は Kiriha を指したまま command が消え、
+    //     どのアプリから「フォルダーを開く」を実行しても無反応になる
+    //   ・右クリックメニュー ON のまま既定アプリを OFF → 右クリックメニューの項目まで消える
+    //   ・command の展開子が後から書いた側（%V / %1）で上書きされ、切り替え順で中身が変わる
+    // verb キーの生死と内容は必ず両方の状態から一度に決める。レジストリへの書き込み口は
+    // ApplyShellRegistration ただ 1 つに保つこと。
 
     /// <summary>エクスプローラーの右クリックメニューに「Kiriha で開く」を登録済みかどうか。</summary>
+    /// <remarks>
+    /// <c>Directory\shell\Kiriha</c> は既定フォルダーアプリと共有するため「キーがある＝メニュー ON」ではない。
+    /// この機能専用の背景ルートを含めた全ルートで、実際に起動できる command まで揃っているかを見る
+    /// （＝共有キーだけが既定アプリの都合で残っている状態は OFF と判定される）。
+    /// </remarks>
     public static bool IsExplorerMenuEnabled()
     {
         try
         {
-            return ShellRoots.All(root =>
-            {
-                using var key = Registry.CurrentUser.OpenSubKey($@"{root}\{AppName}");
-                return key is not null;
-            });
+            using var currentUser = OpenCurrentUser();
+            return ShellRoots.All(root => HasVerbCommand(currentUser, root));
         }
         catch
         {
@@ -111,76 +137,21 @@ public static partial class WindowsIntegrationService
 
     /// <summary>エクスプローラー右クリックメニュー登録の ON/OFF を切り替える。</summary>
     public static bool SetExplorerMenuEnabled(bool enabled)
-    {
-        var previous = IsExplorerMenuEnabled();
-        try
-        {
-            ApplyExplorerMenuEnabled(enabled);
-            if (IsExplorerMenuEnabled() != enabled)
-            {
-                throw new IOException("右クリックメニュー登録の検証結果が要求状態と一致しません");
-            }
-
-            return true;
-        }
-        catch (Exception ex)
-        {
-            // シェル拡張の登録は EDR / セキュリティソフトにブロックされることがある。ログには残す。
-            Logger.LogException($"右クリックメニュー登録の変更に失敗しました (enabled={enabled})", ex);
-            TryRollbackExplorerMenu(previous);
-            return false;
-        }
-    }
-
-    private static void ApplyExplorerMenuEnabled(bool enabled)
-    {
-        var exe = enabled
-            ? ExePath ?? throw new InvalidOperationException("実行ファイルのパスを取得できません")
-            : null;
-        foreach (var root in ShellRoots)
-        {
-            var keyPath = $@"{root}\{AppName}";
-            if (!enabled)
-            {
-                Registry.CurrentUser.DeleteSubKeyTree(keyPath, throwOnMissingSubKey: false);
-                continue;
-            }
-
-            using var verbKey = Registry.CurrentUser.CreateSubKey(keyPath)
-                ?? throw new IOException($"レジストリキーを作成できません: {keyPath}");
-            verbKey.SetValue(null, MenuLabel);
-            verbKey.SetValue("Icon", $"\"{exe}\"");
-            using var cmd = verbKey.CreateSubKey("command")
-                ?? throw new IOException($"command キーを作成できません: {keyPath}");
-            cmd.SetValue(null, $"\"{exe}\" \"%V\"");
-        }
-    }
-
-    private static void TryRollbackExplorerMenu(bool enabled)
-    {
-        try
-        {
-            ApplyExplorerMenuEnabled(enabled);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogException("右クリックメニュー登録を変更前の状態へ戻せませんでした", ex);
-        }
-    }
-
-    // ===== エクスプローラーの既定フォルダーアプリ =====
+        => ApplyShellRegistrationSafely(
+            contextMenu: enabled,
+            defaultApp: IsDefaultFolderAppEnabled(),
+            failureMessage: $"右クリックメニュー登録の変更に失敗しました (enabled={enabled})");
 
     /// <summary>フォルダーとドライブの既定の open 動作が Kiriha になっているか。</summary>
+    /// <remarks>既定値が Kiriha を指していても verb 側の command が無ければ何も開けないため、両方を見る。</remarks>
     public static bool IsDefaultFolderAppEnabled()
     {
         try
         {
-            using var currentUser = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
+            using var currentUser = OpenCurrentUser();
             return DefaultOpenClasses.All(className =>
-            {
-                using var shell = currentUser.OpenSubKey(ShellClassPath(className));
-                return string.Equals(shell?.GetValue(null) as string, AppName, StringComparison.OrdinalIgnoreCase);
-            });
+                IsDefaultVerb(currentUser, className)
+                && HasVerbCommand(currentUser, ShellClassPath(className)));
         }
         catch
         {
@@ -193,64 +164,128 @@ public static partial class WindowsIntegrationService
     /// 解除時は、有効化前に HKCU に存在した既定値を復元する。
     /// </summary>
     public static bool SetDefaultFolderAppEnabled(bool enabled)
+        => ApplyShellRegistrationSafely(
+            contextMenu: IsExplorerMenuEnabled(),
+            defaultApp: enabled,
+            failureMessage: $"既定のフォルダーアプリ設定を変更できませんでした (enabled={enabled})");
+
+    /// <summary>
+    /// アンインストール時に、エクスプローラー統合をまとめて解除する。
+    /// 2 つの設定を個別に OFF にすると、先に呼んだ側が「もう片方はまだ ON」と判断して
+    /// 共有 verb キーを一度書き直してしまう（削除済み EXE を指す無駄な書き込みになる）。
+    /// </summary>
+    public static bool DisableShellIntegration()
+        => ApplyShellRegistrationSafely(
+            contextMenu: false,
+            defaultApp: false,
+            failureMessage: "エクスプローラー統合を解除できませんでした");
+
+    /// <summary>
+    /// 起動時の点検。指されているのに中身が無い verb キーだけを作り直す。
+    ///
+    /// v1.0.79 以前は片方の設定を OFF にするともう片方が必要とする verb キーまで消えたため、
+    /// 「既定値は Kiriha を指しているのに command が無い」＝どのアプリから「フォルダーを開く」を
+    /// 実行しても無反応、という環境がそのまま更新されてくる。利用者は原因に気づけないので自動で直す。
+    ///
+    /// 直すのは欠けている verb キーの再作成だけで、shell の既定値には触らない。
+    /// 既定値を書き換えると、利用者が「別のアプリを既定にした」選択まで横取りしてしまうため。
+    /// 欠けが無ければレジストリを読むだけで何も書かない。
+    /// </summary>
+    public static void RepairShellRegistration()
     {
-        var previous = IsDefaultFolderAppEnabled();
         try
         {
-            ApplyDefaultFolderAppEnabled(enabled);
-            if (IsDefaultFolderAppEnabled() != enabled)
+            using var currentUser = OpenCurrentUser();
+            var missing = new List<string>();
+
+            // 既定 open verb が Kiriha を指しているのに、その verb が実行できない。
+            foreach (var className in DefaultOpenClasses)
             {
-                throw new IOException("既定フォルダーアプリの検証結果が要求状態と一致しません");
+                var shellPath = ShellClassPath(className);
+                if (IsDefaultVerb(currentUser, className) && !HasVerbCommand(currentUser, shellPath))
+                {
+                    missing.Add(shellPath);
+                }
+            }
+
+            // 背景の verb は残っているのに共有キーだけ消えている＝右クリックメニューの片側が失われた状態。
+            var directoryShell = ShellClassPath("Directory");
+            if (HasVerbCommand(currentUser, ShellClassPath(BackgroundClassName))
+                && !HasVerbCommand(currentUser, directoryShell)
+                && !missing.Contains(directoryShell))
+            {
+                missing.Add(directoryShell);
+            }
+
+            if (missing.Count == 0)
+            {
+                return;
+            }
+
+            var exe = ExePath ?? throw new InvalidOperationException("実行ファイルのパスを取得できません");
+            Logger.Log(
+                $"エクスプローラー統合の verb キーが失われていたため作り直します: {string.Join(", ", missing)}",
+                LogLevel.Warning);
+            foreach (var shellPath in missing)
+            {
+                WriteVerb(currentUser, shellPath, wanted: true, exe);
+            }
+
+            SHChangeNotify(ShcneAssocChanged, ShcnfIdList, 0, 0);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException("エクスプローラー統合の登録を点検できませんでした", ex);
+        }
+    }
+
+    /// <summary>要求状態を書き込み、書けたことを検証する。失敗したら変更前の状態へ戻す。</summary>
+    private static bool ApplyShellRegistrationSafely(bool contextMenu, bool defaultApp, string failureMessage)
+    {
+        var previousMenu = IsExplorerMenuEnabled();
+        var previousDefault = IsDefaultFolderAppEnabled();
+        try
+        {
+            ApplyShellRegistration(contextMenu, defaultApp);
+
+            // 片方の変更がもう片方を壊していないことまで確かめる（相互破壊の再発をここで捕まえる）。
+            if (IsExplorerMenuEnabled() != contextMenu || IsDefaultFolderAppEnabled() != defaultApp)
+            {
+                throw new IOException("エクスプローラー統合の検証結果が要求状態と一致しません");
             }
 
             return true;
         }
         catch (Exception ex)
         {
-            Logger.LogException("既定のフォルダーアプリ設定を変更できませんでした", ex);
-            TryRollbackDefaultFolderApp(previous);
+            // シェル拡張の登録は EDR / セキュリティソフトにブロックされることがある。ログには残す。
+            Logger.LogException(failureMessage, ex);
+            TryRollbackShellRegistration(previousMenu, previousDefault);
             return false;
         }
     }
 
-    private static void ApplyDefaultFolderAppEnabled(bool enabled)
+    /// <summary>2 つの設定から、レジストリのあるべき姿を一度に作る。</summary>
+    private static void ApplyShellRegistration(bool contextMenu, bool defaultApp)
     {
-        using var currentUser = RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
-        var exe = enabled
+        var exe = contextMenu || defaultApp
             ? ExePath ?? throw new InvalidOperationException("実行ファイルのパスを取得できません")
             : null;
 
+        using var currentUser = OpenCurrentUser();
+
+        // Directory\shell\Kiriha は共有なので、どちらかが ON の間は残す。
+        WriteVerb(currentUser, ShellClassPath("Directory"), contextMenu || defaultApp, exe);
+        WriteVerb(currentUser, ShellClassPath(BackgroundClassName), contextMenu, exe);
+        WriteVerb(currentUser, ShellClassPath("Drive"), defaultApp, exe);
+
+        // 既定値は verb を作った後に向ける（存在しない verb を指す瞬間を作らない）。
         foreach (var className in DefaultOpenClasses)
         {
-            var shellPath = ShellClassPath(className);
-            using var shell = currentUser.CreateSubKey(shellPath)
-                ?? throw new IOException($"レジストリキーを作成できません: {shellPath}");
-
-            if (enabled)
-            {
-                SaveOriginalDefaultOnce(currentUser, className, shell);
-                using var verb = shell.CreateSubKey(AppName)
-                    ?? throw new IOException($"open verb を作成できません: {className}");
-                verb.SetValue(null, MenuLabel);
-                verb.SetValue("Icon", $"\"{exe}\"");
-                using var command = verb.CreateSubKey("command")
-                    ?? throw new IOException($"command キーを作成できません: {className}");
-                command.SetValue(null, $"\"{exe}\" \"%1\"");
-                shell.SetValue(null, AppName);
-            }
-            else
-            {
-                // ユーザーが別のアプリへ変更した後は、その選択を上書きしない。
-                if (string.Equals(shell.GetValue(null) as string, AppName, StringComparison.OrdinalIgnoreCase))
-                {
-                    RestoreOriginalDefault(currentUser, className, shell);
-                }
-
-                shell.DeleteSubKeyTree(AppName, throwOnMissingSubKey: false);
-            }
+            WriteDefaultVerb(currentUser, className, defaultApp);
         }
 
-        if (!enabled)
+        if (!defaultApp)
         {
             currentUser.DeleteSubKeyTree(AssociationBackupPath, throwOnMissingSubKey: false);
         }
@@ -258,17 +293,77 @@ public static partial class WindowsIntegrationService
         SHChangeNotify(ShcneAssocChanged, ShcnfIdList, 0, 0);
     }
 
-    private static void TryRollbackDefaultFolderApp(bool enabled)
+    private static void TryRollbackShellRegistration(bool contextMenu, bool defaultApp)
     {
         try
         {
-            ApplyDefaultFolderAppEnabled(enabled);
+            ApplyShellRegistration(contextMenu, defaultApp);
         }
         catch (Exception ex)
         {
-            Logger.LogException("既定フォルダーアプリを変更前の状態へ戻せませんでした", ex);
+            Logger.LogException("エクスプローラー統合の登録を変更前の状態へ戻せませんでした", ex);
         }
     }
+
+    /// <summary>1 つの shell キー配下の Kiriha verb を、要求状態どおりに作るか消す。</summary>
+    private static void WriteVerb(RegistryKey currentUser, string shellPath, bool wanted, string? exe)
+    {
+        var verbPath = $@"{shellPath}\{AppName}";
+        if (!wanted)
+        {
+            currentUser.DeleteSubKeyTree(verbPath, throwOnMissingSubKey: false);
+            return;
+        }
+
+        using var verb = currentUser.CreateSubKey(verbPath)
+            ?? throw new IOException($"レジストリキーを作成できません: {verbPath}");
+        verb.SetValue(null, MenuLabel);
+        verb.SetValue("Icon", $"\"{exe}\"");
+        using var command = verb.CreateSubKey("command")
+            ?? throw new IOException($"command キーを作成できません: {verbPath}");
+        command.SetValue(null, $"\"{exe}\" \"{PathExpansion}\"");
+    }
+
+    /// <summary>シェルクラスの既定 verb を Kiriha にする / 有効化前の値へ戻す。</summary>
+    private static void WriteDefaultVerb(RegistryKey currentUser, string className, bool enabled)
+    {
+        var shellPath = ShellClassPath(className);
+        if (!enabled)
+        {
+            // 無効化のためだけに shell キーを作らない（未登録の環境に空キーを残さない）。
+            using var existing = currentUser.OpenSubKey(shellPath, writable: true);
+            if (existing is not null
+                && string.Equals(existing.GetValue(null) as string, AppName, StringComparison.OrdinalIgnoreCase))
+            {
+                // ユーザーが別のアプリへ変更した後は、その選択を上書きしない。
+                RestoreOriginalDefault(currentUser, className, existing);
+            }
+
+            return;
+        }
+
+        using var shell = currentUser.CreateSubKey(shellPath)
+            ?? throw new IOException($"レジストリキーを作成できません: {shellPath}");
+        SaveOriginalDefaultOnce(currentUser, className, shell);
+        shell.SetValue(null, AppName);
+    }
+
+    /// <summary>そのシェルクラスの既定 open verb が Kiriha を指しているか。</summary>
+    private static bool IsDefaultVerb(RegistryKey currentUser, string className)
+    {
+        using var shell = currentUser.OpenSubKey(ShellClassPath(className));
+        return string.Equals(shell?.GetValue(null) as string, AppName, StringComparison.OrdinalIgnoreCase);
+    }
+
+    /// <summary>その shell キー配下に、実際に起動できる Kiriha verb があるか。</summary>
+    private static bool HasVerbCommand(RegistryKey currentUser, string shellPath)
+    {
+        using var command = currentUser.OpenSubKey($@"{shellPath}\{AppName}\command");
+        return command?.GetValue(null) is string value && value.Length > 0;
+    }
+
+    private static RegistryKey OpenCurrentUser()
+        => RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
 
     private static void SaveOriginalDefaultOnce(RegistryKey currentUser, string className, RegistryKey shell)
     {
