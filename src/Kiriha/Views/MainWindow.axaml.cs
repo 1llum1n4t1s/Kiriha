@@ -27,6 +27,12 @@ public partial class MainWindow : Window
     private ListBox? _dragListBox;
     private SidebarLink? _dragSidebarLink;
     private IReadOnlyList<FileSystemEntry>? _dragSelectionSnapshot;
+
+    /// <summary>右クリック押下時に確定したファイル一覧と対象。リリース時の e.Source は
+    /// ポインターキャプチャ等で押下要素と一致しないため、コンテキストメニューはこちらを使う。</summary>
+    private ListBox? _fileContextPressList;
+    private IReadOnlyList<FileSystemEntry>? _fileContextPressSelection;
+
     private DragPreviewWindow? _fileDragPreview;
     private Control? _fileDropTargetControl;
     private int _fileDropVisualRevision;
@@ -3324,6 +3330,10 @@ public partial class MainWindow : Window
 
     private void DragSource_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        // 前回のリリースが OLE ドラッグ等で届かなかった場合も、次の押下へ対象を持ち越さない。
+        _fileContextPressList = null;
+        _fileContextPressSelection = null;
+
         // 前回の右ボタンドラッグの抑止フラグは、次の押下までに必ず落とす
         // （OLE のドラッグループを抜けたあと PointerReleased が届かない環境があるため）。
         _suppressContextMenuAfterDrag = false;
@@ -3384,6 +3394,8 @@ public partial class MainWindow : Window
                 _dragSelectionSnapshot = item.IsSelected && currentSelection is { Count: > 0 } rightSelection
                     ? rightSelection
                     : [pressedEntry];
+                _fileContextPressList = listBox;
+                _fileContextPressSelection = _dragSelectionSnapshot;
                 if (!item.IsSelected)
                 {
                     ApplyBulkSelection(listBox, _dragSelectionSnapshot);
@@ -4901,10 +4913,25 @@ public partial class MainWindow : Window
             return;
         }
 
+        var pressedSelection = ReferenceEquals(_fileContextPressList, listBox)
+            ? _fileContextPressSelection
+            : null;
+        _fileContextPressList = null;
+        _fileContextPressSelection = null;
+
         // 右ボタンドラッグを終えた直後のリリースではメニューを出さない（ドロップ側のメニューが出ている）
         if (_suppressContextMenuAfterDrag)
         {
             _suppressContextMenuAfterDrag = false;
+            e.Handled = true;
+            return;
+        }
+
+        if (pressedSelection is { Count: > 0 })
+        {
+            // 右押下時に対象は確定済み。リリース時の e.Source が ListBox へ変わっても
+            // フォルダー背景のメニューへ誤分類せず、押した項目のメニューを出す。
+            ShowShellContextMenu(tab, pressedSelection.Select(entry => entry.FullPath).ToList(), e);
             e.Handled = true;
             return;
         }
