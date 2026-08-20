@@ -4342,7 +4342,10 @@ public partial class TabViewModel : ObservableObject
 
         if (anchorIndex >= 0 && Entries.Count > 0)
         {
-            SelectedEntry = Entries[Math.Min(anchorIndex, Entries.Count - 1)];
+            // 削除された行コンテナがフォーカスを持っていた場合、その破棄時にフォーカスが
+            // ウィンドウ先頭のボタンへ落ちる。隣接項目の選択だけでなく、実体化後の行へ戻す。
+            var adjacent = Entries[Math.Min(anchorIndex, Entries.Count - 1)];
+            RevealEntry(adjacent.FullPath, center: false);
         }
     }
 
