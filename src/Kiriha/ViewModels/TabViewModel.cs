@@ -3914,6 +3914,11 @@ public partial class TabViewModel : ObservableObject
     /// </summary>
     internal static string ResolveTypedPath(string input, string currentPath)
     {
+        // 前後の引用符を落とす。エクスプローラーの「パスのコピー」も Kiriha の「フォルダーのパスをコピー」も
+        // 引用符付きでクリップボードへ入れるため、貼り付けた文字列がそのまま来る。素通しすると
+        // GetFullPath は例外にならず `C:\いま開いているフォルダー\"C:\work\sub"` のような別物を作り
+        // （実測: Windows 11 / .NET 10）、存在しないパスとして「開けませんでした」になる。
+        input = WindowsPathIdentity.TrimShellQuotes(input);
         if (input.Length == 0)
         {
             return input;

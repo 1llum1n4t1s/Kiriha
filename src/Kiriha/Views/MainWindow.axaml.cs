@@ -4372,10 +4372,12 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>ドロップ先ディレクトリの解決（タブバー / サイドバー / ファイル一覧の共通処理）。null = 対象外。</summary>
-    private string? ResolveAnyDropTarget(DragEventArgs e, out TabViewModel? refreshTab)
+    /// <summary>ドロップ先ディレクトリの解決（タブバー / サイドバー / ファイル一覧の共通処理）。null = 対象外。
+    /// <paramref name="pendingLink"/> が非 null のときは、宛先がショートカットのリンク先待ちで確定していない。</summary>
+    private string? ResolveAnyDropTarget(DragEventArgs e, out TabViewModel? refreshTab, out Task<string?>? pendingLink)
     {
         refreshTab = null;
+        pendingLink = null;
         var listBox = (e.Source as Visual)?.FindAncestorOfType<ListBox>();
 
         // フォルダーツリーのノードへのドロップ = そのフォルダーへ（設定で禁止できる）
@@ -4413,7 +4415,7 @@ public partial class MainWindow : Window
         // ファイル一覧
         if (listBox?.DataContext is TabViewModel tab)
         {
-            var target = ResolveDropTarget(e, tab);
+            var target = ResolveDropTarget(e, tab, out pendingLink);
             if (string.IsNullOrEmpty(target))
             {
                 return null;
@@ -4510,7 +4512,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (ResolveAnyDropTarget(e, out _) is not { } dest || IsSelfDrop(files, dest))
+        // pendingLink は「ショートカット行だがリンク先がまだ分からない」状態。ここで現在のフォルダーを
+        // 宛先として案内すると、直後に解決してドロップ先が変わり、見せた宛先と実際の宛先が食い違う。
+        // 解決が終わるまでは落とせないものとして扱う（DragOver は繰り返し来るので、済み次第切り替わる）。
+        if (ResolveAnyDropTarget(e, out _, out var pendingLink) is not { } dest
+            || pendingLink is not null
+            || IsSelfDrop(files, dest))
         {
             e.DragEffects = DragDropEffects.None;
             ClearFileDropVisual();
@@ -4531,8 +4538,7 @@ public partial class MainWindow : Window
     private string? _dragFolderCheckKey;
     private IReadOnlyList<string>? _dragFolderCheckFolders;
     private string? _dropTargetLinkCheckKey;
-    private string? _dropTargetLinkFolder;
-    private bool _dropTargetLinkResolved;
+    private Task<string?>? _dropTargetLinkTask;
 
     /// <summary>ドラッグ中のパス群に含まれる最初のフォルダーを返す。DragOver はポインタ移動のたびに
     /// 発火するため同期の Directory.Exists は使わず（切断中のネットワークパスで UI がブロックする、
@@ -4643,23 +4649,60 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (ResolveAnyDropTarget(e, out var refreshTab) is not { } destDir
-            || refreshTab is null || IsSelfDrop(files, destDir))
+        if (ResolveAnyDropTarget(e, out var refreshTab, out var pendingLink) is not { } destDir
+            || refreshTab is null
+            || (pendingLink is null && IsSelfDrop(files, destDir)))
         {
             return;
         }
 
         e.Handled = true;
 
+        // DragEventArgs は await をまたいで触らない（視覚ツリーが動く）。必要な値はここで取り出す。
+        _ = CompleteFileDropAsync(
+            refreshTab, files, destDir, pendingLink, e.KeyModifiers, rightDrop, e.GetPosition(this));
+    }
+
+    /// <summary>
+    /// ドロップ先を確定して実行する。ショートカット行のリンク先解決が間に合っていなければ、ここで待つ。
+    ///
+    /// 待たずに DragOver 用の状態をそのまま使うと、解決前に落とされたドラッグの宛先が
+    /// リンク先ではなく表示中のフォルダーになる。同一ドライブの既定は移動なので、
+    /// 同じ操作をしても落ちる場所が変わる（速く落としたときだけ手元のフォルダーへ移動される）。
+    /// </summary>
+    private async Task CompleteFileDropAsync(
+        TabViewModel tab,
+        List<string> files,
+        string destDir,
+        Task<string?>? pendingLink,
+        KeyModifiers modifiers,
+        bool rightDrop,
+        Point position)
+    {
+        if (pendingLink is not null)
+        {
+            // リンク先がフォルダーとしてたどれないショートカット（ファイルへのリンク・リンク切れ）は
+            // 他のファイル行と同じ扱いのまま、現在のフォルダーへ落とす（エクスプローラーと同じ）。
+            if (await pendingLink is { Length: > 0 } linked)
+            {
+                destDir = linked;
+            }
+
+            if (IsSelfDrop(files, destDir))
+            {
+                return;
+            }
+        }
+
         // 右ボタンドラッグはドロップ時に操作を選ばせる（エクスプローラーと同じ）
         if (rightDrop)
         {
-            ShowRightDragDropMenu(refreshTab, files, destDir, e.GetPosition(this));
+            ShowRightDragDropMenu(tab, files, destDir, position);
             return;
         }
 
-        var move = ResolveDropEffect(e, files, destDir) == DragDropEffects.Move;
-        _ = refreshTab.DropFilesAsync(files, destDir, move);
+        var move = ResolveDropEffect(modifiers, files, destDir) == DragDropEffects.Move;
+        await tab.DropFilesAsync(files, destDir, move);
     }
 
     /// <summary>右ボタンドラッグのドロップ地点に「ここにコピー / ここに移動 / ショートカットをここに作成 /
@@ -4767,9 +4810,12 @@ public partial class MainWindow : Window
                .ToList()
            ?? [];
 
-    /// <summary>フォルダー行の上ならそのフォルダー、それ以外は現在のフォルダーへドロップ。</summary>
-    private string? ResolveDropTarget(DragEventArgs e, TabViewModel tab)
+    /// <summary>フォルダー行の上ならそのフォルダー、それ以外は現在のフォルダーへドロップ。
+    /// ショートカット行のリンク先がまだ解決できていない場合は、その Task を
+    /// <paramref name="pendingLink"/> で返す（DragOver は待たず、ドロップだけが待つ）。</summary>
+    private string? ResolveDropTarget(DragEventArgs e, TabViewModel tab, out Task<string?>? pendingLink)
     {
+        pendingLink = null;
         var item = (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>();
         if (item?.DataContext is not FileSystemEntry entry)
         {
@@ -4778,10 +4824,17 @@ public partial class MainWindow : Window
 
         string? linkedFolder = null;
         if (!entry.IsDirectory
-            && string.Equals(Path.GetExtension(entry.FullPath), ".lnk", StringComparison.OrdinalIgnoreCase)
-            && TryGetLinkedDropTarget(entry.FullPath, out var resolvedFolder))
+            && string.Equals(Path.GetExtension(entry.FullPath), ".lnk", StringComparison.OrdinalIgnoreCase))
         {
-            linkedFolder = resolvedFolder;
+            var link = GetLinkedDropTargetAsync(entry.FullPath);
+            if (link.IsCompletedSuccessfully)
+            {
+                linkedFolder = link.Result;
+            }
+            else
+            {
+                pendingLink = link;
+            }
         }
 
         return ResolveFileListDropTargetPath(
@@ -4809,32 +4862,29 @@ public partial class MainWindow : Window
         return string.IsNullOrEmpty(currentPath) ? null : currentPath;
     }
 
-    private bool TryGetLinkedDropTarget(string shortcutPath, out string folder)
+    /// <summary>
+    /// ショートカット行のリンク先解決を、ドラッグセッション中 1 回だけ走らせて Task を使い回す。
+    ///
+    /// 解決結果ではなく Task を持つのがこの実装の要。以前は「解決できたか」の bool を見ていたため、
+    /// DragOver（待てない）とドロップ（待たなければ宛先を取り違える）が同じ未解決状態を共有し、
+    /// 解決前に落とされたドラッグが表示中のフォルダーへ吸い込まれていた。Task なら
+    /// DragOver は <see cref="Task.IsCompletedSuccessfully"/> だけ見て素通りし、ドロップは await できる。
+    /// リンク先がフォルダーでない・たどれない場合は null を返す。
+    /// </summary>
+    private Task<string?> GetLinkedDropTargetAsync(string shortcutPath)
     {
-        if (!WindowsPathIdentity.Instance.Equals(shortcutPath, _dropTargetLinkCheckKey))
+        if (_dropTargetLinkTask is null
+            || !WindowsPathIdentity.Instance.Equals(shortcutPath, _dropTargetLinkCheckKey))
         {
             _dropTargetLinkCheckKey = shortcutPath;
-            _dropTargetLinkFolder = null;
-            _dropTargetLinkResolved = false;
-            _ = Task.Run(() =>
-            {
-                var resolved = ShellLinkService.TryResolveTarget(shortcutPath, out var target)
-                               && Directory.Exists(target)
+            // Directory.Exists は切断中のネットワーク先で数秒ブロックしうるため UI スレッドでは呼ばない。
+            _dropTargetLinkTask = Task.Run(() =>
+                ShellLinkService.TryResolveTarget(shortcutPath, out var target) && Directory.Exists(target)
                     ? target
-                    : null;
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (WindowsPathIdentity.Instance.Equals(shortcutPath, _dropTargetLinkCheckKey))
-                    {
-                        _dropTargetLinkFolder = resolved;
-                        _dropTargetLinkResolved = true;
-                    }
-                });
-            });
+                    : null);
         }
 
-        folder = _dropTargetLinkFolder ?? "";
-        return _dropTargetLinkResolved && folder.Length > 0;
+        return _dropTargetLinkTask;
     }
 
     private void ResetDropResolutionCaches()
@@ -4842,8 +4892,7 @@ public partial class MainWindow : Window
         _dragFolderCheckKey = null;
         _dragFolderCheckFolders = null;
         _dropTargetLinkCheckKey = null;
-        _dropTargetLinkFolder = null;
-        _dropTargetLinkResolved = false;
+        _dropTargetLinkTask = null;
     }
 
     /// <summary>エクスプローラーと同じ既定則: 同一ドライブ = 移動 / 別ドライブ = コピー。Ctrl でコピー、Shift で移動を強制。</summary>

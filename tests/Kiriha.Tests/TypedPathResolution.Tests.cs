@@ -24,6 +24,28 @@ public class TypedPathResolutionTests
         Assert.Equal(input + @"\", resolved);
     }
 
+    /// <summary>
+    /// エクスプローラーの「パスのコピー」も Kiriha の「フォルダーのパスをコピー」も、引用符付きで
+    /// クリップボードへ入れる。素通しすると <c>Path.GetFullPath</c> は例外にならず
+    /// 「表示中フォルダー配下の引用符付き相対パス」を作るため（実測: Windows 11 / .NET 10）、
+    /// 存在しないパスとして開けないまま終わる。
+    /// </summary>
+    [Theory]
+    [InlineData(@"""C:\Users\IMT\dev""", @"C:\Users\IMT\dev")]
+    [InlineData(@"""C:\Users\IMT\dev\""", @"C:\Users\IMT\dev")]
+    [InlineData(@"C:\Users\IMT\dev""", @"C:\Users\IMT\dev")]
+    [InlineData(@"""C:""", @"C:\")]
+    public void 引用符付きのパスを貼り付けても解決できる(string input, string expected)
+        => Assert.Equal(expected, TabViewModel.ResolveTypedPath(input, @"C:\Users"));
+
+    /// <summary>引用符を落としても相対パスの基準は表示中のフォルダーのまま
+    /// （プロセスのカレントディレクトリ＝インストール先へ倒れない）。</summary>
+    [Fact]
+    public void 引用符付きの相対パスも表示中のフォルダーを基準に解決する()
+        => Assert.Equal(
+            @"C:\Users\IMT\dev\docs",
+            TabViewModel.ResolveTypedPath(@"""docs""", @"C:\Users\IMT\dev"));
+
     [Fact]
     public void 相対パスは表示中のフォルダーを基準に解決する()
     {
