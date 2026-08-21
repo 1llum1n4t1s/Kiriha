@@ -149,6 +149,12 @@ public partial class MainWindow : Window
         // 削除が使用中エラーで失敗したとき、ロック中プロセスを閉じて続行するかの確認
         TabViewModel.DeleteLockedByProcessRequested += OnTabDeleteLockedByProcessRequested;
 
+        // 移動で一覧を作り直したあとのキーボードフォーカス復帰
+        TabViewModel.NavigationCompleted += OnTabNavigationCompleted;
+
+        // ギャラリー表示の出入りに伴うキーボードフォーカスの当て直し
+        TabViewModel.GalleryTransitioned += OnTabGalleryTransitioned;
+
         // ギャラリー表示からの Esc 復帰。ListBox が Escape を内部処理（選択解除）で消費するため、
         // トンネル段階で先に拾う。テキスト入力中（検索・パス編集）は各自の Esc 処理を優先する。
         AddHandler(KeyDownEvent, GalleryEscape_KeyDown, RoutingStrategies.Tunnel);
@@ -193,6 +199,14 @@ public partial class MainWindow : Window
                         if (vm.SelectedTab is { Selection.Count: > 1 } selectedTab)
                         {
                             QueueSelectionRestore(selectedTab, selectedTab.Selection);
+                        }
+
+                        // 前のタブの一覧ごとフォーカスが消えるため、新しいタブの一覧へ当て直す。
+                        // 判定はここで同期的に行う（切替後はフォーカスの出所が分からなくなる）。
+                        // タブ一覧やサイドバーをクリックして切り替えた場合はそちらに残るので奪わない。
+                        if (vm.SelectedTab is { IsGalleryView: false } && IsKeyboardFocusLostOrInFileList())
+                        {
+                            FocusFileList();
                         }
                     }
                 };
@@ -1029,17 +1043,55 @@ public partial class MainWindow : Window
             return;
         }
 
+        // 確定・取り消しのどちらでも入力欄は視覚ツリーから消え、フォーカスの行き先が無くなる。
+        // 消える前に所属ツリーを控えておき、あとで選択ノードへ戻す（控えないと祖先をたどれない）。
+        var tree = (sender as Visual)?.FindAncestorOfType<TreeView>();
+
         if (e.Key is Key.Enter)
         {
             e.Handled = true;
             // 検証エラー時は false（入力継続）。エラーは入力欄の下に表示済み
-            await vm.CommitNewTreeItemAsync();
+            if (await vm.CommitNewTreeItemAsync())
+            {
+                FocusTreeSelection(tree);
+            }
         }
         else if (e.Key is Key.Escape)
         {
             e.Handled = true;
             vm.CancelNewTreeItem();
+            FocusTreeSelection(tree);
         }
+    }
+
+    /// <summary>フォルダーツリーの選択ノードへキーボードフォーカスを戻す
+    /// （ノードが未実体化ならツリー自体へ）。行の実体化を待つため 1 巡遅らせる。</summary>
+    private void FocusTreeSelection(TreeView? tree)
+    {
+        if (tree is null)
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                var selected = ViewModel?.SidebarTreeSelectedItem;
+                var container = selected is null
+                    ? null
+                    : tree.GetVisualDescendants()
+                        .OfType<TreeViewItem>()
+                        .FirstOrDefault(item => ReferenceEquals(item.DataContext, selected));
+                if (container is not null)
+                {
+                    container.Focus();
+                }
+                else
+                {
+                    tree.Focus();
+                }
+            },
+            DispatcherPriority.Background);
     }
 
     /// <summary>VSCode と同じく、フォーカスが外れたら有効な入力は確定し、それ以外は取り消す。</summary>
@@ -1162,8 +1214,16 @@ public partial class MainWindow : Window
         }
         else
         {
+            // キャンセル時、新規作成直後なら作ったばかりの空フォルダーはここで消える
             await tab.CancelPendingNewFolderAsync(entry);
         }
+
+        // ダイアログを閉じると Avalonia は「開く直前にフォーカスがあった要素」へ戻す。
+        // 起点がコマンドバーの「新規フォルダー」「名前の変更」ボタンだと、確定直後の Enter が
+        // そのボタンを再実行してしまう（新しいダイアログが開く）ため、一覧へ返す。
+        // 戻し先は選択行に任せる: 改名成功なら新しい名前の行、失敗なら元の行、
+        // 新規作成のキャンセルなら作った行は消えているので残っている選択行が正解になる。
+        FocusFileList();
     }
 
     /// <summary>テキスト入力ダイアログ（名前の変更 / お気に入りフォルダー名など）。確定時のみ文字列を返す。</summary>
@@ -1895,12 +1955,17 @@ public partial class MainWindow : Window
             tab.NavigateToPathText();
             tab.IsEditingPath = false;
             e.Handled = true;
+            // 確定すると入力欄そのものが視覚ツリーから消え、フォーカスが宙に浮く。
+            // 移動が成功すれば NavigationCompleted 側でも拾えるが、無効なパスで移動しなかった
+            // 場合は通知が来ないので、ここでも一覧へ返してキーボード操作を続けられるようにする。
+            FocusFileList();
         }
         else if (e.Key is Key.Escape)
         {
             // 入力途中のテキストは通常表示にそのまま出てしまうため、現在地の表記へ戻す
             tab.CancelPathEditing();
             e.Handled = true;
+            FocusFileList();
         }
     }
 
@@ -5178,6 +5243,57 @@ public partial class MainWindow : Window
             LocalizationService.Text("Text.Op.DeleteLockedMessage", names));
     }
 
+    /// <summary>移動・再読み込みで一覧を作り直したあと、宙に浮いたキーボードフォーカスを一覧へ戻す。
+    /// ギャラリー表示中は一覧が出ていないので触らない（ギャラリー側は
+    /// <see cref="OnTabGalleryTransitioned"/> が受け持つ）。</summary>
+    private void OnTabNavigationCompleted(TabViewModel tab)
+    {
+        // 判定はここで同期的に行う（IsKeyboardFocusLost の説明を参照）。
+        // 一覧を作り直さない再読み込み（フォルダー監視の自動更新・F5）ではフォーカスが行に
+        // 残ったままなので false になり、ユーザーが見ている行からフォーカスを動かさない。
+        if (!ReferenceEquals(ViewModel?.SelectedTab, tab) || tab.IsGalleryView || !IsKeyboardFocusLost())
+        {
+            return;
+        }
+
+        FocusFileList();
+    }
+
+    /// <summary>ギャラリー表示に入る / 出るときのフォーカスの当て直し。
+    /// 入る: 画像領域へ当てないと素の ← / → が誰にも届かない。
+    /// 出る: 一覧の選択行へ戻さないと矢印キー・Enter が効かないままになる。</summary>
+    private void OnTabGalleryTransitioned(TabViewModel tab, bool entered)
+    {
+        if (!ReferenceEquals(ViewModel?.SelectedTab, tab))
+        {
+            return;
+        }
+
+        Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (!ReferenceEquals(ViewModel?.SelectedTab, tab) || tab.IsGalleryView != entered)
+                {
+                    return;
+                }
+
+                if (entered)
+                {
+                    // GalleryImageArea はタブごとの DataTemplate 内なので x:Name のフィールドは無い。
+                    // 表示中のものを名前で 1 つだけ拾う。
+                    this.GetVisualDescendants()
+                        .OfType<Panel>()
+                        .FirstOrDefault(p => p.Name == "GalleryImageArea" && p.IsEffectivelyVisible)
+                        ?.Focus();
+                }
+                else
+                {
+                    FocusFileList();
+                }
+            },
+            DispatcherPriority.Background);
+    }
+
     /// <summary>指定行までスクロールする要求（上の階層へ戻ったとき・先頭一致ジャンプ）。</summary>
     private void OnTabRevealEntryRequested(TabViewModel tab, TabViewModel.RevealRequest request)
     {
@@ -5230,6 +5346,73 @@ public partial class MainWindow : Window
             listBox.Focus();
         }
     }
+
+    // ===== 操作後のキーボードフォーカス復帰 =====
+    //
+    // 一覧の行コンテナは移動・再読み込み・表示切替で作り直され、そのたびにフォーカスを持っていた
+    // 行ごと消える。またダイアログを閉じると Avalonia（FocusManager.SetFocusScope）は
+    // 「開く直前にフォーカスがあった要素」＝押したボタンへフォーカスを戻す。どちらも放置すると
+    // 続けて押した Enter / 矢印キーが一覧へ届かず、ボタンの再実行などの誤爆になる。
+    //
+    // 方針は「奪う」ではなく「落ちたものを拾う」。戻してよいかの判断は
+    // IsKeyboardFocusLost / IsKeyboardFocusLostOrInFileList の 2 つに集約する。ユーザーが
+    // サイドバーや検索ボックスで操作を続けている最中に一覧へ奪い返さないための線引きがここにある。
+    // 操作の対象が明らかに一覧の項目である場合（改名ダイアログの確定など）だけ無条件に戻す。
+
+    /// <summary>
+    /// 表示中のファイル一覧へキーボードフォーカスを戻す。
+    /// entry を指定するとその行、無ければ選択行、それも無ければ一覧自体へ当てる。
+    ///
+    /// 実行はレイアウトが一巡してから（Background）にする。移動直後は行がまだ実体化しておらず、
+    /// 先に当てても ContainerFromItem が null で一覧自体へ落ちてしまうため。
+    /// 当てる順序がウィンドウの再アクティブ化（＝ダイアログ復帰）の前後どちらでも結果は同じになる:
+    /// FocusManager は Focus() のたびにフォーカススコープへ「最後にフォーカスした要素」を保存し、
+    /// 再アクティブ化はその保存値を復元するため、ここで当てた行が復帰先として採用される。
+    /// </summary>
+    private void FocusFileList(FileSystemEntry? entry = null)
+        => Dispatcher.UIThread.Post(
+            () =>
+            {
+                if (FindActiveFileList() is not { } listBox)
+                {
+                    return;
+                }
+
+                var target = entry
+                             ?? (listBox.DataContext as TabViewModel)?.SelectedEntry;
+                if (target is not null && listBox.Items.Contains(target))
+                {
+                    FocusListItem(listBox, target);
+                }
+                else
+                {
+                    listBox.Focus();
+                }
+            },
+            DispatcherPriority.Background);
+
+    /// <summary>
+    /// キーボードフォーカスが宙に浮いているか（行コンテナが破棄されて行き場を失った状態）。
+    ///
+    /// 一覧の行が消えると Avalonia はフォーカスを null にする（FocusManager の
+    /// ClearFocusOnElementRemoved → Focus(null)）。この判定は**同期的に**、行が破棄された直後で
+    /// まだ他の要素がフォーカスを拾っていないうちに行う必要がある。遅らせるとウィンドウ先頭の
+    /// ボタンがフォーカスを持ってしまい、「ユーザーがボタンを操作中」と見分けが付かなくなる。
+    ///
+    /// 逆に、サイドバー・ツリー・検索ボックス・コマンドバーのボタンにフォーカスがある場合は
+    /// ユーザーがそこで操作を続けている最中なので奪わない（サイドバーで矢印キーを押しながら
+    /// フォルダーを辿る操作が 1 回で止まってしまうため）。
+    /// </summary>
+    private bool IsKeyboardFocusLost()
+        => FocusManager?.GetFocusedElement() is null or Window;
+
+    /// <summary>フォーカスが宙に浮いているか、ファイル一覧の中にあるか。
+    /// タブ切替のように「今フォーカスを持っている一覧そのものが無くなる」場面で使う。</summary>
+    private bool IsKeyboardFocusLostOrInFileList()
+        => IsKeyboardFocusLost()
+           || (FocusManager?.GetFocusedElement() is Visual visual
+               && visual.FindAncestorOfType<ListBox>(includeSelf: true) is { } list
+               && (list.Classes.Contains("files") || list.Classes.Contains("icons")));
 
     /// <summary>
     /// 行を一覧の中央へ寄せる。動かすのは項目が並んでいる 1 軸だけにする。

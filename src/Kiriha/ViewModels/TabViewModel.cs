@@ -109,6 +109,16 @@ public partial class TabViewModel : ObservableObject
     /// <summary>クリップボード操作の結果をウィンドウ上のトーストで知らせる要求（購読者は MainWindow 1 つ）。</summary>
     public static event Action<TabViewModel, ToastRequest>? ToastRequested;
 
+    /// <summary>移動・再読み込みが完了して一覧を入れ替えたことの通知。
+    /// 一覧の行コンテナが作り直されるとフォーカスを持っていた行ごと消えるため、View 側で
+    /// キーボードフォーカスの行き先を立て直す（<see cref="RevealEntryRequested"/> と同じ理由で static）。</summary>
+    public static event Action<TabViewModel>? NavigationCompleted;
+
+    /// <summary>ギャラリー表示に入った（true）/ 出た（false）ことの通知。
+    /// 入る・出るで表示中のコントロールが丸ごと入れ替わり、フォーカスの行き先が無くなるため
+    /// View 側で当て直す。</summary>
+    public static event Action<TabViewModel, bool>? GalleryTransitioned;
+
     /// <summary>削除が使用中エラー（共有違反 / ロック違反）で失敗したとき、ロック中プロセスを閉じて
     /// 削除を続行してよいかの確認要求（購読者は MainWindow 1 つ）。確認ダイアログの結果を非同期で
     /// 待つ必要があるため、他の static イベントと異なり戻り値付きの Func にしている。
@@ -2478,6 +2488,7 @@ public partial class TabViewModel : ObservableObject
 
         _wasGalleryView = IsGalleryView;
         ResetGalleryZoom();
+        GalleryTransitioned?.Invoke(this, IsGalleryView);
         if (IsGalleryView)
         {
             // 選択がなければ先頭から閲覧を始め、ギャラリー解像度で読み直す
@@ -3284,6 +3295,10 @@ public partial class TabViewModel : ObservableObject
         {
             SelectedEntry = Entries.FirstOrDefault();
         }
+
+        // 移動で一覧を作り直すと、フォーカスを持っていた行コンテナごと消えてフォーカスが宙に浮く。
+        // 誰が拾うかは View 側の判断（ボタンやサイドバーで操作を続けている場合は奪わない）。
+        NavigationCompleted?.Invoke(this);
     }
 
     /// <summary>直近でフォルダー別設定を適用したパス。初回ナビゲーション判定に使う。</summary>
@@ -4568,12 +4583,11 @@ public partial class TabViewModel : ObservableObject
         }
         await NavigateToAsync(CurrentPath, record: false);
 
-        // 変更後の項目を選択し直す
-        var renamed = Entries.FirstOrDefault(e => string.Equals(e.FullPath, newPath, StringComparison.OrdinalIgnoreCase));
-        if (renamed is not null)
-        {
-            SelectedEntry = renamed;
-        }
+        // 変更後の項目を選択し直し、その行へフォーカスも戻す。
+        // 選択の代入だけでは足りない: 改名はダイアログ経由なので、閉じた時点のフォーカスは
+        // 呼び出し元（コマンドバーのボタン等）へ戻ってしまい、続けて押した Enter がその操作を
+        // もう一度実行してしまう。削除（DeleteCoreAsync）と同じく RevealEntry で一覧へ返す。
+        RevealEntry(newPath, center: false);
 
         return newPath;
     }
