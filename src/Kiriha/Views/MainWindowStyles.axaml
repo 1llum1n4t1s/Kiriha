@@ -553,11 +553,15 @@
             <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
         </Style>
 
-        <!-- ファイル一覧（アイコン表示）のセル -->
+        <!-- ファイル一覧（アイコン表示）のセル。
+             Margin はタイル同士の隙間（左右・上下それぞれ 2 倍が実際の間隔）になる。
+             ここを詰めるとタイルが隣接し、範囲ドラッグを始めるためにカーソルを
+             置ける背景が無くなるため、掴みしろとして 6（＝間隔 12）を確保する。
+             セル寸法（IconCellWidth / IconCellHeight）はこの余白込みで算出している。 -->
         <Style Selector="ListBox.icons ListBoxItem">
             <Setter Property="Padding" Value="4" />
             <Setter Property="CornerRadius" Value="6" />
-            <Setter Property="Margin" Value="2" />
+            <Setter Property="Margin" Value="6" />
         </Style>
 
         <!-- ファイルD&D中の実ドロップ先。表示モードに関係なく同じアクセント表現を使う。 -->

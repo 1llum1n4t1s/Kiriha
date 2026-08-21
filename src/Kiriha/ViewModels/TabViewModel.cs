@@ -2785,11 +2785,14 @@ public partial class TabViewModel : ObservableObject
     /// <summary>アイコンビューのセル幅（アイコンサイズに追従）。</summary>
     public double IconItemWidth => Math.Max(96, IconSize * 1.7);
 
-    /// <summary>ListBoxItem の余白を含む、仮想化パネル上のセル幅。</summary>
-    public double IconCellWidth => IconItemWidth + 12;
+    /// <summary>ListBoxItem の余白を含む、仮想化パネル上のセル幅。
+    /// 内訳は 中身(IconItemWidth) + Padding 4×2 + Margin 6×2 で、
+    /// Margin ぶんがタイル同士の隙間（範囲ドラッグの掴みしろ）になる。</summary>
+    public double IconCellWidth => IconItemWidth + 20;
 
-    /// <summary>アイコン・2 行の名前・ListBoxItem の余白を含む、仮想化パネル上のセル高。</summary>
-    public double IconCellHeight => IconSize + 42;
+    /// <summary>アイコン・2 行の名前・ListBoxItem の余白を含む、仮想化パネル上のセル高。
+    /// AutoItemHeight により実際の行高はこの値を下限として内容に合わせて伸びる。</summary>
+    public double IconCellHeight => IconSize + 50;
 
     public bool IsViewExtraLarge => ViewMode == ViewMode.ExtraLargeIcons;
     public bool IsViewLarge => ViewMode == ViewMode.LargeIcons;
