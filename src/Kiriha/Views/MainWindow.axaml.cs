@@ -1811,13 +1811,12 @@ public partial class MainWindow : Window
 
     private void SelectInvert_Click(object? sender, RoutedEventArgs e)
     {
-        if (FindActiveFileList() is not { DataContext: TabViewModel tab } listBox
-            || listBox.SelectedItems is not { } selected)
+        if (FindActiveFileList() is not { DataContext: TabViewModel tab } listBox)
         {
             return;
         }
 
-        var current = selected.OfType<FileSystemEntry>().ToHashSet();
+        var current = GetSelectedEntries(listBox).ToHashSet();
         ApplyBulkSelection(listBox, tab.Entries.Where(entry => !current.Contains(entry)));
     }
 
@@ -2759,7 +2758,7 @@ public partial class MainWindow : Window
             && ReferenceEquals(ViewModel?.SelectedTab, tab)
             && !_bulkSelectionLists.Contains(listBox))
         {
-            tab.SetSelection(listBox.SelectedItems?.OfType<FileSystemEntry>().ToList() ?? []);
+            tab.SetSelection(GetSelectedEntries(listBox));
         }
     }
 
@@ -3267,7 +3266,7 @@ public partial class MainWindow : Window
 
     private static List<FileSystemEntry> GetListSelection(ListBox listBox)
     {
-        var selected = listBox.SelectedItems?.OfType<FileSystemEntry>().ToList() ?? [];
+        var selected = GetSelectedEntries(listBox);
         if (selected.Count == 0 && listBox.SelectedItem is FileSystemEntry anchor)
         {
             selected.Add(anchor);
@@ -3385,7 +3384,7 @@ public partial class MainWindow : Window
             // Ctrl/Shift 併用時はトグル・範囲選択の既定動作を尊重して保持しない。
             var noSelectionModifiers = !e.KeyModifiers.HasFlag(KeyModifiers.Control)
                                        && !e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-            var currentSelection = listBox.SelectedItems?.OfType<FileSystemEntry>().ToList();
+            var currentSelection = GetSelectedEntries(listBox);
             if (isRightPress)
             {
                 // 右押下は Kiriha 側で対象を同期的に確定し、ListBoxItem の既定選択処理へ渡さない。
@@ -3415,18 +3414,18 @@ public partial class MainWindow : Window
             _dragStartPoint = e.GetPosition(this);
             _dragInProgress = false;
 
-            if (!isRightPress && _dragSelectionSnapshot is { } snapshot)
+            if (!isRightPress && _dragSelectionSnapshot is not null)
             {
                 // Explorer と同じく、押下では複数選択を崩さない（クリック確定＝リリース時に1件へ縮める）。
-                // ListBox 既定処理がこの後のバブルで選択を1件へ縮めるため、イベント処理後に復元する。
+                // 右押下と同様、既定の選択処理をここで止める（SelectingItemsControl の
+                // UpdateSelectionFromEvent は先頭で e.Handled を見て何もしない）。
+                // 既定処理に一度1件へ縮めさせてから Dispatcher で復元する方式では、押下のたびに
+                // 選択表示が「1件へ縮む → 元に戻る」とちらつき、ドラッグ開始時の乱れとして見えていた。
                 _dragPressCollapseEntry = pressedEntry;
-                Dispatcher.UIThread.Post(() =>
-                {
-                    if (ReferenceEquals(_dragListBox, listBox) && _dragSelectionSnapshot is { } current)
-                    {
-                        ApplyBulkSelection(listBox, current);
-                    }
-                });
+                // 既定処理が担っていた分（フォーカスと、次の Shift+クリックの起点）を引き継ぐ
+                listBox.Selection.AnchorIndex = listBox.IndexFromContainer(item);
+                item.Focus();
+                e.Handled = true;
             }
 
             return;
@@ -3564,7 +3563,7 @@ public partial class MainWindow : Window
         }
 
         var selection = _dragSelectionSnapshot
-                        ?? _dragListBox.SelectedItems?.OfType<FileSystemEntry>().ToList();
+                        ?? GetSelectedEntries(_dragListBox);
         if (selection is not { Count: > 0 })
         {
             ResetDragSource();
@@ -3834,7 +3833,7 @@ public partial class MainWindow : Window
         _marqueeSurface = listBox.GetVisualParent();
         _marqueePointer = e.Pointer;
         _marqueeModifiers = e.KeyModifiers;
-        _marqueeSelectionBaseline = listBox.SelectedItems?.OfType<FileSystemEntry>().ToHashSet() ?? [];
+        _marqueeSelectionBaseline = [.. GetSelectedEntries(listBox)];
         _marqueeDisplayOrder = listBox.DataContext is TabViewModel tab
             ? tab.Entries.Select((entry, index) => (entry, index)).ToDictionary(pair => pair.entry, pair => pair.index)
             : null;
@@ -5051,33 +5050,73 @@ public partial class MainWindow : Window
         _ = tab.EnsureWindowsIconAsync(entry);
     }
 
+    /// <summary>
+    /// ListBox の選択集合をまとめて差し替える。
+    ///
+    /// 選択の正本は <c>Selection</c>（ISelectionModel）であり、<c>SelectedItems</c> はその写しなので、
+    /// ここでは必ず正本をインデックスで操作する。写しの側を Clear/Add してはいけない:
+    /// Avalonia 12.1.1 の InternalSelectionModel は、写しへの変更を処理する間だけ
+    /// _ignoreModelChanges を上げて自分への逆流を止めるが、外側で BeginBatchUpdate されていると
+    /// モデルの SelectionChanged は EndBatchUpdate まで遅延し、そのフラグが 0 に戻ったあとで発火する。
+    /// 結果 OnSelectionChanged が「新たに選ばれた項目」を写しへもう一度 Add し、同じ項目が二重に並ぶ。
+    /// 二重化した項目は解除時に Remove で 1 つしか消えないため、見た目は非選択なのに SelectedItems には
+    /// 残る幽霊になり、次のドラッグ開始でその幽霊まで選択し直されていた。
+    ///
+    /// 連続するインデックスは SelectRange 1 回にまとめる（1 件ずつの Select を大量に呼ぶと
+    /// 内部の区間結合が毎回走るため。全件選択も範囲 1 本になり SelectAll と同じ速さになる）。
+    /// </summary>
     private void ApplyBulkSelection(ListBox? list, IEnumerable<FileSystemEntry> entries)
     {
-        if (list?.SelectedItems is not { } selected) return;
+        if (list is null) return;
+        var source = list.ItemsSource as IReadOnlyList<FileSystemEntry>
+                     ?? (list.DataContext as TabViewModel)?.Entries;
+        if (source is null) return;
+
         var materialized = entries.ToList();
-        var entryCount = (list.DataContext as TabViewModel)?.Entries.Count ?? -1;
+        var indices = new List<int>(materialized.Count);
+        if (materialized.Count > 0)
+        {
+            // 表示順の索引を 1 回だけ作る（項目ごとの IndexOf は O(n^2) 相当になるため）
+            var indexOf = new Dictionary<FileSystemEntry, int>(source.Count);
+            for (var i = 0; i < source.Count; i++)
+            {
+                indexOf.TryAdd(source[i], i);
+            }
+
+            foreach (var entry in materialized)
+            {
+                if (indexOf.TryGetValue(entry, out var index))
+                {
+                    indices.Add(index);
+                }
+            }
+
+            indices.Sort();
+        }
+
         _bulkSelectionLists.Add(list);
         try
         {
-            // 全件選択はネイティブの高速パスへ。SelectedItems への逐次 Add は大規模コレクションで
-            // 内部の IndexOf により O(n^2) 相当になる既知の性能問題（Avalonia #3450）があるため、
-            // 全件のときは SelectAll()、部分選択のときは Selection のバッチ更新で通知の嵐を抑える。
-            if (materialized.Count > 0 && materialized.Count == entryCount)
+            var selection = list.Selection;
+            selection.BeginBatchUpdate();
+            try
             {
-                list.SelectAll();
+                selection.Clear();
+                for (var i = 0; i < indices.Count;)
+                {
+                    var start = indices[i];
+                    var end = start;
+                    while (++i < indices.Count && indices[i] <= end + 1)
+                    {
+                        end = indices[i];
+                    }
+
+                    selection.SelectRange(start, end);
+                }
             }
-            else
+            finally
             {
-                list.Selection.BeginBatchUpdate();
-                try
-                {
-                    selected.Clear();
-                    foreach (var entry in materialized) selected.Add(entry);
-                }
-                finally
-                {
-                    list.Selection.EndBatchUpdate();
-                }
+                selection.EndBatchUpdate();
             }
         }
         finally
@@ -5090,6 +5129,12 @@ public partial class MainWindow : Window
             tab.SetSelection(materialized);
         }
     }
+
+    /// <summary>選択の読み出しは常に正本の <c>Selection</c> から行う。
+    /// 写しの <c>SelectedItems</c> は Avalonia 側の同期で重複や取り残しが起こり得るため、
+    /// 見た目の選択（＝モデル）と食い違った集合を掴んでしまう。</summary>
+    private static List<FileSystemEntry> GetSelectedEntries(ListBox? list)
+        => list?.Selection.SelectedItems.OfType<FileSystemEntry>().ToList() ?? [];
 
     /// <summary>再読み込み後の複数選択復元（選択の実体は ListBox が持つため View 側で適用する）。</summary>
     private void OnTabSelectionRestoreRequested(TabViewModel tab, IReadOnlyList<FileSystemEntry> entries)
