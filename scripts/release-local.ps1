@@ -179,54 +179,12 @@ foreach ($runtime in $Runtimes) {
 })
 
 $publishStageTimer = [System.Diagnostics.Stopwatch]::StartNew()
-if ($publishPlans.Count -eq 1) {
-    $plan = $publishPlans[0]
+foreach ($plan in $publishPlans) {
     Write-Host "== publish: $($plan.Runtime) ==" -ForegroundColor Cyan
     Invoke-Native "dotnet publish ($($plan.Runtime))" {
         dotnet publish src/Kiriha/Kiriha.csproj -c Release -r $plan.Runtime `
             -p:PlatformTarget=$($plan.PlatformTarget) -o $plan.PublishDir `
             --artifacts-path $plan.BuildArtifactsDir
-    }
-} else {
-    Write-Host "== publish: $($publishPlans.Runtime -join ', ') (並列) ==" -ForegroundColor Cyan
-    $publishScript = {
-        param($RepoRoot, $Runtime, $PlatformTarget, $PublishDir, $BuildArtifactsDir)
-        Set-Location $RepoRoot
-        $timer = [System.Diagnostics.Stopwatch]::StartNew()
-        $output = @(
-            & dotnet publish src/Kiriha/Kiriha.csproj -c Release -r $Runtime `
-                "-p:PlatformTarget=$PlatformTarget" -o $PublishDir `
-                --artifacts-path $BuildArtifactsDir 2>&1 |
-                ForEach-Object { $_.ToString() }
-        )
-        $exitCode = $LASTEXITCODE
-        $timer.Stop()
-        [pscustomobject]@{
-            Runtime  = $Runtime
-            ExitCode = $exitCode
-            Seconds  = $timer.Elapsed.TotalSeconds
-            Output   = $output
-        }
-    }
-
-    $jobs = @(
-        foreach ($plan in $publishPlans) {
-            Start-Job -ScriptBlock $publishScript -ArgumentList `
-                $RepoRoot, $plan.Runtime, $plan.PlatformTarget, $plan.PublishDir, $plan.BuildArtifactsDir
-        }
-    )
-    try {
-        $jobs | Wait-Job | Out-Null
-        foreach ($job in $jobs) {
-            $result = $job | Receive-Job
-            $result.Output | ForEach-Object { Write-Host $_ }
-            Write-Host ("  ⏱️  dotnet publish ({0}): {1:N1} 秒" -f $result.Runtime, $result.Seconds)
-            if ($job.State -ne 'Completed' -or $result.ExitCode -ne 0) {
-                throw "dotnet publish ($($result.Runtime)) が失敗しました (exit $($result.ExitCode))"
-            }
-        }
-    } finally {
-        $jobs | Remove-Job -Force
     }
 }
 $publishStageTimer.Stop()
