@@ -446,6 +446,16 @@
                                                            Text="{DynamicResource Text.License.DeactivateNote}" />
                                             </StackPanel>
                                         </HeaderedContentControl>
+                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Support.Title}">
+                                            <StackPanel Classes="settingsfields">
+                                                <TextBlock Classes="settingscaption" TextWrapping="Wrap"
+                                                           Text="{DynamicResource Text.Support.Subtitle}" />
+                                                <Button Classes="cmd" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                                        Content="{DynamicResource Text.Support.Open}"
+                                                        Click="OpenSupport_Click"
+                                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                            </StackPanel>
+                                        </HeaderedContentControl>
                                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.About}">
                                             <TextBlock FontSize="13" LineHeight="22" TextWrapping="Wrap"
                                                        Foreground="{DynamicResource TextSecondary}"

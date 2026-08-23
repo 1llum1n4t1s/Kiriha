@@ -1838,6 +1838,9 @@
                            Foreground="{DynamicResource TextSecondary}"
                            IsVisible="{Binding LicenseMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
                            Text="{Binding LicenseMessage}" />
+                <Button Classes="cmd" Content="{DynamicResource Text.Support.Open}"
+                        Click="OpenSupport_Click" HorizontalAlignment="Left"
+                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
                 <Grid ColumnDefinitions="Auto,*,Auto">
                     <Button Grid.Column="0" Classes="cmd" Content="{DynamicResource Text.License.OpenPurchase}"
                             Command="{Binding OpenLicensePurchasePageCommand}"

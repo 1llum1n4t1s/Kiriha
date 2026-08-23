@@ -444,4 +444,24 @@
   <x:String x:Key="Text.View.Small" xml:space="preserve">Imagunculae parvae</x:String>
   <x:String x:Key="Text.View.StatusBar" xml:space="preserve">Tabula status</x:String>
   <x:String x:Key="Text.View.Tiles" xml:space="preserve">Tessellae</x:String>
+  <x:String x:Key="Text.Support.Title" xml:space="preserve">Auxilium pete</x:String>
+  <x:String x:Key="Text.Support.Subtitle" xml:space="preserve">Quaestionem de Kiriha mitte vel difficultatem nuntia. Epistula electronica ante missionem comprobabitur.</x:String>
+  <x:String x:Key="Text.Support.Open" xml:space="preserve">Formam auxilii aperi</x:String>
+  <x:String x:Key="Text.Support.Name" xml:space="preserve">Nomen (facultativum)</x:String>
+  <x:String x:Key="Text.Support.Email" xml:space="preserve">Epistula electronica (necessaria)</x:String>
+  <x:String x:Key="Text.Support.ChangeEmail" xml:space="preserve">Epistulam electronicam mutare</x:String>
+  <x:String x:Key="Text.Support.Category" xml:space="preserve">Genus quaestionis (necessarium)</x:String>
+  <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Difficultas vel error</x:String>
+  <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">Usus vel quaestio</x:String>
+  <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Petitio novi muneris</x:String>
+  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Emptio vel solutio</x:String>
+  <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Aliud</x:String>
+  <x:String x:Key="Text.Support.Message" xml:space="preserve">Explicatio (necessaria)</x:String>
+  <x:String x:Key="Text.Support.Send" xml:space="preserve">Quaestionem mitte</x:String>
+  <x:String x:Key="Text.Support.VerifyAndSend" xml:space="preserve">Comproba et mitte</x:String>
+  <x:String x:Key="Text.Support.Status" xml:space="preserve">Statum quaestionis inspice</x:String>
+  <x:String x:Key="Text.Support.Success" xml:space="preserve">Quaestio tua numero {0} accepta est.</x:String>
+  <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Locos necessarios exple et scripta recognosce.</x:String>
+  <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Inscriptionem electronicam validam inscribe.</x:String>
+  <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Petitiones nimis celeriter mittuntur. Paulum exspecta et rursus conare.</x:String>
 </ResourceDictionary>

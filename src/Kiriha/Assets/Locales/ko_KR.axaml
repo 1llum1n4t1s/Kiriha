@@ -444,4 +444,24 @@
   <x:String x:Key="Text.View.Small" xml:space="preserve">작은 아이콘</x:String>
   <x:String x:Key="Text.View.StatusBar" xml:space="preserve">상태 표시줄</x:String>
   <x:String x:Key="Text.View.Tiles" xml:space="preserve">나란히 보기</x:String>
+  <x:String x:Key="Text.Support.Title" xml:space="preserve">지원 문의</x:String>
+  <x:String x:Key="Text.Support.Subtitle" xml:space="preserve">Kiriha 사용에 관한 질문이나 문제를 보내 주세요. 제출 전에 이메일을 확인합니다.</x:String>
+  <x:String x:Key="Text.Support.Open" xml:space="preserve">지원 양식 열기</x:String>
+  <x:String x:Key="Text.Support.Name" xml:space="preserve">이름(선택)</x:String>
+  <x:String x:Key="Text.Support.Email" xml:space="preserve">이메일 주소(필수)</x:String>
+  <x:String x:Key="Text.Support.ChangeEmail" xml:space="preserve">이메일 주소 변경</x:String>
+  <x:String x:Key="Text.Support.Category" xml:space="preserve">문의 유형(필수)</x:String>
+  <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">문제 또는 오류</x:String>
+  <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">사용 방법 또는 질문</x:String>
+  <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">기능 요청</x:String>
+  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">구매 또는 결제</x:String>
+  <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">기타</x:String>
+  <x:String x:Key="Text.Support.Message" xml:space="preserve">내용(필수)</x:String>
+  <x:String x:Key="Text.Support.Send" xml:space="preserve">문의 보내기</x:String>
+  <x:String x:Key="Text.Support.VerifyAndSend" xml:space="preserve">인증하고 보내기</x:String>
+  <x:String x:Key="Text.Support.Status" xml:space="preserve">문의 상태 확인</x:String>
+  <x:String x:Key="Text.Support.Success" xml:space="preserve">문의가 {0}번으로 접수되었습니다.</x:String>
+  <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">필수 항목을 입력하고 내용을 확인해 주세요.</x:String>
+  <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">올바른 이메일 주소를 입력해 주세요.</x:String>
+  <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">요청 간격이 너무 짧습니다. 잠시 후 다시 시도해 주세요.</x:String>
 </ResourceDictionary>

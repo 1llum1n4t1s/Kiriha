@@ -444,4 +444,24 @@
   <x:String x:Key="Text.View.Small" xml:space="preserve">लघुप्रतीकानि</x:String>
   <x:String x:Key="Text.View.StatusBar" xml:space="preserve">स्थितिपट्टिका</x:String>
   <x:String x:Key="Text.View.Tiles" xml:space="preserve">फलकरूपेण</x:String>
+  <x:String x:Key="Text.Support.Title" xml:space="preserve">सहायतां सम्पर्कयतु</x:String>
+  <x:String x:Key="Text.Support.Subtitle" xml:space="preserve">Kiriha विषये प्रश्नं प्रेषयतु अथवा दोषं निवेदयतु। प्रेषणात् पूर्वं विद्युत्पत्रं परीक्ष्यते।</x:String>
+  <x:String x:Key="Text.Support.Open" xml:space="preserve">सहायतापत्रं उद्घाटयतु</x:String>
+  <x:String x:Key="Text.Support.Name" xml:space="preserve">नाम (वैकल्पिकम्)</x:String>
+  <x:String x:Key="Text.Support.Email" xml:space="preserve">विद्युत्पत्रसङ्केतः (आवश्यकः)</x:String>
+  <x:String x:Key="Text.Support.ChangeEmail" xml:space="preserve">विद्युत्पत्रसङ्केतं परिवर्तयतु</x:String>
+  <x:String x:Key="Text.Support.Category" xml:space="preserve">प्रश्नप्रकारः (आवश्यकः)</x:String>
+  <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">दोषः</x:String>
+  <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">उपयोगः वा प्रश्नः</x:String>
+  <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">नूतनकार्यप्रार्थना</x:String>
+  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">क्रयः वा मूल्यदानम्</x:String>
+  <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">अन्यत्</x:String>
+  <x:String x:Key="Text.Support.Message" xml:space="preserve">विवरणम् (आवश्यकम्)</x:String>
+  <x:String x:Key="Text.Support.Send" xml:space="preserve">प्रश्नं प्रेषयतु</x:String>
+  <x:String x:Key="Text.Support.VerifyAndSend" xml:space="preserve">परीक्ष्य प्रेषयतु</x:String>
+  <x:String x:Key="Text.Support.Status" xml:space="preserve">स्थितिं पश्यतु</x:String>
+  <x:String x:Key="Text.Support.Success" xml:space="preserve">भवतः प्रश्नः {0} इति स्वीकृतः।</x:String>
+  <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">आवश्यकस्थानानि पूरयित्वा विवरणं परीक्षताम्।</x:String>
+  <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">मान्यं विद्युत्पत्रसङ्केतं लिखतु।</x:String>
+  <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">प्रार्थनाः अतिशीघ्रं प्रेषिताः। क्षणं प्रतीक्ष्य पुनः प्रयतताम्।</x:String>
 </ResourceDictionary>

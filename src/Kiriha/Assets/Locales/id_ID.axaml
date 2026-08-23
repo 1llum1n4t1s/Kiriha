@@ -444,4 +444,24 @@
   <x:String x:Key="Text.View.Small" xml:space="preserve">Ikon kecil</x:String>
   <x:String x:Key="Text.View.StatusBar" xml:space="preserve">Bilah status</x:String>
   <x:String x:Key="Text.View.Tiles" xml:space="preserve">Ubin</x:String>
+  <x:String x:Key="Text.Support.Title" xml:space="preserve">Hubungi dukungan</x:String>
+  <x:String x:Key="Text.Support.Subtitle" xml:space="preserve">Kirim pertanyaan atau laporkan masalah Kiriha. Kami akan memverifikasi email sebelum dikirim.</x:String>
+  <x:String x:Key="Text.Support.Open" xml:space="preserve">Buka formulir dukungan</x:String>
+  <x:String x:Key="Text.Support.Name" xml:space="preserve">Nama (opsional)</x:String>
+  <x:String x:Key="Text.Support.Email" xml:space="preserve">Alamat email (wajib)</x:String>
+  <x:String x:Key="Text.Support.ChangeEmail" xml:space="preserve">Ubah alamat email</x:String>
+  <x:String x:Key="Text.Support.Category" xml:space="preserve">Jenis pertanyaan (wajib)</x:String>
+  <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Masalah atau bug</x:String>
+  <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">Cara penggunaan atau pertanyaan</x:String>
+  <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Permintaan fitur</x:String>
+  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Pembelian atau tagihan</x:String>
+  <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Lainnya</x:String>
+  <x:String x:Key="Text.Support.Message" xml:space="preserve">Rincian (wajib)</x:String>
+  <x:String x:Key="Text.Support.Send" xml:space="preserve">Kirim pertanyaan</x:String>
+  <x:String x:Key="Text.Support.VerifyAndSend" xml:space="preserve">Verifikasi dan kirim</x:String>
+  <x:String x:Key="Text.Support.Status" xml:space="preserve">Periksa status</x:String>
+  <x:String x:Key="Text.Support.Success" xml:space="preserve">Pertanyaan Anda diterima sebagai {0}.</x:String>
+  <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Lengkapi kolom wajib dan periksa isinya.</x:String>
+  <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Masukkan alamat email yang valid.</x:String>
+  <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Permintaan terlalu berdekatan. Tunggu sebentar lalu coba lagi.</x:String>
 </ResourceDictionary>

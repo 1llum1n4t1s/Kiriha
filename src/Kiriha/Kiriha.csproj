@@ -23,8 +23,17 @@
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
+    <KagayoiSupportClientVersion>0.1.0</KagayoiSupportClientVersion>
     <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
   </PropertyGroup>
+
+  <ItemGroup Condition="'$(KagayoiSupportClientProject)' != ''">
+    <ProjectReference Include="$(KagayoiSupportClientProject)" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(KagayoiSupportClientProject)' == ''">
+    <PackageReference Include="Kagayoi.Support.Client" Version="$(KagayoiSupportClientVersion)" />
+  </ItemGroup>
 
   <ItemGroup>
     <!-- ウィンドウタイトルバー / タスクバー用アイコン (exe アイコンとは別系統) -->

@@ -444,4 +444,24 @@
   <x:String x:Key="Text.View.Small" xml:space="preserve">小アイコン</x:String>
   <x:String x:Key="Text.View.StatusBar" xml:space="preserve">ステータスバー</x:String>
   <x:String x:Key="Text.View.Tiles" xml:space="preserve">並べて表示</x:String>
+  <x:String x:Key="Text.Support.Title" xml:space="preserve">お問い合わせ</x:String>
+  <x:String x:Key="Text.Support.Subtitle" xml:space="preserve">Kirihaについてのご質問や不具合をご連絡ください。送信前にメールで本人確認します。</x:String>
+  <x:String x:Key="Text.Support.Open" xml:space="preserve">お問い合わせフォームを開く</x:String>
+  <x:String x:Key="Text.Support.Name" xml:space="preserve">お名前（任意）</x:String>
+  <x:String x:Key="Text.Support.Email" xml:space="preserve">メールアドレス（必須）</x:String>
+  <x:String x:Key="Text.Support.ChangeEmail" xml:space="preserve">メールアドレスを変更</x:String>
+  <x:String x:Key="Text.Support.Category" xml:space="preserve">お問い合わせ種別（必須）</x:String>
+  <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">不具合</x:String>
+  <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">使い方・質問</x:String>
+  <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">機能の要望</x:String>
+  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">購入・課金</x:String>
+  <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">その他</x:String>
+  <x:String x:Key="Text.Support.Message" xml:space="preserve">内容（必須）</x:String>
+  <x:String x:Key="Text.Support.Send" xml:space="preserve">お問い合わせを送信</x:String>
+  <x:String x:Key="Text.Support.VerifyAndSend" xml:space="preserve">認証して送信</x:String>
+  <x:String x:Key="Text.Support.Status" xml:space="preserve">お問い合わせ状況を確認</x:String>
+  <x:String x:Key="Text.Support.Success" xml:space="preserve">お問い合わせを {0} として受け付けました。</x:String>
+  <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">必須項目を入力し、内容を確認してください。</x:String>
+  <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">正しいメールアドレスを入力してください。</x:String>
+  <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">送信間隔が短すぎます。しばらく待ってからもう一度お試しください。</x:String>
 </ResourceDictionary>

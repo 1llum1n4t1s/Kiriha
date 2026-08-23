@@ -24,5 +24,8 @@
     <Authors>Kagayoi</Authors>
     <!-- IDE コードスタイル分析をビルド時にも強制する。IDE0005 はドキュメント生成が必須なため対象外。 -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <KagayoiSupportClientProject Condition="'$(KagayoiSupportClientUsePackage)' != 'true' and '$(KagayoiSupportClientProject)' == '' and Exists('$(MSBuildThisFileDirectory)..\Kagayoi.Support\clients\dotnet\src\Kagayoi.Support.Client\Kagayoi.Support.Client.csproj')">$(MSBuildThisFileDirectory)..\Kagayoi.Support\clients\dotnet\src\Kagayoi.Support.Client\Kagayoi.Support.Client.csproj</KagayoiSupportClientProject>
+    <RestoreAdditionalProjectSources Condition="'$(KagayoiSupportClientProject)' == '' and '$(KagayoiSupportClientPackageSource)' != ''">$(RestoreAdditionalProjectSources);$(KagayoiSupportClientPackageSource)</RestoreAdditionalProjectSources>
+    <RestoreAdditionalProjectSources Condition="'$(KagayoiSupportClientProject)' == '' and '$(KagayoiSupportClientPackageSource)' == ''">$(RestoreAdditionalProjectSources);https://nuget.pkg.github.com/1llum1n4t1s/index.json</RestoreAdditionalProjectSources>
   </PropertyGroup>
 </Project>

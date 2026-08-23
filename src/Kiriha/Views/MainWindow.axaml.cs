@@ -1399,6 +1399,18 @@ public partial class MainWindow : Window
     private void Close_Click(object? sender, RoutedEventArgs e)
         => Close();
 
+    private async void OpenSupport_Click(object? sender, RoutedEventArgs e)
+    {
+        if (DataContext is not MainWindowViewModel vm)
+        {
+            Logger.Log("お問い合わせ: メイン画面の状態を特定できませんでした", LogLevel.Warning);
+            return;
+        }
+
+        var dialog = new SupportDialog(vm.OptUseAcrylicBackground);
+        await dialog.ShowDialog(this);
+    }
+
     private void ToggleMaximize()
         => WindowState = WindowState == WindowState.Maximized
             ? WindowState.Normal

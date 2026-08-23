@@ -444,4 +444,24 @@
   <x:String x:Key="Text.View.Small" xml:space="preserve">Iconos pequeños</x:String>
   <x:String x:Key="Text.View.StatusBar" xml:space="preserve">Barra de estado</x:String>
   <x:String x:Key="Text.View.Tiles" xml:space="preserve">Mosaicos</x:String>
+  <x:String x:Key="Text.Support.Title" xml:space="preserve">Contactar con soporte</x:String>
+  <x:String x:Key="Text.Support.Subtitle" xml:space="preserve">Envíenos una pregunta o informe de un problema con Kiriha. Verificaremos su correo antes de enviarlo.</x:String>
+  <x:String x:Key="Text.Support.Open" xml:space="preserve">Abrir formulario de soporte</x:String>
+  <x:String x:Key="Text.Support.Name" xml:space="preserve">Nombre (opcional)</x:String>
+  <x:String x:Key="Text.Support.Email" xml:space="preserve">Correo electrónico (obligatorio)</x:String>
+  <x:String x:Key="Text.Support.ChangeEmail" xml:space="preserve">Cambiar dirección de correo</x:String>
+  <x:String x:Key="Text.Support.Category" xml:space="preserve">Tipo de consulta (obligatorio)</x:String>
+  <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Problema o error</x:String>
+  <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">Uso o pregunta</x:String>
+  <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Solicitud de función</x:String>
+  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Compra o facturación</x:String>
+  <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Otro</x:String>
+  <x:String x:Key="Text.Support.Message" xml:space="preserve">Detalles (obligatorios)</x:String>
+  <x:String x:Key="Text.Support.Send" xml:space="preserve">Enviar consulta</x:String>
+  <x:String x:Key="Text.Support.VerifyAndSend" xml:space="preserve">Verificar y enviar</x:String>
+  <x:String x:Key="Text.Support.Status" xml:space="preserve">Consultar estado</x:String>
+  <x:String x:Key="Text.Support.Success" xml:space="preserve">Su consulta se recibió como {0}.</x:String>
+  <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Complete los campos obligatorios y revise su contenido.</x:String>
+  <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Introduzca un correo electrónico válido.</x:String>
+  <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Las solicitudes están demasiado seguidas. Espere un momento e inténtelo de nuevo.</x:String>
 </ResourceDictionary>

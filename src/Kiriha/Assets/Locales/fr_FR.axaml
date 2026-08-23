@@ -444,4 +444,24 @@
   <x:String x:Key="Text.View.Small" xml:space="preserve">Petites icônes</x:String>
   <x:String x:Key="Text.View.StatusBar" xml:space="preserve">Barre d'état</x:String>
   <x:String x:Key="Text.View.Tiles" xml:space="preserve">Mosaïques</x:String>
+  <x:String x:Key="Text.Support.Title" xml:space="preserve">Contacter l’assistance</x:String>
+  <x:String x:Key="Text.Support.Subtitle" xml:space="preserve">Envoyez-nous une question ou signalez un problème avec Kiriha. Votre adresse e-mail sera vérifiée avant l’envoi.</x:String>
+  <x:String x:Key="Text.Support.Open" xml:space="preserve">Ouvrir le formulaire d’assistance</x:String>
+  <x:String x:Key="Text.Support.Name" xml:space="preserve">Nom (facultatif)</x:String>
+  <x:String x:Key="Text.Support.Email" xml:space="preserve">Adresse e-mail (obligatoire)</x:String>
+  <x:String x:Key="Text.Support.ChangeEmail" xml:space="preserve">Modifier l’adresse e-mail</x:String>
+  <x:String x:Key="Text.Support.Category" xml:space="preserve">Type de demande (obligatoire)</x:String>
+  <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Problème ou bug</x:String>
+  <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">Utilisation ou question</x:String>
+  <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Demande de fonctionnalité</x:String>
+  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Achat ou facturation</x:String>
+  <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Autre</x:String>
+  <x:String x:Key="Text.Support.Message" xml:space="preserve">Détails (obligatoires)</x:String>
+  <x:String x:Key="Text.Support.Send" xml:space="preserve">Envoyer la demande</x:String>
+  <x:String x:Key="Text.Support.VerifyAndSend" xml:space="preserve">Vérifier et envoyer</x:String>
+  <x:String x:Key="Text.Support.Status" xml:space="preserve">Consulter l’état</x:String>
+  <x:String x:Key="Text.Support.Success" xml:space="preserve">Votre demande a été enregistrée sous {0}.</x:String>
+  <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Remplissez les champs obligatoires et vérifiez leur contenu.</x:String>
+  <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Saisissez une adresse e-mail valide.</x:String>
+  <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Les demandes sont trop rapprochées. Patientez un instant et réessayez.</x:String>
 </ResourceDictionary>

@@ -35,4 +35,17 @@ public partial class SettingsView : UserControl
 
         UpdateService.Check4Update(window, vm.Settings, manually: true);
     }
+
+    private async void OpenSupport_Click(object? sender, RoutedEventArgs e)
+    {
+        if (this.FindLogicalAncestorOfType<Window>() is not { } window
+            || window.DataContext is not MainWindowViewModel vm)
+        {
+            Logger.Log("お問い合わせ: 所有ウィンドウを特定できませんでした", LogLevel.Warning);
+            return;
+        }
+
+        var dialog = new SupportDialog(vm.OptUseAcrylicBackground);
+        await dialog.ShowDialog(window);
+    }
 }

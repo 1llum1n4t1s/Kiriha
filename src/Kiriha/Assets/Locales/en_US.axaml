@@ -444,4 +444,24 @@
   <x:String x:Key="Text.View.Small" xml:space="preserve">Small icons</x:String>
   <x:String x:Key="Text.View.StatusBar" xml:space="preserve">Status bar</x:String>
   <x:String x:Key="Text.View.Tiles" xml:space="preserve">Tiles</x:String>
+  <x:String x:Key="Text.Support.Title" xml:space="preserve">Contact support</x:String>
+  <x:String x:Key="Text.Support.Subtitle" xml:space="preserve">Send us a question or report a problem with Kiriha. We will verify your email before submitting.</x:String>
+  <x:String x:Key="Text.Support.Open" xml:space="preserve">Open support form</x:String>
+  <x:String x:Key="Text.Support.Name" xml:space="preserve">Name (optional)</x:String>
+  <x:String x:Key="Text.Support.Email" xml:space="preserve">Email address (required)</x:String>
+  <x:String x:Key="Text.Support.ChangeEmail" xml:space="preserve">Change email address</x:String>
+  <x:String x:Key="Text.Support.Category" xml:space="preserve">Inquiry type (required)</x:String>
+  <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Problem or bug</x:String>
+  <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">How-to or question</x:String>
+  <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Feature request</x:String>
+  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Purchase or billing</x:String>
+  <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Other</x:String>
+  <x:String x:Key="Text.Support.Message" xml:space="preserve">Details (required)</x:String>
+  <x:String x:Key="Text.Support.Send" xml:space="preserve">Send inquiry</x:String>
+  <x:String x:Key="Text.Support.VerifyAndSend" xml:space="preserve">Verify and send</x:String>
+  <x:String x:Key="Text.Support.Status" xml:space="preserve">Check inquiry status</x:String>
+  <x:String x:Key="Text.Support.Success" xml:space="preserve">Your inquiry was received as {0}.</x:String>
+  <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Complete the required fields and check their contents.</x:String>
+  <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Enter a valid email address.</x:String>
+  <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Requests are too close together. Wait a moment and try again.</x:String>
 </ResourceDictionary>

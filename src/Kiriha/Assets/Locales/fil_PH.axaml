@@ -444,4 +444,24 @@
   <x:String x:Key="Text.View.Small" xml:space="preserve">Maliliit na icon</x:String>
   <x:String x:Key="Text.View.StatusBar" xml:space="preserve">Status bar</x:String>
   <x:String x:Key="Text.View.Tiles" xml:space="preserve">Mga tile</x:String>
+  <x:String x:Key="Text.Support.Title" xml:space="preserve">Makipag-ugnayan sa support</x:String>
+  <x:String x:Key="Text.Support.Subtitle" xml:space="preserve">Magpadala ng tanong o mag-ulat ng problema sa Kiriha. Ive-verify muna namin ang email bago ipadala.</x:String>
+  <x:String x:Key="Text.Support.Open" xml:space="preserve">Buksan ang support form</x:String>
+  <x:String x:Key="Text.Support.Name" xml:space="preserve">Pangalan (opsyonal)</x:String>
+  <x:String x:Key="Text.Support.Email" xml:space="preserve">Email address (kailangan)</x:String>
+  <x:String x:Key="Text.Support.ChangeEmail" xml:space="preserve">Palitan ang email address</x:String>
+  <x:String x:Key="Text.Support.Category" xml:space="preserve">Uri ng inquiry (kailangan)</x:String>
+  <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Problema o bug</x:String>
+  <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">Paggamit o tanong</x:String>
+  <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Hiling na feature</x:String>
+  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Pagbili o billing</x:String>
+  <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Iba pa</x:String>
+  <x:String x:Key="Text.Support.Message" xml:space="preserve">Mga detalye (kailangan)</x:String>
+  <x:String x:Key="Text.Support.Send" xml:space="preserve">Ipadala ang inquiry</x:String>
+  <x:String x:Key="Text.Support.VerifyAndSend" xml:space="preserve">I-verify at ipadala</x:String>
+  <x:String x:Key="Text.Support.Status" xml:space="preserve">Tingnan ang status</x:String>
+  <x:String x:Key="Text.Support.Success" xml:space="preserve">Natanggap ang inquiry mo bilang {0}.</x:String>
+  <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Kumpletuhin ang mga kailangang field at suriin ang nilalaman.</x:String>
+  <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Maglagay ng wastong email address.</x:String>
+  <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Masyadong magkasunod ang mga request. Maghintay sandali at subukan muli.</x:String>
 </ResourceDictionary>

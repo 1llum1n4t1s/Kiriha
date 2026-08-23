@@ -444,4 +444,24 @@
   <x:String x:Key="Text.View.Small" xml:space="preserve">சிறிய சின்னங்கள்</x:String>
   <x:String x:Key="Text.View.StatusBar" xml:space="preserve">நிலைப் பட்டி</x:String>
   <x:String x:Key="Text.View.Tiles" xml:space="preserve">ஓடுகள்</x:String>
+  <x:String x:Key="Text.Support.Title" xml:space="preserve">ஆதரவைத் தொடர்புகொள்</x:String>
+  <x:String x:Key="Text.Support.Subtitle" xml:space="preserve">Kiriha பற்றிய கேள்வியை அனுப்பவும் அல்லது சிக்கலைப் புகாரளிக்கவும். அனுப்பும் முன் மின்னஞ்சலைச் சரிபார்ப்போம்.</x:String>
+  <x:String x:Key="Text.Support.Open" xml:space="preserve">ஆதரவு படிவத்தைத் திற</x:String>
+  <x:String x:Key="Text.Support.Name" xml:space="preserve">பெயர் (விருப்பம்)</x:String>
+  <x:String x:Key="Text.Support.Email" xml:space="preserve">மின்னஞ்சல் முகவரி (தேவை)</x:String>
+  <x:String x:Key="Text.Support.ChangeEmail" xml:space="preserve">மின்னஞ்சல் முகவரியை மாற்று</x:String>
+  <x:String x:Key="Text.Support.Category" xml:space="preserve">விசாரணை வகை (தேவை)</x:String>
+  <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">சிக்கல் அல்லது பிழை</x:String>
+  <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">பயன்பாடு அல்லது கேள்வி</x:String>
+  <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">அம்சக் கோரிக்கை</x:String>
+  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">வாங்குதல் அல்லது கட்டணம்</x:String>
+  <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">மற்றவை</x:String>
+  <x:String x:Key="Text.Support.Message" xml:space="preserve">விவரங்கள் (தேவை)</x:String>
+  <x:String x:Key="Text.Support.Send" xml:space="preserve">விசாரணையை அனுப்பு</x:String>
+  <x:String x:Key="Text.Support.VerifyAndSend" xml:space="preserve">சரிபார்த்து அனுப்பு</x:String>
+  <x:String x:Key="Text.Support.Status" xml:space="preserve">விசாரணை நிலையைப் பார்</x:String>
+  <x:String x:Key="Text.Support.Success" xml:space="preserve">உங்கள் விசாரணை {0} ஆகப் பெறப்பட்டது.</x:String>
+  <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">தேவையான புலங்களை நிரப்பி உள்ளடக்கத்தைச் சரிபார்க்கவும்.</x:String>
+  <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.</x:String>
+  <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">கோரிக்கைகள் மிக அருகில் உள்ளன. சிறிது காத்திருந்து மீண்டும் முயலவும்.</x:String>
 </ResourceDictionary>
