@@ -12,6 +12,11 @@ namespace Kiriha.Views;
 /// <summary>メール認証を挟んでKagayoi Supportへ問い合わせを登録するダイアログ。</summary>
 internal sealed class SupportDialog : ThemedDialogWindow
 {
+    internal const double CompactMinHeight = 420;
+    internal const double CompactHeight = 460;
+    internal const double VerificationMinHeight = 520;
+    internal const double VerificationHeight = 540;
+
     private static readonly SupportApiClient Client = new(
         new SupportClientOptions
         {
@@ -51,9 +56,9 @@ internal sealed class SupportDialog : ThemedDialogWindow
     {
         Title = LocalizationService.Text("Text.Support.Title");
         Width = 560;
-        Height = 460;
+        Height = CompactHeight;
         MinWidth = 520;
-        MinHeight = 420;
+        MinHeight = CompactMinHeight;
         SizeToContent = SizeToContent.Manual;
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
         CanResize = true;
@@ -231,7 +236,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
                 _categoryBox.IsEnabled = false;
                 _contentBox.IsEnabled = false;
                 _codeBox.IsEnabled = false;
-                _codePanel.IsVisible = false;
+                SetVerificationPanelVisible(false);
                 _sendButton.IsVisible = false;
                 _cancelButton.Content = LocalizationService.Text("Text.Common.Close");
                 return;
@@ -285,7 +290,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
         _isCodeRequested = false;
         _emailBox.IsEnabled = true;
         _codeBox.Text = string.Empty;
-        _codePanel.IsVisible = false;
+        SetVerificationPanelVisible(false);
         _sendButton.Content = LocalizationService.Text("Text.Support.Send");
         _message.Text = string.Empty;
         _emailBox.Focus();
@@ -302,7 +307,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
                 _isCodeRequested = true;
                 _emailBox.IsEnabled = false;
                 _codeBox.Text = string.Empty;
-                _codePanel.IsVisible = true;
+                SetVerificationPanelVisible(true);
                 _sendButton.Content = LocalizationService.Text("Text.Support.VerifyAndSend");
                 SetMessage("Text.License.Msg.CodeSent");
                 _codeBox.Focus();
@@ -340,6 +345,16 @@ internal sealed class SupportDialog : ThemedDialogWindow
         _cancelButton.IsEnabled = !busy;
         _emailBox.IsEnabled = !busy && !_isCodeRequested;
         _codeBox.IsEnabled = !busy;
+    }
+
+    private void SetVerificationPanelVisible(bool visible)
+    {
+        _codePanel.IsVisible = visible;
+        MinHeight = visible ? VerificationMinHeight : CompactMinHeight;
+        if (visible && Height < VerificationHeight)
+            Height = VerificationHeight;
+        else if (!visible && Math.Abs(Height - VerificationHeight) < 0.5)
+            Height = CompactHeight;
     }
 
     private void SetMessage(string textKey, params object?[] args)
