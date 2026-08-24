@@ -2525,13 +2525,32 @@ public partial class MainWindow : Window
     /// ヘッダーは DataTemplate の中にあり x:Name では引けない（NameScope に登録されない）ので、
     /// ずらす量はタブの ViewModel が持つ Transform へ書き込み、XAML 側がそれをまるごと束縛する。
     /// </summary>
+    private void DetailsList_DataContextChanged(object? sender, EventArgs e)
+    {
+        if (sender is not Control list)
+        {
+            return;
+        }
+
+        // 同じ大きさのままタブだけ切り替えると ScrollChanged は発火しない。
+        // DataContext の伝播中にテンプレートのビジュアルツリーを読まず、レイアウト後へ送る。
+        Dispatcher.UIThread.Post(() => UpdateDetailsListMetrics(list), DispatcherPriority.Background);
+    }
+
     private void DetailsList_ScrollChanged(object? sender, ScrollChangedEventArgs e)
     {
-        if (sender is Control { DataContext: TabViewModel tab } list
+        if (sender is Control list)
+        {
+            UpdateDetailsListMetrics(list);
+        }
+    }
+
+    private static void UpdateDetailsListMetrics(Control list)
+    {
+        if (list.DataContext is TabViewModel tab
             && list.FindDescendantOfType<ScrollViewer>() is { } scroll)
         {
-            tab.SetDetailHeaderOffset(scroll.Offset.X);
-            tab.SetDetailContentWidth(Math.Max(0, scroll.Viewport.Width - DetailsHorizontalInsets));
+            ApplyDetailViewportMetrics(tab, scroll.Offset.X, scroll.Viewport.Width);
             ReserveHorizontalScrollBarSpace(list, scroll);
         }
     }
@@ -2541,6 +2560,12 @@ public partial class MainWindow : Window
     /// ヘッダーの左 12px と列の開始位置が一致し、右端にも 4px だけ残る。
     /// </summary>
     private const double DetailsHorizontalInsets = 16;
+
+    internal static void ApplyDetailViewportMetrics(TabViewModel tab, double offsetX, double viewportWidth)
+    {
+        tab.SetDetailHeaderOffset(offsetX);
+        tab.SetDetailContentWidth(Math.Max(0, viewportWidth - DetailsHorizontalInsets));
+    }
 
     /// <summary>水平スクロールバーの高さ（Fluent の ScrollBar 太さ + 余白）。</summary>
     private const double HorizontalScrollBarReserve = 14;
@@ -3027,15 +3052,40 @@ public partial class MainWindow : Window
         ShowGalleryOverlay(tab);
     }
 
+    private void GalleryImage_DataContextChanged(object? sender, EventArgs e)
+    {
+        if (sender is not Control imageArea)
+        {
+            return;
+        }
+
+        // ギャラリー同士のタブ切替では領域サイズが変わらず SizeChanged が発火しないため、
+        // 新しいタブへ現在の領域をレイアウト後に明示的に渡す。
+        Dispatcher.UIThread.Post(
+            () => ApplyGalleryViewportMetrics(imageArea, imageArea.Bounds.Size),
+            DispatcherPriority.Background);
+    }
+
     /// <summary>メイン画像領域の大きさを ViewModel へ伝える（拡大の基準点を領域中心にするため）。</summary>
     private void GalleryImage_SizeChanged(object? sender, SizeChangedEventArgs e)
     {
-        if ((sender as Control)?.DataContext is TabViewModel tab)
+        if (sender is Control imageArea)
         {
-            // 画面の拡大率（125% なら 1.25）も渡す。表示サイズちょうどでデコードするのに要る。
-            tab.SetGalleryViewport(e.NewSize, RenderScaling);
+            ApplyGalleryViewportMetrics(imageArea, e.NewSize);
         }
     }
+
+    private void ApplyGalleryViewportMetrics(Control imageArea, Size size)
+    {
+        if (imageArea.DataContext is TabViewModel tab)
+        {
+            // 画面の拡大率（125% なら 1.25）も渡す。表示サイズちょうどでデコードするのに要る。
+            ApplyGalleryViewportMetrics(tab, size, RenderScaling);
+        }
+    }
+
+    internal static void ApplyGalleryViewportMetrics(TabViewModel tab, Size size, double scaling)
+        => tab.SetGalleryViewport(size, scaling);
 
     /// <summary>領域から出たらオーバーレイを畳む（別の場所を操作しているときに残さない）。</summary>
     private void GalleryImage_PointerExited(object? sender, PointerEventArgs e)

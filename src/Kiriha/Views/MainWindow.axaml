@@ -987,6 +987,7 @@
                                              Margin="0,0,8,0"
                                              ScrollViewer.HorizontalScrollBarVisibility="{Binding DetailHorizontalScrollBarVisibility}"
                                              ScrollViewer.ScrollChanged="DetailsList_ScrollChanged"
+                                             DataContextChanged="DetailsList_DataContextChanged"
                                              IsVisible="{Binding IsDetailsView}"
                                              ItemsSource="{Binding Entries}"
                                              SelectedItem="{Binding SelectedEntry}"
@@ -1272,6 +1273,7 @@
                                                PointerReleased="GalleryImage_PointerReleased"
                                                PointerExited="GalleryImage_PointerExited"
                                                SizeChanged="GalleryImage_SizeChanged"
+                                               DataContextChanged="GalleryImage_DataContextChanged"
                                                KeyDown="GalleryImage_KeyDown">
                                             <!-- 拡大縮小は RenderTransform で掛ける。レイアウトを動かさないので
                                                  Stretch="Uniform" の「領域に収める」計算をそのまま活かせ、

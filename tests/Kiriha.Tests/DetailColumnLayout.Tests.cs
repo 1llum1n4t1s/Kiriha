@@ -45,6 +45,27 @@ public sealed class DetailColumnLayoutTests
     }
 
     [Fact]
+    public void 選択したタブへ一覧の実幅を反映すると名前列が余白を埋めること()
+    {
+        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
+        try
+        {
+            var name = Assert.Single(tab.DetailColumns, column => column.IsName);
+            Assert.Equal(name.Width, name.DisplayWidth);
+
+            MainWindow.ApplyDetailViewportMetrics(tab, offsetX: 0, viewportWidth: 800);
+
+            Assert.Equal(784, tab.DetailContentWidth);
+            Assert.Equal(784, tab.DetailColumns.Where(column => column.IsVisible).Sum(column => column.DisplayWidth));
+            Assert.True(name.DisplayWidth > name.Width);
+        }
+        finally
+        {
+            tab.Detach();
+        }
+    }
+
+    [Fact]
     public void 保存された名前列幅が広くてもウィンドウ縮小時はその幅を下回って縮むこと()
     {
         var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
