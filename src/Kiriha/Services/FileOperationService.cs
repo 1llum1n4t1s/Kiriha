@@ -50,6 +50,8 @@ internal static partial class FileOperationService
     private const int RpcEChangedMode = unchecked((int)0x80010106);
     /// <summary>ユーザーが進捗ダイアログでキャンセルしたときに PerformOperations が返す HRESULT。</summary>
     private const int CoprocErrorCancelled = unchecked((int)0x80270000);
+    private const int CopyEngineSharingViolationSource = unchecked((int)0x80270027);
+    private const int CopyEngineSharingViolationDestination = unchecked((int)0x80270028);
 
     /// <summary>コピーまたは移動。競合時はエクスプローラー標準のダイアログが出る。</summary>
     public static FileOperationResult CopyOrMove(IReadOnlyList<string> sources, string destDir, bool move, bool renameOnCollision = false)
@@ -183,28 +185,38 @@ internal static partial class FileOperationService
         }
     }
 
+    /// <summary>Win32 または Shell Copy Engine が返す共有違反か。</summary>
+    internal static bool IsSharingViolation(int code)
+        => code is 32 or 33
+            || code is CopyEngineSharingViolationSource or CopyEngineSharingViolationDestination;
+
     /// <summary>
     /// ファイル操作の主要なエラーコードを利用者向けの日本語説明へ変換する。
     /// 未知のコードは空文字を返し、呼び出し元は生コード表示のままにする。
     ///
-    /// ここで扱うのは <see cref="ToErrorCode"/> が HRESULT_FROM_WIN32 から取り出した Win32 エラー番号だけ。
     /// 旧 SHFileOperationW 時代のコピーエンジン固有コード（DE_SAMEFILE=0x71 / DE_INVALIDFILES=0x7C）は
-    /// 意図的に載せない: IFileOperation はそれらを HRESULT で返すため素の 0x71 / 0x7C は届かず、
-    /// 逆に Win32 の 113 / 124 が同じ数値で届いて誤った説明を出してしまうため。
-    /// コピーエンジン固有の失敗は説明なしのコード表示になる（ログには hr がそのまま残る）。
+    /// Win32 エラーと数値衝突するため扱わない。Shell Copy Engine 固有値のうち共有違反だけは、
+    /// ロック解除フローと同じ判定で説明を返す。
     /// </summary>
-    public static string DescribeError(int code) => code switch
+    public static string DescribeError(int code)
     {
-        2 or 3 => LocalizationService.Text("Text.Error.PathNotFound"),      // ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND
-        5 => LocalizationService.Text("Text.Error.AccessDenied"),           // ERROR_ACCESS_DENIED
-        19 => LocalizationService.Text("Text.Error.WriteProtected"),        // ERROR_WRITE_PROTECT
-        32 => LocalizationService.Text("Text.Error.SharingViolation"),      // ERROR_SHARING_VIOLATION
-        80 => LocalizationService.Text("Text.Error.FileExists"),            // ERROR_FILE_EXISTS
-        112 => LocalizationService.Text("Text.Error.DiskFull"),             // ERROR_DISK_FULL
-        123 => LocalizationService.Text("Text.Error.InvalidName"),          // ERROR_INVALID_NAME
-        206 => LocalizationService.Text("Text.Error.PathTooLong"),          // ERROR_FILENAME_EXCED_RANGE
-        _ => string.Empty,
-    };
+        if (IsSharingViolation(code))
+        {
+            return LocalizationService.Text("Text.Error.SharingViolation");
+        }
+
+        return code switch
+        {
+            2 or 3 => LocalizationService.Text("Text.Error.PathNotFound"),      // ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND
+            5 => LocalizationService.Text("Text.Error.AccessDenied"),           // ERROR_ACCESS_DENIED
+            19 => LocalizationService.Text("Text.Error.WriteProtected"),        // ERROR_WRITE_PROTECT
+            80 => LocalizationService.Text("Text.Error.FileExists"),            // ERROR_FILE_EXISTS
+            112 => LocalizationService.Text("Text.Error.DiskFull"),             // ERROR_DISK_FULL
+            123 => LocalizationService.Text("Text.Error.InvalidName"),          // ERROR_INVALID_NAME
+            206 => LocalizationService.Text("Text.Error.PathTooLong"),          // ERROR_FILENAME_EXCED_RANGE
+            _ => string.Empty,
+        };
+    }
 
     /// <summary>1 回のファイル操作を専用の STA スレッド上で実行する。
     /// IFileOperation はインスタンスごとに独立しているため、この呼び出し同士は並行して走ってよい

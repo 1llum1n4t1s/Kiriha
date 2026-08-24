@@ -4379,22 +4379,26 @@ public partial class TabViewModel : ObservableObject
     /// それ以外のエラーコード・購読者なし・ロック中プロセスなし・確認で拒否のいずれかに該当する場合は、
     /// <paramref name="failure"/> をそのまま返す（呼び出し側は従来通りのエラー表示にフォールバックする）。
     ///
-    /// COPYENGINE_E_SHARING_VIOLATION (0x80270027) は実測で確認した値: FileOperationService が
+    /// COPYENGINE_E_SHARING_VIOLATION_SRC / DEST (0x80270027 / 0x80270028) は
+    /// FileOperationService が
     /// FOFX_EARLYFAILURE | FOF_NOERRORUI を指定しているため、シェル標準の「使用中のファイル」
     /// 再試行ダイアログは出ず、PerformOperations はこの HRESULT をそのまま返す
     /// （ToErrorCode は HRESULT_FROM_WIN32 形式 0x8007xxxx だけを Win32 番号へ戻すため、
     /// このコピーエンジン固有コードは変換されずそのまま NativeErrorCode に載る）。</summary>
-    private const int CopyEngineSharingViolation = unchecked((int)0x80270027);
-
     /// <summary>ファイル一覧の <see cref="DeleteCoreAsync"/> だけでなく、統一メニュー経由（ツリー /
     /// お気に入り / 一覧の右クリック削除）の <c>MainWindow.PathOperations.DeletePathsAsync</c> からも
     /// 呼ばれる共通処理。削除の入口が増えてもロック解除フローが漏れないよう static で共有する。
     /// <paramref name="owner"/> はイベント購読側の互換のためだけに残しており、ツリー / お気に入り
     /// 経由では選択中のタブが無いこともあるため null を渡してよい。</summary>
     internal static async Task<FileOperationResult> RetryAfterClosingLockingProcessesAsync(
-        TabViewModel? owner, List<string> targets, bool permanent, List<RecycledItem> recycled, FileOperationResult failure)
+        TabViewModel? owner,
+        List<string> targets,
+        bool permanent,
+        List<RecycledItem> recycled,
+        FileOperationResult failure,
+        Func<IReadOnlyList<string>, bool, List<RecycledItem>, FileOperationResult>? retryDelete = null)
     {
-        if (failure.NativeErrorCode is not (32 or 33) && failure.NativeErrorCode != CopyEngineSharingViolation)
+        if (!FileOperationService.IsSharingViolation(failure.NativeErrorCode))
         {
             return failure;
         }
@@ -4410,46 +4414,81 @@ public partial class TabViewModel : ObservableObject
             return failure;
         }
 
-        foreach (var process in lockingProcesses)
+        var terminatedProcesses = new List<Process>();
+        try
         {
-            try
+            foreach (var process in lockingProcesses)
             {
-                using var proc = Process.GetProcessById(process.ProcessId);
-                // Restart Manager の分類を通過していても、OS の重要プロセス名なら終了しない。
-                // 分類値やシェル拡張側の報告が不正確だった場合の最後の防御。
-                if (ProcessLockService.IsProtectedProcessName(proc.ProcessName))
+                Process? proc = null;
+                try
                 {
-                    continue;
-                }
+                    proc = Process.GetProcessById(process.ProcessId);
+                    // Restart Manager の分類を通過していても、OS の重要プロセス名なら終了しない。
+                    // 分類値やシェル拡張側の報告が不正確だった場合の最後の防御。
+                    if (ProcessLockService.IsProtectedProcessName(proc.ProcessName))
+                    {
+                        continue;
+                    }
 
-                // 確認ダイアログ表示中にロック元プロセスが終了し、同じ PID が別プロセスへ
-                // 再利用されている可能性がある。開始時刻が一致する場合だけ終了する。
-                if (proc.StartTime.ToUniversalTime() != process.StartTimeUtc)
+                    // 確認ダイアログ表示中にロック元プロセスが終了し、同じ PID が別プロセスへ
+                    // 再利用されている可能性がある。開始時刻が一致する場合だけ終了する。
+                    if (proc.StartTime.ToUniversalTime() != process.StartTimeUtc)
+                    {
+                        continue;
+                    }
+
+                    // Restart Manager がロック元として列挙した PID だけを終了する。子孫を一括終了すると、
+                    // そのプロセスが起動した別用途のヘルパーまで巻き込みうる。子プロセス自身もロック元なら
+                    // Restart Manager が別項目として返すため、このループで個別に扱える。
+                    proc.Kill();
+                    terminatedProcesses.Add(proc);
+                    proc = null;
+                }
+                catch (ArgumentException)
                 {
-                    continue;
+                    // 対象プロセスが既に終了している。他のプロセスの終了は続行する。
                 }
+                catch (Win32Exception)
+                {
+                    // 権限不足などで終了できなかった。他のプロセスの終了は続行する。
+                }
+                catch (InvalidOperationException)
+                {
+                    // Kill 呼び出し時点で既に終了していた場合など。他のプロセスの終了は続行する。
+                }
+                finally
+                {
+                    proc?.Dispose();
+                }
+            }
 
-                // Restart Manager がロック元として列挙した PID だけを終了する。子孫を一括終了すると、
-                // そのプロセスが起動した別用途のヘルパーまで巻き込みうる。子プロセス自身もロック元なら
-                // Restart Manager が別項目として返すため、このループで個別に扱える。
-                proc.Kill();
-            }
-            catch (ArgumentException)
+            if (terminatedProcesses.Count > 0)
             {
-                // 対象プロセスが既に終了している。他のプロセスの終了は続行する。
-            }
-            catch (Win32Exception)
-            {
-                // 権限不足などで終了できなかった。他のプロセスの終了は続行する。
-            }
-            catch (InvalidOperationException)
-            {
-                // Kill 呼び出し時点で既に終了していた場合など。他のプロセスの終了は続行する。
+                try
+                {
+                    // Kill は非同期なので、固定時間を空けるだけではハンドル解放前に再試行しうる。
+                    // 全プロセスへ終了要求を出し終えてから、件数に依存しない共通上限で終了を待つ。
+                    using var exitTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    await Task.WhenAll(terminatedProcesses.Select(
+                        process => process.WaitForExitAsync(exitTimeout.Token)));
+                }
+                catch (OperationCanceledException)
+                {
+                    // 終了しないプロセスがあっても無限待機せず、従来どおり削除の再試行へ進む。
+                }
+                catch (InvalidOperationException)
+                {
+                    // 待機開始までにプロセス情報が無効になっても、削除の再試行は妨げない。
+                }
             }
         }
-
-        // プロセス終了が削除対象のハンドル解放に反映されるまでの猶予。
-        await Task.Delay(300);
+        finally
+        {
+            foreach (var process in terminatedProcesses)
+            {
+                process.Dispose();
+            }
+        }
 
         // 再試行は「まだ残っているパス」だけにする。FOFX_EARLYFAILURE の中断までに消えた項目を
         // そのまま渡すと、FileOperationService が IShellItem を作る時点で ERROR_FILE_NOT_FOUND を投げ、
@@ -4464,7 +4503,11 @@ public partial class TabViewModel : ObservableObject
             return new FileOperationResult(FileOperationOutcome.Success, 0);
         }
 
-        return await Task.Run(() => FileOperationService.DeleteToRecycleBin(remaining, permanent, recycled));
+        // 通常経路は Shell の IFileOperation を使う。テストでは確認ダイアログやごみ箱を開かず、
+        // ロック解除後に再試行へ到達した契約だけを実ファイルで検証できるよう処理を差し替える。
+        return await Task.Run(() => retryDelete is null
+            ? FileOperationService.DeleteToRecycleBin(remaining, permanent, recycled)
+            : retryDelete(remaining, permanent, recycled));
     }
 
     /// <summary>Ctrl+Z。直近の削除をごみ箱から元の場所へ戻す（エクスプローラーと同じ挙動）。

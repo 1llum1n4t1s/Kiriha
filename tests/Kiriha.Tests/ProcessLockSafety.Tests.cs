@@ -1,4 +1,6 @@
+using System.Diagnostics;
 using Kiriha.Services;
+using Kiriha.ViewModels;
 using Xunit;
 
 namespace Kiriha.Tests;
@@ -33,4 +35,92 @@ public sealed class ProcessLockSafetyTests
     [Fact]
     public void 通常の利用者アプリ名は保護プロセス扱いしないこと()
         => Assert.False(ProcessLockService.IsProtectedProcessName("notepad"));
+
+    [Theory]
+    [InlineData(32, true)]
+    [InlineData(33, true)]
+    [InlineData(unchecked((int)0x80270027), true)]
+    [InlineData(unchecked((int)0x80270028), true)]
+    [InlineData(5, false)]
+    [InlineData(unchecked((int)0x80270029), false)]
+    public void Win32とCopyEngineの共有違反だけを再試行対象にすること(int code, bool expected)
+        => Assert.Equal(expected, FileOperationService.IsSharingViolation(code));
+
+    [Fact]
+    public async Task CopyEngineの移動先共有違反でもロック元を終了して削除を再試行すること()
+    {
+        using var temp = new TempDirectory("locked-delete");
+        var lockedPath = temp.CreateFile("locked.txt");
+        var readyPath = temp.Combine("ready.txt");
+        var windowsPowerShell = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.System),
+            "WindowsPowerShell", "v1.0", "powershell.exe");
+        var startInfo = new ProcessStartInfo(windowsPowerShell)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+        };
+        startInfo.Environment["KIRIHA_LOCK_PATH"] = lockedPath;
+        startInfo.Environment["KIRIHA_LOCK_READY"] = readyPath;
+        startInfo.ArgumentList.Add("-NoProfile");
+        startInfo.ArgumentList.Add("-NonInteractive");
+        startInfo.ArgumentList.Add("-Command");
+        // 対応OSに標準搭載された Windows PowerShell を、ファイルを保持する独立プロセスとして使う。
+        startInfo.ArgumentList.Add(
+            "$s=[IO.File]::Open($env:KIRIHA_LOCK_PATH,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None);" +
+            "try{[IO.File]::WriteAllText($env:KIRIHA_LOCK_READY,'ready');Start-Sleep -Seconds 30}finally{$s.Dispose()}");
+
+        using var helper = Process.Start(startInfo) ?? throw new InvalidOperationException("ロック用プロセスを起動できませんでした。");
+        Func<TabViewModel?, IReadOnlyList<LockingProcessInfo>, Task<bool>>? handler = null;
+        try
+        {
+            Assert.True(
+                SpinWait.SpinUntil(() => File.Exists(readyPath), TimeSpan.FromSeconds(5)),
+                "ロック用プロセスが準備完了になりませんでした。");
+
+            var confirmationRequested = false;
+            handler = (_, processes) =>
+            {
+                confirmationRequested = processes.Any(process => process.ProcessId == helper.Id);
+                return Task.FromResult(true);
+            };
+            TabViewModel.DeleteLockedByProcessRequested += handler;
+
+            var retryDeleteCalled = false;
+            var result = await TabViewModel.RetryAfterClosingLockingProcessesAsync(
+                owner: null,
+                [lockedPath],
+                permanent: true,
+                [],
+                new FileOperationResult(
+                    FileOperationOutcome.Failed,
+                    unchecked((int)0x80270028)),
+                retryDelete: (sources, deletePermanently, _) =>
+                {
+                    Assert.True(deletePermanently);
+                    File.Delete(Assert.Single(sources));
+                    retryDeleteCalled = true;
+                    return new FileOperationResult(FileOperationOutcome.Success, 0);
+                });
+
+            Assert.True(confirmationRequested);
+            Assert.True(retryDeleteCalled);
+            Assert.True(result.IsSuccess);
+            Assert.True(helper.HasExited);
+            Assert.False(File.Exists(lockedPath));
+        }
+        finally
+        {
+            if (handler is not null)
+            {
+                TabViewModel.DeleteLockedByProcessRequested -= handler;
+            }
+
+            if (!helper.HasExited)
+            {
+                helper.Kill();
+                helper.WaitForExit(5_000);
+            }
+        }
+    }
 }
