@@ -52,7 +52,7 @@ Verification is: build clean (0 warnings), `dotnet test` green, and — for anyt
 
 ## Architecture
 
-実装の詳細は [references/architecture.md](references/architecture.md) にある。**下の領域を触る前に必ず読む**（過去に実害が出た罠がそこに集約されている）。
+システム全体の目的・責務・境界・データフロー・設計判断は [DESIGN.md](DESIGN.md) が正本。実装領域ごとの詳細と過去に実害が出た罠は [references/architecture.md](references/architecture.md) にある。**下の領域を触る前に該当する詳細を必ず読む**。
 
 | 触る対象 | 読む節 |
 | --- | --- |

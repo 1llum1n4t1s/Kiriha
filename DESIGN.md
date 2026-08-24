@@ -1,0 +1,87 @@
+# Kiriha システム設計
+
+この文書は、現在の実装から確認できるKirihaの目的、主要な責務と境界、データフロー、重要な設計判断をまとめた設計の正本です。エージェント向けの作業規約と必須コマンドは [AGENTS.md](AGENTS.md)、実装領域ごとの詳細と既知の罠は [references/architecture.md](references/architecture.md) を参照してください。
+
+## 目的
+
+Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直タブ・設定・ブックマークを一つのWindowsデスクトップUIに統合するファイルマネージャーです。ファイルやShellの挙動はExplorer、タブやブラウザ型UIはChromeを基準にし、Windows 10 1809以降のx64／ARM64でNative AOT動作します。
+
+## システム境界
+
+| 領域 | 主な実装 | 責務と境界 |
+| --- | --- | --- |
+| 起動・プロセス | `Program.cs`, `App.axaml.cs` | Velopack初期化、単一プロセス化、Avalonia起動、未処理例外記録。既存プロセスへの起動引数転送はユーザーSIDで保護したNamed Pipeを使う |
+| UI・状態調停 | `MainWindow.axaml*`, `MainWindowViewModel`, `TabViewModel` | 選択タブ、ナビゲーション、表示モード、入力、DnD、ギャラリーを調停する。動的Shellメニューや座標依存操作はViewのコードビハインドが担当する |
+| ファイル・Shell | `FileSystemService`, `FileOperationService`, `Shell*Service`, `ClipboardFileService` | 列挙、監視、コピー・移動・削除、Shellメニュー、ショートカット、クリップボードをWindows APIへ接続する。Shell COM操作は専用STAスレッドで実行する |
+| 永続化 | `SettingsService`, `FolderViewSettingsService`, `AppStoragePaths` | アプリ全体設定とフォルダー別の表示・並べ替え・列幅を `%LocalAppData%\Kiriha` に保存する。テストは必ず上書き先へ隔離する |
+| 表示資産・メディア | `ImageDecodeService`, `ThumbnailService`, `MediaFoundationFrameServer`, `MaterialIconService` | 画像・PDF・動画・Shellアイコンを遅延取得し、UIスレッドを塞がずに表示可能な形式へ変換する |
+| ローカライズ | `LocalizationService`, `Assets/Locales/*.axaml` | 17言語の同一キー集合を実行時に切り替え、Avalonia組み込みUIを含む利用者向け文言を解決する |
+| 問い合わせ | `SupportDialog`, `Kagayoi.Support.Client` | Kiriha側はUIとローカライズを持ち、認証・検証・送信契約は共有クライアントを正本とする |
+| 更新・配信 | `UpdateService`, `scripts/release-local.ps1`, `web/` | Velopack更新の確認・適用、署名済みx64／ARM64成果物のR2配信、landing Workerからの更新ファイル提供を担う |
+| 検証 | `tests/Kiriha.Tests` | 純粋ロジック、永続化、並行性、パス、ローカライズをxUnit v3で検証する。画面レイアウトと操作は実行中Debugビルドで補完する |
+
+依存性注入コンテナーは使わず、`MainWindowViewModel` が共有サービスを直接構築し、各 `TabViewModel` へ渡します。Windows固有処理はServices層とViewのプラットフォーム境界へ閉じ込め、ViewModelは表示状態と操作の調停を担当します。
+
+## 主要データフロー
+
+### 起動とタブ復元
+
+1. `Program` がVelopackフックを処理し、単一プロセスMutexを取得します。
+2. 二重起動時は引数を既存プロセスへ送り、新しいUIは作りません。
+3. `App` がテーマ・ロケール・Shellオプションを初期化し、`MainWindowViewModel` が設定、固定タブ、前回タブを復元します。
+4. `MainWindow` は選択タブを一つのContentTemplateへ投影し、タブ切替時に一覧幅やギャラリービューポートを新しい `TabViewModel` へ同期します。
+
+### フォルダーの表示
+
+1. ナビゲーション要求を `TabViewModel.NavigateToAsync` が正規化し、フォルダー別設定を適用します。
+2. `FileSystemService` がワーカースレッドで列挙し、結果を並べ替え・絞り込みして `Entries` へ反映します。
+3. Details／List／Icons／Tilesの各ListBoxが同じ `Entries` を表示し、必要な行だけを仮想化します。
+4. サムネイルとShellアイコンは表示領域へ入った行からバックグラウンドで取得し、Background優先度でUIへ戻します。
+5. `DirectoryObservationService` の変更通知は再読込へ集約され、表示状態と選択を復元します。
+
+### ファイル操作
+
+1. UI操作を `TabViewModel` または `MainWindow.PathOperations` が対象パスへ解決します。
+2. `FileOperationService` がWindows `IFileOperation` を専用STAスレッドで実行します。
+3. 使用中エラーはRestart Managerでロック元を確認し、利用者の確認後に対象プロセスの終了を待って残存パスだけ再試行します。
+4. ごみ箱へ移した項目はShell itemとしてUndo履歴へ記録し、完了後に一覧と選択を更新します。
+
+### ギャラリーとメディア
+
+1. 選択項目に応じて画像・PDF・動画のデコード経路を選びます。
+2. 画像はファイル全体をメモリへ読み込んでからネイティブデコーダーへ渡し、ネイティブ境界を越えるI/O例外を防ぎます。
+3. Viewが領域サイズとDPIを `TabViewModel` へ渡し、表示サイズ用デコード、回転、ズーム、パンの中心を決定します。
+4. 動画はMedia Foundationのフレームサーバーから映像・音声・シーク状態を受け取ります。
+
+### 更新と配信
+
+1. `UpdateService` が `kiriha.kagayoi.com` のVelopack manifestを確認します。
+2. ローカルリリースはx64／ARM64をNative AOT publishし、Velopackで署名・パッケージ化します。
+3. 成果物をR2へ置き、固定URLのキャッシュを限定パージした後、manifest・サイズ・SHA-256・署名を公開URLから再検証します。
+4. `web/worker.js` がlanding pageとR2成果物を同一ホストで配信します。
+
+## 重要な不変条件
+
+- ファイル・Shellの利用者向け挙動はExplorer、タブ型UIはChromeを基準にします。
+- Shell COM、P/Invoke、JSONシリアライズはNative AOTで利用可能なsource-generated方式を使います。
+- ファイル列挙や画像取得のワーカースレッドからAvaloniaプロパティを読み書きしません。
+- パス比較とルート判定は `WindowsPathIdentity` に集約し、区切り文字や大文字小文字の表記差を局所実装へ持ち込みません。
+- フォルダー別設定の適用中は保存を抑止し、未記録フォルダーへ直前の状態を持ち越しません。
+- 詳細表示の名前列は実ビューポートの余剰を埋め、タブ切替でも表示領域を再同期します。
+- 利用者向け文字列は全ロケールに同じ `Text.*` キーと同じプレースホルダー数を持たせます。
+- テストは実際の `%LocalAppData%\Kiriha` と `HKCU\Software\Kiriha` を読み書きしません。
+- ファイル書き換えは `AtomicFile` の置換手順を使い、失敗時に元ファイルを保持します。
+- 出荷済みアプリを支える旧 `nephilim.jp` の更新・ライセンス経路は移行期限まで維持します。
+
+## 採用済みの設計判断
+
+- **四つのListBoxを使う:** 表示モードごとにテンプレートと仮想化要件が異なるため、単一の万能グリッドより状態共有が明示的になります。代わりに表示モード間の選択・フォーカス復元をコードで同期します。
+- **詳細ヘッダーをScrollViewer外に置く:** 行の縦仮想化を保つためです。横オフセットはTransformで同期する必要があります。
+- **動的操作をコードビハインドに置く:** Shellメニュー、DnD、複合キー、Win32ハンドルは宣言的XAMLだけでは表現できません。状態と業務契約はViewModel／Serviceへ残します。
+- **直接構築を使う:** 小規模デスクトップアプリで依存関係を追いやすくし、AOT時の反射依存を避けます。共有インスタンスの配線責務は `MainWindowViewModel` に集中します。
+- **Shell APIを再実装しない:** Explorerとの相互運用性を保つため、クリップボード、メニュー、ファイル操作、ショートカットは公開Windows APIを利用します。COM apartmentとライフタイム管理の複雑さを受け入れます。
+- **表示資産を遅延処理する:** 大きいフォルダーでも入力を優先するため、サムネイル・Shellアイコン・プレビューを可視範囲から非同期取得します。画像が届く前はプレースホルダーを表示します。
+- **フォルダー別表示を独立保存する:** Explorer同様に場所ごとの表示を再現できます。全体既定とフォルダー記録の二層を保ち、リセット操作で明示的に統合します。
+- **ローカル署名リリースを使う:** クラウド署名の対話承認が必要なためCIでは完結できません。`vava.config.json` と `scripts/release-local.ps1` が直列publish、署名、R2公開、配信確認を一つの経路にまとめます。
+
+詳細な実装上の注意、実測結果、変更時に維持すべき局所契約は [references/architecture.md](references/architecture.md) にあります。
