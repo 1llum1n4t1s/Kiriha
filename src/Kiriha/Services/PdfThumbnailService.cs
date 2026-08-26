@@ -28,7 +28,9 @@ internal static class PdfThumbnailService
 
             // pdfium もネイティブ側から managed ストリームを読み返すため、
             // 途中の I/O 例外でプロセスが落ちないようメモリへ読み切ってから渡す（ImageDecodeService 参照）。
-            if (ImageDecodeService.TryReadAllBytes(path) is not { } bytes)
+            // FileInfo の確認後にダウンロード等で伸びても、64 MiB を超えて配列化しない。
+            // maxBytesExclusive なので +1 とし、従来どおり 64 MiB ちょうどは許可する。
+            if (ImageDecodeService.TryReadAllBytes(path, MaxFileBytes + 1) is not { } bytes)
             {
                 return null;
             }

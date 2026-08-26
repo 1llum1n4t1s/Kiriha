@@ -20,6 +20,9 @@ namespace Kiriha.Services;
 /// </summary>
 internal static class ImageDecodeService
 {
+    /// <summary>ギャラリー・プレビューでメモリへ読み切る画像の上限。</summary>
+    internal const long MaxFileBytes = 64 * 1024 * 1024;
+
     /// <summary>クラウド同期ドライブの瞬断向けに 1 回だけ置く待ち時間。</summary>
     private const int RetryDelayMilliseconds = 150;
 
@@ -30,7 +33,9 @@ internal static class ImageDecodeService
     /// 掛けても効果が見えないうえ、枚数分の処理時間がそのままスクロールの重さになる）。</summary>
     public static Bitmap? TryDecodeToWidth(string path, int width, CancellationToken token = default, bool sharpen = false)
     {
-        if (TryReadAllBytes(path, token) is not { } bytes)
+        // 一覧時の事前サイズ確認後にファイルが伸びた場合や、サイズ確認を通らない
+        // ギャラリー / プレビュー経路でも、巨大な managed 配列を作らない。
+        if (TryReadAllBytes(path, MaxFileBytes + 1, token) is not { } bytes)
         {
             return null;
         }
