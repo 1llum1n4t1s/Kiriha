@@ -251,8 +251,6 @@
   <x:String x:Key="Text.Settings.DefaultView.ResetDone" xml:space="preserve">Optiones speciei singularum plicarum deletae sunt.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.ResetNote" xml:space="preserve">Speciem, ordinem et latitudines columnarum in singulis plicis memoratas delet et ad praedefinita supra posita reducit.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.Sort" xml:space="preserve">Ordinare secundum</x:String>
-  <x:String x:Key="Text.Settings.Display" xml:space="preserve">Species</x:String>
-  <x:String x:Key="Text.Settings.Display.Subtitle" xml:space="preserve">Speciem indicis fasciculorum et formam Kiriha aptare</x:String>
   <x:String x:Key="Text.Settings.Explorer" xml:space="preserve">Index fasciculorum</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenu" xml:space="preserve">«Cum Kiriha aperire» ad menu contextuale Exploratoris addere</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenuNote" xml:space="preserve">Permittit plicam in Kiriha aperire dextro clicu in plicam vel in fundum contenti eius.</x:String>
@@ -266,12 +264,10 @@
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">Lingua interfaciei</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">Praedefinite lingua ex lingua Windows deprehenditur.</x:String>
   <x:String x:Key="Text.Settings.License" xml:space="preserve">Licentia</x:String>
-  <x:String x:Key="Text.Settings.Maintenance" xml:space="preserve">Curatio</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">Data et cella</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">Plicam commentariorum aperire</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">Aditum celerem iterum onerare</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ResetSettings" xml:space="preserve">Optiones restituere</x:String>
-  <x:String x:Key="Text.Settings.Maintenance.Subtitle" xml:space="preserve">Cellam, commentarios et data optionum administrare</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTray" xml:space="preserve">Minutum in aream nuntiorum reponere</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTrayNote" xml:space="preserve">Cum minuitur, Kiriha ex tabula officiorum evanescit et ex imaguncula areae nuntiorum restitui potest.</x:String>
   <x:String x:Key="Text.Settings.Mouse" xml:space="preserve">Mus</x:String>
@@ -295,12 +291,10 @@
   <x:String x:Key="Text.Settings.Sharpen.Max" xml:space="preserve">Maxima (CAS)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Normal" xml:space="preserve">Solitus</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Note" xml:space="preserve">Cum imago vel pellicula ad scaenam amplificatur, solas oras leniter firmat (AMD FidelityFX RCAS aequans). Pellicula dum pingitur in GPU tractatur, ideo lectio vix plus CPU poscit.</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts" xml:space="preserve">Compendia</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOps" xml:space="preserve">Operationes fasciculorum</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOpsBody" xml:space="preserve">Ctrl+X / C / V　Exsecare, exscribere, agglutinare　　Delete / Shift+Delete　Delere, penitus delere&#10;F2　Nomen mutare　　Alt+Enter　Proprietates　　Ctrl+Shift+N　Plica nova　　Alt+P　Praevisio</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Navigation" xml:space="preserve">Navigatio et aspectus</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.NavigationBody" xml:space="preserve">Ctrl+L / F4　Inscriptionem recensere&#10;Ctrl+F / F3　Quaerere&#10;Alt+← / →　Retro et prorsum&#10;Alt+↑　Gradum sursum&#10;F5　Renovare / F11　Tota tabula</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts.Subtitle" xml:space="preserve">Compendia claviaturae ad celerius operandum</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Tabs" xml:space="preserve">Schedae</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.TabsBody" xml:space="preserve">Ctrl+T　Scheda nova&#10;Ctrl+W　Schedam claudere&#10;Ctrl+Shift+T　Schedam clausam iterum aperire&#10;Ctrl+Tab　Schedas permutare&#10;Ctrl+1..9　Schedam certam eligere</x:String>
   <x:String x:Key="Text.Settings.ShowCheckBoxes" xml:space="preserve">Quadrata electionis rerum monstrare</x:String>
@@ -308,11 +302,23 @@
   <x:String x:Key="Text.Settings.ShowHidden" xml:space="preserve">Fasciculos occultos monstrare</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTray" xml:space="preserve">Minutum in area nuntiorum incipere</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTrayNote" xml:space="preserve">Kiriha sine fenestra incipit, in area nuntiorum repositum.</x:String>
-  <x:String x:Key="Text.Settings.Startup" xml:space="preserve">Initium</x:String>
   <x:String x:Key="Text.Settings.Startup.Behavior" xml:space="preserve">Mos in initio</x:String>
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">Plica in schedis novis aperienda (vacuum relinque pro plica usuarii)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">Schedas in clausura apertas proxime restituere</x:String>
-  <x:String x:Key="Text.Settings.Startup.Subtitle" xml:space="preserve">Initium, integrationem Windows et aream nuntiorum administrare</x:String>
+  <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">De programmate</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Versio, licentia, auxilium et administratio datorum</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">Species</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">Thema et signa quae formam Kiriha statuunt</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">Index fasciculorum</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files.Subtitle" xml:space="preserve">Elementa monstrata, species praedefinita, arbor plicarum et menu contextus</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">Pinacotheca</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery.Subtitle" xml:space="preserve">Optiones ad imagines et pelliculas in Kiriha spectandas</x:String>
+  <x:String x:Key="Text.Settings.Tab.General" xml:space="preserve">Generalia</x:String>
+  <x:String x:Key="Text.Settings.Tab.General.Subtitle" xml:space="preserve">Fundamenta: lingua, initium, fenestra et area nuntiorum</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input" xml:space="preserve">Moderamina</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Attributiones muris et compendia claviaturae</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integratio Windows</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Coniunctio cum Explorer, initio et terminali</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminale</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Terminale ut administrator aperire</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha ipsum ut administrator non agit. Solum terminale apertum potestatem accipit, ideo Windows singulis vicibus confirmationem (UAC) monstrat.</x:String>
@@ -323,10 +329,8 @@
   <x:String x:Key="Text.Settings.Tray" xml:space="preserve">Area nuntiorum</x:String>
   <x:String x:Key="Text.Settings.TreeDragDisabled" xml:space="preserve">Tractum ex arbore prohibere</x:String>
   <x:String x:Key="Text.Settings.TreeDropDisabled" xml:space="preserve">Depositionem in arborem prohibere</x:String>
-  <x:String x:Key="Text.Settings.Updates" xml:space="preserve">Renovationes et informatio</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckNow" xml:space="preserve">Renovationes nunc quaerere</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckOnStartup" xml:space="preserve">Renovationes in initio quaerere</x:String>
-  <x:String x:Key="Text.Settings.Updates.Subtitle" xml:space="preserve">Versionem Kiriha inspicere et renovationes administrare</x:String>
   <x:String x:Key="Text.Settings.Updates.VersionCard" xml:space="preserve">Versio et renovationes</x:String>
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Fenestra</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Magnitudinem et locum fenestrae meminisse</x:String>

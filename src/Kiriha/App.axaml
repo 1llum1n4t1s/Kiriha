@@ -38,7 +38,6 @@
                     <SolidColorBrush x:Key="SettingsCardBg" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="SettingsCardBorder" Color="#D9E0E8" />
                     <SolidColorBrush x:Key="SettingsNavSelected" Color="#E4EDF9" />
-                    <SolidColorBrush x:Key="SettingsHeroBg" Color="#EAF2FC" />
                     <SolidColorBrush x:Key="SettingsIconBg" Color="#D7E7FA" />
                     <SolidColorBrush x:Key="SettingsButtonBg" Color="#E8EDF3" />
                     <!-- ツリーのインライン新規作成のエラー表示（VSCode の入力検証メッセージ相当） -->
@@ -83,7 +82,6 @@
                     <SolidColorBrush x:Key="SettingsCardBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="SettingsCardBorder" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsNavSelected" Color="{StaticResource NeutralInteractive}" />
-                    <SolidColorBrush x:Key="SettingsHeroBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="SettingsIconBg" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsButtonBg" Color="{StaticResource NeutralSurface}" />
                     <!-- ツリーのインライン新規作成のエラー表示（VSCode の入力検証メッセージ相当） -->
@@ -130,7 +128,6 @@
                     <SolidColorBrush x:Key="SettingsCardBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="SettingsCardBorder" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsNavSelected" Color="{StaticResource NeutralInteractive}" />
-                    <SolidColorBrush x:Key="SettingsHeroBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="SettingsIconBg" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsButtonBg" Color="{StaticResource NeutralSurface}" />
                     <!-- ツリーのインライン新規作成のエラー表示（VSCode の入力検証メッセージ相当） -->
@@ -175,7 +172,6 @@
                     <SolidColorBrush x:Key="SettingsCardBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="SettingsCardBorder" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsNavSelected" Color="{StaticResource NeutralInteractive}" />
-                    <SolidColorBrush x:Key="SettingsHeroBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="SettingsIconBg" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsButtonBg" Color="{StaticResource NeutralSurface}" />
                     <!-- ツリーのインライン新規作成のエラー表示（VSCode の入力検証メッセージ相当） -->

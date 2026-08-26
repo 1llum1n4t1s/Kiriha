@@ -251,8 +251,6 @@
   <x:String x:Key="Text.Settings.DefaultView.ResetDone" xml:space="preserve">Nabura ang mga naka-save na view kada folder.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.ResetNote" xml:space="preserve">Buburahin ang view, pagkakasunod-sunod at lapad ng column na naaalala sa bawat folder, at babalik sa mga default sa itaas.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.Sort" xml:space="preserve">Pag-uri-uriin ayon sa</x:String>
-  <x:String x:Key="Text.Settings.Display" xml:space="preserve">Hitsura</x:String>
-  <x:String x:Key="Text.Settings.Display.Subtitle" xml:space="preserve">Iakma ang hitsura ng listahan ng file at ng Kiriha</x:String>
   <x:String x:Key="Text.Settings.Explorer" xml:space="preserve">Listahan ng file</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenu" xml:space="preserve">Idagdag ang “Buksan gamit ang Kiriha” sa context menu ng File Explorer</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenuNote" xml:space="preserve">Nagbibigay-daan na buksan sa Kiriha ang folder sa pamamagitan ng right click sa folder o sa background nito.</x:String>
@@ -266,12 +264,10 @@
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">Wika ng interface</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">Bilang default, kinukuha ang wika mula sa display language ng Windows.</x:String>
   <x:String x:Key="Text.Settings.License" xml:space="preserve">Lisensya</x:String>
-  <x:String x:Key="Text.Settings.Maintenance" xml:space="preserve">Pagpapanatili</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">Data at cache</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">Buksan ang folder ng log</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">I-reload ang Quick access</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ResetSettings" xml:space="preserve">I-reset ang mga setting</x:String>
-  <x:String x:Key="Text.Settings.Maintenance.Subtitle" xml:space="preserve">Pamahalaan ang cache, mga log at data ng setting</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTray" xml:space="preserve">I-minimize sa notification area</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTrayNote" xml:space="preserve">Kapag na-minimize, nawawala ang Kiriha sa taskbar at maibabalik mula sa icon nito sa notification area.</x:String>
   <x:String x:Key="Text.Settings.Mouse" xml:space="preserve">Mouse</x:String>
@@ -295,12 +291,10 @@
   <x:String x:Key="Text.Settings.Sharpen.Max" xml:space="preserve">Pinakamalakas (CAS)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Normal" xml:space="preserve">Karaniwan</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Note" xml:space="preserve">Marahang hinihigpitan lang ang mga gilid kapag pinalaki ang larawan o video sa screen (katumbas ng AMD FidelityFX RCAS). Sa GPU ginagawa ang video habang iginuguhit, kaya halos walang dagdag na CPU sa panonood.</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts" xml:space="preserve">Mga shortcut</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOps" xml:space="preserve">Mga operasyon sa file</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOpsBody" xml:space="preserve">Ctrl+X / C / V　I-cut, kopyahin, i-paste　　Delete / Shift+Delete　Tanggalin, tanggalin nang tuluyan&#10;F2　Palitan ang pangalan　　Alt+Enter　Mga katangian　　Ctrl+Shift+N　Bagong folder　　Alt+P　Preview</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Navigation" xml:space="preserve">Nabigasyon at pagtingin</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.NavigationBody" xml:space="preserve">Ctrl+L / F4　I-edit ang address&#10;Ctrl+F / F3　Maghanap&#10;Alt+← / →　Bumalik at sumulong&#10;Alt+↑　Umakyat ng isang antas&#10;F5　I-refresh / F11　Buong screen</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts.Subtitle" xml:space="preserve">Mga keyboard shortcut para mas mabilis magtrabaho</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Tabs" xml:space="preserve">Mga tab</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.TabsBody" xml:space="preserve">Ctrl+T　Bagong tab&#10;Ctrl+W　Isara ang tab&#10;Ctrl+Shift+T　Buksan ulit ang naisarang tab&#10;Ctrl+Tab　Lumipat ng tab&#10;Ctrl+1..9　Pumili ng partikular na tab</x:String>
   <x:String x:Key="Text.Settings.ShowCheckBoxes" xml:space="preserve">Ipakita ang mga check box ng item</x:String>
@@ -308,11 +302,23 @@
   <x:String x:Key="Text.Settings.ShowHidden" xml:space="preserve">Ipakita ang mga nakatagong file</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTray" xml:space="preserve">Magsimulang naka-minimize sa notification area</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTrayNote" xml:space="preserve">Nagsisimula ang Kiriha nang hindi ipinapakita ang window, naka-minimize sa notification area.</x:String>
-  <x:String x:Key="Text.Settings.Startup" xml:space="preserve">Pagsisimula</x:String>
   <x:String x:Key="Text.Settings.Startup.Behavior" xml:space="preserve">Gawi sa pagsisimula</x:String>
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">Folder na bubuksan sa mga bagong tab (iwanang blangko para sa iyong user folder)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">Ibalik ang mga tab na nakabukas noong isinara ang app</x:String>
-  <x:String x:Key="Text.Settings.Startup.Subtitle" xml:space="preserve">Pamahalaan ang pagsisimula, integrasyon sa Windows at notification area</x:String>
+  <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">Impormasyon ng app</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Bersyon, lisensya, suporta at pamamahala ng data</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">Hitsura</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">Ang tema at mga icon na bumubuo sa hitsura ng Kiriha</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">Listahan ng file</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files.Subtitle" xml:space="preserve">Mga ipinapakitang item, default na view, folder tree at context menu</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">Gallery</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery.Subtitle" xml:space="preserve">Mga setting sa panonood ng larawan at video sa Kiriha</x:String>
+  <x:String x:Key="Text.Settings.Tab.General" xml:space="preserve">Pangkalahatan</x:String>
+  <x:String x:Key="Text.Settings.Tab.General.Subtitle" xml:space="preserve">Ang mga pangunahin: wika, pagsisimula, bintana at notification area</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input" xml:space="preserve">Mga kontrol</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Mga takda ng mouse at keyboard shortcut</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integrasyon sa Windows</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Kung paano gumagana ang Kiriha sa File Explorer, startup at Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Buksan ang Terminal bilang administrator</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Hindi tumatakbo ang Kiriha bilang administrator. Ang binubuksang terminal lang ang itinataas ang pribilehiyo, kaya nagpapakita ang Windows ng User Account Control tuwing bubuksan ito.</x:String>
@@ -323,10 +329,8 @@
   <x:String x:Key="Text.Settings.Tray" xml:space="preserve">Notification area</x:String>
   <x:String x:Key="Text.Settings.TreeDragDisabled" xml:space="preserve">Huwag payagan ang pag-drag mula sa tree</x:String>
   <x:String x:Key="Text.Settings.TreeDropDisabled" xml:space="preserve">Huwag payagan ang pag-drop sa tree</x:String>
-  <x:String x:Key="Text.Settings.Updates" xml:space="preserve">Mga update at impormasyon</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckNow" xml:space="preserve">Maghanap ng update ngayon</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckOnStartup" xml:space="preserve">Maghanap ng update sa pagsisimula</x:String>
-  <x:String x:Key="Text.Settings.Updates.Subtitle" xml:space="preserve">Tingnan ang bersyon ng Kiriha at pamahalaan ang mga update</x:String>
   <x:String x:Key="Text.Settings.Updates.VersionCard" xml:space="preserve">Bersyon at mga update</x:String>
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Window</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Tandaan ang laki at posisyon ng window</x:String>

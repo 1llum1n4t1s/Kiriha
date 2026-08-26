@@ -5,549 +5,556 @@
              xmlns:c="using:Kiriha.Controls"
              x:Class="Kiriha.Views.SettingsView"
              x:DataType="vm:TabViewModel">
-    <!-- 設定タブの中身。MainWindow.axaml から分離（DataContext は TabViewModel、ウィンドウ設定へは $parent[Window] 経由）。
-         表示文字列は Assets/Locales の Text.* を DynamicResource で引く（言語切り替えで即時反映される）。 -->
+    <!-- 設定タブの中身。DataContext は TabViewModel、ウィンドウ設定へは $parent[Window] 経由。
+         表示文字列は Assets/Locales の Text.* を DynamicResource で引く（言語切り替えで即時反映される）。
+
+         タブの分け方は「その設定が何に効くか」で切っている:
+           全般        … アプリ全体の入り口（言語・起動・ウィンドウ・常駐）
+           外観        … 見た目そのもの（テーマ・アイコン）
+           ファイル一覧 … 一覧とツリーの中身（表示項目・既定表示・ツリー・右クリック）
+           操作        … 入力の割り当て（マウス・キーボード）
+           ギャラリー   … 画像と動画を見るとき
+           Windows 連携 … Kiriha の外（エクスプローラー・スタートアップ・ターミナル）
+           アプリ情報   … 版と権利とデータ（バージョン・ライセンス・サポート・保守）
+         本文幅は TabControl.settingsnav のテンプレート（MaxWidth 960）で頭打ちにしているので、
+         各タブ側では幅を指定しない。 -->
     <Border Background="{DynamicResource SettingsPageBg}">
-                        <Grid Margin="24">
-                        <TabControl Classes="settingsnav">
+        <TabControl Classes="settingsnav" Margin="24">
 
-                            <!-- ===== 表示 ===== -->
-                            <TabItem>
-                                <TabItem.Header>
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <TextBlock Classes="fico" Text="&#xE890;" FontSize="15" VerticalAlignment="Center" />
-                                        <TextBlock Text="{DynamicResource Text.Settings.Display}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </TabItem.Header>
-                                <ScrollViewer>
-                                    <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0,0,12,0">
-                                        <Border Classes="settingshero">
-                                            <Grid ColumnDefinitions="Auto,*">
-                                                <Border Classes="settingsheroicon">
-                                                    <TextBlock Classes="fico" Text="&#xE890;" FontSize="21"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Display}" />
-                                                    <TextBlock Classes="settingsherosubtitle" Text="{DynamicResource Text.Settings.Display.Subtitle}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
+            <!-- ===== 全般 ===== -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="fico" Text="&#xE713;" FontSize="15" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Text.Settings.Tab.General}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,16">
+                        <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Tab.General}" />
+                        <TextBlock Classes="settingssubtitle" TextWrapping="Wrap"
+                                   Text="{DynamicResource Text.Settings.Tab.General.Subtitle}" />
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Language}">
-                                            <StackPanel Classes="settingsfields">
-                                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
-                                                          ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LocaleOptions}"
-                                                          SelectedItem="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptLocale, Mode=TwoWay}">
-                                                    <ComboBox.ItemTemplate>
-                                                        <DataTemplate x:DataType="m:Locale">
-                                                            <TextBlock Text="{Binding Name}" />
-                                                        </DataTemplate>
-                                                    </ComboBox.ItemTemplate>
-                                                </ComboBox>
-                                                <!-- settingscaption の既定マージンはチェックボックスの下へ潜り込ませる前提
-                                                     （インデント 28・上マージン -4）なので、ドロップダウンの下に置くときは
-                                                     アイコンセットの注記と同じく上余白を戻す（重なり防止）。 -->
-                                                <TextBlock Classes="settingscaption" TextWrapping="Wrap"
-                                                           Margin="0,6,0,0"
-                                                           Text="{DynamicResource Text.Settings.Language.Note}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Language}">
+                            <StackPanel Classes="settingsfields">
+                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                          ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LocaleOptions}"
+                                          SelectedItem="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptLocale, Mode=TwoWay}">
+                                    <ComboBox.ItemTemplate>
+                                        <DataTemplate x:DataType="m:Locale">
+                                            <TextBlock Text="{Binding Name}" />
+                                        </DataTemplate>
+                                    </ComboBox.ItemTemplate>
+                                </ComboBox>
+                                <!-- settingscaption の既定マージンはチェックボックスの下へ潜り込ませる前提
+                                     （インデント 28・上マージン -4）なので、ドロップダウンの下に置くときは
+                                     アイコンセットの注記と同じく上余白を戻す（重なり防止）。 -->
+                                <TextBlock Classes="settingscaption" TextWrapping="Wrap"
+                                           Margin="0,6,0,0"
+                                           Text="{DynamicResource Text.Settings.Language.Note}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Explorer}">
-                                            <StackPanel Classes="settingsfields">
-                                                <CheckBox Content="{DynamicResource Text.Settings.ShowHidden}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptShowHidden}" />
-                                                <CheckBox Content="{DynamicResource Text.Settings.ShowExtensions}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptShowExtensions}" />
-                                                <CheckBox Content="{DynamicResource Text.Settings.ShowCheckBoxes}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptShowCheckBoxes}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Startup.Behavior}">
+                            <StackPanel Spacing="8">
+                                <TextBlock Classes="settingscaption" Margin="0"
+                                           Text="{DynamicResource Text.Settings.Startup.PathCaption}" />
+                                <TextBox Classes="settingsfield"
+                                         Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptStartupPath}"
+                                         MinWidth="400" HorizontalAlignment="Left" />
+                                <CheckBox Content="{DynamicResource Text.Settings.Startup.RestoreTabs}" Margin="0,8,0,0"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptRestoreAllTabs}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
 
-                                        <!-- フォルダーごとの記憶が無いフォルダーで使う既定。表示方法と並べ替えは
-                                             ここで明示的に決める（操作に追従して勝手に変わらない）。 -->
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.DefaultView}">
-                                            <StackPanel Spacing="10">
-                                                <TextBlock Text="{DynamicResource Text.Settings.DefaultView.Mode}" FontSize="13" />
-                                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
-                                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultViewMode}"
-                                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
-                                                    <ComboBoxItem Tag="ExtraLargeIcons" Content="{DynamicResource Text.View.ExtraLarge}" />
-                                                    <ComboBoxItem Tag="LargeIcons" Content="{DynamicResource Text.View.Large}" />
-                                                    <ComboBoxItem Tag="MediumIcons" Content="{DynamicResource Text.View.Medium}" />
-                                                    <ComboBoxItem Tag="SmallIcons" Content="{DynamicResource Text.View.Small}" />
-                                                    <ComboBoxItem Tag="List" Content="{DynamicResource Text.View.List}" />
-                                                    <ComboBoxItem Tag="Details" Content="{DynamicResource Text.View.Details}" />
-                                                    <ComboBoxItem Tag="Tiles" Content="{DynamicResource Text.View.Tiles}" />
-                                                </ComboBox>
-                                                <TextBlock Text="{DynamicResource Text.Settings.DefaultView.Sort}" FontSize="13" Margin="0,6,0,0" />
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <ComboBox Classes="settingsfield" MinWidth="180"
-                                                              SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultSortKey}"
-                                                              SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
-                                                        <ComboBoxItem Tag="Name" Content="{DynamicResource Text.Column.Name}" />
-                                                        <ComboBoxItem Tag="Modified" Content="{DynamicResource Text.Column.Modified}" />
-                                                        <ComboBoxItem Tag="Created" Content="{DynamicResource Text.Column.Created}" />
-                                                        <ComboBoxItem Tag="Type" Content="{DynamicResource Text.Column.Type}" />
-                                                        <ComboBoxItem Tag="Size" Content="{DynamicResource Text.Column.Size}" />
-                                                    </ComboBox>
-                                                    <ComboBox Classes="settingsfield" MinWidth="120"
-                                                              SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultSortOrder}"
-                                                              SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
-                                                        <ComboBoxItem Tag="Ascending" Content="{DynamicResource Text.Sort.Ascending}" />
-                                                        <ComboBoxItem Tag="Descending" Content="{DynamicResource Text.Sort.Descending}" />
-                                                    </ComboBox>
-                                                </StackPanel>
-                                                <TextBlock Classes="settingscaption" TextWrapping="Wrap" Margin="0,6,0,0"
-                                                           Text="{DynamicResource Text.Settings.DefaultView.Note}" />
-                                                <Button Classes="cmd" HorizontalAlignment="Left" Margin="0,6,0,0"
-                                                        Content="{DynamicResource Text.Settings.DefaultView.Reset}"
-                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ResetFolderViewSettingsCommand}"
-                                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                                <TextBlock Classes="settingscaption" TextWrapping="Wrap" Margin="0,4,0,0"
-                                                           Text="{DynamicResource Text.Settings.DefaultView.ResetNote}" />
-                                                <TextBlock FontSize="12" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource TextSecondary}"
-                                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).FolderViewResetMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).FolderViewResetMessage}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Window}">
+                            <StackPanel Classes="settingsfields">
+                                <CheckBox Content="{DynamicResource Text.Settings.Window.RememberBounds}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptRememberWindowBounds}" />
+                                <TextBlock Classes="settingscaption"
+                                           Text="{DynamicResource Text.Settings.Window.RememberBoundsNote}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.FolderTree}">
-                                            <StackPanel Classes="settingsfields">
-                                                <CheckBox Content="{DynamicResource Text.Settings.TreeDragDisabled}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSidebarTreeDragDisabled}" />
-                                                <CheckBox Content="{DynamicResource Text.Settings.TreeDropDisabled}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSidebarTreeDropDisabled}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Tray}">
+                            <StackPanel Classes="settingsfields">
+                                <CheckBox Content="{DynamicResource Text.Settings.MinimizeToTray}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptMinimizeToTray}" />
+                                <TextBlock Classes="settingscaption"
+                                           Text="{DynamicResource Text.Settings.MinimizeToTrayNote}" />
+                                <CheckBox Content="{DynamicResource Text.Settings.StartMinimizedToTray}" Margin="0,8,0,0"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptStartMinimizedToTray}" />
+                                <TextBlock Classes="settingscaption"
+                                           Text="{DynamicResource Text.Settings.StartMinimizedToTrayNote}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Mouse}">
-                                            <StackPanel Spacing="10">
-                                                <!-- 表示はロケール文字列、内部値（settings.json）は英語（テーマ設定と同じ Tag 方式） -->
-                                                <TextBlock Text="{DynamicResource Text.Settings.Mouse.TabDoubleClick}" FontSize="13" />
-                                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
-                                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptTabDoubleClickAction}"
-                                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
-                                                    <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
-                                                    <ComboBoxItem Tag="Pin" Content="{DynamicResource Text.Settings.Mouse.Pin}" />
-                                                    <ComboBoxItem Tag="Close" Content="{DynamicResource Text.Settings.Mouse.CloseTab}" />
-                                                </ComboBox>
-                                                <TextBlock Text="{DynamicResource Text.Settings.Mouse.TabMiddleClick}" FontSize="13" Margin="0,6,0,0" />
-                                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
-                                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptTabMiddleClickAction}"
-                                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
-                                                    <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
-                                                    <ComboBoxItem Tag="Pin" Content="{DynamicResource Text.Settings.Mouse.Pin}" />
-                                                    <ComboBoxItem Tag="Close" Content="{DynamicResource Text.Settings.Mouse.CloseTab}" />
-                                                </ComboBox>
-                                                <TextBlock Text="{DynamicResource Text.Settings.Mouse.BackgroundDoubleClick}" FontSize="13" Margin="0,6,0,0" />
-                                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
-                                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptBackgroundDoubleClickAction}"
-                                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
-                                                    <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
-                                                    <ComboBoxItem Tag="Up" Content="{DynamicResource Text.Settings.Mouse.Up}" />
-                                                    <ComboBoxItem Tag="Refresh" Content="{DynamicResource Text.Settings.Mouse.Refresh}" />
-                                                </ComboBox>
-                                                <TextBlock Text="{DynamicResource Text.Settings.Mouse.BackgroundMiddleClick}" FontSize="13" Margin="0,6,0,0" />
-                                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
-                                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptBackgroundMiddleClickAction}"
-                                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
-                                                    <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
-                                                    <ComboBoxItem Tag="Up" Content="{DynamicResource Text.Settings.Mouse.Up}" />
-                                                    <ComboBoxItem Tag="Refresh" Content="{DynamicResource Text.Settings.Mouse.Refresh}" />
-                                                </ComboBox>
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+            <!-- ===== 外観 ===== -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="fico" Text="&#xE790;" FontSize="15" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Text.Settings.Tab.Appearance}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,16">
+                        <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Tab.Appearance}" />
+                        <TextBlock Classes="settingssubtitle" TextWrapping="Wrap"
+                                   Text="{DynamicResource Text.Settings.Tab.Appearance.Subtitle}" />
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Icons}">
-                                            <StackPanel Classes="settingsfields">
-                                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
-                                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptIconSet}"
-                                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
-                                                    <ComboBoxItem Tag="Original" Content="{DynamicResource Text.Settings.IconSet.Original}" />
-                                                    <ComboBoxItem Tag="Material" Content="{DynamicResource Text.Settings.IconSet.Material}" />
-                                                    <ComboBoxItem Tag="Windows" Content="{DynamicResource Text.Settings.IconSet.Windows}" />
-                                                </ComboBox>
-                                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
-                                                           TextWrapping="Wrap"
-                                                           Text="{DynamicResource Text.Settings.IconSet.Note}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Theme}">
+                            <StackPanel Spacing="12">
+                                <!-- 表示はロケール文字列、内部値（settings.json / ApplyTheme の switch）は英語のまま。
+                                     SelectedValueBinding=Tag で ComboBoxItem.Tag を選択値として扱う。 -->
+                                <ComboBox Classes="settingsfield"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptTheme}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}"
+                                          MinWidth="200" HorizontalAlignment="Left">
+                                    <ComboBoxItem Tag="System" Content="{DynamicResource Text.Settings.Theme.System}" />
+                                    <ComboBoxItem Tag="Light" Content="{DynamicResource Text.Settings.Theme.Light}" />
+                                    <ComboBoxItem Tag="Dark" Content="{DynamicResource Text.Settings.Theme.Dark}" />
+                                    <ComboBoxItem Tag="OneDark">One Dark</ComboBoxItem>
+                                    <!-- One Dark と同じく配色名なので翻訳しない -->
+                                    <ComboBoxItem Tag="Dim">Dim</ComboBoxItem>
+                                </ComboBox>
+                                <CheckBox Content="{DynamicResource Text.Settings.Acrylic}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptUseAcrylicBackground}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.ContextMenu}">
-                                            <StackPanel Classes="settingsfields">
-                                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
-                                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptContextMenuStyle}"
-                                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
-                                                    <ComboBoxItem Tag="Modern" Content="{DynamicResource Text.Settings.ContextMenu.Modern}" />
-                                                    <ComboBoxItem Tag="Shell" Content="{DynamicResource Text.Settings.ContextMenu.Shell}" />
-                                                    <ComboBoxItem Tag="System" Content="{DynamicResource Text.Settings.ContextMenu.System}" />
-                                                </ComboBox>
-                                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
-                                                           TextWrapping="Wrap"
-                                                           Text="{DynamicResource Text.Settings.ContextMenu.Note}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Icons}">
+                            <StackPanel Classes="settingsfields">
+                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptIconSet}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="Original" Content="{DynamicResource Text.Settings.IconSet.Original}" />
+                                    <ComboBoxItem Tag="Material" Content="{DynamicResource Text.Settings.IconSet.Material}" />
+                                    <ComboBoxItem Tag="Windows" Content="{DynamicResource Text.Settings.IconSet.Windows}" />
+                                </ComboBox>
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
+                                           TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.IconSet.Note}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Terminal}">
-                                            <StackPanel Classes="settingsfields">
-                                                <CheckBox Content="{DynamicResource Text.Settings.Terminal.AsAdmin}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptRunTerminalAsAdmin}" />
-                                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
-                                                           TextWrapping="Wrap"
-                                                           Text="{DynamicResource Text.Settings.Terminal.Note}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+            <!-- ===== ファイル一覧 ===== -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="fico" Text="&#xE8B7;" FontSize="15" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Text.Settings.Tab.Files}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,16">
+                        <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Tab.Files}" />
+                        <TextBlock Classes="settingssubtitle" TextWrapping="Wrap"
+                                   Text="{DynamicResource Text.Settings.Tab.Files.Subtitle}" />
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Theme}">
-                                            <StackPanel Spacing="12">
-                                                <!-- 表示はロケール文字列、内部値（settings.json / ApplyTheme の switch）は英語のまま。
-                                                     SelectedValueBinding=Tag で ComboBoxItem.Tag を選択値として扱う。 -->
-                                                <ComboBox Classes="settingsfield"
-                                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptTheme}"
-                                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}"
-                                                          MinWidth="200" HorizontalAlignment="Left">
-                                                    <ComboBoxItem Tag="System" Content="{DynamicResource Text.Settings.Theme.System}" />
-                                                    <ComboBoxItem Tag="Light" Content="{DynamicResource Text.Settings.Theme.Light}" />
-                                                    <ComboBoxItem Tag="Dark" Content="{DynamicResource Text.Settings.Theme.Dark}" />
-                                                    <ComboBoxItem Tag="OneDark">One Dark</ComboBoxItem>
-                                                    <!-- One Dark と同じく配色名なので翻訳しない -->
-                                                    <ComboBoxItem Tag="Dim">Dim</ComboBoxItem>
-                                                </ComboBox>
-                                                <CheckBox Content="{DynamicResource Text.Settings.Acrylic}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptUseAcrylicBackground}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Explorer}">
+                            <StackPanel Classes="settingsfields">
+                                <CheckBox Content="{DynamicResource Text.Settings.ShowHidden}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptShowHidden}" />
+                                <CheckBox Content="{DynamicResource Text.Settings.ShowExtensions}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptShowExtensions}" />
+                                <CheckBox Content="{DynamicResource Text.Settings.ShowCheckBoxes}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptShowCheckBoxes}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Gallery}">
-                                            <StackPanel Classes="settingsfields">
-                                                <CheckBox Content="{DynamicResource Text.Settings.Sharpen}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSharpenGallery}" />
-                                                <!-- 強さ。表示はロケール文字列、内部値（settings.json）は英語のまま。 -->
-                                                <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left"
-                                                          Margin="0,8,0,0"
-                                                          IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSharpenGallery}"
-                                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSharpenStrength}"
-                                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
-                                                    <ComboBoxItem Tag="Low" Content="{DynamicResource Text.Settings.Sharpen.Low}" />
-                                                    <ComboBoxItem Tag="Normal" Content="{DynamicResource Text.Settings.Sharpen.Normal}" />
-                                                    <ComboBoxItem Tag="High" Content="{DynamicResource Text.Settings.Sharpen.High}" />
-                                                    <ComboBoxItem Tag="Max" Content="{DynamicResource Text.Settings.Sharpen.Max}" />
-                                                </ComboBox>
-                                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
-                                                           TextWrapping="Wrap"
-                                                           Text="{DynamicResource Text.Settings.Sharpen.Note}" />
+                        <!-- フォルダーごとの記憶が無いフォルダーで使う既定。表示方法と並べ替えは
+                             ここで明示的に決める（操作に追従して勝手に変わらない）。 -->
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.DefaultView}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Text="{DynamicResource Text.Settings.DefaultView.Mode}" FontSize="13" />
+                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultViewMode}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="ExtraLargeIcons" Content="{DynamicResource Text.View.ExtraLarge}" />
+                                    <ComboBoxItem Tag="LargeIcons" Content="{DynamicResource Text.View.Large}" />
+                                    <ComboBoxItem Tag="MediumIcons" Content="{DynamicResource Text.View.Medium}" />
+                                    <ComboBoxItem Tag="SmallIcons" Content="{DynamicResource Text.View.Small}" />
+                                    <ComboBoxItem Tag="List" Content="{DynamicResource Text.View.List}" />
+                                    <ComboBoxItem Tag="Details" Content="{DynamicResource Text.View.Details}" />
+                                    <ComboBoxItem Tag="Tiles" Content="{DynamicResource Text.View.Tiles}" />
+                                </ComboBox>
+                                <TextBlock Text="{DynamicResource Text.Settings.DefaultView.Sort}" FontSize="13" Margin="0,6,0,0" />
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <ComboBox Classes="settingsfield" MinWidth="180"
+                                              SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultSortKey}"
+                                              SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                        <ComboBoxItem Tag="Name" Content="{DynamicResource Text.Column.Name}" />
+                                        <ComboBoxItem Tag="Modified" Content="{DynamicResource Text.Column.Modified}" />
+                                        <ComboBoxItem Tag="Created" Content="{DynamicResource Text.Column.Created}" />
+                                        <ComboBoxItem Tag="Type" Content="{DynamicResource Text.Column.Type}" />
+                                        <ComboBoxItem Tag="Size" Content="{DynamicResource Text.Column.Size}" />
+                                    </ComboBox>
+                                    <ComboBox Classes="settingsfield" MinWidth="120"
+                                              SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultSortOrder}"
+                                              SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                        <ComboBoxItem Tag="Ascending" Content="{DynamicResource Text.Sort.Ascending}" />
+                                        <ComboBoxItem Tag="Descending" Content="{DynamicResource Text.Sort.Descending}" />
+                                    </ComboBox>
+                                </StackPanel>
+                                <TextBlock Classes="settingscaption" TextWrapping="Wrap" Margin="0,6,0,0"
+                                           Text="{DynamicResource Text.Settings.DefaultView.Note}" />
+                                <Button Classes="cmd" HorizontalAlignment="Left" Margin="0,6,0,0"
+                                        Content="{DynamicResource Text.Settings.DefaultView.Reset}"
+                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ResetFolderViewSettingsCommand}"
+                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                <TextBlock Classes="settingscaption" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           Text="{DynamicResource Text.Settings.DefaultView.ResetNote}" />
+                                <TextBlock FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextSecondary}"
+                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).FolderViewResetMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).FolderViewResetMessage}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
 
-                                                <!-- 動画の早送り・巻き戻し 1 回あたりの秒数（コントロールバーのボタンと ← / →） -->
-                                                <TextBlock Classes="settingscaption" Margin="0,14,0,0"
-                                                           Text="{DynamicResource Text.Settings.VideoSeekSeconds}" />
-                                                <NumericUpDown Classes="settingsfield" Margin="0,4,0,0"
-                                                               MinWidth="140" HorizontalAlignment="Left"
-                                                               Minimum="0.1" Maximum="60" Increment="0.5"
-                                                               FormatString="0.#"
-                                                               AutomationProperties.Name="{DynamicResource Text.Settings.VideoSeekSeconds}"
-                                                               Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptVideoSeekSeconds}" />
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.FolderTree}">
+                            <StackPanel Classes="settingsfields">
+                                <CheckBox Content="{DynamicResource Text.Settings.TreeDragDisabled}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSidebarTreeDragDisabled}" />
+                                <CheckBox Content="{DynamicResource Text.Settings.TreeDropDisabled}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSidebarTreeDropDisabled}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
 
-                                                <!-- Kiriha 内でのダブルクリック動作。Windows の関連付けには関与しない。 -->
-                                                <CheckBox Margin="0,14,0,0"
-                                                          Content="{DynamicResource Text.Settings.OpenImagesInGallery}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptOpenImagesInGallery}" />
-                                                <CheckBox Content="{DynamicResource Text.Settings.OpenVideosInGallery}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptOpenVideosInGallery}" />
-                                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
-                                                           TextWrapping="Wrap"
-                                                           Text="{DynamicResource Text.Settings.OpenInGallery.Note}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </TabItem>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.ContextMenu}">
+                            <StackPanel Classes="settingsfields">
+                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptContextMenuStyle}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="Modern" Content="{DynamicResource Text.Settings.ContextMenu.Modern}" />
+                                    <ComboBoxItem Tag="Shell" Content="{DynamicResource Text.Settings.ContextMenu.Shell}" />
+                                    <ComboBoxItem Tag="System" Content="{DynamicResource Text.Settings.ContextMenu.System}" />
+                                </ComboBox>
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
+                                           TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.ContextMenu.Note}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
 
-                            <!-- ===== 起動 ===== -->
-                            <TabItem>
-                                <TabItem.Header>
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <TextBlock Classes="fico" Text="&#xE7E8;" FontSize="15" VerticalAlignment="Center" />
-                                        <TextBlock Text="{DynamicResource Text.Settings.Startup}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </TabItem.Header>
-                                <ScrollViewer>
-                                    <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0,0,12,0">
-                                        <Border Classes="settingshero">
-                                            <Grid ColumnDefinitions="Auto,*">
-                                                <Border Classes="settingsheroicon">
-                                                    <TextBlock Classes="fico" Text="&#xE7E8;" FontSize="21"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Startup}" />
-                                                    <TextBlock Classes="settingsherosubtitle" Text="{DynamicResource Text.Settings.Startup.Subtitle}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Startup.Behavior}">
-                                            <StackPanel Spacing="8">
-                                                <TextBlock Classes="settingscaption" Margin="0"
-                                                           Text="{DynamicResource Text.Settings.Startup.PathCaption}" />
-                                                <TextBox Classes="settingsfield"
-                                                         Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptStartupPath}"
-                                                         MinWidth="400" HorizontalAlignment="Left" />
-                                                <CheckBox Content="{DynamicResource Text.Settings.Startup.RestoreTabs}" Margin="0,8,0,0"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptRestoreAllTabs}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+            <!-- ===== 操作（マウスの割り当てとキーボードショートカット） ===== -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="fico" Text="&#xE765;" FontSize="15" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Text.Settings.Tab.Input}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,16">
+                        <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Tab.Input}" />
+                        <TextBlock Classes="settingssubtitle" TextWrapping="Wrap"
+                                   Text="{DynamicResource Text.Settings.Tab.Input.Subtitle}" />
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Window}">
-                                            <StackPanel Classes="settingsfields">
-                                                <CheckBox Content="{DynamicResource Text.Settings.Window.RememberBounds}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptRememberWindowBounds}" />
-                                                <TextBlock Classes="settingscaption"
-                                                           Text="{DynamicResource Text.Settings.Window.RememberBoundsNote}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Mouse}">
+                            <StackPanel Spacing="10">
+                                <!-- 表示はロケール文字列、内部値（settings.json）は英語（テーマ設定と同じ Tag 方式） -->
+                                <TextBlock Text="{DynamicResource Text.Settings.Mouse.TabDoubleClick}" FontSize="13" />
+                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptTabDoubleClickAction}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
+                                    <ComboBoxItem Tag="Pin" Content="{DynamicResource Text.Settings.Mouse.Pin}" />
+                                    <ComboBoxItem Tag="Close" Content="{DynamicResource Text.Settings.Mouse.CloseTab}" />
+                                </ComboBox>
+                                <TextBlock Text="{DynamicResource Text.Settings.Mouse.TabMiddleClick}" FontSize="13" Margin="0,6,0,0" />
+                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptTabMiddleClickAction}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
+                                    <ComboBoxItem Tag="Pin" Content="{DynamicResource Text.Settings.Mouse.Pin}" />
+                                    <ComboBoxItem Tag="Close" Content="{DynamicResource Text.Settings.Mouse.CloseTab}" />
+                                </ComboBox>
+                                <TextBlock Text="{DynamicResource Text.Settings.Mouse.BackgroundDoubleClick}" FontSize="13" Margin="0,6,0,0" />
+                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptBackgroundDoubleClickAction}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
+                                    <ComboBoxItem Tag="Up" Content="{DynamicResource Text.Settings.Mouse.Up}" />
+                                    <ComboBoxItem Tag="Refresh" Content="{DynamicResource Text.Settings.Mouse.Refresh}" />
+                                </ComboBox>
+                                <TextBlock Text="{DynamicResource Text.Settings.Mouse.BackgroundMiddleClick}" FontSize="13" Margin="0,6,0,0" />
+                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptBackgroundMiddleClickAction}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
+                                    <ComboBoxItem Tag="Up" Content="{DynamicResource Text.Settings.Mouse.Up}" />
+                                    <ComboBoxItem Tag="Refresh" Content="{DynamicResource Text.Settings.Mouse.Refresh}" />
+                                </ComboBox>
+                            </StackPanel>
+                        </HeaderedContentControl>
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.WindowsIntegration}">
-                                            <StackPanel Classes="settingsfields">
-                                                <CheckBox Content="{DynamicResource Text.Settings.RunAtStartup}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptRunAtStartup}" />
-                                                <TextBlock Classes="settingscaption"
-                                                           Text="{DynamicResource Text.Settings.RunAtStartupNote}" />
-                                                <CheckBox Content="{DynamicResource Text.Settings.ExplorerContextMenu}" Margin="0,8,0,0"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptExplorerContextMenu}" />
-                                                <TextBlock Classes="settingscaption"
-                                                           Text="{DynamicResource Text.Settings.ExplorerContextMenuNote}" />
-                                                <CheckBox Content="{DynamicResource Text.Settings.DefaultFolderApp}" Margin="0,8,0,0"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultFolderApp}" />
-                                                <TextBlock Classes="settingscaption" TextWrapping="Wrap"
-                                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultFolderAppStatus}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
+                        <!-- ここから下はキーボードショートカットの一覧（読み取り専用） -->
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Shortcuts.Tabs}">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}" LineHeight="24"
+                                       TextWrapping="Wrap"
+                                       Text="{DynamicResource Text.Settings.Shortcuts.TabsBody}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Shortcuts.Navigation}">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}" LineHeight="24"
+                                       TextWrapping="Wrap"
+                                       Text="{DynamicResource Text.Settings.Shortcuts.NavigationBody}" />
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Shortcuts.FileOps}">
+                            <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}" LineHeight="24"
+                                       TextWrapping="Wrap"
+                                       Text="{DynamicResource Text.Settings.Shortcuts.FileOpsBody}" />
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
 
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Tray}">
-                                            <StackPanel Classes="settingsfields">
-                                                <CheckBox Content="{DynamicResource Text.Settings.MinimizeToTray}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptMinimizeToTray}" />
-                                                <TextBlock Classes="settingscaption"
-                                                           Text="{DynamicResource Text.Settings.MinimizeToTrayNote}" />
-                                                <CheckBox Content="{DynamicResource Text.Settings.StartMinimizedToTray}" Margin="0,8,0,0"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptStartMinimizedToTray}" />
-                                                <TextBlock Classes="settingscaption"
-                                                           Text="{DynamicResource Text.Settings.StartMinimizedToTrayNote}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </TabItem>
+            <!-- ===== ギャラリー ===== -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="fico" Text="&#xE91B;" FontSize="15" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Text.Settings.Tab.Gallery}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,16">
+                        <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Tab.Gallery}" />
+                        <TextBlock Classes="settingssubtitle" TextWrapping="Wrap"
+                                   Text="{DynamicResource Text.Settings.Tab.Gallery.Subtitle}" />
 
-                            <!-- ===== 更新と情報 ===== -->
-                            <TabItem>
-                                <TabItem.Header>
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <TextBlock Classes="fico" Text="&#xE895;" FontSize="15" VerticalAlignment="Center" />
-                                        <TextBlock Text="{DynamicResource Text.Settings.Updates}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </TabItem.Header>
-                                <ScrollViewer>
-                                    <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0,0,12,0">
-                                        <Border Classes="settingshero">
-                                            <Grid ColumnDefinitions="Auto,*">
-                                                <Border Classes="settingsheroicon">
-                                                    <TextBlock Classes="fico" Text="&#xE895;" FontSize="21"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Updates}" />
-                                                    <TextBlock Classes="settingsherosubtitle" Text="{DynamicResource Text.Settings.Updates.Subtitle}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Updates.VersionCard}">
-                                            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
-                                                <Border Grid.RowSpan="2" Grid.Column="0" Width="58" Height="58" Margin="0,0,16,0"
-                                                        Background="{DynamicResource SettingsIconBg}" CornerRadius="14">
-                                                    <Image Width="48" Height="48" Source="avares://Kiriha/icon/app_icon.png"
-                                                           RenderOptions.BitmapInterpolationMode="HighQuality"
-                                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).VersionText}"
-                                                               FontSize="15" FontWeight="SemiBold"
-                                                               Foreground="{DynamicResource TextPrimary}" />
-                                                    <TextBlock Text=".NET 10 / Avalonia UI / Native AOT" Margin="0,4,0,0"
-                                                               FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
-                                                </StackPanel>
-                                                <CheckBox Grid.Row="1" Grid.Column="1" Margin="0,12,0,0"
-                                                          Content="{DynamicResource Text.Settings.Updates.CheckOnStartup}"
-                                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptCheckUpdatesOnStartup}" />
-                                                <Button Grid.RowSpan="2" Grid.Column="2" Classes="cmd"
-                                                        Content="{DynamicResource Text.Settings.Updates.CheckNow}" Click="CheckUpdate_Click"
-                                                        Margin="20,0,0,0" VerticalAlignment="Center"
-                                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                            </Grid>
-                                        </HeaderedContentControl>
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.License}">
-                                            <StackPanel Spacing="10">
-                                                <TextBlock FontSize="13.5" FontWeight="SemiBold"
-                                                           Foreground="{DynamicResource TextPrimary}"
-                                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseStatusText}" />
-                                                <!-- 認証済みなら購入・メール認証導線は不要なので非表示にする -->
-                                                <TextBlock FontSize="12" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource TextSecondary}"
-                                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}"
-                                                           Text="{DynamicResource Text.License.PurchaseNote}" />
-                                                <!-- 全アプリ共通の認証導線はメールアドレス + 6 桁コードだけ。 -->
-                                                <TextBlock FontSize="12" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource TextSecondary}"
-                                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}"
-                                                           Text="{DynamicResource Text.License.RecoverNote}" />
-                                                <StackPanel Orientation="Horizontal" Spacing="8"
-                                                            IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}">
-                                                    <TextBox Width="280" PlaceholderText="{DynamicResource Text.License.EmailPlaceholder}"
-                                                             Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseEmailInput}" />
-                                                    <Button Classes="cmd" Content="{DynamicResource Text.License.SendCode}"
-                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendLicenseCodeCommand}"
-                                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}"
-                                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                                </StackPanel>
-                                                <StackPanel Orientation="Horizontal" Spacing="8"
-                                                            IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseCodeSent}">
-                                                    <TextBox Width="150" MaxLength="6"
-                                                             PlaceholderText="{DynamicResource Text.License.CodePlaceholder}"
-                                                             Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseCodeInput}" />
-                                                    <Button Classes="cmd" Content="{DynamicResource Text.License.Activate}"
-                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RedeemLicenseCodeCommand}"
-                                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}"
-                                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                                    <Button Classes="cmd" Content="{DynamicResource Text.License.ResendCode}"
-                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendLicenseCodeCommand}"
-                                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}"
-                                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                                </StackPanel>
-                                                <TextBlock FontSize="12" TextWrapping="Wrap"
-                                                           Foreground="{DynamicResource TextSecondary}"
-                                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseMessage}" />
-                                                <Button Classes="cmd" Content="{DynamicResource Text.License.OpenPurchase}"
-                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenLicensePurchasePageCommand}"
-                                                        HorizontalAlignment="Left"
-                                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}"
-                                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                                <!-- 認証済みのときだけ出す解除ボタン。購入は無効にならず、
-                                                     同じメールアドレスでいつでも認証し直せる。 -->
-                                                <Button Classes="cmd" Content="{DynamicResource Text.License.Deactivate}"
-                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeactivateLicenseCommand}"
-                                                        HorizontalAlignment="Left"
-                                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicensed}"
-                                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                                <TextBlock Classes="settingscaption" TextWrapping="Wrap" Margin="0,4,0,0"
-                                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicensed}"
-                                                           Text="{DynamicResource Text.License.DeactivateNote}" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Support.Title}">
-                                            <StackPanel Classes="settingsfields">
-                                                <TextBlock Classes="settingscaption" TextWrapping="Wrap"
-                                                           Text="{DynamicResource Text.Support.Subtitle}" />
-                                                <Button Classes="cmd" Margin="0,8,0,0" HorizontalAlignment="Left"
-                                                        Content="{DynamicResource Text.Support.Open}"
-                                                        Click="OpenSupport_Click"
-                                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.About}">
-                                            <TextBlock FontSize="13" LineHeight="22" TextWrapping="Wrap"
-                                                       Foreground="{DynamicResource TextSecondary}"
-                                                       Text="{DynamicResource Text.Settings.About.Body}" />
-                                        </HeaderedContentControl>
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </TabItem>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Gallery}">
+                            <StackPanel Classes="settingsfields">
+                                <CheckBox Content="{DynamicResource Text.Settings.Sharpen}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSharpenGallery}" />
+                                <!-- 強さ。表示はロケール文字列、内部値（settings.json）は英語のまま。 -->
+                                <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left"
+                                          Margin="0,8,0,0"
+                                          IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSharpenGallery}"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSharpenStrength}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="Low" Content="{DynamicResource Text.Settings.Sharpen.Low}" />
+                                    <ComboBoxItem Tag="Normal" Content="{DynamicResource Text.Settings.Sharpen.Normal}" />
+                                    <ComboBoxItem Tag="High" Content="{DynamicResource Text.Settings.Sharpen.High}" />
+                                    <ComboBoxItem Tag="Max" Content="{DynamicResource Text.Settings.Sharpen.Max}" />
+                                </ComboBox>
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
+                                           TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.Sharpen.Note}" />
 
-                            <!-- ===== メンテナンス ===== -->
-                            <TabItem>
-                                <TabItem.Header>
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <TextBlock Classes="fico" Text="&#xE90F;" FontSize="15" VerticalAlignment="Center" />
-                                        <TextBlock Text="{DynamicResource Text.Settings.Maintenance}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </TabItem.Header>
-                                <ScrollViewer>
-                                    <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0,0,12,0">
-                                        <Border Classes="settingshero">
-                                            <Grid ColumnDefinitions="Auto,*">
-                                                <Border Classes="settingsheroicon">
-                                                    <TextBlock Classes="fico" Text="&#xE90F;" FontSize="21"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Maintenance}" />
-                                                    <TextBlock Classes="settingsherosubtitle" Text="{DynamicResource Text.Settings.Maintenance.Subtitle}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Maintenance.Data}">
-                                            <StackPanel Spacing="10">
-                                                <StackPanel Orientation="Horizontal" Spacing="8">
-                                                    <Button Classes="cmd" Content="{DynamicResource Text.Settings.Maintenance.ReloadQuickAccess}"
-                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ReloadSidebarCommand}"
-                                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                                    <Button Classes="cmd" Content="{DynamicResource Text.Settings.Maintenance.OpenLogFolder}"
-                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenLogFolderCommand}"
-                                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                                </StackPanel>
-                                                <Button Classes="cmd" Content="{DynamicResource Text.Settings.Maintenance.ResetSettings}"
-                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ResetSettingsCommand}"
-                                                        HorizontalAlignment="Left"
-                                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                                            </StackPanel>
-                                        </HeaderedContentControl>
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </TabItem>
+                                <!-- 動画の早送り・巻き戻し 1 回あたりの秒数（コントロールバーのボタンと ← / →） -->
+                                <TextBlock Classes="settingscaption" Margin="0,14,0,0"
+                                           Text="{DynamicResource Text.Settings.VideoSeekSeconds}" />
+                                <NumericUpDown Classes="settingsfield" Margin="0,4,0,0"
+                                               MinWidth="140" HorizontalAlignment="Left"
+                                               Minimum="0.1" Maximum="60" Increment="0.5"
+                                               FormatString="0.#"
+                                               AutomationProperties.Name="{DynamicResource Text.Settings.VideoSeekSeconds}"
+                                               Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptVideoSeekSeconds}" />
 
-                            <!-- ===== ショートカット ===== -->
-                            <TabItem>
-                                <TabItem.Header>
-                                    <StackPanel Orientation="Horizontal" Spacing="10">
-                                        <TextBlock Classes="fico" Text="&#xE765;" FontSize="15" VerticalAlignment="Center" />
-                                        <TextBlock Text="{DynamicResource Text.Settings.Shortcuts}" VerticalAlignment="Center" />
-                                    </StackPanel>
-                                </TabItem.Header>
-                                <ScrollViewer>
-                                    <StackPanel MaxWidth="860" HorizontalAlignment="Stretch" Margin="0,0,12,0">
-                                        <Border Classes="settingshero">
-                                            <Grid ColumnDefinitions="Auto,*">
-                                                <Border Classes="settingsheroicon">
-                                                    <TextBlock Classes="fico" Text="&#xE765;" FontSize="21"
-                                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                                </Border>
-                                                <StackPanel Grid.Column="1" VerticalAlignment="Center">
-                                                    <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Shortcuts}" />
-                                                    <TextBlock Classes="settingsherosubtitle" Text="{DynamicResource Text.Settings.Shortcuts.Subtitle}" />
-                                                </StackPanel>
-                                            </Grid>
-                                        </Border>
-                                        <Grid ColumnDefinitions="*,14,*" RowDefinitions="Auto,Auto">
-                                            <HeaderedContentControl Grid.Row="0" Grid.Column="0" Classes="settingscard" Header="{DynamicResource Text.Settings.Shortcuts.Tabs}">
-                                                <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}" LineHeight="24"
-                                                           Text="{DynamicResource Text.Settings.Shortcuts.TabsBody}" />
-                                            </HeaderedContentControl>
-                                            <HeaderedContentControl Grid.Row="0" Grid.Column="2" Classes="settingscard" Header="{DynamicResource Text.Settings.Shortcuts.Navigation}">
-                                                <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}" LineHeight="24"
-                                                           Text="{DynamicResource Text.Settings.Shortcuts.NavigationBody}" />
-                                            </HeaderedContentControl>
-                                            <HeaderedContentControl Grid.Row="1" Grid.ColumnSpan="3" Classes="settingscard" Header="{DynamicResource Text.Settings.Shortcuts.FileOps}">
-                                                <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}" LineHeight="24"
-                                                           Text="{DynamicResource Text.Settings.Shortcuts.FileOpsBody}" />
-                                            </HeaderedContentControl>
-                                        </Grid>
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </TabItem>
+                                <!-- Kiriha 内でのダブルクリック動作。Windows の関連付けには関与しない。 -->
+                                <CheckBox Margin="0,14,0,0"
+                                          Content="{DynamicResource Text.Settings.OpenImagesInGallery}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptOpenImagesInGallery}" />
+                                <CheckBox Content="{DynamicResource Text.Settings.OpenVideosInGallery}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptOpenVideosInGallery}" />
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
+                                           TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.OpenInGallery.Note}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
 
-                        </TabControl>
-                        </Grid>
+            <!-- ===== Windows 連携（Kiriha の外側と噛み合う設定） ===== -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="fico" Text="&#xE71B;" FontSize="15" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Text.Settings.Tab.Integration}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,16">
+                        <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Tab.Integration}" />
+                        <TextBlock Classes="settingssubtitle" TextWrapping="Wrap"
+                                   Text="{DynamicResource Text.Settings.Tab.Integration.Subtitle}" />
+
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.WindowsIntegration}">
+                            <StackPanel Classes="settingsfields">
+                                <CheckBox Content="{DynamicResource Text.Settings.RunAtStartup}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptRunAtStartup}" />
+                                <TextBlock Classes="settingscaption"
+                                           Text="{DynamicResource Text.Settings.RunAtStartupNote}" />
+                                <CheckBox Content="{DynamicResource Text.Settings.ExplorerContextMenu}" Margin="0,8,0,0"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptExplorerContextMenu}" />
+                                <TextBlock Classes="settingscaption"
+                                           Text="{DynamicResource Text.Settings.ExplorerContextMenuNote}" />
+                                <CheckBox Content="{DynamicResource Text.Settings.DefaultFolderApp}" Margin="0,8,0,0"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultFolderApp}" />
+                                <TextBlock Classes="settingscaption" TextWrapping="Wrap"
+                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultFolderAppStatus}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Terminal}">
+                            <StackPanel Classes="settingsfields">
+                                <CheckBox Content="{DynamicResource Text.Settings.Terminal.AsAdmin}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptRunTerminalAsAdmin}" />
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
+                                           TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.Terminal.Note}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ===== アプリ情報（バージョン・権利・保守） ===== -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="fico" Text="&#xE946;" FontSize="15" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Text.Settings.Tab.About}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,16">
+                        <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Tab.About}" />
+                        <TextBlock Classes="settingssubtitle" TextWrapping="Wrap"
+                                   Text="{DynamicResource Text.Settings.Tab.About.Subtitle}" />
+
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Updates.VersionCard}">
+                            <Grid ColumnDefinitions="Auto,*,Auto" RowDefinitions="Auto,Auto">
+                                <Border Grid.RowSpan="2" Grid.Column="0" Width="58" Height="58" Margin="0,0,16,0"
+                                        Background="{DynamicResource SettingsIconBg}" CornerRadius="14">
+                                    <Image Width="48" Height="48" Source="avares://Kiriha/icon/app_icon.png"
+                                           RenderOptions.BitmapInterpolationMode="HighQuality"
+                                           HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                </Border>
+                                <StackPanel Grid.Row="0" Grid.Column="1" VerticalAlignment="Center">
+                                    <TextBlock Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).VersionText}"
+                                               FontSize="15" FontWeight="SemiBold"
+                                               Foreground="{DynamicResource TextPrimary}" />
+                                    <TextBlock Text=".NET 10 / Avalonia UI / Native AOT" Margin="0,4,0,0"
+                                               FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
+                                </StackPanel>
+                                <CheckBox Grid.Row="1" Grid.Column="1" Margin="0,12,0,0"
+                                          Content="{DynamicResource Text.Settings.Updates.CheckOnStartup}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptCheckUpdatesOnStartup}" />
+                                <Button Grid.RowSpan="2" Grid.Column="2" Classes="cmd"
+                                        Content="{DynamicResource Text.Settings.Updates.CheckNow}" Click="CheckUpdate_Click"
+                                        Margin="20,0,0,0" VerticalAlignment="Center"
+                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                            </Grid>
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.License}">
+                            <StackPanel Spacing="10">
+                                <TextBlock FontSize="13.5" FontWeight="SemiBold"
+                                           Foreground="{DynamicResource TextPrimary}"
+                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseStatusText}" />
+                                <!-- 認証済みなら購入・メール認証導線は不要なので非表示にする -->
+                                <TextBlock FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextSecondary}"
+                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}"
+                                           Text="{DynamicResource Text.License.PurchaseNote}" />
+                                <!-- 全アプリ共通の認証導線はメールアドレス + 6 桁コードだけ。 -->
+                                <TextBlock FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextSecondary}"
+                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}"
+                                           Text="{DynamicResource Text.License.RecoverNote}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8"
+                                            IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}">
+                                    <TextBox Width="280" PlaceholderText="{DynamicResource Text.License.EmailPlaceholder}"
+                                             Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseEmailInput}" />
+                                    <Button Classes="cmd" Content="{DynamicResource Text.License.SendCode}"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendLicenseCodeCommand}"
+                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}"
+                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                </StackPanel>
+                                <StackPanel Orientation="Horizontal" Spacing="8"
+                                            IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseCodeSent}">
+                                    <TextBox Width="150" MaxLength="6"
+                                             PlaceholderText="{DynamicResource Text.License.CodePlaceholder}"
+                                             Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseCodeInput}" />
+                                    <Button Classes="cmd" Content="{DynamicResource Text.License.Activate}"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RedeemLicenseCodeCommand}"
+                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}"
+                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                    <Button Classes="cmd" Content="{DynamicResource Text.License.ResendCode}"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendLicenseCodeCommand}"
+                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}"
+                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                </StackPanel>
+                                <TextBlock FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TextSecondary}"
+                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseMessage}" />
+                                <Button Classes="cmd" Content="{DynamicResource Text.License.OpenPurchase}"
+                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenLicensePurchasePageCommand}"
+                                        HorizontalAlignment="Left"
+                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}"
+                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                <!-- 認証済みのときだけ出す解除ボタン。購入は無効にならず、
+                                     同じメールアドレスでいつでも認証し直せる。 -->
+                                <Button Classes="cmd" Content="{DynamicResource Text.License.Deactivate}"
+                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeactivateLicenseCommand}"
+                                        HorizontalAlignment="Left"
+                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicensed}"
+                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                <TextBlock Classes="settingscaption" TextWrapping="Wrap" Margin="0,4,0,0"
+                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicensed}"
+                                           Text="{DynamicResource Text.License.DeactivateNote}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Support.Title}">
+                            <StackPanel Classes="settingsfields">
+                                <TextBlock Classes="settingscaption" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Support.Subtitle}" />
+                                <Button Classes="cmd" Margin="0,8,0,0" HorizontalAlignment="Left"
+                                        Content="{DynamicResource Text.Support.Open}"
+                                        Click="OpenSupport_Click"
+                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Maintenance.Data}">
+                            <StackPanel Spacing="10">
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Classes="cmd" Content="{DynamicResource Text.Settings.Maintenance.ReloadQuickAccess}"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ReloadSidebarCommand}"
+                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                    <Button Classes="cmd" Content="{DynamicResource Text.Settings.Maintenance.OpenLogFolder}"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenLogFolderCommand}"
+                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                </StackPanel>
+                                <Button Classes="cmd" Content="{DynamicResource Text.Settings.Maintenance.ResetSettings}"
+                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ResetSettingsCommand}"
+                                        HorizontalAlignment="Left"
+                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.About}">
+                            <TextBlock FontSize="13" LineHeight="22" TextWrapping="Wrap"
+                                       Foreground="{DynamicResource TextSecondary}"
+                                       Text="{DynamicResource Text.Settings.About.Body}" />
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+        </TabControl>
     </Border>
 </UserControl>

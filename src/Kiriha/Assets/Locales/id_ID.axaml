@@ -251,8 +251,6 @@
   <x:String x:Key="Text.Settings.DefaultView.ResetDone" xml:space="preserve">Pengaturan tampilan tiap folder telah dihapus.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.ResetNote" xml:space="preserve">Menghapus tampilan, urutan, dan lebar kolom yang diingat pada setiap folder, lalu kembali ke pengaturan bawaan di atas.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.Sort" xml:space="preserve">Urutkan menurut</x:String>
-  <x:String x:Key="Text.Settings.Display" xml:space="preserve">Tampilan</x:String>
-  <x:String x:Key="Text.Settings.Display.Subtitle" xml:space="preserve">Atur tampilan daftar berkas dan gaya Kiriha</x:String>
   <x:String x:Key="Text.Settings.Explorer" xml:space="preserve">Daftar berkas</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenu" xml:space="preserve">Tambahkan “Buka dengan Kiriha” ke menu konteks File Explorer</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenuNote" xml:space="preserve">Memungkinkan membuka folder di Kiriha dengan klik kanan pada folder atau pada latar isinya.</x:String>
@@ -266,12 +264,10 @@
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">Bahasa tampilan</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">Secara bawaan, bahasa dideteksi dari bahasa tampilan Windows.</x:String>
   <x:String x:Key="Text.Settings.License" xml:space="preserve">Lisensi</x:String>
-  <x:String x:Key="Text.Settings.Maintenance" xml:space="preserve">Pemeliharaan</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">Data dan singgahan</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">Buka folder log</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">Muat ulang Akses cepat</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ResetSettings" xml:space="preserve">Setel ulang pengaturan</x:String>
-  <x:String x:Key="Text.Settings.Maintenance.Subtitle" xml:space="preserve">Kelola singgahan, log, dan data pengaturan</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTray" xml:space="preserve">Minimalkan ke area notifikasi</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTrayNote" xml:space="preserve">Saat diminimalkan, Kiriha hilang dari bilah tugas dan dapat dipulihkan dari ikon di area notifikasi.</x:String>
   <x:String x:Key="Text.Settings.Mouse" xml:space="preserve">Tetikus</x:String>
@@ -295,12 +291,10 @@
   <x:String x:Key="Text.Settings.Sharpen.Max" xml:space="preserve">Maksimum (CAS)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Normal" xml:space="preserve">Standar</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Note" xml:space="preserve">Menegaskan tepi secukupnya saat gambar atau video diperbesar ke ukuran layar (setara AMD FidelityFX RCAS). Video diproses di GPU saat digambar, jadi pemutaran hampir tidak menambah beban CPU.</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts" xml:space="preserve">Pintasan</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOps" xml:space="preserve">Operasi berkas</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOpsBody" xml:space="preserve">Ctrl+X / C / V　Potong, salin, tempel　　Delete / Shift+Delete　Hapus, hapus permanen&#10;F2　Ganti nama　　Alt+Enter　Properti　　Ctrl+Shift+N　Folder baru　　Alt+P　Pratinjau</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Navigation" xml:space="preserve">Navigasi dan tampilan</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.NavigationBody" xml:space="preserve">Ctrl+L / F4　Edit alamat&#10;Ctrl+F / F3　Cari&#10;Alt+← / →　Kembali dan maju&#10;Alt+↑　Naik satu tingkat&#10;F5　Segarkan / F11　Layar penuh</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts.Subtitle" xml:space="preserve">Pintasan papan ketik agar bekerja lebih cepat</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Tabs" xml:space="preserve">Tab</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.TabsBody" xml:space="preserve">Ctrl+T　Tab baru&#10;Ctrl+W　Tutup tab&#10;Ctrl+Shift+T　Buka lagi tab yang ditutup&#10;Ctrl+Tab　Berpindah tab&#10;Ctrl+1..9　Pilih tab tertentu</x:String>
   <x:String x:Key="Text.Settings.ShowCheckBoxes" xml:space="preserve">Tampilkan kotak centang item</x:String>
@@ -308,11 +302,23 @@
   <x:String x:Key="Text.Settings.ShowHidden" xml:space="preserve">Tampilkan berkas tersembunyi</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTray" xml:space="preserve">Mulai dalam keadaan diminimalkan ke area notifikasi</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTrayNote" xml:space="preserve">Kiriha dimulai tanpa menampilkan jendela, diminimalkan ke area notifikasi.</x:String>
-  <x:String x:Key="Text.Settings.Startup" xml:space="preserve">Pemulaian</x:String>
   <x:String x:Key="Text.Settings.Startup.Behavior" xml:space="preserve">Perilaku saat mulai</x:String>
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">Folder yang dibuka di tab baru (kosongkan untuk folder pengguna Anda)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">Pulihkan tab yang terbuka saat aplikasi ditutup</x:String>
-  <x:String x:Key="Text.Settings.Startup.Subtitle" xml:space="preserve">Kelola pemulaian, integrasi Windows, dan area notifikasi</x:String>
+  <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">Info aplikasi</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Versi, lisensi, dukungan, dan pengelolaan data</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">Tampilan</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">Tema dan ikon yang membentuk tampilan Kiriha</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">Daftar berkas</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files.Subtitle" xml:space="preserve">Item yang ditampilkan, tampilan bawaan, pohon folder, dan menu konteks</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">Galeri</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery.Subtitle" xml:space="preserve">Pengaturan untuk melihat gambar dan video di Kiriha</x:String>
+  <x:String x:Key="Text.Settings.Tab.General" xml:space="preserve">Umum</x:String>
+  <x:String x:Key="Text.Settings.Tab.General.Subtitle" xml:space="preserve">Dasar-dasarnya: bahasa, pemulaian, jendela, dan area notifikasi</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input" xml:space="preserve">Kontrol</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Penetapan tetikus dan pintasan papan ketik</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integrasi Windows</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Keterkaitan dengan File Explorer, pemulaian, dan Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Buka Terminal sebagai administrator</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha sendiri tidak berjalan sebagai administrator. Hanya terminal yang dibuka yang ditingkatkan haknya, sehingga Windows menampilkan konfirmasi User Account Control setiap kali.</x:String>
@@ -323,10 +329,8 @@
   <x:String x:Key="Text.Settings.Tray" xml:space="preserve">Area notifikasi</x:String>
   <x:String x:Key="Text.Settings.TreeDragDisabled" xml:space="preserve">Larang seret dari pohon folder</x:String>
   <x:String x:Key="Text.Settings.TreeDropDisabled" xml:space="preserve">Larang jatuhkan ke pohon folder</x:String>
-  <x:String x:Key="Text.Settings.Updates" xml:space="preserve">Pembaruan dan info</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckNow" xml:space="preserve">Periksa pembaruan sekarang</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckOnStartup" xml:space="preserve">Periksa pembaruan saat mulai</x:String>
-  <x:String x:Key="Text.Settings.Updates.Subtitle" xml:space="preserve">Periksa versi Kiriha dan kelola pembaruan</x:String>
   <x:String x:Key="Text.Settings.Updates.VersionCard" xml:space="preserve">Versi dan pembaruan</x:String>
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Jendela</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Ingat ukuran dan posisi jendela</x:String>

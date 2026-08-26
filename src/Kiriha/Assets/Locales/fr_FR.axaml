@@ -251,8 +251,6 @@
   <x:String x:Key="Text.Settings.DefaultView.ResetDone" xml:space="preserve">Les affichages enregistrés par dossier ont été supprimés.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.ResetNote" xml:space="preserve">Supprime l'affichage, le tri et la largeur des colonnes mémorisés pour chaque dossier et rétablit les valeurs par défaut ci-dessus.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.Sort" xml:space="preserve">Trier par</x:String>
-  <x:String x:Key="Text.Settings.Display" xml:space="preserve">Apparence</x:String>
-  <x:String x:Key="Text.Settings.Display.Subtitle" xml:space="preserve">Ajustez l'aspect de la liste de fichiers et de Kiriha</x:String>
   <x:String x:Key="Text.Settings.Explorer" xml:space="preserve">Liste de fichiers</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenu" xml:space="preserve">Ajouter « Ouvrir avec Kiriha » au menu contextuel de l'Explorateur</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenuNote" xml:space="preserve">Permet d'ouvrir un dossier dans Kiriha par un clic droit sur le dossier ou sur le fond de son contenu.</x:String>
@@ -266,12 +264,10 @@
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">Langue d'affichage</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">Par défaut, la langue est détectée à partir de la langue d'affichage de Windows.</x:String>
   <x:String x:Key="Text.Settings.License" xml:space="preserve">Licence</x:String>
-  <x:String x:Key="Text.Settings.Maintenance" xml:space="preserve">Maintenance</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">Données et cache</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">Ouvrir le dossier des journaux</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">Recharger l'Accès rapide</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ResetSettings" xml:space="preserve">Réinitialiser les paramètres</x:String>
-  <x:String x:Key="Text.Settings.Maintenance.Subtitle" xml:space="preserve">Gérez le cache, les journaux et les données de configuration</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTray" xml:space="preserve">Réduire dans la zone de notification</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTrayNote" xml:space="preserve">Une fois réduit, Kiriha disparaît de la barre des tâches et peut être restauré depuis son icône dans la zone de notification.</x:String>
   <x:String x:Key="Text.Settings.Mouse" xml:space="preserve">Souris</x:String>
@@ -295,12 +291,10 @@
   <x:String x:Key="Text.Settings.Sharpen.Max" xml:space="preserve">Maximum (CAS)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Normal" xml:space="preserve">Standard</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Note" xml:space="preserve">Raffermit légèrement les contours lorsqu'une image ou une vidéo est agrandie à la taille de l'écran (équivalent à AMD FidelityFX RCAS). La vidéo est traitée sur le GPU au moment du rendu : la lecture ne coûte presque pas de CPU supplémentaire.</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts" xml:space="preserve">Raccourcis</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOps" xml:space="preserve">Opérations sur les fichiers</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOpsBody" xml:space="preserve">Ctrl+X / C / V　Couper, copier, coller　　Suppr / Maj+Suppr　Supprimer, supprimer définitivement&#10;F2　Renommer　　Alt+Entrée　Propriétés　　Ctrl+Maj+N　Nouveau dossier　　Alt+P　Aperçu</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Navigation" xml:space="preserve">Navigation et affichage</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.NavigationBody" xml:space="preserve">Ctrl+L / F4　Modifier l'adresse&#10;Ctrl+F / F3　Rechercher&#10;Alt+← / →　Précédent et suivant&#10;Alt+↑　Remonter d'un niveau&#10;F5　Actualiser / F11　Plein écran</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts.Subtitle" xml:space="preserve">Raccourcis clavier pour travailler plus vite</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Tabs" xml:space="preserve">Onglets</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.TabsBody" xml:space="preserve">Ctrl+T　Nouvel onglet&#10;Ctrl+W　Fermer l'onglet&#10;Ctrl+Maj+T　Rouvrir l'onglet fermé&#10;Ctrl+Tab　Changer d'onglet&#10;Ctrl+1..9　Sélectionner un onglet précis</x:String>
   <x:String x:Key="Text.Settings.ShowCheckBoxes" xml:space="preserve">Afficher les cases à cocher des éléments</x:String>
@@ -308,11 +302,23 @@
   <x:String x:Key="Text.Settings.ShowHidden" xml:space="preserve">Afficher les fichiers masqués</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTray" xml:space="preserve">Démarrer réduit dans la zone de notification</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTrayNote" xml:space="preserve">Kiriha démarre sans afficher sa fenêtre, réduit dans la zone de notification.</x:String>
-  <x:String x:Key="Text.Settings.Startup" xml:space="preserve">Démarrage</x:String>
   <x:String x:Key="Text.Settings.Startup.Behavior" xml:space="preserve">Comportement au démarrage</x:String>
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">Dossier ouvert dans les nouveaux onglets (laissez vide pour votre dossier utilisateur)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">Restaurer les onglets ouverts lors de la fermeture</x:String>
-  <x:String x:Key="Text.Settings.Startup.Subtitle" xml:space="preserve">Gérez le démarrage, l'intégration Windows et la zone de notification</x:String>
+  <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">Infos sur l'application</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Version, licence, assistance et gestion des données</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">Apparence</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">Le thème et les icônes qui définissent l'aspect de Kiriha</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">Liste de fichiers</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files.Subtitle" xml:space="preserve">Éléments affichés, affichage par défaut, arborescence et menu contextuel</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">Galerie</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery.Subtitle" xml:space="preserve">Réglages pour afficher images et vidéos dans Kiriha</x:String>
+  <x:String x:Key="Text.Settings.Tab.General" xml:space="preserve">Général</x:String>
+  <x:String x:Key="Text.Settings.Tab.General.Subtitle" xml:space="preserve">L'essentiel : langue, démarrage, fenêtre et zone de notification</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input" xml:space="preserve">Commandes</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Attributions de la souris et raccourcis clavier</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Intégration Windows</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Le lien avec l'Explorateur, le démarrage et le Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Ouvrir le Terminal en tant qu'administrateur</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha ne s'exécute pas en tant qu'administrateur. Seul le terminal ouvert est élevé, Windows affiche donc une invite de contrôle de compte d'utilisateur à chaque fois.</x:String>
@@ -323,10 +329,8 @@
   <x:String x:Key="Text.Settings.Tray" xml:space="preserve">Zone de notification</x:String>
   <x:String x:Key="Text.Settings.TreeDragDisabled" xml:space="preserve">Interdire le glisser depuis l'arborescence</x:String>
   <x:String x:Key="Text.Settings.TreeDropDisabled" xml:space="preserve">Interdire le dépôt sur l'arborescence</x:String>
-  <x:String x:Key="Text.Settings.Updates" xml:space="preserve">Mises à jour et informations</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckNow" xml:space="preserve">Rechercher les mises à jour maintenant</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckOnStartup" xml:space="preserve">Rechercher les mises à jour au démarrage</x:String>
-  <x:String x:Key="Text.Settings.Updates.Subtitle" xml:space="preserve">Consultez la version de Kiriha et gérez les mises à jour</x:String>
   <x:String x:Key="Text.Settings.Updates.VersionCard" xml:space="preserve">Version et mises à jour</x:String>
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Fenêtre</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Mémoriser la taille et la position de la fenêtre</x:String>

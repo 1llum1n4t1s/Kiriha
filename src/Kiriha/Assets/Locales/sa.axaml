@@ -251,8 +251,6 @@
   <x:String x:Key="Text.Settings.DefaultView.ResetDone" xml:space="preserve">प्रतिपुटिकादर्शनविकल्पाः अपाकृताः।</x:String>
   <x:String x:Key="Text.Settings.DefaultView.ResetNote" xml:space="preserve">प्रतिपुटिकं स्मृतान् दर्शनप्रकारान् क्रमान् स्तम्भविस्तारांश्च सर्वान् अपाकरोति, उपरिस्थं पूर्वनिर्धारितं च प्रत्यानयति।</x:String>
   <x:String x:Key="Text.Settings.DefaultView.Sort" xml:space="preserve">क्रमीकरणम्</x:String>
-  <x:String x:Key="Text.Settings.Display" xml:space="preserve">दर्शनम्</x:String>
-  <x:String x:Key="Text.Settings.Display.Subtitle" xml:space="preserve">सञ्चिकासूच्याः दर्शनं Kiriha इत्यस्य रूपं च समायोजय</x:String>
   <x:String x:Key="Text.Settings.Explorer" xml:space="preserve">सञ्चिकासूची</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenu" xml:space="preserve">सञ्चिकादर्शकस्य दक्षिणनुदनसूच्यां “Kiriha द्वारा उद्घाटय” इति योजय</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenuNote" xml:space="preserve">कोष्ठे तस्य अन्तः रिक्तस्थाने वा दक्षिणनुदनेन तत् कोष्ठं Kiriha इत्यत्र उद्घाटयितुं शक्यते।</x:String>
@@ -266,12 +264,10 @@
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">दर्शनभाषा</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">प्रामाणिकरूपेण Windows इत्यस्य दर्शनभाषातः स्वयं चीयते।</x:String>
   <x:String x:Key="Text.Settings.License" xml:space="preserve">अनुज्ञापत्रम्</x:String>
-  <x:String x:Key="Text.Settings.Maintenance" xml:space="preserve">परिपालनम्</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">दत्तांशः संग्रहश्च</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">अभिलेखकोष्ठम् उद्घाटय</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">शीघ्रप्रवेशं पुनः आरोपय</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ResetSettings" xml:space="preserve">विन्यासान् पुनःस्थापय</x:String>
-  <x:String x:Key="Text.Settings.Maintenance.Subtitle" xml:space="preserve">संग्रहम्, अभिलेखान्, विन्यासदत्तांशं च परिपालय</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTray" xml:space="preserve">संकोचनकाले सूचनाक्षेत्रे स्थापय</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTrayNote" xml:space="preserve">संकोचिते सति Kiriha कार्यपट्टिकातः अन्तर्धीयते, सूचनाक्षेत्रस्य प्रतीकात् पुनःस्थापयितुं शक्यते।</x:String>
   <x:String x:Key="Text.Settings.Mouse" xml:space="preserve">मूषकः</x:String>
@@ -295,12 +291,10 @@
   <x:String x:Key="Text.Settings.Sharpen.Max" xml:space="preserve">परमम् (CAS)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Normal" xml:space="preserve">सामान्यम्</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Note" xml:space="preserve">चित्रं चलच्चित्रं वा पटलानुसारं वर्धयति सति केवलं रेखाः मृदुतया दृढीक्रियन्ते (AMD FidelityFX RCAS सदृशम्)। चलच्चित्रं लेखनकाले GPU द्वारा संसाध्यते, अतः दर्शनसमये CPU-भारः प्रायः न वर्धते।</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts" xml:space="preserve">कुञ्चिकासङ्केताः</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOps" xml:space="preserve">सञ्चिकाकर्माणि</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOpsBody" xml:space="preserve">Ctrl+X / C / V　छेदनम्, प्रतिलेखनम्, लेपनम्　　Delete / Shift+Delete　अपनयनम्, नित्यापनयनम्&#10;F2　नामपरिवर्तनम्　　Alt+Enter　गुणधर्माः　　Ctrl+Shift+N　नवीनं कोष्ठम्　　Alt+P　पूर्वदर्शनम्</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Navigation" xml:space="preserve">सञ्चरणं दर्शनं च</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.NavigationBody" xml:space="preserve">Ctrl+L / F4　पदवीसम्पादनम्&#10;Ctrl+F / F3　अन्वेषणम्&#10;Alt+← / →　पश्चात् अग्रे च&#10;Alt+↑　एकं स्तरम् ऊर्ध्वम्&#10;F5　नवीकरणम् / F11　पूर्णपटलम्</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts.Subtitle" xml:space="preserve">शीघ्रं कार्यं कर्तुं कुञ्चिकासङ्केतानां सूची</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Tabs" xml:space="preserve">पत्राणि</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.TabsBody" xml:space="preserve">Ctrl+T　नवीनं पत्रम्&#10;Ctrl+W　पत्रं पिधेहि&#10;Ctrl+Shift+T　पिहितं पत्रं पुनः उद्घाटय&#10;Ctrl+Tab　पत्राणि परिवर्तय&#10;Ctrl+1..9　निर्दिष्टं पत्रं चिनु</x:String>
   <x:String x:Key="Text.Settings.ShowCheckBoxes" xml:space="preserve">वस्तुचयनपेटिकाः दर्शय</x:String>
@@ -308,11 +302,23 @@
   <x:String x:Key="Text.Settings.ShowHidden" xml:space="preserve">गुप्ताः सञ्चिकाः दर्शय</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTray" xml:space="preserve">आरम्भे सूचनाक्षेत्रे स्थापय</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTrayNote" xml:space="preserve">आरम्भानन्तरं गवाक्षं न दर्शयित्वा सूचनाक्षेत्रे स्थापितम् एव आरभते।</x:String>
-  <x:String x:Key="Text.Settings.Startup" xml:space="preserve">आरम्भः</x:String>
   <x:String x:Key="Text.Settings.Startup.Behavior" xml:space="preserve">आरम्भकाले व्यवहारः</x:String>
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">नवीनपत्रेषु उद्घाट्यमानं कोष्ठम् (रिक्ते सति प्रयोक्तुः कोष्ठम्)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">पिधाने उद्घाटितानि पत्राणि अग्रिमवारं पुनःस्थापय</x:String>
-  <x:String x:Key="Text.Settings.Startup.Subtitle" xml:space="preserve">आरम्भविधिम्, Windows संयोगम्, सूचनाक्षेत्रं च परिपालय</x:String>
+  <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">अनुप्रयोगविवरणम्</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">संस्करणम्, अनुज्ञापत्रम्, साहाय्यम्, दत्तांशपरिपालनं च</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">दर्शनम्</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">वर्णविन्यासेन चिह्नैश्च Kiriha इत्यस्य रूपं निश्चीयते</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">सञ्चिकासूची</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files.Subtitle" xml:space="preserve">प्रदर्शनीयानि वस्तूनि, पूर्वनिर्धारितं दर्शनम्, प्लिकावृक्षः, सन्दर्भसूची च</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">चित्रशाला</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery.Subtitle" xml:space="preserve">Kiriha इत्यत्र चित्राणि चलच्चित्राणि च द्रष्टुं विन्यासाः</x:String>
+  <x:String x:Key="Text.Settings.Tab.General" xml:space="preserve">सामान्यम्</x:String>
+  <x:String x:Key="Text.Settings.Tab.General.Subtitle" xml:space="preserve">मूलविन्यासाः — भाषा, आरम्भः, गवाक्षः, सूचनाक्षेत्रं च</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input" xml:space="preserve">सञ्चालनम्</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">मूषकनियोजनानि कुञ्चिकासङ्केताश्च</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows संयोगः</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Explorer, आरम्भेण, आदेशपटलेन च सह संयोगः</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">आदेशपटलम्</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">आदेशपटलं प्रशासकरूपेण उद्घाटय</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha स्वयं प्रशासकरूपेण न चलति। केवलम् उद्घाट्यमानम् आदेशपटलम् एव अधिकारं प्राप्नोति, अतः प्रतिवारं Windows-तः पुष्टिपटलम् (UAC) प्रदर्श्यते।</x:String>
@@ -323,10 +329,8 @@
   <x:String x:Key="Text.Settings.Tray" xml:space="preserve">सूचनाक्षेत्रम्</x:String>
   <x:String x:Key="Text.Settings.TreeDragDisabled" xml:space="preserve">वृक्षात् आकर्षणं निवारय</x:String>
   <x:String x:Key="Text.Settings.TreeDropDisabled" xml:space="preserve">वृक्षे स्थापनं निवारय</x:String>
-  <x:String x:Key="Text.Settings.Updates" xml:space="preserve">नवीकरणं विवरणं च</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckNow" xml:space="preserve">इदानीं नवीकरणं परीक्षय</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckOnStartup" xml:space="preserve">आरम्भे नवीकरणं परीक्षय</x:String>
-  <x:String x:Key="Text.Settings.Updates.Subtitle" xml:space="preserve">Kiriha इत्यस्य संस्करणं पश्य नवीकरणानि च परिपालय</x:String>
   <x:String x:Key="Text.Settings.Updates.VersionCard" xml:space="preserve">संस्करणं नवीकरणं च</x:String>
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">गवाक्षम्</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">गवाक्षस्य परिमाणं स्थानं च स्मर</x:String>

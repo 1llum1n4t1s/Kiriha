@@ -251,8 +251,6 @@
   <x:String x:Key="Text.Settings.DefaultView.ResetDone" xml:space="preserve">Налаштування вигляду для папок видалено.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.ResetNote" xml:space="preserve">Видаляє вигляд, сортування та ширину стовпців, запам'ятовані для кожної папки, і повертає типові значення вище.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.Sort" xml:space="preserve">Сортування</x:String>
-  <x:String x:Key="Text.Settings.Display" xml:space="preserve">Вигляд</x:String>
-  <x:String x:Key="Text.Settings.Display.Subtitle" xml:space="preserve">Налаштуйте вигляд списку файлів і оформлення Kiriha</x:String>
   <x:String x:Key="Text.Settings.Explorer" xml:space="preserve">Список файлів</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenu" xml:space="preserve">Додати «Відкрити за допомогою Kiriha» до контекстного меню Провідника</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenuNote" xml:space="preserve">Дозволяє відкрити папку в Kiriha, клацнувши правою кнопкою на папці або на фоні її вмісту.</x:String>
@@ -266,12 +264,10 @@
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">Мова інтерфейсу</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">За замовчуванням мова визначається за мовою інтерфейсу Windows.</x:String>
   <x:String x:Key="Text.Settings.License" xml:space="preserve">Ліцензія</x:String>
-  <x:String x:Key="Text.Settings.Maintenance" xml:space="preserve">Обслуговування</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">Дані та кеш</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">Відкрити папку журналів</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">Перезавантажити Швидкий доступ</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ResetSettings" xml:space="preserve">Скинути параметри</x:String>
-  <x:String x:Key="Text.Settings.Maintenance.Subtitle" xml:space="preserve">Керуйте кешем, журналами та даними параметрів</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTray" xml:space="preserve">Згортати в область сповіщень</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTrayNote" xml:space="preserve">Після згортання Kiriha зникає з панелі завдань і відновлюється зі значка в області сповіщень.</x:String>
   <x:String x:Key="Text.Settings.Mouse" xml:space="preserve">Миша</x:String>
@@ -295,12 +291,10 @@
   <x:String x:Key="Text.Settings.Sharpen.Max" xml:space="preserve">Максимально (CAS)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Normal" xml:space="preserve">Стандартно</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Note" xml:space="preserve">Легко підтягує лише контури, коли зображення або відео розтягується під екран (аналог AMD FidelityFX RCAS). Відео обробляється на GPU під час малювання, тож відтворення майже не навантажує процесор.</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts" xml:space="preserve">Комбінації клавіш</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOps" xml:space="preserve">Операції з файлами</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOpsBody" xml:space="preserve">Ctrl+X / C / V　Вирізати, копіювати, вставити　　Delete / Shift+Delete　Видалити, видалити остаточно&#10;F2　Перейменувати　　Alt+Enter　Властивості　　Ctrl+Shift+N　Нова папка　　Alt+P　Перегляд</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Navigation" xml:space="preserve">Навігація та вигляд</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.NavigationBody" xml:space="preserve">Ctrl+L / F4　Змінити адресу&#10;Ctrl+F / F3　Пошук&#10;Alt+← / →　Назад і вперед&#10;Alt+↑　На рівень вище&#10;F5　Оновити / F11　На весь екран</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts.Subtitle" xml:space="preserve">Комбінації клавіш для швидшої роботи</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Tabs" xml:space="preserve">Вкладки</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.TabsBody" xml:space="preserve">Ctrl+T　Нова вкладка&#10;Ctrl+W　Закрити вкладку&#10;Ctrl+Shift+T　Відновити закриту вкладку&#10;Ctrl+Tab　Перемикання вкладок&#10;Ctrl+1..9　Вибрати певну вкладку</x:String>
   <x:String x:Key="Text.Settings.ShowCheckBoxes" xml:space="preserve">Показувати прапорці елементів</x:String>
@@ -308,11 +302,23 @@
   <x:String x:Key="Text.Settings.ShowHidden" xml:space="preserve">Показувати приховані файли</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTray" xml:space="preserve">Запускатися згорнутим в область сповіщень</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTrayNote" xml:space="preserve">Kiriha запускається без показу вікна, згорнутим в область сповіщень.</x:String>
-  <x:String x:Key="Text.Settings.Startup" xml:space="preserve">Запуск</x:String>
   <x:String x:Key="Text.Settings.Startup.Behavior" xml:space="preserve">Поведінка під час запуску</x:String>
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">Папка, що відкривається в нових вкладках (залиште порожнім для папки користувача)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">Відновлювати вкладки, відкриті під час закриття</x:String>
-  <x:String x:Key="Text.Settings.Startup.Subtitle" xml:space="preserve">Керуйте запуском, інтеграцією з Windows та областю сповіщень</x:String>
+  <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">Про програму</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Версія, ліцензія, підтримка та керування даними</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">Вигляд</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">Тема та значки, що визначають оформлення Kiriha</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">Список файлів</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files.Subtitle" xml:space="preserve">Показані елементи, режим за умовчанням, дерево папок і контекстне меню</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">Галерея</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery.Subtitle" xml:space="preserve">Параметри перегляду зображень і відео в Kiriha</x:String>
+  <x:String x:Key="Text.Settings.Tab.General" xml:space="preserve">Загальні</x:String>
+  <x:String x:Key="Text.Settings.Tab.General.Subtitle" xml:space="preserve">Основне: мова, запуск, вікно та область сповіщень</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input" xml:space="preserve">Керування</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Призначення миші та комбінації клавіш</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Інтеграція з Windows</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Зв'язок із Провідником, автозапуском і Терміналом</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Термінал</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Відкривати Термінал від імені адміністратора</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Сам Kiriha не запускається від імені адміністратора. Права підвищуються лише для відкритого термінала, тож Windows щоразу показує запит контролю облікових записів.</x:String>
@@ -323,10 +329,8 @@
   <x:String x:Key="Text.Settings.Tray" xml:space="preserve">Область сповіщень</x:String>
   <x:String x:Key="Text.Settings.TreeDragDisabled" xml:space="preserve">Заборонити перетягування з дерева</x:String>
   <x:String x:Key="Text.Settings.TreeDropDisabled" xml:space="preserve">Заборонити перетягування в дерево</x:String>
-  <x:String x:Key="Text.Settings.Updates" xml:space="preserve">Оновлення та відомості</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckNow" xml:space="preserve">Перевірити оновлення зараз</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckOnStartup" xml:space="preserve">Перевіряти оновлення під час запуску</x:String>
-  <x:String x:Key="Text.Settings.Updates.Subtitle" xml:space="preserve">Перевіряйте версію Kiriha та керуйте оновленнями</x:String>
   <x:String x:Key="Text.Settings.Updates.VersionCard" xml:space="preserve">Версія та оновлення</x:String>
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Вікно</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Запам'ятовувати розмір і положення вікна</x:String>

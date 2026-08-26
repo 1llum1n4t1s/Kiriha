@@ -251,8 +251,6 @@
   <x:String x:Key="Text.Settings.DefaultView.ResetDone" xml:space="preserve">已刪除每個資料夾的檢視設定。</x:String>
   <x:String x:Key="Text.Settings.DefaultView.ResetNote" xml:space="preserve">刪除各資料夾記住的檢視方式、排序與欄寬，並回復為上方的預設值。</x:String>
   <x:String x:Key="Text.Settings.DefaultView.Sort" xml:space="preserve">排序方式</x:String>
-  <x:String x:Key="Text.Settings.Display" xml:space="preserve">外觀</x:String>
-  <x:String x:Key="Text.Settings.Display.Subtitle" xml:space="preserve">調整檔案清單的外觀與 Kiriha 的樣式</x:String>
   <x:String x:Key="Text.Settings.Explorer" xml:space="preserve">檔案清單</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenu" xml:space="preserve">在檔案總管的右鍵選單中加入「以 Kiriha 開啟」</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenuNote" xml:space="preserve">在資料夾或其內容的空白處按右鍵，即可用 Kiriha 開啟該資料夾。</x:String>
@@ -266,12 +264,10 @@
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">顯示語言</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">預設會依 Windows 的顯示語言自動選擇。</x:String>
   <x:String x:Key="Text.Settings.License" xml:space="preserve">授權</x:String>
-  <x:String x:Key="Text.Settings.Maintenance" xml:space="preserve">維護</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">資料與快取</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">開啟記錄檔資料夾</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">重新載入快速存取</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ResetSettings" xml:space="preserve">重設設定</x:String>
-  <x:String x:Key="Text.Settings.Maintenance.Subtitle" xml:space="preserve">管理快取、記錄檔與設定資料</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTray" xml:space="preserve">最小化到通知區域</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTrayNote" xml:space="preserve">最小化後 Kiriha 會從工作列消失，可從通知區域的圖示還原。</x:String>
   <x:String x:Key="Text.Settings.Mouse" xml:space="preserve">滑鼠</x:String>
@@ -295,12 +291,10 @@
   <x:String x:Key="Text.Settings.Sharpen.Max" xml:space="preserve">最強 (CAS)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Normal" xml:space="preserve">標準</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Note" xml:space="preserve">將圖片與影片放大到螢幕大小時，只對輪廓做適度銳化（相當於 AMD FidelityFX RCAS）。影片在繪製時交給 GPU 處理，播放幾乎不會增加 CPU 負擔。</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts" xml:space="preserve">快速鍵</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOps" xml:space="preserve">檔案操作</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOpsBody" xml:space="preserve">Ctrl+X / C / V　剪下、複製、貼上　　Delete / Shift+Delete　刪除、永久刪除&#10;F2　重新命名　　Alt+Enter　內容　　Ctrl+Shift+N　新增資料夾　　Alt+P　預覽</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Navigation" xml:space="preserve">導覽與檢視</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.NavigationBody" xml:space="preserve">Ctrl+L / F4　編輯位址&#10;Ctrl+F / F3　搜尋&#10;Alt+← / →　上一頁與下一頁&#10;Alt+↑　上一層&#10;F5　重新整理 / F11　全螢幕</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts.Subtitle" xml:space="preserve">讓操作更快速的鍵盤快速鍵一覽</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Tabs" xml:space="preserve">分頁</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.TabsBody" xml:space="preserve">Ctrl+T　開新分頁&#10;Ctrl+W　關閉分頁&#10;Ctrl+Shift+T　重新開啟已關閉的分頁&#10;Ctrl+Tab　切換分頁&#10;Ctrl+1..9　選擇指定分頁</x:String>
   <x:String x:Key="Text.Settings.ShowCheckBoxes" xml:space="preserve">顯示項目核取方塊</x:String>
@@ -308,11 +302,23 @@
   <x:String x:Key="Text.Settings.ShowHidden" xml:space="preserve">顯示隱藏檔案</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTray" xml:space="preserve">啟動時最小化到通知區域</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTrayNote" xml:space="preserve">Kiriha 啟動時不顯示視窗，直接最小化到通知區域。</x:String>
-  <x:String x:Key="Text.Settings.Startup" xml:space="preserve">啟動</x:String>
   <x:String x:Key="Text.Settings.Startup.Behavior" xml:space="preserve">啟動時的行為</x:String>
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">新分頁要開啟的資料夾（留白則使用您的使用者資料夾）</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">下次啟動時還原關閉前開啟的分頁</x:String>
-  <x:String x:Key="Text.Settings.Startup.Subtitle" xml:space="preserve">管理啟動方式、Windows 整合與通知區域</x:String>
+  <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">應用程式資訊</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">版本、授權、支援與資料管理</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">外觀</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">以佈景主題與圖示決定 Kiriha 的樣子</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">檔案清單</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files.Subtitle" xml:space="preserve">顯示的項目、預設檢視、資料夾樹狀結構與右鍵選單</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">圖庫</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery.Subtitle" xml:space="preserve">在 Kiriha 中檢視圖片與影片的設定</x:String>
+  <x:String x:Key="Text.Settings.Tab.General" xml:space="preserve">一般</x:String>
+  <x:String x:Key="Text.Settings.Tab.General.Subtitle" xml:space="preserve">語言、啟動、視窗與通知區域的基本設定</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input" xml:space="preserve">操作</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">滑鼠指派與鍵盤快速鍵</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows 整合</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">與檔案總管、開機啟動和終端機的搭配</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">終端機</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">以系統管理員身分開啟終端機</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha 本身不會以系統管理員身分執行，只有開啟的終端機會提升權限，因此每次開啟時 Windows 都會顯示使用者帳戶控制（UAC）確認。</x:String>
@@ -323,10 +329,8 @@
   <x:String x:Key="Text.Settings.Tray" xml:space="preserve">通知區域</x:String>
   <x:String x:Key="Text.Settings.TreeDragDisabled" xml:space="preserve">禁止從樹狀圖拖曳</x:String>
   <x:String x:Key="Text.Settings.TreeDropDisabled" xml:space="preserve">禁止拖放到樹狀圖</x:String>
-  <x:String x:Key="Text.Settings.Updates" xml:space="preserve">更新與資訊</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckNow" xml:space="preserve">立即檢查更新</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckOnStartup" xml:space="preserve">啟動時檢查更新</x:String>
-  <x:String x:Key="Text.Settings.Updates.Subtitle" xml:space="preserve">查看 Kiriha 的版本並管理更新</x:String>
   <x:String x:Key="Text.Settings.Updates.VersionCard" xml:space="preserve">版本與更新</x:String>
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">視窗</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">記住視窗的大小和位置</x:String>

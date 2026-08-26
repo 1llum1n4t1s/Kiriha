@@ -251,8 +251,6 @@
   <x:String x:Key="Text.Settings.DefaultView.ResetDone" xml:space="preserve">ஒவ்வொரு கோப்புறையின் காட்சி அமைப்புகள் நீக்கப்பட்டன.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.ResetNote" xml:space="preserve">ஒவ்வொரு கோப்புறையிலும் நினைவில் வைத்த காட்சி முறை, வரிசை, நெடுவரிசை அகலம் அனைத்தையும் நீக்கி, மேலே உள்ள இயல்புநிலைக்குத் திரும்பும்.</x:String>
   <x:String x:Key="Text.Settings.DefaultView.Sort" xml:space="preserve">வரிசைப்படுத்தல்</x:String>
-  <x:String x:Key="Text.Settings.Display" xml:space="preserve">தோற்றம்</x:String>
-  <x:String x:Key="Text.Settings.Display.Subtitle" xml:space="preserve">கோப்புப் பட்டியலின் தோற்றத்தையும் Kiriha இன் வடிவமைப்பையும் சரிசெய்யுங்கள்</x:String>
   <x:String x:Key="Text.Settings.Explorer" xml:space="preserve">கோப்புப் பட்டியல்</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenu" xml:space="preserve">எக்ஸ்ப்ளோரரின் வலது கிளிக் மெனுவில் “Kiriha மூலம் திற” ஐச் சேர்</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenuNote" xml:space="preserve">கோப்புறையின் மீதோ அதன் உள்ளடக்கத்தின் வெற்றிடத்திலோ வலது கிளிக் செய்து அந்தக் கோப்புறையை Kiriha இல் திறக்கலாம்.</x:String>
@@ -266,12 +264,10 @@
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">காட்சி மொழி</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">இயல்பாக, Windows இன் காட்சி மொழியிலிருந்து தானாகத் தேர்ந்தெடுக்கப்படும்.</x:String>
   <x:String x:Key="Text.Settings.License" xml:space="preserve">உரிமம்</x:String>
-  <x:String x:Key="Text.Settings.Maintenance" xml:space="preserve">பராமரிப்பு</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">தரவும் தற்காலிகச் சேமிப்பும்</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">பதிவுக் கோப்புறையைத் திற</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">விரைவு அணுகலை மீண்டும் ஏற்று</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ResetSettings" xml:space="preserve">அமைப்புகளை மீட்டமை</x:String>
-  <x:String x:Key="Text.Settings.Maintenance.Subtitle" xml:space="preserve">தற்காலிகச் சேமிப்பு, பதிவுகள், அமைப்புத் தரவை நிர்வகிக்கவும்</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTray" xml:space="preserve">சிறிதாக்கும்போது அறிவிப்புப் பகுதிக்குச் செல்</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTrayNote" xml:space="preserve">சிறிதாக்கினால் Kiriha பணிப்பட்டியிலிருந்து மறையும்; அறிவிப்புப் பகுதியின் சின்னத்திலிருந்து மீட்கலாம்.</x:String>
   <x:String x:Key="Text.Settings.Mouse" xml:space="preserve">சுட்டி</x:String>
@@ -295,12 +291,10 @@
   <x:String x:Key="Text.Settings.Sharpen.Max" xml:space="preserve">அதிகபட்சம் (CAS)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Normal" xml:space="preserve">இயல்பு</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Note" xml:space="preserve">படத்தையோ காணொளியையோ திரைக்கு ஏற்ப பெரிதாக்கும்போது விளிம்புகளை மட்டும் மெதுவாக இறுக்கும் (AMD FidelityFX RCAS நிகர்). காணொளி வரையும்போது GPU-வில் செயலாக்கப்படுவதால், இயக்கத்தில் CPU சுமை கிட்டத்தட்ட கூடாது.</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts" xml:space="preserve">குறுக்குவழிகள்</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOps" xml:space="preserve">கோப்புச் செயல்பாடுகள்</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOpsBody" xml:space="preserve">Ctrl+X / C / V　வெட்டு, நகலெடு, ஒட்டு　　Delete / Shift+Delete　நீக்கு, நிரந்தரமாக நீக்கு&#10;F2　பெயர் மாற்று　　Alt+Enter　பண்புகள்　　Ctrl+Shift+N　புதிய கோப்புறை　　Alt+P　முன்னோட்டம்</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Navigation" xml:space="preserve">வழிசெலுத்தலும் காட்சியும்</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.NavigationBody" xml:space="preserve">Ctrl+L / F4　முகவரியைத் திருத்து&#10;Ctrl+F / F3　தேடு&#10;Alt+← / →　பின்னும் முன்னும்&#10;Alt+↑　ஒரு நிலை மேலே&#10;F5　புதுப்பி / F11　முழுத் திரை</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts.Subtitle" xml:space="preserve">வேகமாக வேலை செய்யும் விசைப்பலகைக் குறுக்குவழிகள்</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Tabs" xml:space="preserve">தாவல்கள்</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.TabsBody" xml:space="preserve">Ctrl+T　புதிய தாவல்&#10;Ctrl+W　தாவலை மூடு&#10;Ctrl+Shift+T　மூடிய தாவலை மீண்டும் திற&#10;Ctrl+Tab　தாவல்களை மாற்று&#10;Ctrl+1..9　குறிப்பிட்ட தாவலைத் தேர்ந்தெடு</x:String>
   <x:String x:Key="Text.Settings.ShowCheckBoxes" xml:space="preserve">உருப்படித் தேர்வுப்பெட்டிகளைக் காட்டு</x:String>
@@ -308,11 +302,23 @@
   <x:String x:Key="Text.Settings.ShowHidden" xml:space="preserve">மறைந்த கோப்புகளைக் காட்டு</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTray" xml:space="preserve">தொடங்கும்போது அறிவிப்புப் பகுதியில் வை</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTrayNote" xml:space="preserve">தொடங்கியவுடன் சாளரத்தைக் காட்டாமல், அறிவிப்புப் பகுதியில் வைத்தபடி இயங்கும்.</x:String>
-  <x:String x:Key="Text.Settings.Startup" xml:space="preserve">தொடக்கம்</x:String>
   <x:String x:Key="Text.Settings.Startup.Behavior" xml:space="preserve">தொடக்கத்தின் நடத்தை</x:String>
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">புதிய தாவல்களில் திறக்கும் கோப்புறை (காலியாக விட்டால் பயனர் கோப்புறை)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">மூடும்போது திறந்திருந்த தாவல்களை அடுத்த முறை மீட்டமை</x:String>
-  <x:String x:Key="Text.Settings.Startup.Subtitle" xml:space="preserve">தொடக்க முறை, Windows ஒருங்கிணைப்பு, அறிவிப்புப் பகுதியை நிர்வகிக்கவும்</x:String>
+  <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">பயன்பாட்டுத் தகவல்</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">பதிப்பு, உரிமம், ஆதரவு, தரவு மேலாண்மை</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">தோற்றம்</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">தீம் மற்றும் சின்னங்கள் Kiriha இன் தோற்றத்தைத் தீர்மானிக்கின்றன</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">கோப்புப் பட்டியல்</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files.Subtitle" xml:space="preserve">காட்டப்படும் உருப்படிகள், இயல்புநிலைக் காட்சி, கோப்புறை மரம், சூழல் மெனு</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">தொகுப்பு</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery.Subtitle" xml:space="preserve">படங்களையும் வீடியோக்களையும் Kiriha இல் பார்ப்பதற்கான அமைப்புகள்</x:String>
+  <x:String x:Key="Text.Settings.Tab.General" xml:space="preserve">பொது</x:String>
+  <x:String x:Key="Text.Settings.Tab.General.Subtitle" xml:space="preserve">மொழி, தொடக்கம், சாளரம், அறிவிப்புப் பகுதி ஆகியவற்றின் அடிப்படை அமைப்புகள்</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input" xml:space="preserve">கட்டுப்பாடுகள்</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">சுட்டி ஒதுக்கீடுகளும் விசைப்பலகைக் குறுக்குவழிகளும்</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows ஒருங்கிணைப்பு</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">File Explorer, தொடக்கம், டெர்மினல் ஆகியவற்றுடனான இணைப்பு</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">டெர்மினல்</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">டெர்மினலை நிர்வாகியாகத் திற</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha தானாக நிர்வாகி உரிமையில் இயங்குவதில்லை. திறக்கப்படும் டெர்மினலுக்கு மட்டுமே உரிமை உயர்த்தப்படுவதால், ஒவ்வொரு முறையும் Windows-இன் பயனர் கணக்குக் கட்டுப்பாடு (UAC) உறுதிப்படுத்தல் காட்டப்படும்.</x:String>
@@ -323,10 +329,8 @@
   <x:String x:Key="Text.Settings.Tray" xml:space="preserve">அறிவிப்புப் பகுதி</x:String>
   <x:String x:Key="Text.Settings.TreeDragDisabled" xml:space="preserve">மரத்திலிருந்து இழுப்பதைத் தடு</x:String>
   <x:String x:Key="Text.Settings.TreeDropDisabled" xml:space="preserve">மரத்தில் விடுவதைத் தடு</x:String>
-  <x:String x:Key="Text.Settings.Updates" xml:space="preserve">புதுப்பிப்புகளும் தகவலும்</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckNow" xml:space="preserve">இப்போது புதுப்பிப்புகளைச் சரிபார்</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckOnStartup" xml:space="preserve">தொடங்கும்போது புதுப்பிப்புகளைச் சரிபார்</x:String>
-  <x:String x:Key="Text.Settings.Updates.Subtitle" xml:space="preserve">Kiriha இன் பதிப்பைப் பார்த்து புதுப்பிப்புகளை நிர்வகிக்கவும்</x:String>
   <x:String x:Key="Text.Settings.Updates.VersionCard" xml:space="preserve">பதிப்பும் புதுப்பிப்பும்</x:String>
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">சாளரம்</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">சாளரத்தின் அளவையும் இடத்தையும் நினைவில் வை</x:String>

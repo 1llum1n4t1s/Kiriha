@@ -251,8 +251,6 @@
   <x:String x:Key="Text.Settings.DefaultView.ResetDone" xml:space="preserve">フォルダーごとの表示設定を削除しました。</x:String>
   <x:String x:Key="Text.Settings.DefaultView.ResetNote" xml:space="preserve">各フォルダーで記憶した表示方法・並べ替え・列幅をすべて削除し、上の既定に戻します。</x:String>
   <x:String x:Key="Text.Settings.DefaultView.Sort" xml:space="preserve">並べ替え</x:String>
-  <x:String x:Key="Text.Settings.Display" xml:space="preserve">表示</x:String>
-  <x:String x:Key="Text.Settings.Display.Subtitle" xml:space="preserve">ファイル一覧の見え方とKirihaの外観を調整します</x:String>
   <x:String x:Key="Text.Settings.Explorer" xml:space="preserve">エクスプローラー表示</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenu" xml:space="preserve">エクスプローラーの右クリックメニューに「Kiriha で開く」を追加する</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenuNote" xml:space="preserve">フォルダーやフォルダー内の背景を右クリックしたときに、そのフォルダーを Kiriha で開けます。</x:String>
@@ -266,12 +264,10 @@
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">表示言語</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">初期状態では、Windows の表示言語から自動で選ばれます。</x:String>
   <x:String x:Key="Text.Settings.License" xml:space="preserve">ライセンス</x:String>
-  <x:String x:Key="Text.Settings.Maintenance" xml:space="preserve">メンテナンス</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">データとキャッシュ</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">ログフォルダーを開く</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">クイックアクセスを再読み込み</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ResetSettings" xml:space="preserve">設定をリセット</x:String>
-  <x:String x:Key="Text.Settings.Maintenance.Subtitle" xml:space="preserve">キャッシュ、ログ、設定データを管理します</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTray" xml:space="preserve">最小化時にタスクトレイに格納する</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTrayNote" xml:space="preserve">最小化するとタスクバーから消え、タスクトレイのアイコンから復元できます。</x:String>
   <x:String x:Key="Text.Settings.Mouse" xml:space="preserve">マウス操作</x:String>
@@ -295,12 +291,10 @@
   <x:String x:Key="Text.Settings.Sharpen.Max" xml:space="preserve">最強（CAS）</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Normal" xml:space="preserve">標準</x:String>
   <x:String x:Key="Text.Settings.Sharpen.Note" xml:space="preserve">画像と動画を画面に合わせて拡大するときに、輪郭だけを控えめに締めます（AMD FidelityFX の RCAS 相当）。動画は描画時に GPU で処理するため、再生中の CPU 負荷はほとんど増えません。</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts" xml:space="preserve">ショートカット</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOps" xml:space="preserve">ファイル操作</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.FileOpsBody" xml:space="preserve">Ctrl+X / C / V　切り取り・コピー・貼り付け　　Delete / Shift+Delete　削除・完全削除&#10;F2　名前の変更　　Alt+Enter　プロパティ　　Ctrl+Shift+N　新しいフォルダー　　Alt+P　プレビュー</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Navigation" xml:space="preserve">移動と表示</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.NavigationBody" xml:space="preserve">Ctrl+L / F4　アドレス入力&#10;Ctrl+F / F3　検索&#10;Alt+← / →　戻る・進む&#10;Alt+↑　1つ上へ&#10;F5　更新 / F11　全画面</x:String>
-  <x:String x:Key="Text.Settings.Shortcuts.Subtitle" xml:space="preserve">キーボードで素早く操作するための一覧です</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.Tabs" xml:space="preserve">タブ</x:String>
   <x:String x:Key="Text.Settings.Shortcuts.TabsBody" xml:space="preserve">Ctrl+T　新しいタブ&#10;Ctrl+W　タブを閉じる&#10;Ctrl+Shift+T　閉じたタブを開く&#10;Ctrl+Tab　タブを切り替える&#10;Ctrl+1..9　指定タブを選択</x:String>
   <x:String x:Key="Text.Settings.ShowCheckBoxes" xml:space="preserve">項目チェックボックスを表示する</x:String>
@@ -308,11 +302,23 @@
   <x:String x:Key="Text.Settings.ShowHidden" xml:space="preserve">隠しファイルを表示する</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTray" xml:space="preserve">起動時にタスクトレイに格納する</x:String>
   <x:String x:Key="Text.Settings.StartMinimizedToTrayNote" xml:space="preserve">起動直後はウィンドウを表示せず、タスクトレイに格納した状態で開始します。</x:String>
-  <x:String x:Key="Text.Settings.Startup" xml:space="preserve">起動</x:String>
   <x:String x:Key="Text.Settings.Startup.Behavior" xml:space="preserve">起動時の動作</x:String>
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">新しいタブで開くフォルダー（空欄でユーザーフォルダー）</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">終了時に開いていたタブを次回復元する</x:String>
-  <x:String x:Key="Text.Settings.Startup.Subtitle" xml:space="preserve">起動方法、Windows統合、タスクトレイを管理します</x:String>
+  <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">アプリ情報</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">バージョン、ライセンス、サポート、データの管理です</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">外観</x:String>
+  <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">テーマとアイコンで Kiriha の見た目を決めます</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">ファイル一覧</x:String>
+  <x:String x:Key="Text.Settings.Tab.Files.Subtitle" xml:space="preserve">表示する項目、既定の表示方法、フォルダーツリー、右クリックメニューを調整します</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">ギャラリー</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery.Subtitle" xml:space="preserve">画像と動画を Kiriha で見るときの設定です</x:String>
+  <x:String x:Key="Text.Settings.Tab.General" xml:space="preserve">全般</x:String>
+  <x:String x:Key="Text.Settings.Tab.General.Subtitle" xml:space="preserve">言語、起動、ウィンドウ、タスクトレイの基本設定です</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input" xml:space="preserve">操作</x:String>
+  <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">マウスの割り当てとキーボードショートカットです</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows 連携</x:String>
+  <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">エクスプローラー、スタートアップ、ターミナルとの連携です</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">ターミナル</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">ターミナルを管理者として開く</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha 自体は管理者になりません。ここから開くターミナルだけを管理者に昇格するため、開くたびに Windows の確認画面（UAC）が表示されます。</x:String>
@@ -323,10 +329,8 @@
   <x:String x:Key="Text.Settings.Tray" xml:space="preserve">タスクトレイ</x:String>
   <x:String x:Key="Text.Settings.TreeDragDisabled" xml:space="preserve">ツリーからのドラッグを禁止する</x:String>
   <x:String x:Key="Text.Settings.TreeDropDisabled" xml:space="preserve">ツリーへのドロップを禁止する</x:String>
-  <x:String x:Key="Text.Settings.Updates" xml:space="preserve">更新と情報</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckNow" xml:space="preserve">今すぐ更新を確認</x:String>
   <x:String x:Key="Text.Settings.Updates.CheckOnStartup" xml:space="preserve">起動時に更新を確認する</x:String>
-  <x:String x:Key="Text.Settings.Updates.Subtitle" xml:space="preserve">Kirihaのバージョン確認とアップデートを管理します</x:String>
   <x:String x:Key="Text.Settings.Updates.VersionCard" xml:space="preserve">バージョンと更新</x:String>
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">ウィンドウ</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">ウィンドウのサイズと位置を保存する</x:String>
