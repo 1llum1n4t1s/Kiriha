@@ -16,6 +16,12 @@
                     <!-- 選択中の垂直タブ専用。TabActiveBg（アドレスバー帯やお気に入りバーと共有）と
                          分けてあり、地色に埋もれない一段明るい色を各テーマが持つ。 -->
                     <SolidColorBrush x:Key="TabSelectedBg" Color="#FFFFFF" />
+                    <!-- 固定タブの目印。アクセント色ではなく、テーマ内の明暗差で示す。
+                         TabPinnedOverlay は行へ重ねる半透明のベールで、明るいライトでは黒を薄く敷いて
+                         一段沈ませる。半透明なので通常／マウスオーバー／選択の色変化はそのまま透け、
+                         どの状態でも「固定は地より一段暗い」関係が保たれる。 -->
+                    <SolidColorBrush x:Key="TabPinnedOverlay" Color="#14000000" />
+                    <SolidColorBrush x:Key="TabPinnedBar" Color="#5F6368" />
                     <SolidColorBrush x:Key="TabActiveBg" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="ContentBg" Color="#FFFFFF" />
                     <!-- 一時通知トーストの地色。ContentBg と同色だが、アクリル有効時も透かさない
@@ -58,6 +64,12 @@
                          （ライトの #FFFFFF と同じ「アクティブが一番明るい」関係に揃える）。 -->
                     <Color x:Key="NeutralElevated">#56595D</Color>
                     <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralElevated}" />
+                    <!-- 固定タブ（ライトの対（つい）。暗い地なので白を薄く重ねて一段持ち上げる）。
+                         濃度 10% は「固定と通常の差」と「タブ名の読みやすさ」の折り合いで決めた値:
+                         12% だと差は付くが選択中タブの文字コントラストが 1 段落ち、8% では
+                         固定の差が 1.2 台まで縮む。10% なら差 1.3〜1.4 を保てる。 -->
+                    <SolidColorBrush x:Key="TabPinnedOverlay" Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="TabPinnedBar" Color="#BDC1C6" />
                     <SolidColorBrush x:Key="TabStripBg" Color="{StaticResource NeutralBase}" />
                     <SolidColorBrush x:Key="VerticalTabsSurfaceBg" Color="Transparent" />
                     <SolidColorBrush x:Key="TabIdleBg" Color="{StaticResource NeutralInteractive}" />
@@ -104,6 +116,10 @@
                     <!-- 選択中タブ用（Dark の NeutralElevated と同じ役割）。 -->
                     <Color x:Key="NeutralElevated">#575E6F</Color>
                     <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralElevated}" />
+                    <!-- 固定タブ（Dark と同じ向き）。このテーマは主文字色 #ABB2BF 自体が控えめなので、
+                         バーもそこへ合わせる（副文字色 #828997 だと 3px の帯が地に埋もれる）。 -->
+                    <SolidColorBrush x:Key="TabPinnedOverlay" Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="TabPinnedBar" Color="#ABB2BF" />
                     <SolidColorBrush x:Key="TabStripBg" Color="{StaticResource NeutralBase}" />
                     <SolidColorBrush x:Key="VerticalTabsSurfaceBg" Color="Transparent" />
                     <SolidColorBrush x:Key="TabIdleBg" Color="{StaticResource NeutralInteractive}" />
@@ -148,6 +164,9 @@
                          選択中の項目は地色より明るく描かれる。 -->
                     <Color x:Key="NeutralElevated">#525F6B</Color>
                     <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralElevated}" />
+                    <!-- 固定タブ（Dark と同じ向き） -->
+                    <SolidColorBrush x:Key="TabPinnedOverlay" Color="#1AFFFFFF" />
+                    <SolidColorBrush x:Key="TabPinnedBar" Color="#B0BAC5" />
                     <SolidColorBrush x:Key="TabStripBg" Color="{StaticResource NeutralBase}" />
                     <SolidColorBrush x:Key="VerticalTabsSurfaceBg" Color="Transparent" />
                     <SolidColorBrush x:Key="TabIdleBg" Color="{StaticResource NeutralInteractive}" />

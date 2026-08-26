@@ -126,17 +126,21 @@
                                       Opacity="{Binding TabRowOpacity}"
                                       DoubleTapped="TabRow_DoubleTapped"
                                       Background="Transparent" ToolTip.Tip="{Binding PathText}">
-                                    <!-- 固定タブの目印。行全体へアクセント色を薄く敷き、左端に太めの
-                                         アクセントバーを出す。選択中の印（ContentPresenter 側の左 2px 枠）
-                                         とは色の面積が違うので、選択と固定は同時に出ても見分けがつく。 -->
+                                    <!-- 固定タブの目印。色相（アクセントの青）ではなく、テーマ内の明暗差で示す。
+                                         行全体へ半透明のベール（TabPinnedOverlay: ライトは黒、ダーク系は白）を
+                                         重ね、左端に太めのバーを出す。ベールが半透明なので、下の
+                                         通常／マウスオーバー／選択の背景色はそのまま透けて状態変化が残り、
+                                         どの状態でも「固定は地より一段違う明るさ」の関係だけが一貫して乗る。
+                                         選択中の印（ContentPresenter 側の左 2px 枠）とは面積が違うので、
+                                         選択と固定は同時に出ても見分けがつく。 -->
                                     <Border Grid.Column="0" Grid.ColumnSpan="3"
                                             IsVisible="{Binding IsPinned}"
-                                            Background="{DynamicResource AccentHoverBrush}"
+                                            Background="{DynamicResource TabPinnedOverlay}"
                                             CornerRadius="8" IsHitTestVisible="False" />
                                     <Border Grid.Column="0" Grid.ColumnSpan="3"
                                             IsVisible="{Binding IsPinned}"
                                             Width="3" HorizontalAlignment="Left"
-                                            Background="{DynamicResource AccentBrush}"
+                                            Background="{DynamicResource TabPinnedBar}"
                                             CornerRadius="8,0,0,8" IsHitTestVisible="False" />
 
                                     <Grid Grid.Column="0">
@@ -157,7 +161,7 @@
                                     <Path Grid.Column="2" Width="14" Height="14"
                                           Margin="0,0,10,0" VerticalAlignment="Center"
                                           Data="M16 9V4L17 3V2H7V3L8 4V9C8 10.66 6.66 12 5 12V14H10.97V21L12 22L13.03 21V14H19V12C17.34 12 16 10.66 16 9Z"
-                                          Fill="{DynamicResource SystemAccentColor}"
+                                          Fill="{DynamicResource TabPinnedBar}"
                                           Stretch="Uniform"
                                           RenderTransform="rotate(-35deg)"
                                           RenderTransformOrigin="50%,50%"
