@@ -624,6 +624,70 @@ public class BookmarkBulkRemoveHappyTests
     }
 }
 
+/// <summary>一覧選択からのお気に入り一括追加。</summary>
+public class BookmarkBulkAddHappyTests
+{
+    private static FileSystemEntry Entry(string path)
+        => new()
+        {
+            Name = Path.GetFileName(path),
+            DisplayName = Path.GetFileName(path),
+            FullPath = path,
+            IsDirectory = true,
+        };
+
+    [Fact]
+    public void 選択があるときは現在の場所ではなく選択項目を追加対象にする()
+    {
+        const string current = @"C:\Users\IMT\dev";
+        FileSystemEntry[] selection =
+        [
+            Entry(@"C:\Users\IMT\dev\Kiriha"),
+            Entry(@"C:\Users\IMT\dev\Fumilume"),
+        ];
+
+        var paths = MainWindowViewModel.ResolveBookmarkAddPaths(current, selection);
+
+        Assert.Equal(selection.Select(entry => entry.FullPath), paths);
+        Assert.DoesNotContain(current, paths);
+    }
+
+    [Fact]
+    public void 選択がないときは従来どおり現在の場所を追加対象にする()
+    {
+        var paths = MainWindowViewModel.ResolveBookmarkAddPaths(
+            @"C:\Users\IMT\dev",
+            Array.Empty<FileSystemEntry>());
+
+        Assert.Equal([@"C:\Users\IMT\dev"], paths);
+    }
+
+    [Fact]
+    public void ツリー内と入力内の重複を除いて未登録のFumilumeだけを返す()
+    {
+        List<BookmarkNode> existing =
+        [
+            new() { Path = @"C:\Users\IMT\dev\Kiriha" },
+            new()
+            {
+                Name = "開発",
+                Children = [new BookmarkNode { Path = @"C:\Users\IMT\dev\Ferry" }],
+            },
+        ];
+        string[] selected =
+        [
+            @"C:\Users\IMT\dev\Kiriha",
+            @"C:\Users\IMT\dev\Ferry",
+            @"C:\Users\IMT\dev\Fumilume",
+            @"c:\users\imt\DEV\FUMILUME",
+        ];
+
+        var missing = MainWindowViewModel.MissingBookmarkPaths(existing, selected);
+
+        Assert.Equal([@"C:\Users\IMT\dev\Fumilume"], missing);
+    }
+}
+
 /// <summary>お気に入りの並べ替え（名前順 / パス名順 × 昇順 / 降順）。</summary>
 public class BookmarkSortHappyTests
 {

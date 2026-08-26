@@ -152,11 +152,17 @@
                                                Foreground="{DynamicResource TextPrimary}"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Grid.Column="2" Classes="fico" Text="&#xE718;"
-                                               IsVisible="{Binding IsPinned}" FontSize="12.5"
-                                               Margin="0,0,10,0" VerticalAlignment="Center"
-                                               Foreground="{DynamicResource AccentBrush}"
-                                               ToolTip.Tip="{DynamicResource Text.Tab.Pinned}" />
+                                    <!-- Segoe Fluent Icons のピンは輪郭型しかないため、塗りつぶしの
+                                         ベクターパスで固定状態を小さくても読み取りやすくする。 -->
+                                    <Path Grid.Column="2" Width="14" Height="14"
+                                          Margin="0,0,10,0" VerticalAlignment="Center"
+                                          Data="M16 9V4L17 3V2H7V3L8 4V9C8 10.66 6.66 12 5 12V14H10.97V21L12 22L13.03 21V14H19V12C17.34 12 16 10.66 16 9Z"
+                                          Fill="{DynamicResource SystemAccentColor}"
+                                          Stretch="Uniform"
+                                          RenderTransform="rotate(-35deg)"
+                                          RenderTransformOrigin="50%,50%"
+                                          IsVisible="{Binding IsPinned}"
+                                          ToolTip.Tip="{DynamicResource Text.Tab.Pinned}" />
                                     <Button Grid.Column="2" Classes="tabclose" Content="&#xE8BB;"
                                             IsVisible="{Binding !IsPinned}"
                                             AutomationProperties.Name="{DynamicResource Text.Tab.Close}"
@@ -715,9 +721,9 @@
                                 <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="2" Margin="8,2,8,0"
                                             HorizontalAlignment="Right"
                                             IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSidebarBookmarks}">
-                                    <Button Classes="treehdr" Click="BookmarkAddCurrent_Click"
-                                            ToolTip.Tip="{DynamicResource Text.Bookmarks.AddCurrent}"
-                                            AutomationProperties.Name="{DynamicResource Text.Bookmarks.AddCurrent}">
+                                    <Button Classes="treehdr" Click="BookmarkAddSelectionOrCurrent_Click"
+                                            ToolTip.Tip="{DynamicResource Text.Common.AddToBookmarks}"
+                                            AutomationProperties.Name="{DynamicResource Text.Common.AddToBookmarks}">
                                         <TextBlock Classes="fico" Text="&#xE710;" FontSize="14"
                                                    Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
                                     </Button>

@@ -1801,7 +1801,7 @@ public partial class MainWindowViewModel : ObservableObject
             ? savedViewSettings
             : CreateDefaultFolderViewSettings(path);
         var tab = new TabViewModel(path, Options, _folderViewSettings, initialViewSettings,
-            defaultViewSettings: () => CreateDefaultFolderViewSettings(""))
+            defaultViewSettings: () => CreateDefaultFolderViewSettings(""), initiallyPinned: pinned)
         {
             ColNameWidth = _settings.ColNameWidth,
             ColModifiedWidth = _settings.ColModifiedWidth,
@@ -1824,7 +1824,13 @@ public partial class MainWindowViewModel : ObservableObject
         tab.CloseRequested += (_, _) => CloseTab(tab);
         tab.PinnedNavigationRequested += OpenPinnedNavigationInNewTab;
         tab.PropertyChanged += Tab_PropertyChanged;
-        tab.IsPinned = pinned;
+        if (pinned)
+        {
+            // 初期読み込みより先に固定状態を渡すため PropertyChanged は購読前に発火している。
+            // 従来 IsPinned の変更通知から行っていた並べ替えと保存をここで明示的に補う。
+            ReorderPinned(tab);
+            SavePinned();
+        }
         tab.SetPreviewEnabled(ShowPreviewPane);
         return tab;
     }
@@ -2197,16 +2203,51 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>お気に入りへ追加（parent が null ならルート）。
     /// 「PC」（ドライブ一覧＝空文字パス）も登録できる。実体が無いだけで移動先としては有効な場所のため。</summary>
     public void AddBookmark(string path, BookmarkNode? parent = null)
+        => AddBookmarks([path], parent);
+
+    /// <summary>未登録のパスだけをまとめてお気に入りへ追加し、保存と表示更新を一度に行う。</summary>
+    public void AddBookmarks(IReadOnlyList<string> paths, BookmarkNode? parent = null)
     {
-        var target = parent?.Children ?? _settings.Bookmarks;
-        if (target.Any(b => b.Path is not null && WindowsPathIdentity.Instance.Equals(b.Path, path)))
+        var missing = MissingBookmarkPaths(_settings.Bookmarks, paths);
+        if (missing.Count == 0)
         {
             return;
         }
 
-        target.Add(NewBookmark(path));
+        var target = parent?.Children ?? _settings.Bookmarks;
+        foreach (var path in missing)
+        {
+            target.Add(NewBookmark(path));
+        }
+
         SaveBookmarks();
     }
+
+    /// <summary>既存ツリー全体と入力内の重複を除き、追加が必要なパスを入力順で返す。</summary>
+    internal static List<string> MissingBookmarkPaths(List<BookmarkNode> existing, IEnumerable<string> paths)
+    {
+        var missing = new List<string>();
+        var seen = new HashSet<string>(WindowsPathIdentity.Instance);
+        foreach (var path in paths)
+        {
+            if (!seen.Add(path) || FindBookmarkByPath(existing, path) is not null)
+            {
+                continue;
+            }
+
+            missing.Add(path);
+        }
+
+        return missing;
+    }
+
+    /// <summary>＋ボタンでは一覧の選択を優先し、未選択時だけ現在の場所を登録対象にする。</summary>
+    internal static List<string> ResolveBookmarkAddPaths(
+        string currentPath,
+        IReadOnlyList<FileSystemEntry> selection)
+        => selection.Count > 0
+            ? selection.Select(entry => entry.FullPath).ToList()
+            : [currentPath];
 
     /// <summary>お気に入りの新規リンク項目。名前は実体から導く（<see cref="BookmarkNode.DisplayName"/>）ので持たせない。
     /// 実体を持たない「PC」（Path が空文字）だけは表示名が必要なので Name に入れる。</summary>

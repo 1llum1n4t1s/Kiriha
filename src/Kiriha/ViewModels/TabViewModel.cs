@@ -2694,6 +2694,27 @@ public partial class TabViewModel : ObservableObject
         _isLoadingEntries = loading;
         _lastListLoadFailed = failed;
         OnPropertyChanged(nameof(HasNoEntries));
+        OnPropertyChanged(nameof(CanCreateNew));
+        CutCommand.NotifyCanExecuteChanged();
+        CopyCommand.NotifyCanExecuteChanged();
+        DeleteCommand.NotifyCanExecuteChanged();
+        DeletePermanentCommand.NotifyCanExecuteChanged();
+        RenameCommand.NotifyCanExecuteChanged();
+        PasteCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>利用不能になった固定先の古い行と選択を破棄し、同名パスへの誤操作を防ぐ。</summary>
+    private void ClearEntriesForUnavailablePath()
+    {
+        DisposeEntryImages(_allEntries);
+        SelectedEntry = null;
+        if (_selection.Count > 0)
+        {
+            SetSelection([]);
+        }
+
+        SetAllEntries([]);
+        ReplaceEntries([]);
     }
 
     private string SortGlyph(string key)
@@ -2929,7 +2950,8 @@ public partial class TabViewModel : ObservableObject
         FolderViewSettings? initialViewSettings,
         bool isSettingsTab = false,
         bool isDropPreview = false,
-        Func<FolderViewSettings>? defaultViewSettings = null)
+        Func<FolderViewSettings>? defaultViewSettings = null,
+        bool initiallyPinned = false)
     {
         // 起動引数・ショートカット・セッション復元などから `C:/Users` のような表記が渡ることがある。
         // エクスプローラーのアドレスバーは常に `\` で表示するので、入口で正規形へ直しておく。
@@ -2953,6 +2975,9 @@ public partial class TabViewModel : ObservableObject
         ];
         IsSettingsTab = isSettingsTab;
         IsDropPreview = isDropPreview;
+        // 初期パスの非同期読み込みより先に固定状態を確定する。後から設定すると、存在しない
+        // ネットワーク / クラウドパスの判定が先に完了して PC へ移動する競合が起こりうる。
+        IsPinned = initiallyPinned;
         if (!isSettingsTab && initialViewSettings is not null)
         {
             ApplyFolderViewSettings(initialViewSettings);
@@ -3105,10 +3130,12 @@ public partial class TabViewModel : ObservableObject
         try
         {
             var exists = await Task.Run(() => Directory.Exists(path), _lifetimeCts.Token);
-            if (!exists && !_isDetached && string.Equals(path, CurrentPath, StringComparison.OrdinalIgnoreCase))
+            if ((!exists || _lastListLoadFailed)
+                && !_isDetached
+                && string.Equals(path, CurrentPath, StringComparison.OrdinalIgnoreCase))
             {
-                // Exists はアクセス不能時にも false になる。実際の列挙で「存在しない」ことを確認してから
-                // NavigateToAsync 側の PC フォールバックを適用する。
+                // Exists はアクセス不能時にも false になるため実際の列挙で確定する。前回失敗後に
+                // 再接続されて true へ戻った場合も、タブ選択時に一覧を復旧する。
                 await NavigateToAsync(path, record: false);
             }
         }
@@ -3179,8 +3206,24 @@ public partial class TabViewModel : ObservableObject
                     return;
                 }
 
-                // 想定内の代替処理（未マウントのクラウドドライブ等）。ERROR + スタックで残すと
-                // 実害のある失敗と見分けが付かなくなるため、種別とメッセージだけを警告で残す。
+                if (IsPinned)
+                {
+                    // 固定タブは保存した場所そのものを表す。一時的に切断されたネットワークドライブや
+                    // クラウドドライブを PC へ置き換えると、次の固定タブ保存で元パスを失うため留まる。
+                    Logger.Log($"固定タブのフォルダーが利用できないためパスを保持します: {path}: {ex.GetType().Name}",
+                        LogLevel.Warning);
+                    ClearEntriesForUnavailablePath();
+                    StatusText = LocalizationService.Text("Text.Nav.OpenFailed", ex.Message);
+                    PathText = CurrentPath;
+                    if (generation == _navigationGeneration)
+                    {
+                        SetListLoadState(loading: false, failed: true);
+                    }
+                    return;
+                }
+
+                // 通常タブの想定内の代替処理（未マウントのクラウドドライブ等）。ERROR + スタックで
+                // 残すと実害のある失敗と見分けが付かなくなるため、種別とメッセージだけを警告で残す。
                 Logger.Log($"フォルダーが存在しないため PC に移動します: {path}: {ex.GetType().Name}", LogLevel.Warning);
                 path = FileSystemService.ComputerPath;
                 preserveSelection = null;
@@ -3188,6 +3231,12 @@ public partial class TabViewModel : ObservableObject
             catch (Exception ex)
             {
                 Logger.LogException($"フォルダーを開けませんでした: {path}", ex);
+                if (IsPinned)
+                {
+                    // 切断ドライブはプロバイダーによって DirectoryNotFoundException 以外の I/O 例外も返す。
+                    // 固定先を保持する場合は、例外種別にかかわらず切断前の一覧を操作対象から外す。
+                    ClearEntriesForUnavailablePath();
+                }
                 StatusText = LocalizationService.Text("Text.Nav.OpenFailed", ex.Message);
                 PathText = CurrentPath;
                 if (generation == _navigationGeneration)
@@ -4207,15 +4256,20 @@ public partial class TabViewModel : ObservableObject
     /// 唯一の正本（統一メニュー・ドラッグと同じ）。IsDrive は PC ビューのドライブ行にしか立たず、
     /// ネットワーク一覧で選択した \\server\share 行を通してしまうため使わない。
     /// </summary>
-    private bool HasModifiableSelection => _selection.Count > 0 && _selection.All(e => !WindowsPathIdentity.IsRoot(e.FullPath));
+    private bool HasModifiableSelection
+        => !_lastListLoadFailed && _selection.Count > 0 && _selection.All(e => !WindowsPathIdentity.IsRoot(e.FullPath));
 
     /// <summary>クリップボード・削除に渡してよい選択（ドライブ・共有ルートを除いたもの）。</summary>
-    private List<FileSystemEntry> ModifiableSelection => _selection.Where(e => !WindowsPathIdentity.IsRoot(e.FullPath)).ToList();
+    private List<FileSystemEntry> ModifiableSelection
+        => _lastListLoadFailed
+            ? []
+            : _selection.Where(e => !WindowsPathIdentity.IsRoot(e.FullPath)).ToList();
 
     private bool HasSingleSelection => _selection.Count == 1 && !WindowsPathIdentity.IsRoot(_selection[0].FullPath);
 
     /// <summary>新規作成が可能か（PC ビューでは不可）。</summary>
-    public bool CanCreateNew => CurrentPath != FileSystemService.ComputerPath && !IsSettingsTab;
+    public bool CanCreateNew
+        => !_lastListLoadFailed && CurrentPath != FileSystemService.ComputerPath && !IsSettingsTab;
 
     [RelayCommand(CanExecute = nameof(HasModifiableSelection))]
     private void Cut() => SetClipboard(cut: true);
@@ -4251,7 +4305,8 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    private bool CanPaste => CurrentPath != FileSystemService.ComputerPath && ClipboardFileService.HasFiles();
+    private bool CanPaste
+        => !_lastListLoadFailed && CurrentPath != FileSystemService.ComputerPath && ClipboardFileService.HasFiles();
 
     /// <summary>ウィンドウのアクティブ化などでクリップボード状態を再評価する。</summary>
     public void NotifyClipboardChanged() => PasteCommand.NotifyCanExecuteChanged();
@@ -4259,7 +4314,7 @@ public partial class TabViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanPaste))]
     private async Task PasteAsync()
     {
-        if (CurrentPath == FileSystemService.ComputerPath)
+        if (_lastListLoadFailed || CurrentPath == FileSystemService.ComputerPath)
         {
             return;
         }
@@ -4494,20 +4549,44 @@ public partial class TabViewModel : ObservableObject
         // そのまま渡すと、FileOperationService が IShellItem を作る時点で ERROR_FILE_NOT_FOUND を投げ、
         // キューを積み切る前に失敗する ―― つまりロックを解除した本命のファイルへ到達しないまま
         // 再試行全体が無駄になる（消えた項目が先頭に並んでいるケースで必ず起きる）。
-        var remaining = await Task.Run(() =>
-            targets.Where(path => File.Exists(path) || Directory.Exists(path)).ToList());
-        if (remaining.Count == 0)
+        // 終了通知後も Windows がファイルハンドルを数百 ms 保持する場合がある。
+        // 固定待ちにせず、共有違反が実際に続く間だけ、残存パスを再評価して有限再試行する。
+        var retryWindow = Stopwatch.StartNew();
+        var retryLimit = TimeSpan.FromSeconds(1);
+        while (true)
         {
-            // 結果的に全部消えている。呼び出し側が部分成功分の後始末（Undo 登録・一覧更新）へ
-            // 進めるよう成功として返す。
-            return new FileOperationResult(FileOperationOutcome.Success, 0);
-        }
+            var remaining = await Task.Run(() =>
+                targets.Where(path => File.Exists(path) || Directory.Exists(path)).ToList());
+            if (remaining.Count == 0)
+            {
+                // 結果的に全部消えている。呼び出し側が部分成功分の後始末（Undo 登録・一覧更新）へ
+                // 進めるよう成功として返す。
+                return new FileOperationResult(FileOperationOutcome.Success, 0);
+            }
 
-        // 通常経路は Shell の IFileOperation を使う。テストでは確認ダイアログやごみ箱を開かず、
-        // ロック解除後に再試行へ到達した契約だけを実ファイルで検証できるよう処理を差し替える。
-        return await Task.Run(() => retryDelete is null
-            ? FileOperationService.DeleteToRecycleBin(remaining, permanent, recycled)
-            : retryDelete(remaining, permanent, recycled));
+            try
+            {
+                // 通常経路は Shell の IFileOperation を使う。テストでは確認ダイアログやごみ箱を開かず、
+                // ロック解除後に再試行へ到達した契約だけを実ファイルで検証できるよう処理を差し替える。
+                var retryResult = await Task.Run(() => retryDelete is null
+                    ? FileOperationService.DeleteToRecycleBin(remaining, permanent, recycled)
+                    : retryDelete(remaining, permanent, recycled));
+                if (!FileOperationService.IsSharingViolation(retryResult.NativeErrorCode)
+                    || retryWindow.Elapsed >= retryLimit)
+                {
+                    return retryResult;
+                }
+            }
+            catch (IOException ex) when (FileOperationService.IsSharingViolation(ex.HResult & 0xFFFF))
+            {
+                if (retryWindow.Elapsed >= retryLimit)
+                {
+                    throw;
+                }
+            }
+
+            await Task.Delay(25);
+        }
     }
 
     /// <summary>Ctrl+Z。直近の削除をごみ箱から元の場所へ戻す（エクスプローラーと同じ挙動）。
@@ -4792,7 +4871,14 @@ public partial class TabViewModel : ObservableObject
 
     /// <summary>新規フォルダーを作成し、選択して即リネーム入力へ（エクスプローラーと同じ）。</summary>
     public void CreateNewFolder()
-        => _ = CreateNewFolderAsync();
+    {
+        if (!CanCreateNew)
+        {
+            return;
+        }
+
+        _ = CreateNewFolderAsync();
+    }
 
     private async Task CreateNewFolderAsync()
     {

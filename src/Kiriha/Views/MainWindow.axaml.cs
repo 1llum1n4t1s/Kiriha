@@ -2499,7 +2499,13 @@ public partial class MainWindow : Window
         }
     }
 
-    private void BookmarkAddCurrent_Click(object? sender, RoutedEventArgs e) => AddCurrentBookmark();
+    private void BookmarkAddSelectionOrCurrent_Click(object? sender, RoutedEventArgs e)
+    {
+        if (ViewModel is { SelectedTab: { IsSettingsTab: false } tab } vm)
+        {
+            vm.AddBookmarks(MainWindowViewModel.ResolveBookmarkAddPaths(tab.CurrentPath, tab.Selection));
+        }
+    }
 
     private void BookmarkSortByName_Click(object? sender, RoutedEventArgs e)
         => ViewModel?.SortBookmarks(byPath: false, ascending: true);
