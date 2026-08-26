@@ -128,6 +128,17 @@ public sealed class ActivationPipeRegressionTests
 
         Assert.True(server.IsConnected);
     }
+
+    [Fact]
+    public void 起動通知パイプ名はWindowsセッションごとに分離すること()
+    {
+        var first = Program.BuildActivationPipeName(1);
+        var second = Program.BuildActivationPipeName(2);
+
+        Assert.Equal("Kiriha.Activate.Session.1", first);
+        Assert.Equal("Kiriha.Activate.Session.2", second);
+        Assert.NotEqual(first, second);
+    }
 }
 
 public sealed class PresentationRegressionTests

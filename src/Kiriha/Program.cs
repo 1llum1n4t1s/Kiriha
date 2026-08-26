@@ -15,7 +15,8 @@ namespace Kiriha;
 internal static partial class Program
 {
     private const string InstanceMutexName = "Local\\Kiriha.SingleInstance";
-    private const string ActivationPipeName = "Kiriha.Activate";
+    private const string ActivationPipeNamePrefix = "Kiriha.Activate.Session";
+    private static readonly string ActivationPipeName = BuildActivationPipeName(GetCurrentSessionId());
     private const string AppUserModelId = "velopack.Kiriha";
     private const string LegacyStartMenuFolderName = "1llum1n4t1s";
     // 起動通知の受け渡しを保護するロック。ハンドラ登録とパイプ受信の check-then-act を同一
@@ -44,6 +45,19 @@ internal static partial class Program
 
     /// <summary>起動引数（フォルダーパスを渡すとそのフォルダーをタブで開く）。</summary>
     public static string[] StartupArgs { get; private set; } = [];
+
+    /// <summary>
+    /// Local\ の Mutex と同じく、起動通知も Windows セッション単位に隔離する。
+    /// 名前付きパイプ自体には Local\ 名前空間がないため、セッション ID を名前へ含める。
+    /// </summary>
+    internal static string BuildActivationPipeName(int sessionId)
+        => $"{ActivationPipeNamePrefix}.{sessionId}";
+
+    private static int GetCurrentSessionId()
+    {
+        using var process = Process.GetCurrentProcess();
+        return process.SessionId;
+    }
 
     [STAThread]
     public static void Main(string[] args)
