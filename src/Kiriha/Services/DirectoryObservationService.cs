@@ -23,15 +23,47 @@ internal static class DirectoryObservationService
     {
         try
         {
+            // 既に見ているフォルダーなら I/O 無しで相乗りできる。
             lock (Gate)
             {
-                if (!Observations.TryGetValue(path, out var observation))
+                if (Observations.TryGetValue(path, out var existing))
                 {
-                    observation = new Observation(path);
-                    Observations.Add(path, observation);
+                    existing.Callbacks.Add(callback);
+                    return new Subscription(path, callback);
                 }
-                observation.Callbacks.Add(callback);
-                return new Subscription(path, callback);
+            }
+
+            // FileSystemWatcher の用意は同期 I/O になる（コンストラクタがフォルダーの存在を確かめ、
+            // EnableRaisingEvents が監視ハンドルを開く）。切断中のネットワークパスでは SMB の
+            // タイムアウトまで返らないため、Gate を握ったまま待つと、無関係なフォルダーを見ている
+            // 他タブの Record / Unsubscribe まで巻き添えで止まる。生成は必ずロックの外で行う。
+            var created = new Observation(path);
+
+            Observation? redundant = null;
+            try
+            {
+                lock (Gate)
+                {
+                    // 作っている間に他タブが同じフォルダーを見始めていたら、そちらへ相乗りして
+                    // こちらは捨てる（監視インスタンスはパスごとに 1 つに保つ）。
+                    if (Observations.TryGetValue(path, out var existing))
+                    {
+                        // 誰にも配らないうちに畳む。ハンドルを閉じるのはロックを出てから。
+                        created.StopDelivery();
+                        redundant = created;
+                        existing.Callbacks.Add(callback);
+                        return new Subscription(path, callback);
+                    }
+
+                    created.Callbacks.Add(callback);
+                    Observations.Add(path, created);
+                    return new Subscription(path, callback);
+                }
+            }
+            finally
+            {
+                // 破棄も監視ハンドルを閉じる I/O なのでロックの外で行う。
+                redundant?.Dispose();
             }
         }
         catch (Exception ex)
@@ -43,15 +75,25 @@ internal static class DirectoryObservationService
 
     private static void Unsubscribe(string path, Action<DirectoryChangeBatch> callback)
     {
-        lock (Gate)
+        Observation? removed = null;
+        try
         {
-            if (!Observations.TryGetValue(path, out var observation)) return;
-            observation.Callbacks.Remove(callback);
-            if (observation.Callbacks.Count == 0)
+            lock (Gate)
             {
-                observation.Dispose();
-                Observations.Remove(path);
+                if (!Observations.TryGetValue(path, out var observation)) return;
+                observation.Callbacks.Remove(callback);
+                if (observation.Callbacks.Count == 0)
+                {
+                    // 配信と再起動はロック下で止める。ハンドルを閉じるのはロックを出てから。
+                    observation.StopDelivery();
+                    Observations.Remove(path);
+                    removed = observation;
+                }
             }
+        }
+        finally
+        {
+            removed?.Dispose();
         }
     }
 
@@ -124,19 +166,44 @@ internal static class DirectoryObservationService
                 {
                     var delay = delays[Math.Min(attempt, delays.Length - 1)];
                     await Task.Delay(delay, restartCts.Token);
-                    var restarted = false;
+                    // 破棄も生成も同期 I/O になるため、Gate を握ったままでは行わない
+                    // （握ると、無関係なフォルダーを見ている他タブの通知まで巻き添えで止まる）。
+                    // ロックの外で作り直し、差し替えだけロック内で確定する。
+                    FileSystemWatcher previous;
                     lock (Gate)
                     {
                         if (_disposed) return;
-                        try
+                        previous = _watcher;
+                    }
+
+                    FileSystemWatcher? fresh = null;
+                    try
+                    {
+                        previous.Dispose();
+                        fresh = CreateWatcher();
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.LogException($"フォルダー監視を再開できませんでした: {_path}", ex);
+                    }
+
+                    var restarted = false;
+                    if (fresh is not null)
+                    {
+                        lock (Gate)
                         {
-                            _watcher.Dispose();
-                            _watcher = CreateWatcher();
-                            restarted = true;
+                            if (!_disposed)
+                            {
+                                _watcher = fresh;
+                                restarted = true;
+                            }
                         }
-                        catch (Exception ex)
+
+                        if (!restarted)
                         {
-                            Logger.LogException($"フォルダー監視を再開できませんでした: {_path}", ex);
+                            // 作り直している間に購読が全部消えていた。掴んだ分はここで閉じる。
+                            fresh.Dispose();
+                            return;
                         }
                     }
 
@@ -272,15 +339,25 @@ internal static class DirectoryObservationService
             foreach (var callback in callbacks) callback(batch);
         }
 
-        public void Dispose()
+        /// <summary>
+        /// 以降の配信と再起動を止める。Gate ロック下で呼ぶこと
+        /// （<see cref="_disposed"/> をロック内で立てて、再起動処理との競合を断つ）。
+        /// </summary>
+        public void StopDelivery()
         {
-            // Unsubscribe から Gate ロック下で呼ばれる。再起動処理との競合は _disposed で防ぐ。
             _disposed = true;
             _restartCts?.Cancel();
             _debounce?.Cancel();
             _debounce?.Dispose();
-            _watcher.Dispose();
+            _debounce = null;
         }
+
+        /// <summary>
+        /// 監視ハンドルを閉じる。ハンドルの解放は I/O なので、Gate の外で呼ぶこと。
+        /// <see cref="StopDelivery"/> で _disposed を立てたあとは _watcher が差し替わらないため、
+        /// ロック外から読んでも安全（差し替える側はロック内で _disposed を見て降りる）。
+        /// </summary>
+        public void Dispose() => _watcher.Dispose();
     }
 
     private sealed class Subscription(string path, Action<DirectoryChangeBatch> callback) : IDisposable

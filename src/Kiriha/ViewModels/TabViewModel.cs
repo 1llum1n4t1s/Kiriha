@@ -2017,7 +2017,34 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        _watcherSubscription = DirectoryObservationService.Subscribe(path, OnObservedDirectoryChanged);
+        // 購読の確立は監視ハンドルを開く同期 I/O を伴う。切断中のネットワークフォルダーでは
+        // SMB のタイムアウトまで返らないため、UI スレッドで待つとウィンドウごと固まる
+        // （一覧の列挙を Task.Run へ逃がしているのと同じ理由）。確立だけ別スレッドで行い、
+        // 出来上がった購読を UI スレッドへ戻して受け取る。
+        // 受け取るまでの間は NeedsShellRefreshBackup が「監視なし」と見なすが、
+        // 余分な保険リフレッシュが 1 回走るだけなので安全側に倒れる。
+        var generation = _navigationGeneration;
+        _ = Task.Run(() =>
+        {
+            var subscription = DirectoryObservationService.Subscribe(path, OnObservedDirectoryChanged);
+            if (subscription is null)
+            {
+                return;
+            }
+
+            Dispatcher.UIThread.Post(() =>
+            {
+                // 待っている間に別フォルダーへ移動した／タブが閉じたなら、この購読はもう要らない。
+                if (_isDetached || generation != _navigationGeneration)
+                {
+                    subscription.Dispose();
+                    return;
+                }
+
+                _watcherSubscription?.Dispose();
+                _watcherSubscription = subscription;
+            });
+        });
     }
 
     /// <summary>現在パスの一覧列挙を最後に開始した UTC 時刻。多重リフレッシュ抑止の判定に使う。</summary>
@@ -5039,18 +5066,37 @@ public partial class TabViewModel : ObservableObject
             var baseName = LocalizationService.Text("Text.New.ItemName", template.DisplayName);
             await Task.Run(() =>
             {
-                var path = GetUniquePath(currentPath, baseName, template.Extension);
-                switch (template.Kind)
+                // GetUniquePath が空き名を返してから実際に作るまでの間に、同じ名前が外から生える
+                // ことがある（同じフォルダーを 2 タブで開いて同時に新規作成する等。_newItemGate は
+                // タブ単位の直列化なので、この競合は止められない）。File.WriteAllBytes は既存を
+                // 0 バイトへ切り詰めてから書くため、その隙に相手のファイルを潰してしまう。
+                // 「作れたときだけ書く」CreateNew に倒し、名前を取られていたら空き名を取り直す
+                // （TemplateFile の File.Copy は元から上書きしないので同じ扱いになる）。
+                const int maxAttempts = 16;
+                for (var attempt = 1; ; attempt++)
                 {
-                    case NewItemKind.NullFile:
-                        File.WriteAllBytes(path, []);
-                        break;
-                    case NewItemKind.Data:
-                        File.WriteAllBytes(path, template.Data ?? []);
-                        break;
-                    case NewItemKind.TemplateFile:
-                        File.Copy(template.TemplatePath!, path);
-                        break;
+                    var path = GetUniquePath(currentPath, baseName, template.Extension);
+                    try
+                    {
+                        switch (template.Kind)
+                        {
+                            case NewItemKind.NullFile:
+                                CreateNewFile(path, []);
+                                break;
+                            case NewItemKind.Data:
+                                CreateNewFile(path, template.Data ?? []);
+                                break;
+                            case NewItemKind.TemplateFile:
+                                File.Copy(template.TemplatePath!, path);
+                                break;
+                        }
+
+                        return;
+                    }
+                    catch (IOException) when (attempt < maxAttempts && (File.Exists(path) || Directory.Exists(path)))
+                    {
+                        // 直前に同名を取られただけ。次の空き名で作り直す。
+                    }
                 }
             }, _lifetimeCts.Token);
 
@@ -5074,6 +5120,16 @@ public partial class TabViewModel : ObservableObject
                 _newItemGate.Release();
             }
         }
+    }
+
+    /// <summary>
+    /// 新規作成専用の書き込み。<see cref="File.WriteAllBytes(string, byte[])"/> と違い、
+    /// 既存ファイルがあれば切り詰めずに <see cref="IOException"/> を投げる。
+    /// </summary>
+    private static void CreateNewFile(string path, byte[] contents)
+    {
+        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+        stream.Write(contents, 0, contents.Length);
     }
 
     private static string GetUniquePath(string directory, string baseName, string extension)
