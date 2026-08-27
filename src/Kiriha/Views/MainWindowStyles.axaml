@@ -44,11 +44,12 @@
         <Style Selector="ListBox.verticaltabs ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource TabHoverBg}" />
         </Style>
-        <!-- 選択中タブは TabSelectedBg（タブ専用の一段明るい色）。TabActiveBg はアドレスバー帯や
-             お気に入りバーと共有しているので、ここで使うとその帯まで明るくなってしまう。 -->
+        <!-- 選択中タブは TabSelectedBg（タブ専用の一段暗い色）。TabActiveBg はアドレスバー帯や
+             お気に入りバーと共有しているので、ここで使うとその帯まで変わってしまう。
+             左のバーもアクセントの青ではなく TabSelectedBar（テーマ内の明暗差）で示す。 -->
         <Style Selector="ListBox.verticaltabs ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource TabSelectedBg}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TabSelectedBar}" />
             <Setter Property="BorderThickness" Value="2,0,0,0" />
         </Style>
         <Style Selector="ListBox.verticaltabs ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
@@ -150,7 +151,7 @@
         </Style>
         <!-- 状態を持つトグル（クイックアクセス / ツリー切り替え）。既定の ToggleButton テーマは
              アプリの配色トークンを一切使わず浮くため、垂直タブと同じチップ表現
-             （待機 TabIdleBg / ホバー TabHoverBg / オン TabSelectedBg + アクセント線）に揃える。
+             （待機 TabIdleBg / ホバー TabHoverBg / オン TabSelectedBg + TabSelectedBar の線）に揃える。
              背景は既定テーマが /template/ ContentPresenter へ直接書き込むので、
              タブ項目と同じく Template ごと差し替えて上書きする。 -->
         <Style Selector="ToggleButton.chip">
@@ -183,7 +184,7 @@
         </Style>
         <Style Selector="ToggleButton.chip:checked /template/ ContentPresenter#PART_ContentPresenter">
             <Setter Property="Background" Value="{DynamicResource TabSelectedBg}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TabSelectedBar}" />
             <Setter Property="BorderThickness" Value="2,0,0,0" />
         </Style>
         <Style Selector="ToggleButton.chip:checked:pointerover /template/ ContentPresenter#PART_ContentPresenter">

@@ -11,11 +11,19 @@
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="TabStripBg" Color="#DEE1E6" />
                     <SolidColorBrush x:Key="VerticalTabsSurfaceBg" Color="Transparent" />
-                    <SolidColorBrush x:Key="TabIdleBg" Color="#EAECEF" />
-                    <SolidColorBrush x:Key="TabHoverBg" Color="#F1F3F5" />
+                    <!-- 垂直タブの 3 段階（待機→ホバー→選択で暗くなる）。アクティブが一番暗く沈み、
+                         非アクティブが地より浮く関係を全テーマで揃える。ホバーは「押すとここまで沈む」
+                         予告なので、待機と選択の中間に置く。 -->
+                    <SolidColorBrush x:Key="TabIdleBg" Color="#F7F8FA" />
+                    <SolidColorBrush x:Key="TabHoverBg" Color="#D5D9E0" />
                     <!-- 選択中の垂直タブ専用。TabActiveBg（アドレスバー帯やお気に入りバーと共有）と
-                         分けてあり、地色に埋もれない一段明るい色を各テーマが持つ。 -->
-                    <SolidColorBrush x:Key="TabSelectedBg" Color="#FFFFFF" />
+                         分けてある。ライトは地の下に余地があるので一段暗い専用色を置き、
+                         ダーク系は黒へ寄りすぎるため地色そのものを終点にしている。 -->
+                    <SolidColorBrush x:Key="TabSelectedBg" Color="#C6CBD2" />
+                    <!-- 選択中タブの左 2px バー。固定タブのバー（TabPinnedBar）と同じ左端に並ぶので、
+                         そのテーマで一番強い明暗（ライトは最も暗い文字色）を当てて一段控えめな
+                         固定バーと区別する。 -->
+                    <SolidColorBrush x:Key="TabSelectedBar" Color="#202124" />
                     <!-- 固定タブの目印。アクセント色ではなく、テーマ内の明暗差で示す。
                          TabPinnedOverlay は行へ重ねる半透明のベールで、明るいライトでは黒を薄く敷いて
                          一段沈ませる。半透明なので通常／マウスオーバー／選択の色変化はそのまま透け、
@@ -60,10 +68,15 @@
                     <Color x:Key="NeutralBase">#202124</Color>
                     <Color x:Key="NeutralSurface">#2B2C2F</Color>
                     <Color x:Key="NeutralInteractive">#3C4043</Color>
-                    <!-- 選択中タブ用。地色と同じにすると背景へ完全に同化するので、常に一段明るい色を持たせる
-                         （ライトの #FFFFFF と同じ「アクティブが一番明るい」関係に揃える）。 -->
-                    <Color x:Key="NeutralElevated">#56595D</Color>
-                    <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralElevated}" />
+                    <!-- 選択中タブは地色そのもの＝沈み切った終点。ダーク系は地から黒までの余地が 1.3 倍しか
+                         なく、「地より暗く」を守ると必ず黒へ寄って重くなるため、ここで止める。
+                         待機タブが地より明るいので「アクティブが一番暗い」関係はこれで保てる。
+                         選択の目印は左 2px の TabSelectedBar（地に対して 8〜9 のコントラスト）が担う。
+                         ライトだけは地の下に余地があるので、地より一段暗い専用色を持つ。 -->
+                    <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralBase}" />
+                    <!-- 選択中タブの左 2px バー。固定バーより一段強い明るさにして、同じ左端に並んでも
+                         「選択」と「固定」が別の印だと分かるようにする。 -->
+                    <SolidColorBrush x:Key="TabSelectedBar" Color="#E8EAED" />
                     <!-- 固定タブ（ライトの対（つい）。暗い地なので白を薄く重ねて一段持ち上げる）。
                          濃度 10% は「固定と通常の差」と「タブ名の読みやすさ」の折り合いで決めた値:
                          12% だと差は付くが選択中タブの文字コントラストが 1 段落ち、8% では
@@ -113,9 +126,14 @@
                     <Color x:Key="NeutralBase">#21252B</Color>
                     <Color x:Key="NeutralSurface">#282C34</Color>
                     <Color x:Key="NeutralInteractive">#3E4451</Color>
-                    <!-- 選択中タブ用（Dark の NeutralElevated と同じ役割）。 -->
-                    <Color x:Key="NeutralElevated">#575E6F</Color>
-                    <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralElevated}" />
+                    <!-- 選択中タブは地色そのもの（Dark と同じ理由）。 -->
+                    <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralBase}" />
+                    <!-- このテーマは NeutralSurface(#282C34) が地の #21252B へ近すぎて、タブのホバーに
+                         流用すると地へ埋もれる。タブの 3 段階専用に一段だけ離した色を持たせる。 -->
+                    <SolidColorBrush x:Key="TabHoverBg" Color="#2A2F39" />
+                    <!-- 選択中タブの左 2px バー。主文字色 #ABB2BF は固定バーと同色なので、
+                         選択にはそれより一段明るい色を当てて 2 つの印を描き分ける。 -->
+                    <SolidColorBrush x:Key="TabSelectedBar" Color="#D7DAE0" />
                     <!-- 固定タブ（Dark と同じ向き）。このテーマは主文字色 #ABB2BF 自体が控えめなので、
                          バーもそこへ合わせる（副文字色 #828997 だと 3px の帯が地に埋もれる）。 -->
                     <SolidColorBrush x:Key="TabPinnedOverlay" Color="#1AFFFFFF" />
@@ -123,7 +141,6 @@
                     <SolidColorBrush x:Key="TabStripBg" Color="{StaticResource NeutralBase}" />
                     <SolidColorBrush x:Key="VerticalTabsSurfaceBg" Color="Transparent" />
                     <SolidColorBrush x:Key="TabIdleBg" Color="{StaticResource NeutralInteractive}" />
-                    <SolidColorBrush x:Key="TabHoverBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="TabActiveBg" Color="{StaticResource NeutralBase}" />
                     <SolidColorBrush x:Key="ContentBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="ToastBg" Color="{StaticResource NeutralSurface}" />
@@ -160,17 +177,19 @@
                     <Color x:Key="NeutralBase">#15202B</Color>
                     <Color x:Key="NeutralSurface">#1E2732</Color>
                     <Color x:Key="NeutralInteractive">#38444D</Color>
-                    <!-- 選択中タブ用（Dark の NeutralElevated と同じ役割）。X の Dim でも
-                         選択中の項目は地色より明るく描かれる。 -->
-                    <Color x:Key="NeutralElevated">#525F6B</Color>
-                    <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralElevated}" />
+                    <!-- 選択中タブは地色そのもの（Dark と同じ理由）。 -->
+                    <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralBase}" />
+                    <!-- OneDark と同じ理由で、NeutralSurface(#1E2732) は地の #15202B へ近すぎるため
+                         タブのホバー専用に一段離した色を持たせる。 -->
+                    <SolidColorBrush x:Key="TabHoverBg" Color="#232C35" />
+                    <!-- 選択中タブの左 2px バー（固定バーより一段明るくして描き分ける） -->
+                    <SolidColorBrush x:Key="TabSelectedBar" Color="#F7F9F9" />
                     <!-- 固定タブ（Dark と同じ向き） -->
                     <SolidColorBrush x:Key="TabPinnedOverlay" Color="#1AFFFFFF" />
                     <SolidColorBrush x:Key="TabPinnedBar" Color="#B0BAC5" />
                     <SolidColorBrush x:Key="TabStripBg" Color="{StaticResource NeutralBase}" />
                     <SolidColorBrush x:Key="VerticalTabsSurfaceBg" Color="Transparent" />
                     <SolidColorBrush x:Key="TabIdleBg" Color="{StaticResource NeutralInteractive}" />
-                    <SolidColorBrush x:Key="TabHoverBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="TabActiveBg" Color="{StaticResource NeutralBase}" />
                     <SolidColorBrush x:Key="ContentBg" Color="{StaticResource NeutralSurface}" />
                     <SolidColorBrush x:Key="ToastBg" Color="{StaticResource NeutralSurface}" />
