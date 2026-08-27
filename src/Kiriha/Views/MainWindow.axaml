@@ -122,7 +122,8 @@
                                      Grid は自動化ピアを持たないので、ここに書いても UI ツリーに出てこない。 -->
                                 <!-- 右クリックメニューはここには置かない。他の 5 か所と同じ組み立て
                                      （MainWindow.UnifiedMenu.cs）を通すため Tabs_PointerReleased で作る。 -->
-                                <Grid Height="34" ColumnDefinitions="36,*,Auto"
+                                <Grid Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).VerticalTabHeight}"
+                                      ColumnDefinitions="36,*,Auto"
                                       Opacity="{Binding TabRowOpacity}"
                                       DoubleTapped="TabRow_DoubleTapped"
                                       Background="Transparent" ToolTip.Tip="{Binding PathText}">
@@ -131,8 +132,9 @@
                                          重ね、左端に太めのバーを出す。ベールが半透明なので、下の
                                          通常／マウスオーバー／選択の背景色はそのまま透けて状態変化が残り、
                                          どの状態でも「固定は地より一段違う明るさ」の関係だけが一貫して乗る。
-                                         選択中の印（ContentPresenter 側の左 2px 枠）とは面積が違うので、
-                                         選択と固定は同時に出ても見分けがつく。 -->
+                                         選択中の印（ContentPresenter 側の左 2px 枠 = TabSelectedBar）とは
+                                         幅も色も違う（選択はテーマ内で一番強い明るさ、固定は一段控えめ）ので、
+                                         同じ左端に並んで出ても 2 本の帯として見分けがつく。 -->
                                     <Border Grid.Column="0" Grid.ColumnSpan="3"
                                             IsVisible="{Binding IsPinned}"
                                             Background="{DynamicResource TabPinnedOverlay}"

@@ -319,6 +319,9 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Atribuições do mouse e atalhos de teclado</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integração com o Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">A relação com o Explorador de Arquivos, a inicialização e o Terminal</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Abas</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Altura de cada aba (pixels)</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Define a espessura das abas na barra à esquerda. Valores menores mostram mais abas de uma vez; maiores são mais fáceis de clicar (26–60, padrão 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Abrir o Terminal como administrador</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">O Kiriha não é executado como administrador. Somente o terminal aberto é elevado, por isso o Windows exibe o aviso de Controle de Conta de Usuário a cada vez.</x:String>

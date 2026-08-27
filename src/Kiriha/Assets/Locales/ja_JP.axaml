@@ -319,6 +319,9 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">マウスの割り当てとキーボードショートカットです</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows 連携</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">エクスプローラー、スタートアップ、ターミナルとの連携です</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">タブ</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">タブ 1 行の高さ（ピクセル）</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">左のタブバーに並ぶタブの厚みを決めます。小さくすると一度に多くのタブが見え、大きくするとマウスで狙いやすくなります（26〜60、既定は 34）。</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">ターミナル</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">ターミナルを管理者として開く</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha 自体は管理者になりません。ここから開くターミナルだけを管理者に昇格するため、開くたびに Windows の確認画面（UAC）が表示されます。</x:String>

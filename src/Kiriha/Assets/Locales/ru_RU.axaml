@@ -319,6 +319,9 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Назначения мыши и сочетания клавиш</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Интеграция с Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Связь с Проводником, автозапуском и Терминалом</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Вкладки</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Высота одной вкладки (пиксели)</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Задаёт толщину вкладок на левой панели. Меньшие значения вмещают больше вкладок, большие удобнее нажимать мышью (26–60, по умолчанию 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Терминал</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Открывать Терминал от имени администратора</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Сам Kiriha не запускается от имени администратора. Права повышаются только у открываемого терминала, поэтому Windows каждый раз показывает запрос контроля учётных записей.</x:String>

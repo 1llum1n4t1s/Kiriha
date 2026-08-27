@@ -126,6 +126,22 @@
                             </StackPanel>
                         </HeaderedContentControl>
 
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Tabs}">
+                            <StackPanel Classes="settingsfields">
+                                <TextBlock Classes="settingscaption" Margin="0"
+                                           Text="{DynamicResource Text.Settings.Tabs.Height}" />
+                                <NumericUpDown Classes="settingsfield" Margin="0,4,0,0"
+                                               MinWidth="140" HorizontalAlignment="Left"
+                                               Minimum="26" Maximum="60" Increment="2"
+                                               FormatString="0"
+                                               AutomationProperties.Name="{DynamicResource Text.Settings.Tabs.Height}"
+                                               Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).VerticalTabHeight}" />
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0"
+                                           TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.Tabs.Height.Note}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Icons}">
                             <StackPanel Classes="settingsfields">
                                 <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"

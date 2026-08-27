@@ -319,6 +319,9 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">鼠标分配与键盘快捷键</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows 集成</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">与资源管理器、开机启动和终端的配合</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">标签页</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">每个标签的高度（像素）</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">决定左侧标签栏中标签的厚度。数值越小一次能看到的标签越多，越大越容易用鼠标点中（26–60，默认 34）。</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">终端</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">以管理员身份打开终端</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha 本身不会以管理员身份运行，只有打开的终端会提升权限，因此每次打开时 Windows 都会显示用户账户控制（UAC）确认。</x:String>

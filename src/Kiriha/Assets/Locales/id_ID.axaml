@@ -319,6 +319,9 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Penetapan tetikus dan pintasan papan ketik</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integrasi Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Keterkaitan dengan File Explorer, pemulaian, dan Terminal</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Tab</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Tinggi satu baris tab (piksel)</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Menentukan ketebalan tab di bilah kiri. Nilai kecil menampung lebih banyak tab, nilai besar lebih mudah diklik (26–60, bawaan 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Buka Terminal sebagai administrator</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha sendiri tidak berjalan sebagai administrator. Hanya terminal yang dibuka yang ditingkatkan haknya, sehingga Windows menampilkan konfirmasi User Account Control setiap kali.</x:String>

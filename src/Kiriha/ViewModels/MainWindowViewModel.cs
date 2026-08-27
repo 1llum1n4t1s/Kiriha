@@ -775,6 +775,33 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.VerticalTabWidth = value; // 保存自体は終了時の SaveWindowBounds でまとめて行う
     }
 
+    /// <summary>タブ 1 行の高さの下限。行の中身（18px の閉じるボタン、14px のピン、12.5px の文字）が
+    /// 潰れずに収まるところまで詰められるようにしてある。</summary>
+    public const double MinVerticalTabHeight = 26;
+
+    /// <summary>タブ 1 行の高さの上限。これ以上は 1 画面に並ぶタブが減るだけで実用にならない。</summary>
+    public const double MaxVerticalTabHeight = 60;
+
+    /// <summary>設定タブ: タブ 1 行の高さ（厚み）。幅と違ってドラッグでは変えられないので、
+    /// 幅（終了時にまとめて保存）とは別に、変更のたびその場で保存する。</summary>
+    public double VerticalTabHeight
+    {
+        get => _settings.VerticalTabHeight;
+        set
+        {
+            var clamped = Math.Round(Math.Clamp(
+                double.IsFinite(value) ? value : 34, MinVerticalTabHeight, MaxVerticalTabHeight));
+            if (Math.Abs(_settings.VerticalTabHeight - clamped) < 0.01)
+            {
+                return;
+            }
+
+            _settings.VerticalTabHeight = clamped;
+            SettingsService.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
     partial void OnSearchBoxWidthChanged(double value)
     {
         _settings.SearchBoxWidth = value; // 保存自体は終了時の SaveWindowBounds でまとめて行う
@@ -1146,6 +1173,7 @@ public partial class MainWindowViewModel : ObservableObject
         OptBackgroundMiddleClickAction = "None";
         SidebarWidth = 230;
         VerticalTabWidth = 240;
+        VerticalTabHeight = 34;
         SearchBoxWidth = 200;
         ShowPreviewPane = false;
         PreviewWidth = 280;
@@ -1483,6 +1511,11 @@ public partial class MainWindowViewModel : ObservableObject
         // 旧バージョンが保存した小数幅はレイアウト丸めで線がぼやけない整数値へ移行する。
         _settings.SidebarWidth = _sidebarWidth;
         _settings.VerticalTabWidth = _verticalTabWidth;
+        // タブの高さも壊れた値・旧版の未設定を既定へ寄せてから使う（プロパティ経由だと保存が走るので直接入れる）。
+        _settings.VerticalTabHeight =
+            _settings.VerticalTabHeight is >= MinVerticalTabHeight and <= MaxVerticalTabHeight
+                ? Math.Round(_settings.VerticalTabHeight)
+                : 34;
         _searchBoxWidth = _settings.SearchBoxWidth is > 120 and < 500 ? _settings.SearchBoxWidth : 200;
         _showPreviewPane = _settings.ShowPreviewPane;
         _previewWidth = _settings.PreviewWidth is >= 180 and <= 600 ? _settings.PreviewWidth : 280;

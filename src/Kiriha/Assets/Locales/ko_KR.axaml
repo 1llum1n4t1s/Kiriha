@@ -319,6 +319,9 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">마우스 할당과 키보드 단축키입니다</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows 통합</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">파일 탐색기, 시작 프로그램, 터미널과의 연동입니다</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">탭</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">탭 한 줄의 높이(픽셀)</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">왼쪽 탭 바에 있는 탭의 두께를 정합니다. 작게 하면 한 번에 많은 탭이 보이고, 크게 하면 마우스로 누르기 쉬워집니다(26~60, 기본값 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">터미널</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">터미널을 관리자 권한으로 열기</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha 자체는 관리자 권한으로 실행되지 않습니다. 여는 터미널만 권한이 상승되므로 열 때마다 Windows의 사용자 계정 컨트롤 확인 창이 표시됩니다.</x:String>

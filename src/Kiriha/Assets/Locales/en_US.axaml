@@ -319,6 +319,9 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Mouse assignments and keyboard shortcuts</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows integration</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">How Kiriha works with File Explorer, startup and Terminal</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Tabs</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Height of one tab row (pixels)</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Sets how thick the tabs in the left bar are. Smaller values fit more tabs on screen, larger ones are easier to hit with the mouse (26–60, default 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Open Terminal as administrator</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha itself does not run as administrator. Only the terminal it opens is elevated, so Windows shows a User Account Control prompt each time.</x:String>

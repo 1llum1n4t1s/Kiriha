@@ -319,6 +319,9 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">சுட்டி ஒதுக்கீடுகளும் விசைப்பலகைக் குறுக்குவழிகளும்</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows ஒருங்கிணைப்பு</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">File Explorer, தொடக்கம், டெர்மினல் ஆகியவற்றுடனான இணைப்பு</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">தாவல்கள்</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">ஒரு தாவலின் உயரம் (பிக்சல்)</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">இடதுபுறப் பட்டியில் உள்ள தாவல்களின் தடிமனை நிர்ணயிக்கிறது. சிறிய மதிப்புகளில் அதிக தாவல்கள் தெரியும், பெரிய மதிப்புகளில் சுட்டியால் எளிதாக அழுத்தலாம் (26–60, இயல்பு 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">டெர்மினல்</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">டெர்மினலை நிர்வாகியாகத் திற</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha தானாக நிர்வாகி உரிமையில் இயங்குவதில்லை. திறக்கப்படும் டெர்மினலுக்கு மட்டுமே உரிமை உயர்த்தப்படுவதால், ஒவ்வொரு முறையும் Windows-இன் பயனர் கணக்குக் கட்டுப்பாடு (UAC) உறுதிப்படுத்தல் காட்டப்படும்.</x:String>

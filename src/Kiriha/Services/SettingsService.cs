@@ -87,6 +87,9 @@ public sealed class AppSettings
     /// <summary>垂直タブバーの幅。</summary>
     public double VerticalTabWidth { get; set; } = 240;
 
+    /// <summary>タブ 1 行の高さ（厚み）。設定タブから変更する。</summary>
+    public double VerticalTabHeight { get; set; } = 34;
+
     /// <summary>プレビューペインの表示状態（Alt+P）。</summary>
     public bool ShowPreviewPane { get; set; }
 

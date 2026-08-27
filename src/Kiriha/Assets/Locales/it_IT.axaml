@@ -319,6 +319,9 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Assegnazioni del mouse e scorciatoie da tastiera</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integrazione con Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Il rapporto con Esplora file, l'avvio e il Terminale</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Schede</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Altezza di una scheda (pixel)</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Imposta lo spessore delle schede nella barra a sinistra. Valori piccoli mostrano più schede, valori grandi sono più facili da cliccare (26–60, predefinito 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminale</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Apri il Terminale come amministratore</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Kiriha non viene eseguito come amministratore. Viene elevato solo il terminale aperto, quindi Windows mostra ogni volta la richiesta di Controllo dell'account utente.</x:String>

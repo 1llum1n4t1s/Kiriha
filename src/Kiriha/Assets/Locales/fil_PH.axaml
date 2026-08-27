@@ -319,6 +319,9 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Mga takda ng mouse at keyboard shortcut</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integrasyon sa Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Kung paano gumagana ang Kiriha sa File Explorer, startup at Terminal</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Mga tab</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Taas ng isang tab (pixel)</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Itinatakda kung gaano kakapal ang mga tab sa kaliwang bar. Mas maliit na halaga, mas maraming tab ang kasya; mas malaki, mas madaling ma-click (26–60, default 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Buksan ang Terminal bilang administrator</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">Hindi tumatakbo ang Kiriha bilang administrator. Ang binubuksang terminal lang ang itinataas ang pribilehiyo, kaya nagpapakita ang Windows ng User Account Control tuwing bubuksan ito.</x:String>
