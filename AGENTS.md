@@ -15,14 +15,14 @@ dotnet build src/Kiriha/Kiriha.csproj      # or: dotnet build Kiriha.slnx
 dotnet run --project src/Kiriha/Kiriha.csproj
 ```
 
-Tests:
+Tests (xUnit 4 + Microsoft Testing Platform; `global.json` selects the runner):
 
 ```bash
-dotnet test tests/Kiriha.Tests/Kiriha.Tests.csproj
-dotnet test tests/Kiriha.Tests/Kiriha.Tests.csproj --filter "FullyQualifiedName~LocaleDetectionTests"
+dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj
+dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj --filter "FullyQualifiedName~LocaleDetectionTests"
 ```
 
-**`dotnet build Kiriha.slnx` and `dotnet build <csproj>` write to two different output trees.** `Kiriha.slnx` pins `Platform=x64`, which lands in `bin/x64/<Config>/…`; building a csproj directly (and `dotnet test`, which resolves the assembly the same way) uses `bin/<Config>/…`. So `dotnet build Kiriha.slnx -c Release` followed by `dotnet test … --no-build` silently runs a **stale** assembly from the other tree and can report an outdated pass count. Prefer plain `dotnet test` (let it build); if you use `--no-build`, build the test csproj itself first, not the solution.
+**`dotnet build Kiriha.slnx` and `dotnet build <csproj>` write to two different output trees.** `Kiriha.slnx` pins `Platform=x64`, which lands in `bin/x64/<Config>/…`; building a csproj directly (and `dotnet test`, which resolves the assembly the same way) uses `bin/<Config>/…`. So `dotnet build Kiriha.slnx -c Release` followed by `dotnet test … --no-build` silently runs a **stale** assembly from the other tree and can report an outdated pass count. Prefer `dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj` (let it build); if you use `--no-build`, build the test csproj itself first, not the solution.
 
 Native AOT publish:
 
