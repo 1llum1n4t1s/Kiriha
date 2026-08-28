@@ -13,6 +13,8 @@ internal static partial class ClipboardFileService
 
     private const uint DropEffectCopy = 1;
     private const uint DropEffectMove = 2;
+    private const int OpenClipboardAttempts = 6;
+    private const int OpenClipboardRetryDelayMs = 10;
 
     private const string FileGroupDescriptorW = "FileGroupDescriptorW";
 
@@ -33,7 +35,11 @@ internal static partial class ClipboardFileService
         HashSet<string> current;
         try
         {
-            var files = GetFiles(out var isCut);
+            if (!TryGetFiles(out var files, out var isCut))
+            {
+                return;
+            }
+
             current = isCut
                 ? new HashSet<string>(files, StringComparer.OrdinalIgnoreCase)
                 : new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -64,7 +70,7 @@ internal static partial class ClipboardFileService
     /// <summary>ファイル一覧をクリップボードへ設定する（cut = true で切り取り）。</summary>
     public static bool SetFiles(IReadOnlyList<string> paths, bool cut)
     {
-        if (paths.Count == 0 || !OpenClipboard(0))
+        if (paths.Count == 0 || !TryOpenClipboard())
         {
             return false;
         }
@@ -129,15 +135,23 @@ internal static partial class ClipboardFileService
         }
     }
 
-    /// <summary>クリップボードからファイル一覧を取得する。isCut は切り取り由来かどうか。</summary>
-    public static List<string> GetFiles(out bool isCut)
+    /// <summary>
+    /// クリップボードからファイル一覧を取得する。戻り値が false の場合は、CF_HDROP があるのに
+    /// クリップボードを開けないかデータを取得できなかった状態であり、空とは区別する。
+    /// </summary>
+    public static bool TryGetFiles(out List<string> files, out bool isCut)
     {
-        var result = new List<string>();
+        files = [];
         isCut = false;
 
-        if (!IsClipboardFormatAvailable(CfHdrop) || !OpenClipboard(0))
+        if (!IsClipboardFormatAvailable(CfHdrop))
         {
-            return result;
+            return true;
+        }
+
+        if (!TryOpenClipboard())
+        {
+            return false;
         }
 
         try
@@ -145,7 +159,7 @@ internal static partial class ClipboardFileService
             var hDrop = GetClipboardData(CfHdrop);
             if (hDrop == 0)
             {
-                return result;
+                return false;
             }
 
             var count = DragQueryFileW(hDrop, 0xFFFFFFFF, 0, 0);
@@ -172,7 +186,7 @@ internal static partial class ClipboardFileService
 
                 if (len > 0)
                 {
-                    result.Add(new string(buffer, 0, (int)Math.Min(len, needed)));
+                    files.Add(new string(buffer, 0, (int)Math.Min(len, needed)));
                 }
             }
 
@@ -188,7 +202,7 @@ internal static partial class ClipboardFileService
                 }
             }
 
-            return result;
+            return true;
         }
         finally
         {
@@ -199,7 +213,7 @@ internal static partial class ClipboardFileService
     /// <summary>切り取り → 貼り付け完了後にクリップボードを空にする（エクスプローラーと同じ挙動）。</summary>
     public static void Clear()
     {
-        if (OpenClipboard(0))
+        if (TryOpenClipboard())
         {
             EmptyClipboard();
             CloseClipboard();
@@ -262,6 +276,29 @@ internal static partial class ClipboardFileService
         Marshal.WriteInt32(ptr, (int)value);
         GlobalUnlock(handle);
         return handle;
+    }
+
+    /// <summary>他プロセスが一時的にクリップボードを開いている場合だけ短時間再試行する。</summary>
+    private static bool TryOpenClipboard()
+        => OpenClipboardWithRetry(static () => OpenClipboard(0), Thread.Sleep);
+
+    /// <summary>ネイティブAPIを触らず再試行回数と待機を検証するための内部実装。</summary>
+    internal static bool OpenClipboardWithRetry(Func<bool> tryOpen, Action<int> wait)
+    {
+        for (var attempt = 0; attempt < OpenClipboardAttempts; attempt++)
+        {
+            if (tryOpen())
+            {
+                return true;
+            }
+
+            if (attempt + 1 < OpenClipboardAttempts)
+            {
+                wait(OpenClipboardRetryDelayMs);
+            }
+        }
+
+        return false;
     }
 
     [LibraryImport("user32.dll")]

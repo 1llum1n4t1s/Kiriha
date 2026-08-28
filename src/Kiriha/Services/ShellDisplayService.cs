@@ -28,7 +28,8 @@ internal static partial class ShellDisplayService
     private static partial nint StrFormatByteSize(long size, nint buffer, uint bufferChars);
 
     /// <summary>
-    /// エクスプローラーと同じ表示名を返す（例: "ローカル ディスク (C:)" / "Windows (C:)"）。
+    /// エクスプローラーと同じ表示名を返す
+    /// （例: "ローカル ディスク (C:)" / "Windows (C:)" / "ドキュメント"）。
     /// 取得できなければ null を返すので、呼び出し側は従来の組み立てへ落とす。
     /// </summary>
     internal static string? TryGetDisplayName(string path)
@@ -58,6 +59,35 @@ internal static partial class ShellDisplayService
         {
             Marshal.FreeHGlobal(buffer);
         }
+    }
+
+    /// <summary>
+    /// フォルダーの Explorer 表示名を返す。通常の列挙では、desktop.ini が有効になり得る
+    /// ReadOnly / System フォルダーだけ Shell へ問い合わせ、一般フォルダーの大量列挙を軽く保つ。
+    /// 属性を渡さないタブ・お気に入りでは 1 項目だけなので、そのまま Shell を正本にする。
+    /// </summary>
+    internal static string GetFolderDisplayName(
+        string path,
+        string fallbackName,
+        FileAttributes? attributes = null)
+    {
+        // ドライブ直下は既存の「C:\」表記を保つ。PC のドライブ一覧は GetDriveLabel が
+        // Shell のボリューム表示名を別途使っている。
+        if (string.IsNullOrEmpty(path) || WindowsPathIdentity.IsRoot(path))
+        {
+            return fallbackName;
+        }
+
+        // desktop.ini の LocalizedResourceName / IconResource は、フォルダーに ReadOnly または
+        // System 属性が付いているときだけ Explorer が解釈する。列挙で属性を取得済みなら、
+        // それ以外の通常フォルダーに SHGetFileInfo を重ねない。
+        if (attributes is { } value
+            && (value & (FileAttributes.ReadOnly | FileAttributes.System)) == 0)
+        {
+            return fallbackName;
+        }
+
+        return TryGetDisplayName(path) ?? fallbackName;
     }
 
     /// <summary>

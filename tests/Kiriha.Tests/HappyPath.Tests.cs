@@ -807,6 +807,42 @@ public class BookmarkDisplayNameHappyTests
         Assert.Equal("new", node.DisplayName);
         Assert.True(changed);
     }
+
+    [Fact]
+    public void Shell表示名を解決したフォルダーは日本語名を優先しパス変更で破棄する()
+    {
+        var node = new BookmarkNode { Path = @"C:\Users\IMT\Documents" };
+        var changed = false;
+        node.PropertyChanged += (_, e) => changed |= e.PropertyName == nameof(BookmarkNode.DisplayName);
+
+        node.ResolvedDisplayName = "ドキュメント";
+
+        Assert.Equal("ドキュメント", node.DisplayName);
+        Assert.True(changed);
+
+        node.Path = @"C:\Users\IMT\Downloads";
+
+        Assert.Null(node.ResolvedDisplayName);
+        Assert.Equal("Downloads", node.DisplayName);
+    }
+}
+
+public class TabPresentationHappyTests
+{
+    [Fact]
+    public void 設定タブはアイコンセットに関係なく歯車を表示する()
+    {
+        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
+        try
+        {
+            Assert.Equal("⚙", tab.TabIcon);
+            Assert.Null(tab.TabIconImage);
+        }
+        finally
+        {
+            tab.Detach();
+        }
+    }
 }
 
 /// <summary>「PC」（ドライブ一覧）もお気に入りとして扱える。</summary>
@@ -868,7 +904,7 @@ public class BookmarkNodeSerializationTests
         {
             Bookmarks =
             [
-                new BookmarkNode { Path = @"C:\dev\Kiriha" },
+                new BookmarkNode { Path = @"C:\dev\Kiriha", ResolvedDisplayName = "表示専用" },
                 new BookmarkNode { Name = "PC", Path = "" },
                 new BookmarkNode { Name = "仕事", Children = [new BookmarkNode { Path = @"C:\dev\Komorebi" }] },
             ],
@@ -878,6 +914,7 @@ public class BookmarkNodeSerializationTests
         var loaded = SettingsService.Load();
 
         Assert.Equal(@"C:\dev\Kiriha", loaded.Bookmarks[0].Path);
+        Assert.Null(loaded.Bookmarks[0].ResolvedDisplayName);
         Assert.Equal("Kiriha", loaded.Bookmarks[0].DisplayName);
         Assert.Equal("", loaded.Bookmarks[1].Path);
         Assert.Equal("PC", loaded.Bookmarks[1].DisplayName);

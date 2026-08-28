@@ -2143,7 +2143,8 @@ public partial class MainWindowViewModel : ObservableObject
 
         for (var i = 0; i < nodes.Count; i++)
         {
-            var (icon, image, isDirectory) = resolved[i];
+            var (displayName, icon, image, isDirectory) = resolved[i];
+            nodes[i].ResolvedDisplayName = displayName;
             nodes[i].SetIcon(icon, image, ownsImage: iconSet == FileIconSet.Windows, isDirectory);
         }
     }
@@ -2187,18 +2188,21 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>UI スレッド外で実行する部分。パスごとに（絵文字, 画像アイコン, フォルダーか）を返す。</summary>
-    private static List<(string Icon, Avalonia.Media.IImage? Image, bool IsDirectory)> ResolveBookmarkIcons(
+    private static List<(string? DisplayName, string Icon, Avalonia.Media.IImage? Image, bool IsDirectory)> ResolveBookmarkIcons(
         List<string> paths,
         FileIconSet iconSet,
         bool preferLight)
     {
-        var result = new List<(string, Avalonia.Media.IImage?, bool)>(paths.Count);
+        var result = new List<(string?, string, Avalonia.Media.IImage?, bool)>(paths.Count);
         foreach (var path in paths)
         {
             var name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } n ? n : path;
             // 実体が消えていても列挙は続ける（お気に入りは実体より長生きしうる）。
             // その場合はファイル扱いの既定アイコンになる。
             var isDirectory = SafeIsDirectory(path);
+            var displayName = isDirectory
+                ? ShellDisplayService.GetFolderDisplayName(path, name)
+                : null;
             var icon = FileSystemEntry.ResolveEmojiIcon(name, isDirectory);
             Avalonia.Media.IImage? image = iconSet switch
             {
@@ -2208,7 +2212,7 @@ public partial class MainWindowViewModel : ObservableObject
                     : null,
                 _ => null,
             };
-            result.Add((icon, image, isDirectory));
+            result.Add((displayName, icon, image, isDirectory));
         }
 
         return result;
@@ -2878,7 +2882,8 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>Explorer または二重起動から渡されたフォルダーを新しいタブで開く。
+    /// <summary>Explorer または二重起動から渡されたパスを新しいタブで開く。
+    /// ファイルなら TabViewModel が親フォルダーを開き、その項目を選択する。
     /// <c>kiriha C:</c> のようなドライブ相対表記は、エクスプローラー同様ドライブ直下として扱う
     /// （素の <see cref="Path.GetFullPath(string)"/> だとインストール先が開いてしまう。
     /// <see cref="WindowsPathIdentity.ExpandDriveRelative"/> 参照）。</summary>

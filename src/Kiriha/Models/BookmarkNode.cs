@@ -39,6 +39,7 @@ public sealed partial class BookmarkNode : ObservableObject
             }
 
             _path = value;
+            ResolvedDisplayName = null;
             OnPropertyChanged();
             OnPropertyChanged(nameof(DisplayName));
             OnPropertyChanged(nameof(TooltipText));
@@ -50,7 +51,13 @@ public sealed partial class BookmarkNode : ObservableObject
 
     public bool IsFolder => Children is not null;
 
-    /// <summary>ツリーへ出す名前。リンク項目は実体のファイル名 / フォルダー名から導く。</summary>
+    /// <summary>Shell が返した Explorer 表示名。実体を持つフォルダーだけ、非同期解決後に入る。</summary>
+    [ObservableProperty]
+    [property: JsonIgnore]
+    [NotifyPropertyChangedFor(nameof(DisplayName))]
+    private string? _resolvedDisplayName;
+
+    /// <summary>ツリーへ出す名前。フォルダーは Shell 表示名、その他のリンクは実体名から導く。</summary>
     /// <remarks>
     /// ドライブ直下（<c>C:\</c>）はファイル名部分が空になるので、パスをそのまま出す。
     /// 「PC」は Path が空文字（<c>FileSystemService.ComputerPath</c>）なので <see cref="Name"/> 側へ落ちる。
@@ -63,6 +70,11 @@ public sealed partial class BookmarkNode : ObservableObject
             if (Path is not { Length: > 0 } path)
             {
                 return Name;
+            }
+
+            if (ResolvedDisplayName is { Length: > 0 } resolved)
+            {
+                return resolved;
             }
 
             return System.IO.Path.GetFileName(path.TrimEnd(System.IO.Path.DirectorySeparatorChar))

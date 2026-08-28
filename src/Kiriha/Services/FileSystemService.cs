@@ -210,7 +210,7 @@ public static class FileSystemService
         return new FileSystemEntry
         {
             Name = dir.Name,
-            DisplayName = dir.Name,
+            DisplayName = ShellDisplayService.GetFolderDisplayName(dir.FullName, dir.Name, attributes),
             FullPath = dir.FullName,
             IsDirectory = true,
             Modified = dir.LastWriteTime,

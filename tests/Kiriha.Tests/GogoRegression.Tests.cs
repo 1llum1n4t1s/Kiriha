@@ -196,6 +196,43 @@ public sealed class PresentationRegressionTests
     }
 }
 
+public sealed class ClipboardRegressionTests
+{
+    [Fact]
+    public void クリップボードが一時的に使用中なら成功まで再試行すること()
+    {
+        var attempts = 0;
+        var waits = new List<int>();
+
+        var opened = ClipboardFileService.OpenClipboardWithRetry(
+            () => ++attempts == 3,
+            waits.Add);
+
+        Assert.True(opened);
+        Assert.Equal(3, attempts);
+        Assert.Equal([10, 10], waits);
+    }
+
+    [Fact]
+    public void クリップボードを開けない場合は有限回で停止すること()
+    {
+        var attempts = 0;
+        var waits = new List<int>();
+
+        var opened = ClipboardFileService.OpenClipboardWithRetry(
+            () =>
+            {
+                attempts++;
+                return false;
+            },
+            waits.Add);
+
+        Assert.False(opened);
+        Assert.Equal(6, attempts);
+        Assert.Equal([10, 10, 10, 10, 10], waits);
+    }
+}
+
 [Collection(AppStorageCollection.Name)]
 public sealed class FileListOperationRegressionTests
 {
@@ -220,6 +257,27 @@ public sealed class FileListOperationRegressionTests
         var actual = MainWindowViewModel.FilterExistingFolderPaths([file, folder, folder]);
 
         Assert.Equal([folder], actual);
+    }
+
+    [Fact]
+    public async Task ファイルパスへの移動は親フォルダーを開いて対象を選択すること()
+    {
+        using var temp = new TempDirectory("file-navigation");
+        var file = temp.CreateFile("target.txt");
+        var tab = new TabViewModel(FileSystemService.ComputerPath, new ShellOptions());
+
+        try
+        {
+            await tab.NavigateToAsync(file, record: false);
+
+            Assert.Equal(temp.Root, tab.CurrentPath);
+            Assert.Equal(file, tab.SelectedEntry?.FullPath);
+            Assert.Equal([file], tab.Selection.Select(entry => entry.FullPath));
+        }
+        finally
+        {
+            tab.Detach();
+        }
     }
 
     [Theory]

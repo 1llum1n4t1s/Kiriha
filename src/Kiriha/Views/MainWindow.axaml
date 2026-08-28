@@ -146,11 +146,11 @@
                                             CornerRadius="8,0,0,8" IsHitTestVisible="False" />
 
                                     <Grid Grid.Column="0">
-                                        <TextBlock Text="📁" FontSize="13"
-                                                   IsVisible="{Binding IsNormalTab}"
-                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
-                                        <TextBlock Text="⚙" FontSize="13"
-                                                   IsVisible="{Binding IsSettingsTab}"
+                                        <Image Source="{Binding TabIconImage}" Width="16" Height="16"
+                                               IsVisible="{Binding HasTabIconImage}"
+                                               HorizontalAlignment="Center" VerticalAlignment="Center" />
+                                        <TextBlock Text="{Binding TabIcon}" FontSize="13"
+                                                   IsVisible="{Binding !HasTabIconImage}"
                                                    HorizontalAlignment="Center" VerticalAlignment="Center" />
                                     </Grid>
                                     <TextBlock Grid.Column="1" Text="{Binding Title}"

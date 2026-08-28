@@ -71,7 +71,11 @@ public partial class MainWindow
     /// <summary>指定フォルダーへ貼り付ける（一覧の貼り付けと同じ規則：切り取りなら移動、同一フォルダーなら自動リネーム）。</summary>
     private static async Task PasteIntoFolderAsync(MainWindowViewModel vm, string dest)
     {
-        var files = ClipboardFileService.GetFiles(out var isCut);
+        if (!ClipboardFileService.TryGetFiles(out var files, out var isCut))
+        {
+            return;
+        }
+
         var virtualPaste = TryInvokeVirtualPaste(
             files,
             files.Count == 0 && ClipboardFileService.HasVirtualFiles(),

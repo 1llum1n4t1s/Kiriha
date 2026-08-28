@@ -49,11 +49,26 @@ public partial class TabViewModel : ObservableObject
     private bool _suppressSearchFilter;
     private long _searchGeneration;
     private long _navigationGeneration;
+    private long _tabIconGeneration;
+    private string? _tabIconPath;
+    private FileIconSet? _tabIconSet;
+    private bool _ownsTabIconImage;
 
     internal bool IsApplyingFolderViewSettings => _isApplyingFolderViewSettings;
 
     [ObservableProperty]
     private string _title = "PC";
+
+    /// <summary>タブ行へ出す絵文字アイコン。画像アイコンが無いときのフォールバックでもある。</summary>
+    [ObservableProperty]
+    private string _tabIcon = "📁";
+
+    /// <summary>選択中のアイコンセットに応じたタブ画像（Material / Windows Shell）。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasTabIconImage))]
+    private IImage? _tabIconImage;
+
+    public bool HasTabIconImage => TabIconImage is not null;
 
     /// <summary>アドレスバーの編集用テキスト（確定前はナビゲーションに影響しない）。</summary>
     [ObservableProperty]
@@ -2343,11 +2358,14 @@ public partial class TabViewModel : ObservableObject
                     {
                         var name = e.FileName.ToString();
                         var isDir = e.IsDirectory;
+                        var fullPath = e.ToFullPath();
                         return new FileSystemEntry
                         {
                             Name = name,
-                            DisplayName = !isDir && !showExt && Path.GetFileNameWithoutExtension(name) is { Length: > 0 } stem ? stem : name,
-                            FullPath = e.ToFullPath(),
+                            DisplayName = isDir
+                                ? ShellDisplayService.GetFolderDisplayName(fullPath, name, e.Attributes)
+                                : !showExt && Path.GetFileNameWithoutExtension(name) is { Length: > 0 } stem ? stem : name,
+                            FullPath = fullPath,
                             IsDirectory = isDir,
                             Size = isDir ? null : e.Length,
                             Modified = e.LastWriteTimeUtc.LocalDateTime,
@@ -2959,6 +2977,113 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
+    private static string FallbackTitle(string path)
+        => path == FileSystemService.ComputerPath
+            ? "PC"
+            : Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } name
+                ? name
+                : path;
+
+    /// <summary>現在パスとアイコン設定からタブの表示アイコンを更新する。</summary>
+    private void RefreshTabIcon()
+    {
+        var path = CurrentPath;
+        var iconSet = _options.IconSet;
+        if (_tabIconSet == iconSet
+            && _tabIconPath is not null
+            && WindowsPathIdentity.Instance.Equals(_tabIconPath, path))
+        {
+            return;
+        }
+
+        _tabIconPath = path;
+        _tabIconSet = iconSet;
+        var generation = Interlocked.Increment(ref _tabIconGeneration);
+
+        if (IsSettingsTab)
+        {
+            SetTabIcon("⚙", null, ownsImage: false);
+            return;
+        }
+
+        if (path == FileSystemService.ComputerPath)
+        {
+            SetTabIcon("🖥", null, ownsImage: false);
+            return;
+        }
+
+        var name = FallbackTitle(path);
+        var icon = FileSystemEntry.ResolveEmojiIcon(name, isDirectory: true);
+        if (iconSet == FileIconSet.Material)
+        {
+            var key = MaterialIconService.ResolveIconKey(name, isDirectory: true, MaterialIconService.IsLightTheme());
+            SetTabIcon(icon, key.Length > 0 ? MaterialIconService.GetImage(key) : null, ownsImage: false);
+            return;
+        }
+
+        SetTabIcon(icon, null, ownsImage: false);
+        if (iconSet == FileIconSet.Windows)
+        {
+            _ = LoadWindowsTabIconAsync(path, icon, generation);
+        }
+    }
+
+    private async Task LoadWindowsTabIconAsync(string path, string fallbackIcon, long generation)
+    {
+        var token = _lifetimeCts.Token;
+        try
+        {
+            var bitmap = await Task.Run(() =>
+            {
+                token.ThrowIfCancellationRequested();
+                return ShellThumbnailService.TryGetIcon(path, WindowsIconPixelSize);
+            }, token).ConfigureAwait(false);
+
+            Dispatcher.UIThread.Post(
+                () => PublishWindowsTabIcon(path, fallbackIcon, generation, bitmap, token),
+                DispatcherPriority.Background);
+        }
+        catch (OperationCanceledException) { }
+        catch (Exception ex)
+        {
+            Logger.LogException($"タブのWindows標準アイコンを読み込めませんでした: {path}", ex);
+        }
+    }
+
+    private void PublishWindowsTabIcon(
+        string path,
+        string fallbackIcon,
+        long generation,
+        Bitmap? bitmap,
+        CancellationToken token)
+    {
+        if (bitmap is not null
+            && !token.IsCancellationRequested
+            && !_isDetached
+            && generation == _tabIconGeneration
+            && _options.IconSet == FileIconSet.Windows
+            && WindowsPathIdentity.Instance.Equals(path, CurrentPath))
+        {
+            SetTabIcon(fallbackIcon, bitmap, ownsImage: true);
+            return;
+        }
+
+        bitmap?.Dispose();
+    }
+
+    private void SetTabIcon(string icon, IImage? image, bool ownsImage)
+    {
+        var previous = TabIconImage;
+        var ownedPrevious = _ownsTabIconImage;
+        TabIcon = icon;
+        TabIconImage = image;
+        _ownsTabIconImage = ownsImage && image is not null;
+        if (ownedPrevious && previous is Bitmap bitmap && !ReferenceEquals(previous, image))
+        {
+            bitmap.Dispose();
+        }
+    }
+
     /// <summary>タブバーへのフォルダードロップ中に挿入位置を示す、表示専用の半透明プレビュータブか。</summary>
     public bool IsDropPreview { get; }
 
@@ -3013,7 +3138,8 @@ public partial class TabViewModel : ObservableObject
         _options.Changed += OnOptionsChanged;
         ClipboardFileService.CutStateChanged += OnCutStateChanged;
 
-        // 通常タブもタイトル以外に言語依存の表示名（OpenTerminalText）を持つので購読する。
+        // 通常タブもタイトル以外に Kiriha の言語へ依存する表示名（OpenTerminalText）を持つので購読する。
+        // 通常タブのタイトルは Windows Shell の表示名であり、Kiriha 側の言語切替では変わらない。
         // 解除は Detach が無条件に行う（ドロップ仮タブも含め、破棄時に必ず通る）。
         LocalizationService.Changed += OnLocalizationChanged;
 
@@ -3028,9 +3154,8 @@ public partial class TabViewModel : ObservableObject
             // 表示専用: フォルダー列挙も監視もせず、タイトルとパスだけ整えて仮配置に使う
             CurrentPath = initialPath;
             PathText = initialPath;
-            Title = Path.GetFileName(Path.TrimEndingDirectorySeparator(initialPath)) is { Length: > 0 } name
-                ? name
-                : initialPath;
+            Title = FallbackTitle(initialPath);
+            RefreshTabIcon();
         }
         else
         {
@@ -3047,6 +3172,8 @@ public partial class TabViewModel : ObservableObject
     {
         if (_isDetached) return;
         _isDetached = true;
+        Interlocked.Increment(ref _tabIconGeneration);
+        SetTabIcon(TabIcon, null, ownsImage: false);
         _lifetimeCts.Cancel();
         _options.Changed -= OnOptionsChanged;
         ClipboardFileService.CutStateChanged -= OnCutStateChanged;
@@ -3076,6 +3203,7 @@ public partial class TabViewModel : ObservableObject
     {
         if (e.Kind == ShellOptionKind.IconSet)
         {
+            RefreshTabIcon();
             var enabled = _options.IconSet == FileIconSet.Material;
             var preferLight = enabled && MaterialIconService.IsLightTheme();
             foreach (var entry in _allEntries.Concat(Entries).Distinct())
@@ -3110,6 +3238,7 @@ public partial class TabViewModel : ObservableObject
     {
         Title = LocalizationService.Text("Text.Nav.Settings");
         PathText = Title;
+        RefreshTabIcon();
     }
 
     private void OnLocalizationChanged(object? sender, EventArgs e)
@@ -3202,12 +3331,37 @@ public partial class TabViewModel : ObservableObject
         var preserveSelection = WindowsPathIdentity.Instance.Equals(path, CurrentPath) ? SelectedEntry?.FullPath : null;
 
         List<FileSystemEntry> entries;
+        string folderDisplayName;
+        string? requestedSelectionPath = null;
         while (true)
         {
             try
             {
                 LastListLoadStartUtc = DateTime.UtcNow;
-                entries = await Task.Run(() => FileSystemService.GetEntries(path, _options), _lifetimeCts.Token);
+                var loaded = await Task.Run(() =>
+                {
+                    // 起動引数などからファイルが渡された場合は、Explorer と同じく親フォルダーを
+                    // 開いてそのファイルを選ぶ。存在確認はネットワークパスでブロックしうるため、
+                    // フォルダー列挙と同じバックグラウンド処理の中で行う。
+                    var navigationPath = path;
+                    string? selectionPath = null;
+                    if (File.Exists(navigationPath))
+                    {
+                        selectionPath = navigationPath;
+                        navigationPath = Path.GetDirectoryName(navigationPath) ?? FileSystemService.ComputerPath;
+                    }
+
+                    var loadedEntries = FileSystemService.GetEntries(navigationPath, _options);
+                    var displayName = navigationPath == FileSystemService.ComputerPath
+                        ? "PC"
+                        : ShellDisplayService.GetFolderDisplayName(navigationPath, FallbackTitle(navigationPath));
+                    return (Entries: loadedEntries, DisplayName: displayName,
+                        NavigationPath: navigationPath, SelectionPath: selectionPath);
+                }, _lifetimeCts.Token);
+                entries = loaded.Entries;
+                folderDisplayName = loaded.DisplayName;
+                path = loaded.NavigationPath;
+                requestedSelectionPath = loaded.SelectionPath;
                 break;
             }
             catch (OperationCanceledException) { return; }
@@ -3254,6 +3408,7 @@ public partial class TabViewModel : ObservableObject
                 Logger.Log($"フォルダーが存在しないため PC に移動します: {path}: {ex.GetType().Name}", LogLevel.Warning);
                 path = FileSystemService.ComputerPath;
                 preserveSelection = null;
+                requestedSelectionPath = null;
             }
             catch (Exception ex)
             {
@@ -3294,11 +3449,8 @@ public partial class TabViewModel : ObservableObject
         ApplySavedFolderViewSettings(path);
         IsEditingPath = false;
         PathText = path == FileSystemService.ComputerPath ? "PC" : path;
-        Title = path == FileSystemService.ComputerPath
-            ? "PC"
-            : Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } name
-                ? name
-                : path;
+        Title = folderDisplayName;
+        RefreshTabIcon();
 
         if (isReload)
         {
@@ -3343,7 +3495,17 @@ public partial class TabViewModel : ObservableObject
         OpenTerminalCommand.NotifyCanExecuteChanged();
         OnPropertyChanged(nameof(CanCreateNew));
 
-        if (preserveSelection is not null)
+        if (requestedSelectionPath is not null)
+        {
+            var requestedEntry = Entries.FirstOrDefault(e =>
+                WindowsPathIdentity.Instance.Equals(e.FullPath, requestedSelectionPath));
+            if (requestedEntry is not null)
+            {
+                SetSelection([requestedEntry]);
+                SelectedEntry = requestedEntry;
+            }
+        }
+        else if (preserveSelection is not null)
         {
             SelectedEntry = Entries.FirstOrDefault(e =>
                 string.Equals(e.FullPath, preserveSelection, StringComparison.OrdinalIgnoreCase));
@@ -4346,7 +4508,11 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        var files = ClipboardFileService.GetFiles(out var isCut);
+        if (!ClipboardFileService.TryGetFiles(out var files, out var isCut))
+        {
+            return;
+        }
+
         var hasVirtualFiles = files.Count == 0 && ClipboardFileService.HasVirtualFiles();
         if (files.Count == 0 && !hasVirtualFiles)
         {
