@@ -1,7 +1,9 @@
 version: 2
 updates:
   - package-ecosystem: "nuget"
-    directory: "/"
+    directories:
+      - "/src/Kiriha"
+      - "/tests/Kiriha.Tests"
     schedule:
       interval: "weekly"
       day: "monday"
@@ -10,5 +12,10 @@ updates:
     open-pull-requests-limit: 5
     groups:
       nuget-minor-patch:
-        patterns: ["*"]
-        update-types: ["minor", "patch"]
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
+    commit-message:
+      prefix: "依存関係"
