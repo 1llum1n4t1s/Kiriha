@@ -18,7 +18,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 | ローカライズ | `LocalizationService`, `Assets/Locales/*.axaml` | 17言語の同一キー集合を実行時に切り替え、Avalonia組み込みUIを含む利用者向け文言を解決する |
 | 問い合わせ | `SupportDialog`, `Kagayoi.Support.Client` | Kiriha側はUIとローカライズを持ち、認証・検証・送信契約は共有クライアントを正本とする |
 | 更新・配信 | `UpdateService`, `scripts/release-local.ps1`, `web/` | Velopack更新の確認・適用、署名済みx64／ARM64成果物のR2配信、landing Workerからの更新ファイル提供を担う |
-| 検証 | `tests/Kiriha.Tests` | 純粋ロジック、永続化、並行性、パス、ローカライズをxUnit v3で検証する。画面レイアウトと操作は実行中Debugビルドで補完する |
+| 検証 | `tests/Kiriha.Tests` | 純粋ロジック、永続化、並行性、パス、ローカライズをxUnit 4で検証する。画面レイアウトと操作は実行中Debugビルドで補完する |
 
 依存性注入コンテナーは使わず、`MainWindowViewModel` が共有サービスを直接構築し、各 `TabViewModel` へ渡します。Windows固有処理はServices層とViewのプラットフォーム境界へ閉じ込め、ViewModelは表示状態と操作の調停を担当します。
 
