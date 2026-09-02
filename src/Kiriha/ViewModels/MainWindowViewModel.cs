@@ -3020,19 +3020,206 @@ public partial class MainWindowViewModel : ObservableObject
     public void RefreshSidebar()
         => _ = RefreshSidebarAsync();
 
+    /// <summary>クイックアクセス内の現在の表示位置へパスを置き、順序を保存する。
+    /// Windows Shell の反映を待つ間も行が即座に見えるよう、未表示なら仮の行を追加する。</summary>
+    public void PlaceQuickAccessPath(string path, int insertionIndex)
+    {
+        var currentPaths = SidebarItems.OfType<SidebarLink>()
+            .Where(link => link.IsQuickAccess)
+            .Select(link => link.Path)
+            .ToList();
+        var ordered = ReorderQuickAccessPaths(currentPaths, path, insertionIndex);
+        _settings.QuickAccessOrder = ordered;
+        SettingsService.Save(_settings);
+
+        var link = SidebarItems.OfType<SidebarLink>()
+            .FirstOrDefault(item => item.IsQuickAccess && WindowsPathIdentity.Instance.Equals(item.Path, path));
+        var quickHeaderIndex = SidebarItems
+            .Select((item, index) => (item, index))
+            .FirstOrDefault(pair => pair.item is SidebarHeader).index;
+        var desiredIndex = ordered.FindIndex(item => WindowsPathIdentity.Instance.Equals(item, path));
+        var collectionIndex = quickHeaderIndex + 1 + desiredIndex;
+
+        if (link is null)
+        {
+            SidebarItems.Insert(collectionIndex, new SidebarLink
+            {
+                Name = QuickAccessDisplayName(path),
+                Path = path,
+                Icon = IconFor(path),
+                IsQuickAccess = true,
+                Tooltip = path,
+            });
+            return;
+        }
+
+        var oldIndex = SidebarItems.IndexOf(link);
+        if (oldIndex != collectionIndex)
+        {
+            SidebarItems.Move(oldIndex, collectionIndex);
+        }
+    }
+
+    /// <summary>ピン留め解除の成功を一覧と保存順へ即座に反映する。</summary>
+    public void RemoveQuickAccessPath(string path)
+    {
+        _settings.QuickAccessOrder.RemoveAll(item => WindowsPathIdentity.Instance.Equals(item, path));
+        SettingsService.Save(_settings);
+
+        var link = SidebarItems.OfType<SidebarLink>()
+            .FirstOrDefault(item => item.IsQuickAccess && WindowsPathIdentity.Instance.Equals(item.Path, path));
+        if (link is null)
+        {
+            return;
+        }
+
+        if (link is { OwnsIconImage: true, IconImage: Avalonia.Media.Imaging.Bitmap bitmap })
+        {
+            bitmap.Dispose();
+        }
+        SidebarItems.Remove(link);
+    }
+
+    /// <summary>現在の表示にまだ無いパスだけを、入力順と大小文字を保って返す。</summary>
+    public List<string> GetNewQuickAccessPaths(IEnumerable<string> paths)
+        => SelectNewQuickAccessPaths(
+            SidebarItems.OfType<SidebarLink>()
+                .Where(link => link.IsQuickAccess)
+                .Select(link => link.Path),
+            paths);
+
+    internal static List<string> SelectNewQuickAccessPaths(
+        IEnumerable<string> currentPaths,
+        IEnumerable<string> candidatePaths)
+    {
+        var seen = currentPaths.ToHashSet(WindowsPathIdentity.Instance);
+        var result = new List<string>();
+        foreach (var path in candidatePaths)
+        {
+            if (!string.IsNullOrWhiteSpace(path) && seen.Add(path))
+            {
+                result.Add(path);
+            }
+        }
+
+        return result;
+    }
+
+    /// <summary>既存パスの移動と新規パスの挿入を、同じ境界インデックス規則で解決する。</summary>
+    internal static List<string> ReorderQuickAccessPaths(
+        IReadOnlyList<string> currentPaths,
+        string path,
+        int insertionIndex)
+    {
+        var result = currentPaths.ToList();
+        var oldIndex = result.FindIndex(item => WindowsPathIdentity.Instance.Equals(item, path));
+        insertionIndex = Math.Clamp(insertionIndex, 0, result.Count);
+        if (oldIndex >= 0)
+        {
+            result.RemoveAt(oldIndex);
+            if (oldIndex < insertionIndex)
+            {
+                insertionIndex--;
+            }
+        }
+
+        result.Insert(Math.Clamp(insertionIndex, 0, result.Count), path);
+        return result;
+    }
+
+    /// <summary>Windows 側の項目集合を保ちつつ、Kiriha で保存したパスだけを保存順へ戻す。</summary>
+    internal static List<(string Name, string Path)> OrderQuickAccessFolders(
+        IReadOnlyList<(string Name, string Path)> folders,
+        IReadOnlyList<string> preferredOrder)
+    {
+        var remaining = new Dictionary<string, (string Name, string Path)>(WindowsPathIdentity.Instance);
+        foreach (var folder in folders)
+        {
+            remaining.TryAdd(folder.Path, folder);
+        }
+
+        var result = new List<(string Name, string Path)>(remaining.Count);
+        foreach (var path in preferredOrder)
+        {
+            if (remaining.Remove(path, out var folder))
+            {
+                result.Add(folder);
+            }
+        }
+
+        foreach (var folder in folders)
+        {
+            if (remaining.Remove(folder.Path, out var value))
+            {
+                result.Add(value);
+            }
+        }
+
+        return result;
+    }
+
+    private static string QuickAccessDisplayName(string path)
+        => Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
+            is { Length: > 0 } name ? name : path;
+
     /// <summary>連続呼び出し時に古い結果が新しい結果を上書きしないための世代番号。</summary>
     private int _sidebarRefreshGeneration;
 
-    public async Task RefreshSidebarAsync()
+    public Task RefreshSidebarAsync()
+        => RefreshSidebarAsync(expectation: null);
+
+    /// <summary>Shell verb の反映完了を待ってから再列挙する。期限内に反映されなくても、
+    /// 成功済みの操作結果を一覧から消さないよう期待状態を最終スナップショットへ補う。</summary>
+    public Task RefreshSidebarAfterQuickAccessChangeAsync(string path, bool expectedPresent)
+        => RefreshSidebarAfterQuickAccessChangeAsync([path], expectedPresent);
+
+    /// <summary>複数選択の Shell verb も全対象が反映されるまで待ち、未反映分をまとめて補正する。</summary>
+    public Task RefreshSidebarAfterQuickAccessChangeAsync(
+        IEnumerable<string> paths,
+        bool expectedPresent)
+    {
+        var expectedPaths = paths
+            .Where(path => !string.IsNullOrWhiteSpace(path))
+            .Distinct(WindowsPathIdentity.Instance)
+            .ToArray();
+        return RefreshSidebarAsync(expectedPaths.Length == 0
+            ? null
+            : new QuickAccessExpectation(expectedPaths, expectedPresent));
+    }
+
+    private sealed record QuickAccessExpectation(
+        IReadOnlyList<string> Paths,
+        bool ExpectedPresent);
+
+    private async Task RefreshSidebarAsync(QuickAccessExpectation? expectation)
     {
         // クイックアクセス列挙とドライブ列挙（DriveInfo.IsReady / 空き容量は切断中の
         // ネットワークドライブでブロックしうる）をまとめてバックグラウンドで取得してから再構築する。
         var generation = ++_sidebarRefreshGeneration;
         var iconSet = Options.IconSet;
         var preferLight = iconSet == FileIconSet.Material && MaterialIconService.IsLightTheme();
+        var quickAccessOrder = _settings.QuickAccessOrder.ToArray();
         var (snapshot, drives, icons) = await Task.Run(() =>
         {
             var snap = QuickAccessService.GetSnapshot();
+            if (expectation is { } expected)
+            {
+                for (var attempt = 0; attempt < 6; attempt++)
+                {
+                    if (QuickAccessExpectationSatisfied(snap.Folders, expected.Paths, expected.ExpectedPresent)
+                        || !snap.IsLive)
+                    {
+                        break;
+                    }
+
+                    Thread.Sleep(50 * (attempt + 1));
+                    snap = QuickAccessService.GetSnapshot();
+                }
+
+                ApplyQuickAccessExpectation(snap.Folders, expected.Paths, expected.ExpectedPresent);
+            }
+
+            snap = snap with { Folders = OrderQuickAccessFolders(snap.Folders, quickAccessOrder) };
             var driveList = GetDriveDisplays();
             return (snap, driveList, BuildSidebarIconImages(snap, driveList, iconSet, preferLight));
         });
@@ -3055,6 +3242,33 @@ public partial class MainWindowViewModel : ObservableObject
 
         SidebarItems.Clear();
         BuildSidebar(snapshot, drives, icons, ownsIcons: iconSet == FileIconSet.Windows);
+    }
+
+    internal static bool QuickAccessExpectationSatisfied(
+        IReadOnlyList<(string Name, string Path)> folders,
+        IReadOnlyList<string> paths,
+        bool expectedPresent)
+        => paths.All(path => folders.Any(folder =>
+            WindowsPathIdentity.Instance.Equals(folder.Path, path)) == expectedPresent);
+
+    internal static void ApplyQuickAccessExpectation(
+        List<(string Name, string Path)> folders,
+        IReadOnlyList<string> paths,
+        bool expectedPresent)
+    {
+        foreach (var path in paths.Distinct(WindowsPathIdentity.Instance))
+        {
+            var index = folders.FindIndex(folder =>
+                WindowsPathIdentity.Instance.Equals(folder.Path, path));
+            if (expectedPresent && index < 0)
+            {
+                folders.Add((QuickAccessDisplayName(path), path));
+            }
+            else if (!expectedPresent && index >= 0)
+            {
+                folders.RemoveAt(index);
+            }
+        }
     }
 
     /// <summary>サイドバー項目のパス→画像アイコン対応表を、現在のアイコンセット設定で構築する。</summary>

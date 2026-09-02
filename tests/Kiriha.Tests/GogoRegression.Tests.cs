@@ -21,13 +21,14 @@ public sealed class PersistenceRegressionTests
         using var scope = new AppStorageScope();
         File.WriteAllText(
             scope.SettingsPath,
-            """{"PinnedPaths":null,"OpenTabPaths":null,"Bookmarks":null}""");
+            """{"PinnedPaths":null,"OpenTabPaths":null,"Bookmarks":null,"QuickAccessOrder":null}""");
 
         var settings = SettingsService.Load();
 
         Assert.Empty(settings.PinnedPaths);
         Assert.Empty(settings.OpenTabPaths);
         Assert.Empty(settings.Bookmarks);
+        Assert.Empty(settings.QuickAccessOrder);
     }
 
     [Theory]
@@ -301,6 +302,158 @@ public sealed class FileListOperationRegressionTests
         };
 
         Assert.Equal(expected, MainWindow.IsSidebarFileDropTarget(link));
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void サイドバー右クリックは最近使ったファイルをフォルダー扱いしないこと(
+        bool isFile,
+        bool expected)
+    {
+        var link = new SidebarLink
+        {
+            Name = "target",
+            Path = isFile ? @"C:\work\recent.txt" : @"C:\work",
+            Icon = isFile ? "file" : "folder",
+            IsFile = isFile,
+        };
+
+        Assert.Equal(expected, MainWindow.AreSidebarContextPathsDirectories(link));
+    }
+
+    [Theory]
+    [InlineData(@"C:\A", 3, @"C:\B", @"C:\C", @"C:\A")]
+    [InlineData(@"C:\C", 1, @"C:\A", @"C:\C", @"C:\B")]
+    [InlineData(@"C:\B", 2, @"C:\A", @"C:\B", @"C:\C")]
+    public void クイックアクセスの既存ピンを境界位置へ並べ替えること(
+        string dragged,
+        int insertionIndex,
+        params string[] expected)
+    {
+        var actual = MainWindowViewModel.ReorderQuickAccessPaths(
+            [@"C:\A", @"C:\B", @"C:\C"], dragged, insertionIndex);
+
+        Assert.Equal(expected, actual);
+    }
+
+    [Fact]
+    public void クイックアクセスへ新しいピンを指定境界へ挿入すること()
+    {
+        var actual = MainWindowViewModel.ReorderQuickAccessPaths(
+            [@"C:\A", @"C:\B", @"C:\C"], @"C:\X", 1);
+
+        Assert.Equal([@"C:\A", @"C:\X", @"C:\B", @"C:\C"], actual);
+    }
+
+    [Fact]
+    public void ピン操作は既存項目を移動せず未登録パスだけを返すこと()
+    {
+        var actual = MainWindowViewModel.SelectNewQuickAccessPaths(
+            [@"C:\A", @"C:\B"],
+            [@"c:\A", @"C:\X", @"C:\X", @"C:\Y"]);
+
+        Assert.Equal([@"C:\X", @"C:\Y"], actual);
+    }
+
+    [Theory]
+    [InlineData(99, 100, 20, false)]
+    [InlineData(100, 100, 20, true)]
+    [InlineData(120, 100, 20, true)]
+    [InlineData(121, 100, 20, false)]
+    public void ピン0件ではクイックアクセス見出しを先頭挿入帯にすること(
+        double pointerY,
+        double headerTop,
+        double headerHeight,
+        bool expected)
+        => Assert.Equal(
+            expected,
+            MainWindow.IsWithinEmptyQuickAccessDropZone(pointerY, headerTop, headerHeight));
+
+    [Fact]
+    public void クイックアクセス操作は専用STAスレッドで実行すること()
+    {
+        var result = QuickAccessService.ExecuteOnStaThread(
+            () => Thread.CurrentThread.GetApartmentState(),
+            TimeSpan.FromSeconds(1),
+            "Kiriha.Tests-QuickAccessSta");
+
+        Assert.True(result.Completed);
+        Assert.Null(result.Error);
+        Assert.Equal(ApartmentState.STA, result.Value);
+    }
+
+    [Fact]
+    public void クイックアクセス操作はShell停止時に期限内で戻ること()
+    {
+        var result = QuickAccessService.ExecuteOnStaThread(
+            () =>
+            {
+                Thread.Sleep(200);
+                return true;
+            },
+            TimeSpan.FromMilliseconds(10),
+            "Kiriha.Tests-QuickAccessTimeout");
+
+        Assert.False(result.Completed);
+        Assert.Null(result.Error);
+    }
+
+    [Fact]
+    public void 保存したクイックアクセス順をWindows側の項目集合へ適用すること()
+    {
+        var actual = MainWindowViewModel.OrderQuickAccessFolders(
+            [("A", @"C:\A"), ("B", @"C:\B"), ("C", @"C:\C"), ("D", @"C:\D")],
+            [@"c:\C", @"C:\A"]);
+
+        Assert.Equal([@"C:\C", @"C:\A", @"C:\B", @"C:\D"], actual.Select(item => item.Path));
+    }
+
+    [Fact]
+    public void 成功したクイックアクセス空一覧へフォールバック項目を足さないこと()
+    {
+        var snapshot = QuickAccessService.CreateSuccessfulSnapshotForTests([], []);
+
+        Assert.True(snapshot.IsLive);
+        Assert.Empty(snapshot.Folders);
+        Assert.Empty(snapshot.RecentFiles);
+    }
+
+    [Theory]
+    [InlineData(0x60000000u, 1)]
+    [InlineData(0x40000000u, 2)]
+    [InlineData(0x60400000u, 2)]
+    [InlineData(0x20000000u, 0)]
+    public void Shell属性で実フォルダーとファイルを存在確認なしに分類すること(
+        uint attributes,
+        int expected)
+        => Assert.Equal(expected, (int)QuickAccessService.ClassifyAttributes(attributes));
+
+    [Fact]
+    public void 複数ピン留めの未反映項目をすべて補うこと()
+    {
+        List<(string Name, string Path)> folders = [("A", @"C:\A")];
+
+        MainWindowViewModel.ApplyQuickAccessExpectation(
+            folders, [@"C:\A", @"C:\B", @"C:\C"], expectedPresent: true);
+
+        Assert.True(MainWindowViewModel.QuickAccessExpectationSatisfied(
+            folders, [@"c:\A", @"C:\B", @"C:\C"], expectedPresent: true));
+        Assert.Equal([@"C:\A", @"C:\B", @"C:\C"], folders.Select(folder => folder.Path));
+    }
+
+    [Fact]
+    public void 複数ピン留め解除の残留項目をすべて除くこと()
+    {
+        List<(string Name, string Path)> folders =
+            [("A", @"C:\A"), ("B", @"C:\B"), ("C", @"C:\C")];
+
+        MainWindowViewModel.ApplyQuickAccessExpectation(
+            folders, [@"c:\A", @"C:\C"], expectedPresent: false);
+
+        Assert.True(MainWindowViewModel.QuickAccessExpectationSatisfied(
+            folders, [@"C:\A", @"C:\C"], expectedPresent: false));
+        Assert.Equal([@"C:\B"], folders.Select(folder => folder.Path));
     }
 
     [Fact]

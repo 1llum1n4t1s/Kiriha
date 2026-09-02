@@ -383,7 +383,7 @@ public partial class MainWindow
     /// 短く予測しやすいメニューになる（Windows 11 自身もサブメニューはそちら側へ寄せている）。
     /// </para>
     /// </param>
-    private static List<ExplorerMenuEntry> ConvertShellItems(
+    private List<ExplorerMenuEntry> ConvertShellItems(
         ShellMenuSession session,
         IReadOnlyList<ShellMenuItem> source,
         IReadOnlyList<string> paths,
@@ -452,7 +452,7 @@ public partial class MainWindow
                || KeptWindowsVerbs.Contains(verb);
     }
 
-    private static Action? CreateShellInvoke(ShellMenuSession session, ShellMenuItem item, IReadOnlyList<string> paths)
+    private Action? CreateShellInvoke(ShellMenuSession session, ShellMenuItem item, IReadOnlyList<string> paths)
     {
         if (item.CommandId <= 0)
         {
@@ -469,7 +469,10 @@ public partial class MainWindow
                 return;
             }
 
-            session.Invoke(commandId);
+            if (session.Invoke(commandId))
+            {
+                ReflectQuickAccessShellVerb(item.Verb, paths);
+            }
         };
     }
 

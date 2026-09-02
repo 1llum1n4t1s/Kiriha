@@ -134,52 +134,67 @@ internal static partial class ShellContextMenuService
 
         try
         {
-            if (GetContextMenu(hwnd, pidl) is not { } menu)
-            {
-                LogVerbFailure(verb, path, "GetUIObjectOf(IContextMenu)");
-                return false;
-            }
-
-            // IContextMenu の実体はサードパーティのシェル拡張。使い終えたら必ず手放す
-            try
-            {
-                var hmenu = CreatePopupMenu();
-                if (hmenu == 0)
-                {
-                    LogVerbFailure(verb, path, "CreatePopupMenu");
-                    return false;
-                }
-
-                try
-                {
-                    if (menu.QueryContextMenu(hmenu, 0, 1, 0x7FFF, 0) < 0)
-                    {
-                        LogVerbFailure(verb, path, "QueryContextMenu");
-                        return false;
-                    }
-
-                    var hr = InvokeCommandInDirectory(
-                        menu, hwnd, verb, commandId: 0, ResolveWorkingDirectory(path));
-                    if (hr < 0)
-                    {
-                        LogVerbFailure(verb, path, $"InvokeCommand (hr=0x{hr:X8})");
-                    }
-
-                    return hr >= 0;
-                }
-                finally
-                {
-                    DestroyMenu(hmenu);
-                }
-            }
-            finally
-            {
-                ComRelease.Release(menu);
-            }
+            return InvokeVerbForPidl(hwnd, pidl, verb, path);
         }
         finally
         {
             Marshal.FreeCoTaskMem(pidl);
+        }
+    }
+
+    /// <summary>仮想名前空間上の項目を、その絶対 PIDL の親フォルダー経由で実行する。</summary>
+    internal static bool InvokeVerbForPidl(nint hwnd, nint pidl, string verb, string pathForLog)
+    {
+        if (GetContextMenu(hwnd, pidl) is not { } menu)
+        {
+            LogVerbFailure(verb, pathForLog, "GetUIObjectOf(IContextMenu)");
+            return false;
+        }
+
+        // IContextMenu の実体はサードパーティのシェル拡張。使い終えたら必ず手放す
+        try
+        {
+            var hmenu = CreatePopupMenu();
+            if (hmenu == 0)
+            {
+                LogVerbFailure(verb, pathForLog, "CreatePopupMenu");
+                return false;
+            }
+
+            try
+            {
+                if (menu.QueryContextMenu(hmenu, 0, 1, 0x7FFF, 0) < 0)
+                {
+                    LogVerbFailure(verb, pathForLog, "QueryContextMenu");
+                    return false;
+                }
+
+                // Quick Access の動的項目は正規 verb 名を GetCommandString で返していても、
+                // その文字列を InvokeCommand へ渡すと ERROR_NO_ASSOCIATION になることがある。
+                // QueryContextMenu が割り当てたコマンド ID を優先し、取得できない実装だけ従来の
+                // verb 文字列へフォールバックする。
+                var commandId = FindCommandIdByVerb(menu, hmenu, verb);
+                var hr = InvokeCommandInDirectory(
+                    menu,
+                    hwnd,
+                    commandId > 0 ? null : verb,
+                    commandId > 0 ? commandId - 1 : 0,
+                    ResolveWorkingDirectory(pathForLog));
+                if (hr < 0)
+                {
+                    LogVerbFailure(verb, pathForLog, $"InvokeCommand (hr=0x{hr:X8})");
+                }
+
+                return hr >= 0;
+            }
+            finally
+            {
+                DestroyMenu(hmenu);
+            }
+        }
+        finally
+        {
+            ComRelease.Release(menu);
         }
     }
 
@@ -336,6 +351,17 @@ internal static partial class ShellContextMenuService
     /// （渡した順に並ぶ）。null 要素は無視するので、条件付きの項目はそのまま並べてよい。
     /// </summary>
     public static bool Show(nint hwnd, IReadOnlyList<string> paths, int x, int y, params ShellMenuExtraItem?[] extraItems)
+        => Show(hwnd, paths, x, y, onShellCommandInvoked: null, extraItems);
+
+    /// <summary>実行されたシェル項目の正規 verb を呼び出し側へ返す版。
+    /// Kiriha 独自の追加項目では callback を呼ばない。</summary>
+    public static bool Show(
+        nint hwnd,
+        IReadOnlyList<string> paths,
+        int x,
+        int y,
+        Action<string?>? onShellCommandInvoked,
+        params ShellMenuExtraItem?[] extraItems)
     {
         var pidls = new List<nint>(paths.Count);
         try
@@ -352,7 +378,8 @@ internal static partial class ShellContextMenuService
                    && ShowForPidls(
                        hwnd, pidls, x, y,
                        [.. extraItems.Where(item => item is not null).Select(item => item!)],
-                       ResolveWorkingDirectory(paths[0]));
+                       ResolveWorkingDirectory(paths[0]),
+                       onShellCommandInvoked);
         }
         finally
         {
@@ -369,7 +396,8 @@ internal static partial class ShellContextMenuService
         int x,
         int y,
         IReadOnlyList<ShellMenuExtraItem> extraItems,
-        string? workingDirectory)
+        string? workingDirectory,
+        Action<string?>? onShellCommandInvoked)
     {
         // プロセス内で最初の QueryContextMenu は Windows 11 系のハンドラーが欠けるため、
         // 起動時の先読みが走っている最中ならその完了を待つ（ShellMenuSession.WarmUp 参照）。
@@ -510,6 +538,7 @@ internal static partial class ShellContextMenuService
                 // InvokeCommand ではサードパーティ拡張のコードが動く。フリーズ・クラッシュ時に
                 // 「どの項目を実行した直後か」をログから追えるよう、実行前に記録し遅延も計測する
                 Logger.Log($"シェルメニュー項目を実行: cmd={cmd}", LogLevel.Debug);
+                var invokedVerb = TryGetVerb(menu, cmd);
                 var invokeStart = sw.ElapsedMilliseconds;
                 var hr = InvokeCommandInDirectory(
                     menu, hwnd, verbName: null, commandId: cmd - 1, workingDirectory);
@@ -521,7 +550,12 @@ internal static partial class ShellContextMenuService
                         + (invokeMs > 1000 ? " (シェル拡張の不調の可能性)" : string.Empty),
                         LogLevel.Warning);
                 }
-                return hr >= 0;
+                if (hr >= 0)
+                {
+                    onShellCommandInvoked?.Invoke(invokedVerb);
+                    return true;
+                }
+                return false;
             }
         }
         finally
@@ -647,6 +681,20 @@ internal static partial class ShellContextMenuService
     /// <summary>メニュー項目 cmd の正規 verb 名が指定の名前と一致するかを調べる。</summary>
     private static bool IsVerb(IContextMenu menu, int cmd, string verb)
         => string.Equals(TryGetVerb(menu, cmd), verb, StringComparison.OrdinalIgnoreCase);
+
+    private static int FindCommandIdByVerb(IContextMenu menu, nint hmenu, string verb)
+    {
+        for (var i = 0; i < GetMenuItemCount(hmenu); i++)
+        {
+            var commandId = GetMenuItemID(hmenu, i);
+            if (commandId > 0 && IsVerb(menu, commandId, verb))
+            {
+                return commandId;
+            }
+        }
+
+        return 0;
+    }
 
     /// <summary>メニュー項目 cmd の正規 verb 名。取得できなければ null（シェル拡張は大半が null）。</summary>
     private static string? TryGetVerb(IContextMenu menu, int cmd)

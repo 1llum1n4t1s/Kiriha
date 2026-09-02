@@ -27,6 +27,7 @@ public partial class MainWindow : Window
     private ListBox? _dragListBox;
     private SidebarLink? _dragSidebarLink;
     private IReadOnlyList<FileSystemEntry>? _dragSelectionSnapshot;
+    private IReadOnlyList<(string Path, bool IsDirectory)>? _activeDragEntries;
 
     /// <summary>右クリック押下時に確定したファイル一覧と対象。リリース時の e.Source は
     /// ポインターキャプチャ等で押下要素と一致しないため、コンテキストメニューはこちらを使う。</summary>
@@ -37,6 +38,11 @@ public partial class MainWindow : Window
     private Control? _fileDropTargetControl;
     private int _fileDropVisualRevision;
     private Point _dragStartPoint;
+
+    /// <summary>クイックアクセスへピン留め / 並べ替え中に表示している挿入位置。</summary>
+    private SidebarLink? _quickAccessDropLink;
+    private SidebarHeader? _quickAccessDropHeader;
+    private int _quickAccessDropIndex = -1;
 
     /// <summary>ドラッグを開始したボタン。右ボタンならドロップ時に操作選択メニューを出す（エクスプローラー仕様）。</summary>
     private MouseButton _dragButton = MouseButton.Left;
@@ -1892,9 +1898,16 @@ public partial class MainWindow : Window
         ApplyBulkSelection(listBox, tab.Entries.Where(entry => !current.Contains(entry)));
     }
 
-    private void PinToQuickAccess_Click(object? sender, RoutedEventArgs e)
+    private async void PinToQuickAccess_Click(object? sender, RoutedEventArgs e)
     {
-        if (ViewModel?.SelectedTab is not { } tab || tab.CurrentPath == FileSystemService.ComputerPath)
+        if (ViewModel is not { SelectedTab: { } tab } vm
+            || tab.CurrentPath == FileSystemService.ComputerPath)
+        {
+            return;
+        }
+
+        var newPaths = vm.GetNewQuickAccessPaths([tab.CurrentPath]);
+        if (newPaths.Count == 0)
         {
             return;
         }
@@ -1903,7 +1916,9 @@ public partial class MainWindow : Window
         if (handle is not null
             && ShellContextMenuService.InvokeVerb(handle.Handle, tab.CurrentPath, "pintohome"))
         {
-            ViewModel?.RefreshSidebar();
+            var insertionIndex = vm.SidebarItems.OfType<SidebarLink>().Count(link => link.IsQuickAccess);
+            vm.PlaceQuickAccessPath(tab.CurrentPath, insertionIndex);
+            await vm.RefreshSidebarAfterQuickAccessChangeAsync(tab.CurrentPath, expectedPresent: true);
         }
     }
 
@@ -2078,7 +2093,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 中クリックでバックグラウンドの新しいタブに開く（Chrome 互換）
+        // 中クリックでバックグラウンドの新しいタブに開く（Chrome 互換）。最近使ったファイルは
+        // TabViewModel が親フォルダーを開き、そのファイルを選択する（左クリックの関連付け起動とは別契約）。
         if (e.InitialPressMouseButton == MouseButton.Middle && !link.IsShellCommand)
         {
             ViewModel?.OpenInNewTabBackground(link.Path);
@@ -2108,11 +2124,12 @@ public partial class MainWindow : Window
         var screen = this.PointToScreen(e.GetPosition(this));
 
         // ごみ箱（シェルコマンド）と「PC」は実パスを持たないので共通部を出さない。
-        // それ以外はフォルダーとして、ファイル一覧と同じ共通部を出す。
+        // それ以外はファイル一覧と同じ共通部を出す。最近使ったファイルだけはファイル扱いにし、
+        // タブ固定・貼り付け・ターミナルなどのフォルダー専用項目を混ぜない。
         var target = link is { IsShellCommand: false, Path.Length: > 0 }
             ? new ContextMenuTarget(ContextMenuSource.QuickAccess, [link.Path], vm, screen)
             {
-                AllDirectories = true,
+                AllDirectories = AreSidebarContextPathsDirectories(link),
                 SidebarLink = link,
                 // 既にピン留めされている行にシェルの「クイック アクセスにピン留めする」が並ぶと、
                 // すぐ下の自前の「ピン留めを外す」と噛み合わない（実測で並んだ）
@@ -2122,6 +2139,9 @@ public partial class MainWindow : Window
 
         ShowUnifiedContextMenu(listBox, target, BuildQuickAccessOwnEntries(link, vm), screen);
     }
+
+    internal static bool AreSidebarContextPathsDirectories(SidebarLink link)
+        => !link.IsFile;
 
     /// <summary>クイックアクセス固有の項目（ごみ箱の操作 / ピン留めの解除）。</summary>
     private List<ExplorerMenuEntry> BuildQuickAccessOwnEntries(SidebarLink link, MainWindowViewModel vm)
@@ -2172,18 +2192,34 @@ public partial class MainWindow : Window
             {
                 // グリフ無し。「ピン留めを外す」に当たる字が Segoe MDL2 Assets 側にあるか未確認のため
                 Text = LocalizationService.Text("Text.Common.UnpinFromQuickAccess"),
-                Invoke = () =>
-                {
-                    if (TryGetPlatformHandle() is { } handle
-                        && ShellContextMenuService.InvokeVerb(handle.Handle, link.Path, "unpinfromhome"))
-                    {
-                        vm.RefreshSidebar();
-                    }
-                },
+                Invoke = () => _ = UnpinQuickAccessAsync(link, vm),
             });
         }
 
         return entries;
+    }
+
+    private async Task UnpinQuickAccessAsync(SidebarLink link, MainWindowViewModel vm)
+    {
+        if (TryGetPlatformHandle() is not { } handle)
+        {
+            return;
+        }
+
+        // Quick Access の Shell 列挙は停止しうるため、UI スレッドでは待たない。
+        var invoked = await Task.Run(() =>
+            QuickAccessService.InvokeItemVerb(handle.Handle, link.Path, "unpinfromhome"));
+        vm.RemoveQuickAccessPath(link.Path);
+        if (invoked)
+        {
+            await vm.RefreshSidebarAfterQuickAccessChangeAsync(link.Path, expectedPresent: false);
+        }
+        else
+        {
+            // Shell 未反映の仮行や表記差のある行は外すが、本物のピンを解除済みとは決めつけない。
+            // 期待状態を強制しない再列挙なら、Shell 側に残っている項目だけが自然に戻る。
+            await vm.RefreshSidebarAsync();
+        }
     }
 
     // ===== 左ペインのお気に入り表示 =====
@@ -2504,6 +2540,39 @@ public partial class MainWindow : Window
         if (ViewModel is { SelectedTab: { IsSettingsTab: false } tab } vm)
         {
             vm.AddBookmarks(MainWindowViewModel.ResolveBookmarkAddPaths(tab.CurrentPath, tab.Selection));
+        }
+    }
+
+    /// <summary>右クリックメニューから実行された Quick Access の Shell verb を、左ペインへ即時反映する。</summary>
+    private void ReflectQuickAccessShellVerb(string? verb, IReadOnlyList<string> paths)
+    {
+        if (ViewModel is not { } vm || paths.Count == 0)
+        {
+            return;
+        }
+
+        if (string.Equals(verb, "pintohome", StringComparison.OrdinalIgnoreCase))
+        {
+            var newPaths = vm.GetNewQuickAccessPaths(paths);
+            if (newPaths.Count == 0)
+            {
+                return;
+            }
+
+            var insertionIndex = vm.SidebarItems.OfType<SidebarLink>().Count(link => link.IsQuickAccess);
+            foreach (var path in newPaths)
+            {
+                vm.PlaceQuickAccessPath(path, insertionIndex++);
+            }
+            _ = vm.RefreshSidebarAfterQuickAccessChangeAsync(newPaths, expectedPresent: true);
+        }
+        else if (string.Equals(verb, "unpinfromhome", StringComparison.OrdinalIgnoreCase))
+        {
+            foreach (var path in paths)
+            {
+                vm.RemoveQuickAccessPath(path);
+            }
+            _ = vm.RefreshSidebarAfterQuickAccessChangeAsync(paths, expectedPresent: false);
         }
     }
 
@@ -3856,6 +3925,7 @@ public partial class MainWindow : Window
                 _suppressContextMenuAfterDrag = true;
             }
 
+            _activeDragEntries = previewEntries;
             _fileDragPreview = new DragPreviewWindow(previewEntries);
             _fileDragPreview.Show(this);
             var effect = await DragDrop.DoDragDropAsync(pressArgs, transfer, allowed);
@@ -3867,6 +3937,7 @@ public partial class MainWindow : Window
         }
         finally
         {
+            _activeDragEntries = null;
             CloseFileDragPreview();
             ClearFileDropVisual();
             ResetDragSource();
@@ -4566,6 +4637,222 @@ public partial class MainWindow : Window
            && !string.IsNullOrWhiteSpace(link.Path)
            && link.Path != FileSystemService.ComputerPath;
 
+    /// <summary>フォルダー 1 件をクイックアクセス区間へドラッグしているとき、
+    /// 行の上半分 / 下半分をそれぞれ直前 / 直後の挿入境界として解決する。</summary>
+    private bool TryUpdateQuickAccessDropMark(
+        DragEventArgs e,
+        IReadOnlyList<string> files,
+        out bool isExistingPin)
+    {
+        isExistingPin = false;
+        if (files.Count != 1 || ViewModel is not { } vm)
+        {
+            ClearQuickAccessDropMark();
+            return false;
+        }
+
+        var path = files[0];
+        var storageItems = e.DataTransfer.TryGetFiles();
+        // アプリ内ドラッグは開始時点で種類を確定済みなので、バックグラウンドの
+        // Directory.Exists を待たずにクイックアクセスの挿入判定へ入れる。
+        // 短いドラッグでは非同期判定の完了前に Drop が来るため、ここを使わないと
+        // ピン行そのものへのファイル移動として確定してしまう。
+        var isKnownFolder = storageItems is { Length: 1 } && storageItems[0] is IStorageFolder
+                            || _dragSidebarLink is { IsFile: false } sourceLink
+                                && WindowsPathIdentity.Instance.Equals(sourceLink.Path, path)
+                            || _dragFolderPath is { } sourceFolderPath
+                                && WindowsPathIdentity.Instance.Equals(sourceFolderPath, path)
+                            || _dragSelectionSnapshot?.Any(entry =>
+                                entry.IsDirectory
+                                && WindowsPathIdentity.Instance.Equals(entry.FullPath, path)) == true
+                            || _activeDragEntries?.Any(entry =>
+                                entry.IsDirectory
+                                && WindowsPathIdentity.Instance.Equals(entry.Path, path)) == true;
+        if (!isKnownFolder
+            && (!TryGetDraggedFolders(files, out var folders) || folders.Count != files.Count))
+        {
+            ClearQuickAccessDropMark();
+            return false;
+        }
+
+        // DragEventArgs の Source は AllowDrop 先の実要素を指す。一方、環境によっては
+        // Window まで上がることもあるので、その場合だけ座標ヒットテストで補う。
+        // ドラッグプレビューが別ウィンドウとしてポインター付近に出るため、座標側を
+        // 先に使うとサイドバーを取り逃がすことがある。
+        var listBox = (e.Source as Visual)?.GetSelfAndVisualAncestors()
+            .OfType<ListBox>()
+            .FirstOrDefault(list => list.Classes.Contains("sidebar"));
+        if (listBox is null)
+        {
+            var hit = this.InputHitTest(e.GetPosition(this)) as Visual;
+            listBox = hit?.GetSelfAndVisualAncestors()
+                .OfType<ListBox>()
+                .FirstOrDefault(list => list.Classes.Contains("sidebar"));
+        }
+        if (listBox is null)
+        {
+            ClearQuickAccessDropMark();
+            return false;
+        }
+
+        var containers = listBox.GetVisualDescendants().OfType<ListBoxItem>()
+            .Select(item => new
+            {
+                Item = item,
+                Index = listBox.IndexFromContainer(item),
+                Origin = item.TranslatePoint(default, listBox),
+            })
+            .Where(value => value.Index >= 0 && value.Origin is not null)
+            .OrderBy(value => value.Index)
+            .ToList();
+        var quickItems = containers
+            .Where(value => value.Item.DataContext is SidebarLink { IsQuickAccess: true })
+            .ToList();
+        var allQuickLinks = vm.SidebarItems.OfType<SidebarLink>()
+            .Where(link => link.IsQuickAccess)
+            .ToList();
+        if (quickItems.Count == 0)
+        {
+            var quickHeader = vm.SidebarItems.OfType<SidebarHeader>().FirstOrDefault();
+            var headerContainer = containers.FirstOrDefault(value =>
+                ReferenceEquals(value.Item.DataContext, quickHeader));
+            var emptyPointerY = e.GetPosition(listBox).Y;
+            if (allQuickLinks.Count == 0
+                && quickHeader is not null
+                && headerContainer is { Origin: { } headerOrigin }
+                && IsWithinEmptyQuickAccessDropZone(
+                    emptyPointerY, headerOrigin.Y, headerContainer.Item.Bounds.Height))
+            {
+                SetEmptyQuickAccessDropMark(quickHeader);
+                return true;
+            }
+
+            ClearQuickAccessDropMark();
+            return false;
+        }
+
+        var firstIndex = quickItems[0].Index;
+        var lastIndex = quickItems[^1].Index;
+        var headerBefore = containers.LastOrDefault(value =>
+            value.Index < firstIndex && value.Item.DataContext is SidebarHeader);
+        var headerAfter = containers.FirstOrDefault(value =>
+            value.Index > lastIndex && value.Item.DataContext is SidebarHeader);
+        var zoneTop = headerBefore is { Origin: { } beforeOrigin }
+            ? beforeOrigin.Y + headerBefore.Item.Bounds.Height
+            : quickItems[0].Origin!.Value.Y;
+        var zoneBottom = headerAfter is { Origin: { } afterOrigin }
+            ? afterOrigin.Y
+            : quickItems[^1].Origin!.Value.Y + quickItems[^1].Item.Bounds.Height;
+        var pointerY = e.GetPosition(listBox).Y;
+        if (pointerY < zoneTop || pointerY > zoneBottom)
+        {
+            ClearQuickAccessDropMark();
+            return false;
+        }
+
+        SidebarLink target;
+        BookmarkDropMark mark;
+        for (var i = 0; i < quickItems.Count; i++)
+        {
+            var item = quickItems[i];
+            var midpoint = item.Origin!.Value.Y + item.Item.Bounds.Height / 2;
+            if (pointerY >= midpoint)
+            {
+                continue;
+            }
+
+            target = (SidebarLink)item.Item.DataContext!;
+            mark = BookmarkDropMark.Before;
+            var beforeIndex = allQuickLinks.IndexOf(target);
+            SetQuickAccessDropMark(target, mark, beforeIndex);
+            isExistingPin = vm.SidebarItems.OfType<SidebarLink>().Any(link =>
+                link.IsQuickAccess && WindowsPathIdentity.Instance.Equals(link.Path, path));
+            return true;
+        }
+
+        target = (SidebarLink)quickItems[^1].Item.DataContext!;
+        mark = BookmarkDropMark.After;
+        var afterIndex = allQuickLinks.IndexOf(target) + 1;
+        SetQuickAccessDropMark(target, mark, afterIndex);
+        isExistingPin = vm.SidebarItems.OfType<SidebarLink>().Any(link =>
+            link.IsQuickAccess && WindowsPathIdentity.Instance.Equals(link.Path, path));
+        return true;
+    }
+
+    internal static bool IsWithinEmptyQuickAccessDropZone(
+        double pointerY,
+        double headerTop,
+        double headerHeight)
+        => headerHeight > 0
+           && pointerY >= headerTop
+           && pointerY <= headerTop + headerHeight;
+
+    private void SetEmptyQuickAccessDropMark(SidebarHeader header)
+    {
+        if (_quickAccessDropLink is not null)
+        {
+            _quickAccessDropLink.DropMark = BookmarkDropMark.None;
+            _quickAccessDropLink = null;
+        }
+
+        if (!ReferenceEquals(_quickAccessDropHeader, header))
+        {
+            if (_quickAccessDropHeader is not null)
+            {
+                _quickAccessDropHeader.IsDropAfter = false;
+            }
+            _quickAccessDropHeader = header;
+        }
+
+        _quickAccessDropIndex = 0;
+        header.IsDropAfter = true;
+    }
+
+    private void SetQuickAccessDropMark(SidebarLink target, BookmarkDropMark mark, int insertionIndex)
+    {
+        if (_quickAccessDropHeader is not null)
+        {
+            _quickAccessDropHeader.IsDropAfter = false;
+            _quickAccessDropHeader = null;
+        }
+
+        if (!ReferenceEquals(_quickAccessDropLink, target))
+        {
+            if (_quickAccessDropLink is not null)
+            {
+                _quickAccessDropLink.DropMark = BookmarkDropMark.None;
+            }
+            _quickAccessDropLink = target;
+        }
+
+        _quickAccessDropIndex = insertionIndex;
+        target.DropMark = mark;
+    }
+
+    private void ClearQuickAccessDropMark()
+    {
+        if (_quickAccessDropLink is not null)
+        {
+            _quickAccessDropLink.DropMark = BookmarkDropMark.None;
+        }
+        if (_quickAccessDropHeader is not null)
+        {
+            _quickAccessDropHeader.IsDropAfter = false;
+        }
+        _quickAccessDropLink = null;
+        _quickAccessDropHeader = null;
+        _quickAccessDropIndex = -1;
+    }
+
+    /// <summary>クイックアクセスは行全体をドロップ先として塗らず、挿入線とドラッグカードだけを更新する。</summary>
+    private void UpdateQuickAccessDropVisual(DragDropEffects effect, bool isExistingPin)
+    {
+        _fileDropVisualRevision++;
+        _fileDropTargetControl?.Classes.Remove("filedroptarget");
+        _fileDropTargetControl = null;
+        _fileDragPreview?.SetDropOperation(effect, isBookmark: !isExistingPin);
+    }
+
     private void OnDragOver(object? sender, DragEventArgs e)
     {
         // ドロップ時点では既にボタンが離れているため、ドラッグ中に一度でも右ボタンを観測したら
@@ -4588,6 +4875,7 @@ public partial class MainWindow : Window
 
         if (IsOnBookmarkPane(e))
         {
+            ClearQuickAccessDropMark();
             // お気に入りを狙っている間はタブバーへ一切反応させない。タブバーはお気に入りペインの
             // すぐ左隣にあり、そこを通ってきたドラッグのプレビュータブが残ったままになると
             // 「お気に入りに入れようとしただけでタブが増える」ように見える。
@@ -4623,6 +4911,17 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (TryUpdateQuickAccessDropMark(e, files, out var isExistingPin))
+        {
+            RemoveTabDropPreview();
+            ClearBookmarkDropMark();
+            e.DragEffects = isExistingPin ? DragDropEffects.Move : DragDropEffects.Copy;
+            UpdateQuickAccessDropVisual(e.DragEffects, isExistingPin);
+            e.Handled = true;
+            return;
+        }
+
+        ClearQuickAccessDropMark();
         ClearBookmarkDropMark();
 
         // タブバー全域は「新しいタブで開く」（タブ行の上下どちら寄りかで挿入位置を決める）
@@ -4735,10 +5034,42 @@ public partial class MainWindow : Window
         var previewIndex = _tabDropPreviewTab is { } preview ? ViewModel?.Tabs.IndexOf(preview) : null;
         var bookmarkDropNode = _bookmarkDropNode;
         var bookmarkDropMark = _bookmarkDropMark;
+        // 短いドラッグや一部の外部 DnD では、目的地上の DragOver を経ずに Drop が来る。
+        // 見た目の更新時だけでなく確定時にも同じ境界判定を行い、ピン行へのファイル操作へ
+        // 誤ってフォールスルーしないようにする。
+        if (_quickAccessDropIndex < 0)
+        {
+            TryUpdateQuickAccessDropMark(e, files, out _);
+        }
+
+        var quickAccessDropIndex = _quickAccessDropIndex;
         ClearFileDropVisual();
         Dispatcher.UIThread.Post(ResetDropResolutionCaches, DispatcherPriority.Background);
         if (files.Count == 0)
         {
+            return;
+        }
+
+        // クイックアクセスへのフォルダードロップは、その行へファイルを移す操作ではなく
+        // ドラッグ中に示した境界へのピン留め / 並べ替えとして確定する。
+        if (quickAccessDropIndex >= 0 && files is [var quickAccessPath] && ViewModel is { } quickAccessVm)
+        {
+            e.Handled = true;
+            var alreadyPinned = quickAccessVm.SidebarItems.OfType<SidebarLink>().Any(link =>
+                link.IsQuickAccess && WindowsPathIdentity.Instance.Equals(link.Path, quickAccessPath));
+            if (alreadyPinned)
+            {
+                quickAccessVm.PlaceQuickAccessPath(quickAccessPath, quickAccessDropIndex);
+                return;
+            }
+
+            if (TryGetPlatformHandle() is { } handle
+                && ShellContextMenuService.InvokeVerb(handle.Handle, quickAccessPath, "pintohome"))
+            {
+                quickAccessVm.PlaceQuickAccessPath(quickAccessPath, quickAccessDropIndex);
+                _ = quickAccessVm.RefreshSidebarAfterQuickAccessChangeAsync(
+                    quickAccessPath, expectedPresent: true);
+            }
             return;
         }
 
@@ -4926,6 +5257,7 @@ public partial class MainWindow : Window
     private void ClearFileDropVisual()
     {
         _fileDropVisualRevision++;
+        ClearQuickAccessDropMark();
         ClearBookmarkDropMark();
         StopBookmarkAutoScroll();
         RemoveTabDropPreview();
@@ -5560,7 +5892,9 @@ public partial class MainWindow : Window
             return;
         }
 
+        string? invokedVerb = null;
         var invoked = ShellContextMenuService.Show(handle.Handle, paths, screen.X, screen.Y,
+            verb => invokedVerb = verb,
             BuildOpenInTabsItem(paths),
             BuildPinInTabsItem(paths),
             BuildOpenInTerminalItem(tab, paths),
@@ -5568,6 +5902,7 @@ public partial class MainWindow : Window
         if (invoked)
         {
             RefreshAfterShellOperation(tab);
+            ReflectQuickAccessShellVerb(invokedVerb, paths);
         }
     }
 

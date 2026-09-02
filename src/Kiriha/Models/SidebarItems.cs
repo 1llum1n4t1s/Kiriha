@@ -1,13 +1,19 @@
+using CommunityToolkit.Mvvm.ComponentModel;
+
 namespace Kiriha.Models;
 
 /// <summary>左ペインのセクション見出し（クイックアクセス / PC）。</summary>
-public sealed class SidebarHeader
+public sealed partial class SidebarHeader : ObservableObject
 {
     public required string Title { get; init; }
+
+    /// <summary>ピンが0件のクイックアクセスへドロップするとき、見出し直下へ出す挿入線。</summary>
+    [ObservableProperty]
+    private bool _isDropAfter;
 }
 
 /// <summary>左ペインのナビゲーション項目。</summary>
-public sealed class SidebarLink
+public sealed partial class SidebarLink : ObservableObject
 {
     public required string Name { get; init; }
 
@@ -25,6 +31,16 @@ public sealed class SidebarLink
 
     /// <summary>クイックアクセス項目かどうか（ピン留め解除メニューの表示可否）。</summary>
     public bool IsQuickAccess { get; init; }
+
+    /// <summary>クイックアクセスのドラッグ中に、この項目の前後どちらへ挿入するかの目印。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsDropBefore))]
+    [NotifyPropertyChangedFor(nameof(IsDropAfter))]
+    private BookmarkDropMark _dropMark;
+
+    public bool IsDropBefore => DropMark == BookmarkDropMark.Before;
+
+    public bool IsDropAfter => DropMark == BookmarkDropMark.After;
 
     /// <summary>ホバー時のツールチップ（パスやドライブ空き容量）。</summary>
     public string? Tooltip { get; init; }

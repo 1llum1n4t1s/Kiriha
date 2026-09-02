@@ -28,6 +28,9 @@ public sealed class AppSettings
     /// <summary>お気に入りの内容（左ペインの「お気に入り」表示で使う）。</summary>
     public List<Kiriha.Models.BookmarkNode> Bookmarks { get; set; } = new();
 
+    /// <summary>Kiriha のクイックアクセス表示順。Windows 側に存在する項目だけをこの順で並べる。</summary>
+    public List<string> QuickAccessOrder { get; set; } = new();
+
     /// <summary>最後に使った表示モード（新規タブの既定）。</summary>
     public string DefaultViewMode { get; set; } = "Details";
 
@@ -333,6 +336,7 @@ public static class SettingsService
         settings.PinnedPaths = settings.PinnedPaths?.OfType<string>().ToList() ?? [];
         settings.OpenTabPaths = settings.OpenTabPaths?.OfType<string>().ToList() ?? [];
         settings.Bookmarks = settings.Bookmarks?.OfType<Kiriha.Models.BookmarkNode>().ToList() ?? [];
+        settings.QuickAccessOrder = settings.QuickAccessOrder?.OfType<string>().ToList() ?? [];
         return settings;
     }
 

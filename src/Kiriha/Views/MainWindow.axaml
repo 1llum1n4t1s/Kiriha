@@ -827,24 +827,33 @@
                                          PointerReleased="Sidebar_PointerReleased">
                                     <ListBox.DataTemplates>
                                         <DataTemplate DataType="m:SidebarHeader">
-                                            <TextBlock Text="{Binding Title}" FontSize="11"
-                                                       Foreground="{DynamicResource TextTertiary}" FontWeight="SemiBold"
-                                                       Margin="4,8,0,2" />
+                                            <Panel>
+                                                <TextBlock Text="{Binding Title}" FontSize="11"
+                                                           Foreground="{DynamicResource TextTertiary}" FontWeight="SemiBold"
+                                                           Margin="4,8,0,2" />
+                                                <Border Classes="dropline" VerticalAlignment="Bottom"
+                                                        IsVisible="{Binding IsDropAfter}" />
+                                            </Panel>
                                         </DataTemplate>
                                         <DataTemplate DataType="m:SidebarLink">
-                                            <StackPanel Orientation="Horizontal" Spacing="10"
-                                                        Background="Transparent"
-                                                        ToolTip.Tip="{Binding Tooltip}">
-                                                <Image Source="{Binding IconImage}" Width="16" Height="16"
-                                                       IsVisible="{Binding HasIconImage}"
-                                                       VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding Icon}" FontSize="13"
-                                                           IsVisible="{Binding !HasIconImage}"
+                                            <Panel Background="Transparent" ToolTip.Tip="{Binding Tooltip}">
+                                                <StackPanel Orientation="Horizontal" Spacing="10">
+                                                    <Image Source="{Binding IconImage}" Width="16" Height="16"
+                                                           IsVisible="{Binding HasIconImage}"
                                                            VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding Name}" FontSize="13"
-                                                           Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
-                                                           TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
+                                                    <TextBlock Text="{Binding Icon}" FontSize="13"
+                                                               IsVisible="{Binding !HasIconImage}"
+                                                               VerticalAlignment="Center" />
+                                                    <TextBlock Text="{Binding Name}" FontSize="13"
+                                                               Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis" />
+                                                </StackPanel>
+                                                <!-- クイックアクセスのピン留め / 並べ替えは行へ重ねず、前後の挿入線で示す。 -->
+                                                <Border Classes="dropline" VerticalAlignment="Top"
+                                                        IsVisible="{Binding IsDropBefore}" />
+                                                <Border Classes="dropline" VerticalAlignment="Bottom"
+                                                        IsVisible="{Binding IsDropAfter}" />
+                                            </Panel>
                                         </DataTemplate>
                                     </ListBox.DataTemplates>
                                 </ListBox>
