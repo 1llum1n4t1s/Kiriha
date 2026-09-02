@@ -2,7 +2,6 @@ bin/
 obj/
 *.user
 .vs/
-.serena/
 local-release/
 .release-tools/
 .wrangler/
