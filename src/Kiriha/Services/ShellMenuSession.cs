@@ -33,8 +33,11 @@ internal sealed class ShellMenuItem
     /// <summary>エクスプローラーで太字になる既定の項目。</summary>
     public bool IsDefault { get; init; }
 
-    /// <summary>hbmpItem から起こしたアイコン。所有権はセッションにあるので呼び出し側は破棄しない。</summary>
-    public Bitmap? Icon { get; init; }
+    /// <summary>
+    /// HMENU が持つ <c>hbmpItem</c>。実際にメニューへ出すまで Avalonia のビットマップには変換しない。
+    /// 所有権はセッションにあり、ポップアップを閉じるまで有効。
+    /// </summary>
+    internal nint BitmapHandle { get; init; }
 
     public IReadOnlyList<ShellMenuItem> Children { get; init; } = [];
 }
@@ -91,6 +94,8 @@ internal sealed partial class ShellMenuSession : IDisposable
     private readonly nint[] _children;
     private readonly string? _workingDirectory;
     private readonly List<Bitmap> _icons = [];
+    private readonly Dictionary<int, string?> _verbs = [];
+    private readonly bool _includeSubmenus;
 
     private IShellFolder? _folder;
     private IContextMenu? _menu;
@@ -104,7 +109,8 @@ internal sealed partial class ShellMenuSession : IDisposable
         IShellFolder folder,
         IContextMenu menu,
         nint hmenu,
-        string? workingDirectory)
+        string? workingDirectory,
+        bool includeSubmenus)
     {
         _hwnd = hwnd;
         _pidls = pidls;
@@ -113,6 +119,7 @@ internal sealed partial class ShellMenuSession : IDisposable
         _menu = menu;
         _hmenu = hmenu;
         _workingDirectory = workingDirectory;
+        _includeSubmenus = includeSubmenus;
         Items = [];
     }
 
@@ -211,7 +218,8 @@ internal sealed partial class ShellMenuSession : IDisposable
             }
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            using var session = Create(0, [path], extendedVerbs: false);
+            // 先読みは従来どおりサブメニューまで初期化する。Modern 表示時だけ不要な展開を省く。
+            using var session = Create(0, [path], extendedVerbs: false, includeSubmenus: true);
             Logger.Log(
                 session is null
                     ? "シェルメニューの先読みに失敗（初回の右クリックで一部のシェル拡張が出ない可能性）"
@@ -235,8 +243,22 @@ internal sealed partial class ShellMenuSession : IDisposable
     /// 失敗したら null を返すので、呼び出し側は Win32 表示へフォールバックする。
     /// </summary>
     /// <param name="extendedVerbs">Shift 押下時。エクスプローラーと同じく拡張 verb も含める。</param>
-    public static ShellMenuSession? Create(nint hwnd, IReadOnlyList<string> paths, bool extendedVerbs)
+    /// <param name="includeSubmenus">
+    /// シェルのサブメニューも表示モデルへ展開するか。Modern 表示はサブメニューを出さないため false にする。
+    /// </param>
+    public static ShellMenuSession? Create(
+        nint hwnd,
+        IReadOnlyList<string> paths,
+        bool extendedVerbs,
+        bool includeSubmenus)
     {
+        // GetUIObjectOf へ渡す child PIDL は 1 つの親フォルダーに属する必要がある。
+        // お気に入りの横断複数選択などを先頭項目の親へ混ぜない。
+        if (!WindowsPathIdentity.HaveSameParentDirectory(paths))
+        {
+            return null;
+        }
+
         // 起動直後に右クリックされた場合だけ、先読みの完了を待ってから組み立てる
         // （待たないと、その 1 回だけ Windows 11 系のハンドラーが欠ける）。
         WaitForWarmUp();
@@ -257,7 +279,8 @@ internal sealed partial class ShellMenuSession : IDisposable
                 return null;
             }
 
-            var session = CreateCore(hwnd, pidls, ResolveWorkingDirectory(paths[0]), extendedVerbs);
+            var session = CreateCore(
+                hwnd, pidls, ResolveWorkingDirectory(paths[0]), extendedVerbs, includeSubmenus);
             if (session is null)
             {
                 foreach (var pidl in pidls)
@@ -284,7 +307,8 @@ internal sealed partial class ShellMenuSession : IDisposable
         nint hwnd,
         List<nint> pidls,
         string? workingDirectory,
-        bool extendedVerbs)
+        bool extendedVerbs,
+        bool includeSubmenus)
     {
         // シェル拡張（クラウドストレージ・AV 等）の不調で QueryContextMenu が数十秒ブロックすることが
         // あるため、Win32 表示パスと同じく所要時間を測って遅延時だけ記録する。
@@ -355,7 +379,8 @@ internal sealed partial class ShellMenuSession : IDisposable
                 LogLevel.Warning);
         }
 
-        var session = new ShellMenuSession(hwnd, pidls, children, folder, menu, hmenu, workingDirectory);
+        var session = new ShellMenuSession(
+            hwnd, pidls, children, folder, menu, hmenu, workingDirectory, includeSubmenus);
         session.RemoveOwnVerbItems();
         session.Items = session.ReadMenu(hmenu, depth: 0);
         return session;
@@ -379,7 +404,7 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
     }
 
-    /// <summary>HMENU を 1 段ぶん走査して項目データへ変換する（サブメニューは再帰）。</summary>
+    /// <summary>HMENU を 1 段ぶん走査して項目データへ変換する（必要なときだけサブメニューも再帰する）。</summary>
     private unsafe List<ShellMenuItem> ReadMenu(nint hmenu, int depth)
     {
         var results = new List<ShellMenuItem>();
@@ -399,6 +424,14 @@ internal sealed partial class ShellMenuSession : IDisposable
             if ((info.Type & MftSeparator) != 0)
             {
                 results.Add(new ShellMenuItem { IsSeparator = true });
+                continue;
+            }
+
+            // Modern 表示ではサブメニューをすべて「その他のオプションを確認」へ委ねる。
+            // WM_INITMENUPOPUP で初めて中身を作るシェル拡張もあるため、後で捨てる項目をここで
+            // 展開すると右クリックそのものを余計に待たせてしまう。
+            if (info.SubMenu != 0 && !_includeSubmenus)
+            {
                 continue;
             }
 
@@ -435,7 +468,7 @@ internal sealed partial class ShellMenuSession : IDisposable
                 IsEnabled = (info.State & MfsGrayed) == 0,
                 IsChecked = (info.State & MfsChecked) != 0,
                 IsDefault = (info.State & MfsDefault) != 0,
-                Icon = ConvertMenuBitmap(info.BitmapItem),
+                BitmapHandle = info.BitmapItem,
                 Children = children,
             });
         }
@@ -557,18 +590,31 @@ internal sealed partial class ShellMenuSession : IDisposable
             return null;
         }
 
+        if (_verbs.TryGetValue(cmd, out var cached))
+        {
+            return cached;
+        }
+
         unsafe
         {
             var buffer = stackalloc char[260];
             if (_menu.GetCommandString((nuint)(cmd - 1), GcsVerbW, 0, (nint)buffer, 260) < 0)
             {
+                _verbs[cmd] = null;
                 return null;
             }
 
             var verb = new string(buffer);
-            return verb.Length == 0 ? null : verb;
+            var result = verb.Length == 0 ? null : verb;
+            _verbs[cmd] = result;
+            return result;
         }
     }
+
+    /// <summary>
+    /// 表示するシェル項目だけ、HMENU が所有する HBITMAP を Avalonia のビットマップへ変換する。
+    /// </summary>
+    internal Bitmap? GetIcon(ShellMenuItem item) => ConvertMenuBitmap(item.BitmapHandle);
 
     /// <summary>オーナードロー項目の代替テキストとしてヘルプ文字列を試す。</summary>
     private string? TryGetHelpText(uint cmd)
@@ -788,6 +834,7 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
 
         _icons.Clear();
+        _verbs.Clear();
 
         // IContextMenu の実体はサードパーティのシェル拡張。GC 任せにせずここで手放す
         ComRelease.Release(_menu);

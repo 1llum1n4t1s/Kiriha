@@ -53,7 +53,11 @@ public partial class MainWindow
         // PC（ドライブ一覧）と余白は実在するフォルダーではないので、ツリー自体の操作だけ出す
         var target = node is { Path.Length: > 0 } folder
             ? new ContextMenuTarget(ContextMenuSource.Tree, [folder.Path], vm, screen)
-            { AllDirectories = true, TreeNode = folder }
+            {
+                AllDirectories = true,
+                TreeNode = folder,
+                ExtendedVerbs = e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+            }
             : null;
 
         ShowUnifiedContextMenu(tree, target, BuildTreeOwnEntries(vm, node), screen);

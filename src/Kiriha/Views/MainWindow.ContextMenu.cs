@@ -110,7 +110,11 @@ public partial class MainWindow
             return false;
         }
 
-        var session = ShellMenuSession.Create(handle.Handle, paths, extendedVerbs);
+        var session = ShellMenuSession.Create(
+            handle.Handle,
+            paths,
+            extendedVerbs,
+            includeSubmenus: style == ContextMenuStyle.Shell);
         if (session is null)
         {
             return false;
@@ -121,7 +125,7 @@ public partial class MainWindow
             var header = new List<ExplorerMenuEntry>();
             var items = style == ContextMenuStyle.Shell
                 ? BuildShellStyleMenu(tab, session, paths, screen)
-                : BuildModernMenu(tab, session, paths, screen, header);
+                : BuildModernMenu(tab, session, paths, screen, header, extendedVerbs);
 
             if (items.Count == 0)
             {
@@ -172,14 +176,15 @@ public partial class MainWindow
         ShellMenuSession session,
         IReadOnlyList<string> paths,
         PixelPoint screen,
-        List<ExplorerMenuEntry> header)
+        List<ExplorerMenuEntry> header,
+        bool extendedVerbs)
     {
         // 自前項目が「選択中の項目」を対象にできるのは、右クリック対象が今の選択と一致するときだけ。
         // 背景クリック（対象は現在のフォルダー自身）はアイコン行の中身が変わる。
         var usesSelection = SelectionMatches(tab, paths);
         var excludedVerbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var items = new List<ExplorerMenuEntry>();
-        var target = CreateFileListTarget(tab, paths, usesSelection, screen);
+        var target = CreateFileListTarget(tab, paths, usesSelection, screen, extendedVerbs);
 
         if (usesSelection)
         {
@@ -224,7 +229,7 @@ public partial class MainWindow
             Text = LocalizationService.Text("Text.Menu.ShowMoreOptions"),
             Shortcut = "Shift+F10",
             Glyph = GlyphMore,
-            Invoke = () => ShowSystemContextMenu(tab, paths, screen),
+            Invoke = () => ShowSystemContextMenu(tab, paths, screen, extendedVerbs),
         });
 
         return items;
@@ -240,11 +245,21 @@ public partial class MainWindow
         TabViewModel tab,
         IReadOnlyList<string> paths,
         bool usesSelection,
-        PixelPoint screen)
+        PixelPoint screen,
+        bool extendedVerbs = false)
         => new(ContextMenuSource.FileList, paths, ViewModel!, screen)
         {
+            // 一覧の行種別と背景の現在パスは既に UI が確定している。ここで Directory.Exists を
+            // 呼び直すと、切断された共有やクラウドフォルダーで右クリック表示まで止まってしまう。
+            // 列挙直後に実体が変わっていても、実行時はシェルが可否を判定する。
+            AllDirectories = usesSelection
+                ? tab.Selection.All(entry => entry.IsDirectory)
+                : paths.Count == 1 && WindowsPathIdentity.Instance.Equals(paths[0], tab.CurrentPath)
+                    ? true
+                    : null,
             MatchesSelection = usesSelection,
             Entry = usesSelection && tab.Selection.Count == 1 ? tab.Selection[0] : null,
+            ExtendedVerbs = extendedVerbs,
         };
 
     /// <summary>
@@ -423,7 +438,7 @@ public partial class MainWindow
             {
                 Text = item.Text,
                 Shortcut = item.Shortcut,
-                Image = item.Icon,
+                Image = session.GetIcon(item),
                 IsEnabled = item.IsEnabled,
                 IsDefault = item.IsDefault,
                 IsChecked = item.IsChecked,

@@ -33,6 +33,10 @@ internal static partial class ShellContextMenuService
     private const uint TpmReturnCmd = 0x0100;
     private const uint TpmRightButton = 0x0002;
 
+    private const uint CmfNormal = 0x0000;
+    private const uint CmfCanRename = 0x0010;
+    private const uint CmfExtendedVerbs = 0x0100;
+
     private const uint MfString = 0x0000;
     private const uint MfSeparator = 0x0800;
     private const uint MfByPosition = 0x0400;
@@ -52,6 +56,10 @@ internal static partial class ShellContextMenuService
 
     /// <summary>CMIC_MASK_UNICODE。立てると *W フィールドが使われる。</summary>
     private const uint CmicMaskUnicode = 0x0000_4000;
+
+    /// <summary>表示するシェルメニューに渡す QueryContextMenu フラグを作る。</summary>
+    internal static uint CreateQueryContextMenuFlags(bool extendedVerbs)
+        => CmfNormal | CmfCanRename | (extendedVerbs ? CmfExtendedVerbs : 0);
 
     /// <summary>
     /// lpDirectory（作業ディレクトリ）を渡して IContextMenu.InvokeCommand を実行する。
@@ -351,7 +359,7 @@ internal static partial class ShellContextMenuService
     /// （渡した順に並ぶ）。null 要素は無視するので、条件付きの項目はそのまま並べてよい。
     /// </summary>
     public static bool Show(nint hwnd, IReadOnlyList<string> paths, int x, int y, params ShellMenuExtraItem?[] extraItems)
-        => Show(hwnd, paths, x, y, onShellCommandInvoked: null, extraItems);
+        => Show(hwnd, paths, x, y, onShellCommandInvoked: null, extendedVerbs: false, extraItems);
 
     /// <summary>実行されたシェル項目の正規 verb を呼び出し側へ返す版。
     /// Kiriha 独自の追加項目では callback を呼ばない。</summary>
@@ -361,8 +369,16 @@ internal static partial class ShellContextMenuService
         int x,
         int y,
         Action<string?>? onShellCommandInvoked,
+        bool extendedVerbs,
         params ShellMenuExtraItem?[] extraItems)
     {
+        // GetUIObjectOf へ渡す child PIDL は 1 つの親フォルダーに属する必要がある。
+        // 複数のお気に入りなどで先頭項目の親へ別フォルダーの child PIDL を混ぜない。
+        if (!WindowsPathIdentity.HaveSameParentDirectory(paths))
+        {
+            return false;
+        }
+
         var pidls = new List<nint>(paths.Count);
         try
         {
@@ -377,9 +393,10 @@ internal static partial class ShellContextMenuService
             return pidls.Count > 0
                    && ShowForPidls(
                        hwnd, pidls, x, y,
-                       [.. extraItems.Where(item => item is not null).Select(item => item!)],
-                       ResolveWorkingDirectory(paths[0]),
-                       onShellCommandInvoked);
+                        [.. extraItems.Where(item => item is not null).Select(item => item!)],
+                        ResolveWorkingDirectory(paths[0]),
+                        extendedVerbs,
+                        onShellCommandInvoked);
         }
         finally
         {
@@ -397,6 +414,7 @@ internal static partial class ShellContextMenuService
         int y,
         IReadOnlyList<ShellMenuExtraItem> extraItems,
         string? workingDirectory,
+        bool extendedVerbs,
         Action<string?>? onShellCommandInvoked)
     {
         // プロセス内で最初の QueryContextMenu は Windows 11 系のハンドラーが欠けるため、
@@ -462,7 +480,7 @@ internal static partial class ShellContextMenuService
         var extraBitmaps = new List<nint>();
         try
         {
-            if (menu.QueryContextMenu(hmenu, 0, 1, 0x7FFF, 0) < 0)
+            if (menu.QueryContextMenu(hmenu, 0, 1, 0x7FFF, CreateQueryContextMenuFlags(extendedVerbs)) < 0)
             {
                 return false;
             }

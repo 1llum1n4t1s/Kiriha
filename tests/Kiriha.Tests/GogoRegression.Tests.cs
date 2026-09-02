@@ -207,6 +207,44 @@ public sealed class PresentationRegressionTests
     }
 }
 
+public sealed class ShellContextMenuRegressionTests
+{
+    [Fact]
+    public void 同一親フォルダーの表記揺れを許可すること()
+    {
+        var actual = WindowsPathIdentity.HaveSameParentDirectory(
+            [@"C:\Work\one.txt", @"c:/work/two.txt"]);
+
+        Assert.True(actual);
+    }
+
+    [Theory]
+    [InlineData(@"C:\Work\one.txt", @"C:\Other\two.txt")]
+    [InlineData(@"C:\", @"D:\")]
+    public void 親フォルダーが異なる複数項目はシェルメニューから除外すること(string first, string second)
+    {
+        var actual = WindowsPathIdentity.HaveSameParentDirectory([first, second]);
+
+        Assert.False(actual);
+    }
+
+    [Fact]
+    public void 単一のシェル名前空間項目は従来どおり許可すること()
+    {
+        var actual = WindowsPathIdentity.HaveSameParentDirectory([@"::{20D04FE0-3AEA-1069-A2D8-08002B30309D}"]);
+
+        Assert.True(actual);
+    }
+
+    [Fact]
+    public void Windows標準メニューは名前の変更を要求できること()
+        => Assert.Equal(0x0010u, ShellContextMenuService.CreateQueryContextMenuFlags(extendedVerbs: false));
+
+    [Fact]
+    public void Shift付きWindows標準メニューは拡張verbも要求すること()
+        => Assert.Equal(0x0110u, ShellContextMenuService.CreateQueryContextMenuFlags(extendedVerbs: true));
+}
+
 public sealed class ClipboardRegressionTests
 {
     [Fact]

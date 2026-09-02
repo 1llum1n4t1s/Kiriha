@@ -77,6 +77,65 @@ internal sealed class WindowsPathIdentity : IEqualityComparer<string>
     }
 
     /// <summary>
+    /// 複数のファイルシステム項目が同じ親ディレクトリの子か。
+    /// </summary>
+    /// <remarks>
+    /// <c>IShellFolder.GetUIObjectOf</c> へ渡せる child PIDL は 1 つの親フォルダーに属するものだけ。
+    /// ファイル一覧はこの条件を満たすが、複数のお気に入りは別々のフォルダーを選べる。
+    /// ここではファイルシステムへ問い合わせず、表記を正規化して親だけを比較する。
+    /// 単一項目はシェル名前空間のパスも従来どおり処理できるよう、そのまま許可する。
+    /// </remarks>
+    internal static bool HaveSameParentDirectory(IReadOnlyList<string> paths)
+    {
+        if (paths.Count == 0)
+        {
+            return false;
+        }
+
+        if (paths.Count == 1)
+        {
+            return true;
+        }
+
+        string? parent = null;
+        foreach (var path in paths)
+        {
+            if (!TryNormalizeShellPath(path, out var normalized))
+            {
+                return false;
+            }
+
+            string? currentParent;
+            try
+            {
+                currentParent = Path.GetDirectoryName(normalized);
+            }
+            catch
+            {
+                return false;
+            }
+
+            // 複数のドライブ / 共有ルートは、文字列の親フォルダーでは安全に同一性を示せない。
+            // シェル項目を省略して Kiriha 共通操作だけを残す方が、別の IShellFolder を混ぜるより安全。
+            if (string.IsNullOrEmpty(currentParent))
+            {
+                return false;
+            }
+
+            if (parent is null)
+            {
+                parent = currentParent;
+            }
+            else if (!Instance.Equals(parent, currentParent))
+            {
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    /// <summary>
     /// 外から来た文字列の前後にある引用符を落とす。
     ///
     /// レジストリのシェル verb は <c>"%1"</c> の形でパスを渡すが、対象が <c>C:\</c> や

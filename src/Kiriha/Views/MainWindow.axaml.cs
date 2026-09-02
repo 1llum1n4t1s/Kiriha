@@ -1271,12 +1271,17 @@ public partial class MainWindow : Window
     /// タブのメニューは閉じる・固定といったタブ操作が主目的なので、共通部を先頭に置くと
     /// 日常操作が遠くなる。<c>ownEntriesFirst</c> を使うのはここだけ。
     /// </remarks>
-    private void ShowTabContextMenu(Control anchor, TabViewModel tab, MainWindowViewModel vm, PixelPoint screen)
+    private void ShowTabContextMenu(
+        Control anchor,
+        TabViewModel tab,
+        MainWindowViewModel vm,
+        PixelPoint screen,
+        bool extendedVerbs)
     {
         // 設定タブと「PC」タブは実体のあるフォルダーを持たないので共通部を出さない
         var target = tab is { IsSettingsTab: false, CurrentPath.Length: > 0 }
             ? new ContextMenuTarget(ContextMenuSource.Tab, [tab.CurrentPath], vm, screen)
-            { AllDirectories = true, ContextTab = tab }
+            { AllDirectories = true, ContextTab = tab, ExtendedVerbs = extendedVerbs }
             : null;
 
         ShowUnifiedContextMenu(anchor, target, BuildTabOwnEntries(tab, vm), screen, ownEntriesFirst: true);
@@ -1540,7 +1545,9 @@ public partial class MainWindow : Window
             var screen = this.PointToScreen(e.GetPosition(this));
             if (TabUnderPointer(e) is { } contextTab)
             {
-                ShowTabContextMenu((Control)sender!, contextTab, vm, screen);
+                ShowTabContextMenu(
+                    (Control)sender!, contextTab, vm, screen,
+                    e.KeyModifiers.HasFlag(KeyModifiers.Shift));
             }
             else
             {
@@ -1793,7 +1800,11 @@ public partial class MainWindow : Window
 
         // 対象は「今表示しているフォルダー」。「PC」は実体を持たないので共通部を出さない。
         var target = tab is { IsSettingsTab: false, CurrentPath.Length: > 0 }
-            ? new ContextMenuTarget(ContextMenuSource.AddressBar, [tab.CurrentPath], vm, screen) { AllDirectories = true }
+            ? new ContextMenuTarget(ContextMenuSource.AddressBar, [tab.CurrentPath], vm, screen)
+            {
+                AllDirectories = true,
+                ExtendedVerbs = e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+            }
             : null;
 
         ShowUnifiedContextMenu(border, target, BuildAddressBarOwnEntries(tab), screen);
@@ -2134,6 +2145,7 @@ public partial class MainWindow : Window
                 // 既にピン留めされている行にシェルの「クイック アクセスにピン留めする」が並ぶと、
                 // すぐ下の自前の「ピン留めを外す」と噛み合わない（実測で並んだ）
                 ExcludedShellVerbs = link.IsQuickAccess ? ["pintohome"] : [],
+                ExtendedVerbs = e.KeyModifiers.HasFlag(KeyModifiers.Shift),
             }
             : null;
 
@@ -2461,6 +2473,7 @@ public partial class MainWindow : Window
                 // （外れていても「共有」の活性が変わる程度で、実行時はシェル側が正しく弾く）。
                 AllDirectories = nodes.All(n => n.IsDirectoryTarget),
                 BookmarkNodes = nodes,
+                ExtendedVerbs = e.KeyModifiers.HasFlag(KeyModifiers.Shift),
             }
             : null;
 
@@ -5898,11 +5911,15 @@ public partial class MainWindow : Window
             return;
         }
 
-        ShowSystemContextMenu(tab, paths, screen);
+        ShowSystemContextMenu(tab, paths, screen, extendedVerbs);
     }
 
     /// <summary>Windows 標準の Win32 メニュー（TrackPopupMenuEx）を表示する。</summary>
-    private void ShowSystemContextMenu(TabViewModel tab, IReadOnlyList<string> paths, PixelPoint screen)
+    private void ShowSystemContextMenu(
+        TabViewModel tab,
+        IReadOnlyList<string> paths,
+        PixelPoint screen,
+        bool extendedVerbs = false)
     {
         var handle = TryGetPlatformHandle();
         if (handle is null)
@@ -5913,6 +5930,7 @@ public partial class MainWindow : Window
         string? invokedVerb = null;
         var invoked = ShellContextMenuService.Show(handle.Handle, paths, screen.X, screen.Y,
             verb => invokedVerb = verb,
+            extendedVerbs,
             BuildOpenInTabsItem(paths),
             BuildPinInTabsItem(paths),
             BuildOpenInTerminalItem(tab, paths),

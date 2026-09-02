@@ -54,6 +54,9 @@ internal sealed record ContextMenuTarget(
     /// <summary>タブ右クリックの対象タブ（タブ固有項目用）。</summary>
     public TabViewModel? ContextTab { get; init; }
 
+    /// <summary>右クリック時に Shift が押されていたか。シェルの拡張 verb と「その他のオプション」へ引き継ぐ。</summary>
+    public bool ExtendedVerbs { get; init; }
+
     /// <summary>その場所の固有項目と重複するので落とすシェルの正規 verb。</summary>
     /// <remarks>
     /// 共通部が自前項目を足したときに落とす verb はビルダー側が登録するが、<b>固有項目</b>と重なる分は
@@ -108,13 +111,21 @@ public partial class MainWindow
         var header = new List<ExplorerMenuEntry>();
         var common = new List<ExplorerMenuEntry>();
         ShellMenuSession? session = null;
+        var canShowShellMenu = target is { Paths.Count: > 0 }
+            && WindowsPathIdentity.HaveSameParentDirectory(target.Paths);
 
         if (target is { Paths.Count: > 0 })
         {
             // シェル拡張の項目は実在パスにだけ意味がある。取れなくてもメニューは出す（自前項目だけになる）。
-            if (TryGetPlatformHandle() is { } handle)
+            if (canShowShellMenu && TryGetPlatformHandle() is { } handle)
             {
-                session = ShellMenuSession.Create(handle.Handle, target.Paths, extendedVerbs: false);
+                // 統一メニューも Modern と同じく、シェルのサブメニューは表示しない。
+                // 展開は「その他のオプションを確認」の Win32 メニューへ委ねる。
+                session = ShellMenuSession.Create(
+                    handle.Handle,
+                    target.Paths,
+                    extendedVerbs: target.ExtendedVerbs,
+                    includeSubmenus: false);
             }
 
             var excluded = new HashSet<string>(target.ExcludedShellVerbs, StringComparer.OrdinalIgnoreCase);
@@ -131,8 +142,11 @@ public partial class MainWindow
                 }
             }
 
-            common.Add(ExplorerMenuEntry.Separator);
-            common.Add(BuildShowMoreOptionsEntry(target, screen));
+            if (canShowShellMenu)
+            {
+                common.Add(ExplorerMenuEntry.Separator);
+                common.Add(BuildShowMoreOptionsEntry(target, screen));
+            }
         }
 
         var items = new List<ExplorerMenuEntry>();
@@ -367,7 +381,7 @@ public partial class MainWindow
             {
                 if (target.ViewModel.SelectedTab is { IsSettingsTab: false } tab)
                 {
-                    ShowSystemContextMenu(tab, target.Paths, screen);
+                    ShowSystemContextMenu(tab, target.Paths, screen, target.ExtendedVerbs);
                 }
             },
         };
