@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows 連携</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">エクスプローラー、スタートアップ、ターミナルとの連携です</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">タブ</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">タブを重複させない</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">タブ 1 行の高さ（ピクセル）</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">左のタブバーに並ぶタブの厚みを決めます。小さくすると一度に多くのタブが見え、大きくするとマウスで狙いやすくなります（26〜60、既定は 34）。</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">ターミナル</x:String>

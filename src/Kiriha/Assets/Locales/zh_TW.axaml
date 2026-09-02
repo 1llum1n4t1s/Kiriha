@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows 整合</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">與檔案總管、開機啟動和終端機的搭配</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">分頁</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">避免重複分頁</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">每個分頁的高度（像素）</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">決定左側分頁列中分頁的厚度。數值越小一次能看到的分頁越多，越大越容易用滑鼠點到（26–60，預設 34）。</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">終端機</x:String>

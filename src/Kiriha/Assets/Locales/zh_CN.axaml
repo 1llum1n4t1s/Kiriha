@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows 集成</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">与资源管理器、开机启动和终端的配合</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">标签页</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">避免重复标签页</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">每个标签的高度（像素）</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">决定左侧标签栏中标签的厚度。数值越小一次能看到的标签越多，越大越容易用鼠标点中（26–60，默认 34）。</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">终端</x:String>

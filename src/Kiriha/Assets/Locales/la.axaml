@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integratio Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Coniunctio cum Explorer, initio et terminali</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Fenestellae</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">Fenestellas duplicatas vitare</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Altitudo unius fenestellae (puncta)</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Crassitudinem fenestellarum in taenia sinistra statuit. Valores minores plures fenestellas simul monstrant, maiores facilius mure tanguntur (26–60, praedefinitum 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminale</x:String>

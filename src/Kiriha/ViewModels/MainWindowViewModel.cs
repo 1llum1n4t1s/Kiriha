@@ -998,6 +998,18 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>設定タブ: 通常タブを同じパスの固定タブへ統合する。</summary>
+    public bool OptAvoidDuplicateTabs
+    {
+        get => _settings.AvoidDuplicateTabs;
+        set
+        {
+            _settings.AvoidDuplicateTabs = value;
+            SettingsService.Save(_settings);
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>設定タブ: フォルダー背景のダブルクリック動作（None / Up / Refresh）。</summary>
     public string OptBackgroundDoubleClickAction
     {
@@ -1167,6 +1179,7 @@ public partial class MainWindowViewModel : ObservableObject
         SidebarMode = Models.SidebarMode.QuickAccess;
         OptSidebarTreeDragDisabled = false;
         OptSidebarTreeDropDisabled = false;
+        OptAvoidDuplicateTabs = true;
         OptTabDoubleClickAction = "None";
         OptTabMiddleClickAction = "Close";
         OptBackgroundDoubleClickAction = "None";
@@ -2053,8 +2066,54 @@ public partial class MainWindowViewModel : ObservableObject
         SettingsService.Save(_settings);
     }
 
+    /// <summary>移動完了した通常タブと同じ場所の固定タブがあれば、通常タブを閉じて固定タブへ統合する。</summary>
+    internal TabViewModel? MergeDuplicateTabIntoPinned(TabViewModel navigatedTab)
+    {
+        var pinnedTab = FindPinnedDuplicateTab(Tabs, navigatedTab, _settings.AvoidDuplicateTabs);
+        if (pinnedTab is null)
+        {
+            return null;
+        }
+
+        var selectPinnedTab = ReferenceEquals(SelectedTab, navigatedTab);
+        if (selectPinnedTab)
+        {
+            SelectedTab = pinnedTab;
+        }
+
+        RemoveTab(navigatedTab, rememberAsClosed: false);
+        // ObservableCollection.Remove の通知で ListBox 側が一時的に選択を動かす場合があるため、
+        // 遷移元が選択中だった契約を最後にもう一度固定する。
+        if (selectPinnedTab && !ReferenceEquals(SelectedTab, pinnedTab))
+        {
+            SelectedTab = pinnedTab;
+        }
+        return pinnedTab;
+    }
+
+    /// <summary>統合先にできる、同じ実パスの固定タブを返す。</summary>
+    internal static TabViewModel? FindPinnedDuplicateTab(
+        IEnumerable<TabViewModel> tabs,
+        TabViewModel navigatedTab,
+        bool avoidDuplicateTabs)
+    {
+        if (!avoidDuplicateTabs || navigatedTab.IsPinned || navigatedTab.IsSettingsTab)
+        {
+            return null;
+        }
+
+        return tabs.FirstOrDefault(candidate =>
+            !ReferenceEquals(candidate, navigatedTab)
+            && candidate.IsPinned
+            && !candidate.IsSettingsTab
+            && WindowsPathIdentity.Instance.Equals(candidate.CurrentPath, navigatedTab.CurrentPath));
+    }
+
     [RelayCommand]
     private void CloseTab(TabViewModel tab)
+        => RemoveTab(tab, rememberAsClosed: true);
+
+    private void RemoveTab(TabViewModel tab, bool rememberAsClosed)
     {
         var index = Tabs.IndexOf(tab);
         if (index < 0)
@@ -2065,7 +2124,7 @@ public partial class MainWindowViewModel : ObservableObject
         tab.Detach();
         tab.PinnedNavigationRequested -= OpenPinnedNavigationInNewTab;
         tab.PropertyChanged -= Tab_PropertyChanged;
-        if (!tab.IsSettingsTab)
+        if (rememberAsClosed && !tab.IsSettingsTab)
         {
             _closedTabPaths.Push(tab.CurrentPath);
         }

@@ -128,7 +128,9 @@
 
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Tabs}">
                             <StackPanel Classes="settingsfields">
-                                <TextBlock Classes="settingscaption" Margin="0"
+                                <CheckBox Content="{DynamicResource Text.Settings.Tabs.AvoidDuplicates}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptAvoidDuplicateTabs}" />
+                                <TextBlock Classes="settingscaption" Margin="0,8,0,0"
                                            Text="{DynamicResource Text.Settings.Tabs.Height}" />
                                 <NumericUpDown Classes="settingsfield" Margin="0,4,0,0"
                                                MinWidth="140" HorizontalAlignment="Left"

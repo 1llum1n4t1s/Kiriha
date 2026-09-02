@@ -29,6 +29,16 @@ public sealed class PersistenceRegressionTests
         Assert.Empty(settings.OpenTabPaths);
         Assert.Empty(settings.Bookmarks);
         Assert.Empty(settings.QuickAccessOrder);
+        Assert.True(settings.AvoidDuplicateTabs);
+    }
+
+    [Fact]
+    public void タブ重複防止をOFFにした設定が保存されること()
+    {
+        using var scope = new AppStorageScope();
+        SettingsService.Save(new AppSettings { AvoidDuplicateTabs = false });
+
+        Assert.False(SettingsService.Load().AvoidDuplicateTabs);
     }
 
     [Theory]
@@ -237,6 +247,74 @@ public sealed class ClipboardRegressionTests
 [Collection(AppStorageCollection.Name)]
 public sealed class FileListOperationRegressionTests
 {
+    [Fact]
+    public void 同じパスの固定タブを通常タブの統合先にすること()
+    {
+        var options = new ShellOptions();
+        var source = TabViewModel.CreateDropPreview(@"C:\Work", options);
+        var pinned = TabViewModel.CreateDropPreview(@"c:/work", options);
+        pinned.IsPinned = true;
+
+        try
+        {
+            Assert.Same(
+                pinned,
+                MainWindowViewModel.FindPinnedDuplicateTab([source, pinned], source, avoidDuplicateTabs: true));
+        }
+        finally
+        {
+            source.Detach();
+            pinned.Detach();
+        }
+    }
+
+    [Theory]
+    [InlineData(false, false, true)]
+    [InlineData(true, true, true)]
+    [InlineData(true, false, false)]
+    public void 設定OFFまたは固定元または通常候補では統合しないこと(
+        bool optionEnabled,
+        bool sourcePinned,
+        bool candidatePinned)
+    {
+        var options = new ShellOptions();
+        var source = TabViewModel.CreateDropPreview(@"C:\Work", options);
+        var candidate = TabViewModel.CreateDropPreview(@"C:\Work", options);
+        source.IsPinned = sourcePinned;
+        candidate.IsPinned = candidatePinned;
+
+        try
+        {
+            Assert.Null(MainWindowViewModel.FindPinnedDuplicateTab(
+                [source, candidate], source, optionEnabled));
+        }
+        finally
+        {
+            source.Detach();
+            candidate.Detach();
+        }
+    }
+
+    [Fact]
+    public void 別パスの固定タブには統合しないこと()
+    {
+        var options = new ShellOptions();
+        var source = TabViewModel.CreateDropPreview(@"C:\Work", options);
+        var pinned = TabViewModel.CreateDropPreview(@"C:\Other", options);
+        pinned.IsPinned = true;
+
+        try
+        {
+            Assert.Null(MainWindowViewModel.FindPinnedDuplicateTab(
+                [source, pinned], source, avoidDuplicateTabs: true));
+        }
+        finally
+        {
+            source.Detach();
+            pinned.Detach();
+        }
+    }
+
     [Theory]
     [InlineData(@"C:\photos", @"C:\photos", true)]
     [InlineData(@"C:\photos", @"C:\photos\2026\image.jpg", true)]

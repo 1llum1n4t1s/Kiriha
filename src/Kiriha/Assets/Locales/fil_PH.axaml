@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integrasyon sa Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Kung paano gumagana ang Kiriha sa File Explorer, startup at Terminal</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Mga tab</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">Iwasan ang mga dobleng tab</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Taas ng isang tab (pixel)</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Itinatakda kung gaano kakapal ang mga tab sa kaliwang bar. Mas maliit na halaga, mas maraming tab ang kasya; mas malaki, mas madaling ma-click (26–60, default 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>

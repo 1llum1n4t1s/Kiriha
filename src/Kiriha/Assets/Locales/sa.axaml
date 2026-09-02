@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows संयोगः</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Explorer, आरम्भेण, आदेशपटलेन च सह संयोगः</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">फलकानि</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">पुनरुक्तानि फलकानि मा उद्घाटय</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">एकस्य फलकस्य औन्नत्यम् (बिन्दवः)</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">वामपट्टिकायां फलकानां स्थौल्यं निश्चिनोति। अल्पेन मानेन बहूनि फलकानि दृश्यन्ते, अधिकेन मूषकेण सुखेन स्पृश्यन्ते (२६–६०, पूर्वनिर्धारितम् ३४)।</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">आदेशपटलम्</x:String>

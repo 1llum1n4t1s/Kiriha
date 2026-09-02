@@ -123,6 +123,9 @@ public sealed class AppSettings
     /// <summary>タブのホイールクリック動作（None / Pin / Close）。既定はこれまで通り閉じる。</summary>
     public string TabMiddleClickAction { get; set; } = "Close";
 
+    /// <summary>通常タブが固定タブと同じフォルダーへ移動したとき、固定タブへ統合する（既定 ON）。</summary>
+    public bool AvoidDuplicateTabs { get; set; } = true;
+
     /// <summary>フォルダー背景のダブルクリック動作（None / Up / Refresh）。</summary>
     public string BackgroundDoubleClickAction { get; set; } = "None";
 

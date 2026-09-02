@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integrazione con Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Il rapporto con Esplora file, l'avvio e il Terminale</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Schede</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">Evita schede duplicate</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Altezza di una scheda (pixel)</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Imposta lo spessore delle schede nella barra a sinistra. Valori piccoli mostrano più schede, valori grandi sono più facili da cliccare (26–60, predefinito 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminale</x:String>

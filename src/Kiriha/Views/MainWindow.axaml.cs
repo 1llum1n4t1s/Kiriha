@@ -5648,10 +5648,28 @@ public partial class MainWindow : Window
     /// <see cref="OnTabGalleryTransitioned"/> が受け持つ）。</summary>
     private void OnTabNavigationCompleted(TabViewModel tab)
     {
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        // 通常タブが固定タブと同じ場所へ移動し終えた場合は、一覧構築の途中ではなくここで統合する。
+        // バックグラウンドタブの統合では現在の選択を奪わず、選択中タブだけ固定タブへ切り替わる。
+        var wasSelected = ReferenceEquals(vm.SelectedTab, tab);
+        if (vm.MergeDuplicateTabIntoPinned(tab) is { } pinnedTab)
+        {
+            if (!wasSelected)
+            {
+                return;
+            }
+
+            tab = pinnedTab;
+        }
+
         // 判定はここで同期的に行う（IsKeyboardFocusLost の説明を参照）。
         // 一覧を作り直さない再読み込み（フォルダー監視の自動更新・F5）ではフォーカスが行に
         // 残ったままなので false になり、ユーザーが見ている行からフォーカスを動かさない。
-        if (!ReferenceEquals(ViewModel?.SelectedTab, tab) || tab.IsGalleryView || !IsKeyboardFocusLost())
+        if (!ReferenceEquals(vm.SelectedTab, tab) || tab.IsGalleryView || !IsKeyboardFocusLost())
         {
             return;
         }

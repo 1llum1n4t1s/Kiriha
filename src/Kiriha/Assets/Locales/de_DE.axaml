@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Windows-Integration</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Zusammenspiel mit Explorer, Autostart und Terminal</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Tabs</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">Doppelte Tabs vermeiden</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Höhe einer Tab-Zeile (Pixel)</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Bestimmt die Dicke der Tabs in der linken Leiste. Kleinere Werte zeigen mehr Tabs gleichzeitig, größere treffen sich leichter mit der Maus (26–60, Standard 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>

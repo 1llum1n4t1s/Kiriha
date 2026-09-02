@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Интеграция с Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Связь с Проводником, автозапуском и Терминалом</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Вкладки</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">Не открывать дубликаты вкладок</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Высота одной вкладки (пиксели)</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Задаёт толщину вкладок на левой панели. Меньшие значения вмещают больше вкладок, большие удобнее нажимать мышью (26–60, по умолчанию 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Терминал</x:String>

@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integración con Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Cómo se integra Kiriha con el Explorador, el inicio y el Terminal</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Pestañas</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">Evitar pestañas duplicadas</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Altura de cada pestaña (píxeles)</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Define el grosor de las pestañas de la barra izquierda. Los valores pequeños muestran más pestañas a la vez; los grandes son más fáciles de pulsar (26–60, predeterminado 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>

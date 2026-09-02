@@ -320,6 +320,7 @@
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Intégration Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">Le lien avec l'Explorateur, le démarrage et le Terminal</x:String>
   <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Onglets</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">Éviter les onglets en double</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Hauteur d'un onglet (pixels)</x:String>
   <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Définit l'épaisseur des onglets de la barre de gauche. Les petites valeurs affichent plus d'onglets, les grandes sont plus faciles à cliquer (26–60, par défaut 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>
