@@ -23,6 +23,18 @@ internal static class ImageDecodeService
     /// <summary>ギャラリー・プレビューでメモリへ読み切る画像の上限。</summary>
     internal const long MaxFileBytes = 64 * 1024 * 1024;
 
+    /// <summary>
+    /// ヘッダー上の元画像として許容する最大画素数。32bpp 換算で 512 MiB までにそろえ、
+    /// PNG 回転経路の展開前上限と同じ規模にする。
+    /// </summary>
+    internal const long MaxSourcePixels = 128L * 1024 * 1024;
+
+    /// <summary>
+    /// 表示用にデコードする最大画素数。縦横比が極端な画像で指定幅が小さくても高さだけが
+    /// 膨らむケースを、実際のビットマップ確保前に止める。
+    /// </summary>
+    internal const long MaxDecodedPixels = 16L * 1024 * 1024;
+
     /// <summary>クラウド同期ドライブの瞬断向けに 1 回だけ置く待ち時間。</summary>
     private const int RetryDelayMilliseconds = 150;
 
@@ -42,15 +54,42 @@ internal static class ImageDecodeService
 
         try
         {
+            var source = TryReadPixelSize(bytes);
+            if (source is null && LooksLikeSupportedImage(bytes))
+            {
+                // PNG / JPEG / GIF / BMP / WebP のヘッダーが壊れていて寸法を得られない場合は、
+                // コーデックへ渡して巨大な確保を試させず、通常の Try* 失敗として扱う。
+                return null;
+            }
+
+            var target = width;
+            if (source is { } sourceSize)
+            {
+                if (!IsSourceSizeAllowed(sourceSize)
+                    || !TryGetDecodeTargetSize(sourceSize, width, out var targetSize))
+                {
+                    Logger.Log($"画像の寸法が上限を超えるためデコードしません: {path} ({sourceSize.Width}x{sourceSize.Height})", LogLevel.Debug);
+                    return null;
+                }
+
+                target = targetSize.Width;
+            }
+
             Bitmap bitmap;
             using (var stream = new MemoryStream(bytes, writable: false))
             {
                 // 元より大きい幅を要求すると、デコード時に一度引き伸ばした上で描画時にもう一度
                 // 拡大されることになり、ぼけるだけでメモリも余計に食う（横 500px の画像を
                 // 2560 幅で持つと 1 枚 26MB）。元の幅が分かる形式では、それを超えない幅で頼む。
-                var source = TryReadPixelWidth(bytes);
-                var target = source > 0 ? Math.Min(width, source) : width;
                 bitmap = Bitmap.DecodeToWidth(stream, target);
+            }
+
+            var decodedSize = bitmap.PixelSize;
+            if (!IsDecodedSizeAllowed(decodedSize))
+            {
+                bitmap.Dispose();
+                Logger.Log($"デコード結果の寸法が上限を超えるため破棄します: {path} ({decodedSize.Width}x{decodedSize.Height})", LogLevel.Debug);
+                return null;
             }
 
             var orientation = ExifOrientationService.ReadOrientation(bytes);
@@ -67,114 +106,214 @@ internal static class ImageDecodeService
         }
     }
 
-    /// <summary>
-    /// 画像ヘッダーから元の横幅（画素）を読む。デコードせずに済ませたいので、対応するのは
-    /// プレビュー対象の主要な形式（PNG / JPEG / GIF / BMP / WebP）だけ。
-    /// 判別できない形式・壊れたヘッダーでは 0 を返し、呼び出し側は従来どおり指定幅でデコードする。
-    /// </summary>
-    internal static int TryReadPixelWidth(ReadOnlySpan<byte> bytes)
+    /// <summary>画像ヘッダーから元の寸法を読む。対象はプレビュー対象の主要な形式だけ。</summary>
+    internal static PixelSize? TryReadPixelSize(ReadOnlySpan<byte> bytes)
     {
-        // PNG: 8 バイトの署名 + IHDR。幅はビッグエンディアンで 16 バイト目から。
-        if (bytes.Length >= 24
-            && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47)
+        // PNG: 8 バイトの署名 + IHDR。
+        if (bytes.Length >= 24 && IsPng(bytes))
         {
-            return ReadBigEndian32(bytes[16..20]);
+            return CreatePixelSize(ReadBigEndian32(bytes[16..20]), ReadBigEndian32(bytes[20..24]));
         }
 
-        // GIF: "GIF8" + 論理画面幅（リトルエンディアン 16bit）
-        if (bytes.Length >= 10
-            && bytes[0] == (byte)'G' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F')
+        // GIF: "GIF8" + 論理画面寸法（リトルエンディアン 16bit）。
+        if (bytes.Length >= 10 && IsGif(bytes))
         {
-            return bytes[6] | (bytes[7] << 8);
+            return CreatePixelSize(bytes[6] | (bytes[7] << 8), bytes[8] | (bytes[9] << 8));
         }
 
-        // BMP: "BM" + BITMAPINFOHEADER の biWidth（リトルエンディアン 32bit）
-        if (bytes.Length >= 26 && bytes[0] == (byte)'B' && bytes[1] == (byte)'M')
+        // BMP: "BM" の後ろの DIB ヘッダー。現行の BITMAPINFOHEADER 系は 32bit、
+        // 旧 OS/2 の BITMAPCOREHEADER は 16bit なので、ヘッダーサイズで分ける。
+        if (bytes.Length >= 26 && IsBmp(bytes))
         {
-            return bytes[18] | (bytes[19] << 8) | (bytes[20] << 16) | (bytes[21] << 24);
+            var dibHeaderSize = ReadLittleEndian32(bytes[14..18]);
+            if (dibHeaderSize == 12)
+            {
+                return CreatePixelSize(bytes[18] | (bytes[19] << 8), bytes[20] | (bytes[21] << 8));
+            }
+
+            if (dibHeaderSize < 40)
+            {
+                return null;
+            }
+
+            var width = ReadLittleEndian32(bytes[18..22]);
+            var height = Math.Abs((long)ReadLittleEndian32(bytes[22..26]));
+            return height <= int.MaxValue ? CreatePixelSize(width, (int)height) : null;
         }
 
-        if (bytes.Length >= 30
-            && bytes[0] == (byte)'R' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F' && bytes[3] == (byte)'F'
-            && bytes[8] == (byte)'W' && bytes[9] == (byte)'E' && bytes[10] == (byte)'B' && bytes[11] == (byte)'P')
+        if (bytes.Length >= 30 && IsWebP(bytes))
         {
-            return ReadWebPWidth(bytes);
+            return ReadWebPSize(bytes);
         }
 
-        if (bytes.Length >= 4 && bytes[0] == 0xFF && bytes[1] == 0xD8)
+        if (bytes.Length >= 2 && IsJpeg(bytes))
         {
-            return ReadJpegWidth(bytes);
+            return ReadJpegSize(bytes);
         }
 
-        return 0;
+        return null;
     }
 
-    /// <summary>JPEG のセグメントを辿って SOF（フレーム開始）の横幅を読む。</summary>
-    private static int ReadJpegWidth(ReadOnlySpan<byte> bytes)
+    /// <summary>既存の幅取得契約を保つための互換入口。</summary>
+    internal static int TryReadPixelWidth(ReadOnlySpan<byte> bytes)
+        => TryReadPixelSize(bytes)?.Width ?? 0;
+
+    /// <summary>元画像の自己申告寸法が、安全にデコードを始められる範囲か。</summary>
+    internal static bool IsSourceSizeAllowed(PixelSize size)
+        => IsPixelCountAllowed(size, MaxSourcePixels);
+
+    /// <summary>指定幅へ縮小した結果が安全な画素数に収まるとき、その寸法を返す。</summary>
+    internal static bool TryGetDecodeTargetSize(PixelSize source, int requestedWidth, out PixelSize target)
+    {
+        target = default;
+        if (source.Width <= 0 || source.Height <= 0 || requestedWidth <= 0)
+        {
+            return false;
+        }
+
+        var targetWidth = Math.Min(requestedWidth, source.Width);
+        var targetHeight = (((long)source.Height * targetWidth) + source.Width - 1) / source.Width;
+        if (targetHeight <= 0 || targetHeight > int.MaxValue)
+        {
+            return false;
+        }
+
+        target = new PixelSize(targetWidth, (int)targetHeight);
+        return IsDecodedSizeAllowed(target);
+    }
+
+    private static bool IsDecodedSizeAllowed(PixelSize size)
+        => IsPixelCountAllowed(size, MaxDecodedPixels);
+
+    private static bool IsPixelCountAllowed(PixelSize size, long maximumPixels)
+        => size.Width > 0
+           && size.Height > 0
+           && ((long)size.Width * size.Height) <= maximumPixels;
+
+    /// <summary>JPEG のセグメントを辿って SOF（フレーム開始）の寸法を読む。</summary>
+    private static PixelSize? ReadJpegSize(ReadOnlySpan<byte> bytes)
     {
         var offset = 2;
-        while (offset + 9 < bytes.Length)
+        while (offset < bytes.Length)
         {
             if (bytes[offset] != 0xFF)
             {
-                return 0;
+                return null;
             }
 
-            var marker = bytes[offset + 1];
+            // JPEG ではマーカーの前に FF を詰めることがある。FF の連続を 1 個のプレフィックスとして扱う。
+            while (offset < bytes.Length && bytes[offset] == 0xFF)
+            {
+                offset++;
+            }
+
+            if (offset >= bytes.Length)
+            {
+                return null;
+            }
+
+            var marker = bytes[offset++];
             // スタンドアロンマーカー（長さを持たない）は読み飛ばす
             if (marker is 0x01 or (>= 0xD0 and <= 0xD9))
             {
-                offset += 2;
                 continue;
             }
 
-            var length = (bytes[offset + 2] << 8) | bytes[offset + 3];
-            if (length < 2)
+            if (offset + 2 > bytes.Length)
             {
-                return 0;
+                return null;
+            }
+
+            var length = (bytes[offset] << 8) | bytes[offset + 1];
+            if (length < 2 || offset + length > bytes.Length)
+            {
+                return null;
             }
 
             // SOF0〜SOF15（DHT=C4 / JPG=C8 / DAC=CC を除く）に画素数が入っている
             if (marker is >= 0xC0 and <= 0xCF && marker is not (0xC4 or 0xC8 or 0xCC))
             {
-                return (bytes[offset + 7] << 8) | bytes[offset + 8];
+                if (length < 7)
+                {
+                    return null;
+                }
+
+                return CreatePixelSize(
+                    (bytes[offset + 5] << 8) | bytes[offset + 6],
+                    (bytes[offset + 3] << 8) | bytes[offset + 4]);
             }
 
-            offset += 2 + length;
+            offset += length;
         }
 
-        return 0;
+        return null;
     }
 
-    /// <summary>WebP の 3 形式（可逆 VP8L / 非可逆 VP8 / 拡張 VP8X）から横幅を読む。</summary>
-    private static int ReadWebPWidth(ReadOnlySpan<byte> bytes)
+    /// <summary>WebP の 3 形式（可逆 VP8L / 非可逆 VP8 / 拡張 VP8X）から寸法を読む。</summary>
+    private static PixelSize? ReadWebPSize(ReadOnlySpan<byte> bytes)
     {
         var chunk = bytes[12..16];
         if (chunk is [(byte)'V', (byte)'P', (byte)'8', (byte)'X'])
         {
-            // キャンバス幅 - 1 が 3 バイトのリトルエンディアンで入っている
-            return (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)) + 1;
+            // キャンバスの幅・高さ - 1 が各 3 バイトのリトルエンディアンで入っている。
+            return CreatePixelSize(
+                (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)) + 1,
+                (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)) + 1);
         }
 
         if (chunk is [(byte)'V', (byte)'P', (byte)'8', (byte)' '])
         {
-            // フレームヘッダー（3+3 バイト）の後、14bit が横幅
-            return bytes.Length >= 28 ? (bytes[26] | (bytes[27] << 8)) & 0x3FFF : 0;
+            // フレームヘッダー（3+3 バイト）の後、14bit ずつ幅・高さが入る。
+            return CreatePixelSize(
+                (bytes[26] | (bytes[27] << 8)) & 0x3FFF,
+                (bytes[28] | (bytes[29] << 8)) & 0x3FFF);
         }
 
         if (chunk is [(byte)'V', (byte)'P', (byte)'8', (byte)'L'])
         {
-            // 署名 0x2F の後、14bit が横幅 - 1
-            return bytes.Length >= 25 && bytes[20] == 0x2F
-                ? ((bytes[21] | (bytes[22] << 8)) & 0x3FFF) + 1
-                : 0;
+            // 署名 0x2F の後、幅 - 1 は 14bit、高さ - 1 は残りの 14bit に入る。
+            if (bytes[20] != 0x2F)
+            {
+                return null;
+            }
+
+            var width = ((bytes[21] | (bytes[22] << 8)) & 0x3FFF) + 1;
+            var height = ((bytes[22] >> 6) | (bytes[23] << 2) | ((bytes[24] & 0x0F) << 10)) + 1;
+            return CreatePixelSize(width, height);
         }
 
-        return 0;
+        return null;
     }
 
     private static int ReadBigEndian32(ReadOnlySpan<byte> bytes)
         => (bytes[0] << 24) | (bytes[1] << 16) | (bytes[2] << 8) | bytes[3];
+
+    private static int ReadLittleEndian32(ReadOnlySpan<byte> bytes)
+        => bytes[0] | (bytes[1] << 8) | (bytes[2] << 16) | (bytes[3] << 24);
+
+    private static PixelSize? CreatePixelSize(int width, int height)
+        => width > 0 && height > 0 ? new PixelSize(width, height) : null;
+
+    private static bool LooksLikeSupportedImage(ReadOnlySpan<byte> bytes)
+        => IsPng(bytes) || IsGif(bytes) || IsBmp(bytes) || IsWebP(bytes) || IsJpeg(bytes);
+
+    private static bool IsPng(ReadOnlySpan<byte> bytes)
+        => bytes.Length >= 4
+           && bytes[0] == 0x89 && bytes[1] == 0x50 && bytes[2] == 0x4E && bytes[3] == 0x47;
+
+    private static bool IsGif(ReadOnlySpan<byte> bytes)
+        => bytes.Length >= 3 && bytes[0] == (byte)'G' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F';
+
+    private static bool IsBmp(ReadOnlySpan<byte> bytes)
+        => bytes.Length >= 2 && bytes[0] == (byte)'B' && bytes[1] == (byte)'M';
+
+    private static bool IsWebP(ReadOnlySpan<byte> bytes)
+        => bytes.Length >= 12
+           && bytes[0] == (byte)'R' && bytes[1] == (byte)'I' && bytes[2] == (byte)'F' && bytes[3] == (byte)'F'
+           && bytes[8] == (byte)'W' && bytes[9] == (byte)'E' && bytes[10] == (byte)'B' && bytes[11] == (byte)'P';
+
+    private static bool IsJpeg(ReadOnlySpan<byte> bytes)
+        => bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xD8;
 
     /// <summary>Exif の Orientation（2〜8）に従って画素を並べ替えた新しいビットマップを返す。
     /// 元のビットマップはここで破棄する。</summary>

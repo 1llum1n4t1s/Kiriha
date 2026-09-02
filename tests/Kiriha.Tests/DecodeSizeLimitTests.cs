@@ -1,3 +1,4 @@
+using Avalonia;
 using Kiriha.Services;
 using Xunit;
 
@@ -16,5 +17,22 @@ public sealed class DecodeSizeLimitTests
         }
 
         Assert.Null(ImageDecodeService.TryDecodeToWidth(path, 32));
+    }
+
+    [Fact]
+    public void 縦長の寸法爆弾はデコード前に拒否すること()
+    {
+        var source = new PixelSize(1, checked((int)ImageDecodeService.MaxDecodedPixels + 1));
+
+        Assert.True(ImageDecodeService.IsSourceSizeAllowed(source));
+        Assert.False(ImageDecodeService.TryGetDecodeTargetSize(source, requestedWidth: 1, out _));
+    }
+
+    [Fact]
+    public void 元画像の寸法が展開前上限を超えるときは拒否すること()
+    {
+        var source = new PixelSize(1, checked((int)ImageDecodeService.MaxSourcePixels + 1));
+
+        Assert.False(ImageDecodeService.IsSourceSizeAllowed(source));
     }
 }
