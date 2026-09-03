@@ -156,6 +156,8 @@ public partial class TabViewModel : ObservableObject
     private List<FileSystemEntry> _selection = new();
     private readonly HashSet<string> _pendingNewFolderPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _newItemGate = new(1, 1);
+    /// <summary>アプリ全体の Ctrl+Z / Ctrl+Y を直列化し、キー連打で履歴を飛ばさない。</summary>
+    private static readonly SemaphoreSlim FileHistoryGate = new(1, 1);
 
     public ObservableCollection<DetailColumnViewModel> DetailColumns { get; }
 
@@ -4550,10 +4552,40 @@ public partial class TabViewModel : ObservableObject
             Path.GetDirectoryName(f), dest));
 
         // IFileOperation は同期ブロッキングだが独自の進捗ダイアログを出すため背景スレッドで実行
-        var result = await Task.Run(() => FileOperationService.CopyOrMove(files, dest, move: isCut, renameOnCollision: sameDir));
+        var completed = new List<FileOperationTransfer>();
+        var result = await Task.Run(() => FileOperationService.CopyOrMove(
+            files,
+            dest,
+            move: isCut,
+            renameOnCollision: sameDir,
+            completed: completed));
+        if (isCut)
+        {
+            FileUndoService.RecordMoved(completed);
+        }
+        else
+        {
+            FileUndoService.RecordCreated(completed.Select(transfer => transfer.DestinationPath).ToArray());
+        }
         if (result.IsSuccess && isCut) ClipboardFileService.Clear();
-        if (result.IsSuccess) Refresh();
-        else if (!result.IsCancelled) StatusText = LocalizationService.Text("Text.Op.PasteFailed", FormatOpError(result.NativeErrorCode));
+        if (result.IsSuccess)
+        {
+            Refresh();
+        }
+        else
+        {
+            // 競合ダイアログの取消や FOFX_EARLYFAILURE では、先に完了した項目だけ実体が変わり得る。
+            // 履歴と一覧表示を同じ実績へ揃える。
+            if (completed.Count > 0)
+            {
+                Refresh();
+            }
+
+            if (!result.IsCancelled)
+            {
+                StatusText = LocalizationService.Text("Text.Op.PasteFailed", FormatOpError(result.NativeErrorCode));
+            }
+        }
     }
 
     [RelayCommand(CanExecute = nameof(HasModifiableSelection))]
@@ -4599,7 +4631,7 @@ public partial class TabViewModel : ObservableObject
         // Ctrl+Z で戻せるようにごみ箱側の項目を控える（完全削除では空のまま）。
         // 失敗時にも積む: 複数選択の一部だけ消えて中断した場合、その分は実際にごみ箱へ入っているので
         // 戻せなければならない（PushDelete は 0 件なら何もしない）。
-        FileUndoService.PushDelete(recycled);
+        FileUndoService.RecordDeleted(recycled);
 
         if (!result.IsSuccess)
         {
@@ -4782,37 +4814,193 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>Ctrl+Z。直近の削除をごみ箱から元の場所へ戻す（エクスプローラーと同じ挙動）。
-    /// 戻せる操作が無いときは何もしない（エクスプローラーもメッセージを出さない）。</summary>
-    public async Task UndoLastOperationAsync()
-    {
-        if (FileUndoService.PopDelete() is not { } recycled)
-        {
-            return;
-        }
+    /// <summary>Ctrl+Z。アプリ全体の直近ファイル操作を、実際に完了した項目だけ元に戻す。</summary>
+    public Task UndoLastOperationAsync() => ExecuteHistoryAsync(undo: true);
 
-        var result = await Task.Run(() => FileOperationService.RestoreFromRecycleBin(recycled));
-        if (result.IsSuccess)
+    /// <summary>Ctrl+Y。Ctrl+Z で戻した直近のファイル操作を、実際の出力パスへやり直す。</summary>
+    public Task RedoLastOperationAsync() => ExecuteHistoryAsync(undo: false);
+
+    private sealed record HistoryExecutionResult(
+        FileHistoryEntry? Remaining,
+        FileHistoryEntry? Counterpart,
+        FileOperationResult OperationResult,
+        int CompletedCount);
+
+    private async Task ExecuteHistoryAsync(bool undo)
+    {
+        await FileHistoryGate.WaitAsync();
+        try
         {
-            await NavigateToAsync(CurrentPath, record: false);
-            StatusText = LocalizationService.Text("Text.Op.Undone", recycled.Count);
-        }
-        else
-        {
-            // Cancelled（確認ダイアログでのキャンセル）だけでなく Failed（共有違反・一時的なアクセス拒否
-            // など）でも履歴へ戻す。RestoreFromRecycleBin は FOF_NOERRORUI を指定していないため、
-            // ここに Failed で来るのはシェルの標準ダイアログでも救えなかったケースに限られるが、
-            // その大半は「まだごみ箱にはある」一時的な失敗（宛先が読み取り専用・ロック中など）で、
-            // 対象がもうごみ箱に無いケース（空にした後）と実行時に確実には見分けられない。
-            // 見分けられない以上、消して詰まらせるより残す方が安全 ―― 恒久的に戻せない項目が残っても、
-            // 履歴は LIFO なので後続の Ctrl+Z（別の削除の取り消し）を塞がず、この項目はもう一度
-            // Ctrl+Z したときに同じ失敗を表示するだけで実害はない。
-            FileUndoService.PushDelete(recycled);
-            if (!result.IsCancelled)
+            var entry = undo ? FileUndoService.TakeUndo() : FileUndoService.TakeRedo();
+            if (entry is null)
             {
-                StatusText = LocalizationService.Text("Text.Op.UndoFailed", FormatOpError(result.NativeErrorCode));
+                return;
+            }
+
+            var execution = await ExecuteHistoryEntryAsync(entry.Entry, undo);
+            if (undo)
+            {
+                FileUndoService.CompleteUndo(entry, execution.Remaining, execution.Counterpart);
+            }
+            else
+            {
+                FileUndoService.CompleteRedo(entry, execution.Remaining, execution.Counterpart);
+            }
+
+            if (execution.CompletedCount > 0)
+            {
+                await NavigateToAsync(CurrentPath, record: false);
+                StatusText = LocalizationService.Text(
+                    undo ? "Text.Op.Undone" : "Text.Op.Redone",
+                    execution.CompletedCount);
+            }
+
+            if (!execution.OperationResult.IsSuccess && !execution.OperationResult.IsCancelled)
+            {
+                StatusText = LocalizationService.Text(
+                    undo ? "Text.Op.UndoFailed" : "Text.Op.RedoFailed",
+                    FormatOpError(execution.OperationResult.NativeErrorCode));
             }
         }
+        finally
+        {
+            FileHistoryGate.Release();
+        }
+    }
+
+    private async Task<HistoryExecutionResult> ExecuteHistoryEntryAsync(FileHistoryEntry entry, bool undo)
+        => entry.Kind switch
+        {
+            FileHistoryOperationKind.Deleted => await RestoreHistoryEntryAsync(entry),
+            FileHistoryOperationKind.Created => await DeleteHistoryEntryAsync(entry),
+            FileHistoryOperationKind.Moved => await MoveHistoryEntryAsync(entry, undo),
+            _ => new HistoryExecutionResult(entry, null, new FileOperationResult(FileOperationOutcome.Failed, 0), 0),
+        };
+
+    private async Task<HistoryExecutionResult> RestoreHistoryEntryAsync(FileHistoryEntry entry)
+    {
+        var restored = new List<FileOperationTransfer>();
+        var existingBeforeRestore = new HashSet<string>(WindowsPathIdentity.Instance);
+        var result = await Task.Run(() =>
+        {
+            foreach (var item in entry.RecycledItems)
+            {
+                if (File.Exists(item.OriginalPath) || Directory.Exists(item.OriginalPath))
+                {
+                    existingBeforeRestore.Add(item.OriginalPath);
+                }
+            }
+
+            return FileOperationService.RestoreFromRecycleBin(entry.RecycledItems, restored);
+        });
+        var restoredPaths = new List<string>();
+        var remaining = new List<RecycledItem>();
+        var restoredCount = 0;
+
+        foreach (var item in entry.RecycledItems)
+        {
+            var transfer = restored.FirstOrDefault(candidate => WindowsPathIdentity.Instance.Equals(
+                candidate.SourcePath, item.RecycledParsingName));
+            if (transfer is null)
+            {
+                remaining.Add(item);
+            }
+            else
+            {
+                restoredCount++;
+                // 復元先に別項目が既にあり、ユーザーが置換を選んだ場合は、その別項目の
+                // 内容をスナップショットしていない。Redo で復元済み項目を消すと置換前を戻せないため、
+                // 自動リネームされた別パスだけを安全に Redo へ残す。
+                if (IsSafeToRedoRestore(item, transfer, existingBeforeRestore))
+                {
+                    restoredPaths.Add(transfer.DestinationPath);
+                }
+            }
+        }
+
+        result = RequireTrackedCompletion(result, remaining.Count, entry.ItemCount);
+        return new HistoryExecutionResult(
+            remaining.Count > 0 ? FileHistoryEntry.Deleted(remaining) : null,
+            restoredPaths.Count > 0 ? FileHistoryEntry.Created(restoredPaths) : null,
+            result,
+            restoredCount);
+    }
+
+    internal static bool IsSafeToRedoRestore(
+        RecycledItem item,
+        FileOperationTransfer transfer,
+        IReadOnlySet<string> existingBeforeRestore)
+        => !existingBeforeRestore.Contains(item.OriginalPath)
+           || !WindowsPathIdentity.Instance.Equals(transfer.DestinationPath, item.OriginalPath);
+
+    private async Task<HistoryExecutionResult> DeleteHistoryEntryAsync(FileHistoryEntry entry)
+    {
+        var targets = entry.CreatedPaths.ToList();
+        var recycled = new List<RecycledItem>();
+        var result = await Task.Run(() => FileOperationService.DeleteToRecycleBin(targets, permanent: false, recycled));
+        if (!result.IsSuccess)
+        {
+            result = await RetryAfterClosingLockingProcessesAsync(this, targets, permanent: false, recycled, result);
+        }
+
+        var remaining = entry.CreatedPaths
+            .Where(path => !recycled.Any(item => WindowsPathIdentity.Instance.Equals(item.OriginalPath, path)))
+            .ToArray();
+        result = RequireTrackedCompletion(result, remaining.Length, entry.ItemCount);
+        return new HistoryExecutionResult(
+            remaining.Length > 0 ? FileHistoryEntry.Created(remaining) : null,
+            recycled.Count > 0 ? FileHistoryEntry.Deleted(recycled) : null,
+            result,
+            recycled.Count);
+    }
+
+    private async Task<HistoryExecutionResult> MoveHistoryEntryAsync(FileHistoryEntry entry, bool undo)
+    {
+        var requested = entry.Transfers
+            .Select(transfer => undo
+                ? new FileOperationTransfer(transfer.DestinationPath, transfer.SourcePath)
+                : transfer)
+            .ToArray();
+        var completed = new List<FileOperationTransfer>();
+        var result = await Task.Run(() => FileOperationService.MoveToPaths(requested, completed));
+        var remaining = new List<FileOperationTransfer>();
+        var counterpart = new List<FileOperationTransfer>();
+
+        foreach (var transfer in entry.Transfers)
+        {
+            var requestedSource = undo ? transfer.DestinationPath : transfer.SourcePath;
+            var actual = completed.FirstOrDefault(candidate => WindowsPathIdentity.Instance.Equals(
+                candidate.SourcePath, requestedSource));
+            if (actual is null)
+            {
+                remaining.Add(transfer);
+                continue;
+            }
+
+            // 競合ダイアログでユーザーが選んだ実際の出力名を次の反対操作の入力にする。
+            counterpart.Add(undo
+                ? new FileOperationTransfer(actual.DestinationPath, transfer.DestinationPath)
+                : new FileOperationTransfer(transfer.SourcePath, actual.DestinationPath));
+        }
+
+        result = RequireTrackedCompletion(result, remaining.Count, entry.ItemCount);
+        return new HistoryExecutionResult(
+            remaining.Count > 0 ? FileHistoryEntry.Moved(remaining) : null,
+            counterpart.Count > 0 ? FileHistoryEntry.Moved(counterpart) : null,
+            result,
+            counterpart.Count);
+    }
+
+    private static FileOperationResult RequireTrackedCompletion(
+        FileOperationResult result,
+        int remainingCount,
+        int requestedCount)
+    {
+        // 成功結果なのに項目別完了通知が揃わない場合は、推測で履歴状態を進めない。
+        // 0 は「追跡すべき項目がない」ため成功のままにする。
+        return result.IsSuccess && requestedCount > 0 && remainingCount > 0
+            ? new FileOperationResult(FileOperationOutcome.Failed, 0)
+            : result;
     }
 
     [RelayCommand(CanExecute = nameof(HasSingleSelection))]
@@ -4876,7 +5064,8 @@ public partial class TabViewModel : ObservableObject
             }
 
             // 一時名への改名は既に成功しているため、ここで失敗したら一時名のまま残ってしまう。必ず元へ戻す。
-            var second = await Task.Run(() => FileOperationService.Rename(temporary, newPath));
+            var completedRename = new List<FileOperationTransfer>();
+            var second = await Task.Run(() => FileOperationService.Rename(temporary, newPath, completedRename));
             if (!second.IsSuccess)
             {
                 var rollback = await Task.Run(() => FileOperationService.Rename(temporary, entry.FullPath));
@@ -4886,15 +5075,25 @@ public partial class TabViewModel : ObservableObject
                 await NavigateToAsync(CurrentPath, record: false);
                 return null;
             }
+
+            // 一時名への中間操作は利用者の 1 回の改名に含めず、元名から最終的な実パスへの
+            // 1 履歴としてまとめる。
+            if (completedRename.FirstOrDefault() is { } completed)
+            {
+                FileUndoService.RecordMoved([new FileOperationTransfer(entry.FullPath, completed.DestinationPath)]);
+            }
         }
         else
         {
-            var result = await Task.Run(() => FileOperationService.Rename(entry.FullPath, newPath));
+            var completedRename = new List<FileOperationTransfer>();
+            var result = await Task.Run(() => FileOperationService.Rename(entry.FullPath, newPath, completedRename));
             if (!result.IsSuccess)
             {
                 if (!result.IsCancelled) StatusText = LocalizationService.Text("Text.Op.RenameFailed", FormatOpError(result.NativeErrorCode));
                 return null;
             }
+
+            FileUndoService.RecordMoved(completedRename);
         }
         await NavigateToAsync(CurrentPath, record: false);
 
@@ -4945,8 +5144,17 @@ public partial class TabViewModel : ObservableObject
 
         var currentPathAtStart = CurrentPath;
         var movedCurrentPath = ResolveMovedCurrentPath(effective, currentPathAtStart, destDir, move);
+        var completed = new List<FileOperationTransfer>();
         var result = await Task.Run(() => FileOperationService.CopyOrMove(
-            effective, destDir, move, renameOnCollision));
+            effective, destDir, move, renameOnCollision, completed));
+        if (move)
+        {
+            FileUndoService.RecordMoved(completed);
+        }
+        else
+        {
+            FileUndoService.RecordCreated(completed.Select(transfer => transfer.DestinationPath).ToArray());
+        }
         if (result.IsSuccess)
         {
             if (movedCurrentPath is not null
@@ -4966,9 +5174,17 @@ public partial class TabViewModel : ObservableObject
 
             StatusText = LocalizationService.Text(move ? "Text.Op.Moved" : "Text.Op.Copied", effective.Count);
         }
-        else if (!result.IsCancelled)
+        else
         {
-            StatusText = LocalizationService.Text("Text.Op.Failed", FormatOpError(result.NativeErrorCode));
+            if (completed.Count > 0)
+            {
+                Refresh();
+            }
+
+            if (!result.IsCancelled)
+            {
+                StatusText = LocalizationService.Text("Text.Op.Failed", FormatOpError(result.NativeErrorCode));
+            }
         }
     }
 
@@ -5050,15 +5266,25 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        var result = await Task.Run(() => ShellLinkService.Create(files, destDir));
+        var created = new List<string>();
+        var result = await Task.Run(() => ShellLinkService.Create(files, destDir, created));
+        FileUndoService.RecordCreated(created);
         if (result.IsSuccess)
         {
             Refresh();
-            StatusText = LocalizationService.Text("Text.Op.ShortcutsCreated", files.Count);
+            StatusText = LocalizationService.Text("Text.Op.ShortcutsCreated", created.Count);
         }
-        else if (!result.IsCancelled)
+        else
         {
-            StatusText = LocalizationService.Text("Text.Op.Failed", FormatOpError(result.NativeErrorCode));
+            if (created.Count > 0)
+            {
+                Refresh();
+            }
+
+            if (!result.IsCancelled)
+            {
+                StatusText = LocalizationService.Text("Text.Op.Failed", FormatOpError(result.NativeErrorCode));
+            }
         }
     }
 
@@ -5093,6 +5319,7 @@ public partial class TabViewModel : ObservableObject
                 Directory.CreateDirectory(unique);
                 return unique;
             }, _lifetimeCts.Token);
+            FileUndoService.RecordCreated([path]);
             if (_isDetached || !WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
             {
                 return;
@@ -5151,6 +5378,7 @@ public partial class TabViewModel : ObservableObject
                 return;
             }
 
+            FileUndoService.ForgetCreatedPath(entry.FullPath);
             await NavigateToAsync(CurrentPath, record: false);
         }
         catch (OperationCanceledException)
@@ -5230,7 +5458,7 @@ public partial class TabViewModel : ObservableObject
             entered = true;
             var currentPath = CurrentPath;
             var baseName = LocalizationService.Text("Text.New.ItemName", template.DisplayName);
-            await Task.Run(() =>
+            var createdPath = await Task.Run(() =>
             {
                 // GetUniquePath が空き名を返してから実際に作るまでの間に、同じ名前が外から生える
                 // ことがある（同じフォルダーを 2 タブで開いて同時に新規作成する等。_newItemGate は
@@ -5257,7 +5485,7 @@ public partial class TabViewModel : ObservableObject
                                 break;
                         }
 
-                        return;
+                        return path;
                     }
                     catch (IOException) when (attempt < maxAttempts && (File.Exists(path) || Directory.Exists(path)))
                     {
@@ -5265,6 +5493,7 @@ public partial class TabViewModel : ObservableObject
                     }
                 }
             }, _lifetimeCts.Token);
+            FileUndoService.RecordCreated([createdPath]);
 
             if (!_isDetached && WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
             {

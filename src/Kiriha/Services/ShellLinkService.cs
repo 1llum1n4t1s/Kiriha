@@ -23,7 +23,10 @@ internal static partial class ShellLinkService
     private const int MaxPathChars = 32768;
 
     /// <summary>指定した各パスへのショートカットを destDir に作る。1 件でも失敗したらそこで打ち切る。</summary>
-    public static FileOperationResult Create(IReadOnlyList<string> targets, string destDir)
+    public static FileOperationResult Create(
+        IReadOnlyList<string> targets,
+        string destDir,
+        List<string>? created = null)
     {
         var initializeResult = CoInitializeEx(0, CoinitApartmentThreaded);
         var shouldUninitialize = initializeResult >= 0;
@@ -36,11 +39,16 @@ internal static partial class ShellLinkService
         {
             foreach (var target in targets)
             {
-                var hr = CreateOne(target, destDir);
+                var hr = CreateOne(target, destDir, out var createdPath);
                 if (hr < 0)
                 {
                     Logger.Log($"ショートカットの作成に失敗しました: {target} -> {destDir} (0x{hr:X8})", LogLevel.Error);
                     return new FileOperationResult(FileOperationOutcome.Failed, hr);
+                }
+
+                if (createdPath is not null)
+                {
+                    created?.Add(createdPath);
                 }
             }
 
@@ -119,8 +127,9 @@ internal static partial class ShellLinkService
         }
     }
 
-    private static int CreateOne(string target, string destDir)
+    private static int CreateOne(string target, string destDir, out string? createdPath)
     {
+        createdPath = null;
         var hr = CoCreateInstance(ClsidShellLink, 0, ClsctxInprocServer, IidIShellLinkW, out var instance);
         if (hr < 0 || instance == 0)
         {
@@ -148,7 +157,14 @@ internal static partial class ShellLinkService
 
             // 同一 RCW への QueryInterface（ComObject が IDynamicInterfaceCastable を実装している）
             var persist = (IPersistFile)link;
-            return persist.Save(BuildUniqueShortcutPath(target, destDir), true);
+            var path = BuildUniqueShortcutPath(target, destDir);
+            hr = persist.Save(path, true);
+            if (hr >= 0)
+            {
+                createdPath = path;
+            }
+
+            return hr;
         }
         finally
         {

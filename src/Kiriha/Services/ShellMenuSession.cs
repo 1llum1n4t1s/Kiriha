@@ -604,8 +604,7 @@ internal sealed partial class ShellMenuSession : IDisposable
                 return null;
             }
 
-            var verb = new string(buffer);
-            var result = verb.Length == 0 ? null : verb;
+            var result = ReadNullTerminated(buffer, 260);
             _verbs[cmd] = result;
             return result;
         }
@@ -633,9 +632,20 @@ internal sealed partial class ShellMenuSession : IDisposable
                 return null;
             }
 
-            var text = new string(buffer);
-            return text.Length == 0 ? null : text;
+            return ReadNullTerminated(buffer, 260);
         }
+    }
+
+    /// <summary>Win32 の NUL 終端バッファを文字列へ変換する。</summary>
+    private static unsafe string? ReadNullTerminated(char* buffer, int capacity)
+    {
+        var length = 0;
+        while (length < capacity && buffer[length] != '\0')
+        {
+            length++;
+        }
+
+        return length == 0 ? null : new string(buffer, 0, length);
     }
 
     /// <summary>

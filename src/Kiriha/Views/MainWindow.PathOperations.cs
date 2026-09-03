@@ -112,12 +112,31 @@ public partial class MainWindow
         }
 
         var sameDir = !isCut && files.Any(f => WindowsPathIdentity.Instance.Equals(Path.GetDirectoryName(f), dest));
-        var result = await Task.Run(() => FileOperationService.CopyOrMove(files, dest, move: isCut, renameOnCollision: sameDir));
+        var completed = new List<FileOperationTransfer>();
+        var result = await Task.Run(() => FileOperationService.CopyOrMove(
+            files,
+            dest,
+            move: isCut,
+            renameOnCollision: sameDir,
+            completed: completed));
+        if (isCut)
+        {
+            FileUndoService.RecordMoved(completed);
+        }
+        else
+        {
+            FileUndoService.RecordCreated(completed.Select(transfer => transfer.DestinationPath).ToArray());
+        }
         if (!result.IsSuccess)
         {
             if (!result.IsCancelled)
             {
                 SetPathStatus(vm, LocalizationService.Text("Text.Op.PasteFailed", FormatPathOpError(result.NativeErrorCode)));
+            }
+
+            if (completed.Count > 0)
+            {
+                await AfterPathMutationAsync(vm);
             }
 
             return;
@@ -190,7 +209,8 @@ public partial class MainWindow
         }
 
         // IFileOperation は同期ブロッキングなので、UI スレッドから呼ぶと固まる
-        var result = await Task.Run(() => FileOperationService.Rename(path, newPath));
+        var completedRename = new List<FileOperationTransfer>();
+        var result = await Task.Run(() => FileOperationService.Rename(path, newPath, completedRename));
         if (!result.IsSuccess)
         {
             if (!result.IsCancelled)
@@ -201,8 +221,11 @@ public partial class MainWindow
             return;
         }
 
+        FileUndoService.RecordMoved(completedRename);
+
         // お気に入りは実体名を表示するので、パスが変わったら登録側も追従させる
-        vm.UpdateBookmarkPaths(path, newPath);
+        var actualPath = completedRename.FirstOrDefault()?.DestinationPath ?? newPath;
+        vm.UpdateBookmarkPaths(path, actualPath);
         await AfterPathMutationAsync(vm);
     }
 
@@ -227,8 +250,8 @@ public partial class MainWindow
         }
 
         // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じく、失敗時でも部分成功分は Ctrl+Z で戻せるように
-        // 積んでおく（複数指定の一部だけ消えて中断した分。PushDelete は 0 件なら何もしない）。
-        FileUndoService.PushDelete(recycled);
+        // 積んでおく（複数指定の一部だけ消えて中断した分も実際に戻せるようにする）。
+        FileUndoService.RecordDeleted(recycled);
 
         if (!result.IsSuccess)
         {

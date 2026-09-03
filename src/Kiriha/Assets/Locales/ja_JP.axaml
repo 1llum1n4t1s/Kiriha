@@ -215,6 +215,8 @@
   <x:String x:Key="Text.Op.ShortcutsCreated" xml:space="preserve">{0} 個のショートカットを作成しました</x:String>
   <x:String x:Key="Text.Op.UndoFailed" xml:space="preserve">元に戻せませんでした（{0}）</x:String>
   <x:String x:Key="Text.Op.Undone" xml:space="preserve">{0} 個の項目を元に戻しました</x:String>
+  <x:String x:Key="Text.Op.RedoFailed" xml:space="preserve">やり直せませんでした（{0}）</x:String>
+  <x:String x:Key="Text.Op.Redone" xml:space="preserve">{0} 個の項目をやり直しました</x:String>
   <x:String x:Key="Text.Preview.FolderSummary" xml:space="preserve">{0} 個のファイル  {1}</x:String>
   <x:String x:Key="Text.Preview.OrMore" xml:space="preserve"> 以上</x:String>
   <x:String x:Key="Text.RecycleBin.Empty" xml:space="preserve">ごみ箱を空にする</x:String>

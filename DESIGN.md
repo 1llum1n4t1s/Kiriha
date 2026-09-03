@@ -12,7 +12,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 | --- | --- | --- |
 | 起動・プロセス | `Program.cs`, `App.axaml.cs` | Velopack初期化、単一プロセス化、Avalonia起動、未処理例外記録。既存プロセスへの起動引数転送はユーザーSIDで保護したNamed Pipeを使う |
 | UI・状態調停 | `MainWindow.axaml*`, `MainWindowViewModel`, `TabViewModel` | 選択タブ、ナビゲーション、表示モード、入力、DnD、ギャラリーを調停する。動的Shellメニューや座標依存操作はViewのコードビハインドが担当する |
-| ファイル・Shell | `FileSystemService`, `FileOperationService`, `Shell*Service`, `ClipboardFileService` | 列挙、監視、コピー・移動・削除、Shellメニュー、ショートカット、クリップボードをWindows APIへ接続する。Shell COM操作は専用STAスレッドで実行する |
+| ファイル・Shell | `FileSystemService`, `FileOperationService`, `Shell*Service`, `ClipboardFileService` | 列挙、監視、コピー・移動・削除、Shellメニュー、ショートカット、クリップボードをWindows APIへ接続する。ShellメニューはUIスレッドのSTA、バックグラウンドのShell処理は専用STAスレッドで実行する |
 | 永続化 | `SettingsService`, `FolderViewSettingsService`, `AppStoragePaths` | アプリ全体設定とフォルダー別の表示・並べ替え・列幅を `%LocalAppData%\Kiriha` に保存する。テストは必ず上書き先へ隔離する |
 | 表示資産・メディア | `ImageDecodeService`, `ThumbnailService`, `MediaFoundationFrameServer`, `MaterialIconService` | 画像・PDF・動画・Shellアイコンを遅延取得し、UIスレッドを塞がずに表示可能な形式へ変換する |
 | ローカライズ | `LocalizationService`, `Assets/Locales/*.axaml` | 17言語の同一キー集合を実行時に切り替え、Avalonia組み込みUIを含む利用者向け文言を解決する |
@@ -44,7 +44,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 1. UI操作を `TabViewModel` または `MainWindow.PathOperations` が対象パスへ解決します。
 2. `FileOperationService` がWindows `IFileOperation` を専用STAスレッドで実行します。
 3. 使用中エラーはRestart Managerでロック元を確認し、利用者の確認後に対象プロセスの終了を待って残存パスだけ再試行します。
-4. ごみ箱へ移した項目はShell itemとしてUndo履歴へ記録し、完了後に一覧と選択を更新します。
+4. 完了したコピー・移動・名前変更・ごみ箱への削除は、Shellが返した実パス（削除はごみ箱のShell item）としてUndo/Redo履歴へ記録し、完了後に一覧と選択を更新します。
 
 ### ギャラリーとメディア
 
@@ -79,7 +79,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 - **詳細ヘッダーをScrollViewer外に置く:** 行の縦仮想化を保つためです。横オフセットはTransformで同期する必要があります。
 - **動的操作をコードビハインドに置く:** Shellメニュー、DnD、複合キー、Win32ハンドルは宣言的XAMLだけでは表現できません。状態と業務契約はViewModel／Serviceへ残します。
 - **直接構築を使う:** 小規模デスクトップアプリで依存関係を追いやすくし、AOT時の反射依存を避けます。共有インスタンスの配線責務は `MainWindowViewModel` に集中します。
-- **Shell APIを再実装しない:** Explorerとの相互運用性を保つため、管理フォルダーの表示名・アイコン、クリップボード、メニュー、ファイル操作、ショートカットは公開Windows APIを利用します。表示名とアイコンはファイル一覧・タブ・お気に入りで同じShell情報を正本とし、COM apartmentとライフタイム管理の複雑さを受け入れます。
+- **Shell APIを正本にし、コンテキストメニューを二段構えにする:** Explorerとの相互運用性を保つため、管理フォルダーの表示名・アイコン、クリップボード、メニュー、ファイル操作、ショートカットは公開Windows APIを利用します。表示名とアイコンはファイル一覧・タブ・お気に入りで同じShell情報を正本とし、COM apartmentとライフタイム管理の複雑さを受け入れます。Kiriha独自のModernメニューは直接実行できる項目だけを取り込み、サブメニューを含む完全なメニューは「その他のオプションを確認」からWin32メニューへ委ねます。Shiftを押した右クリックは両経路で拡張verbを要求し、複数項目のShell照会は同一親フォルダーに限定して、異なる親の選択にShell項目を混ぜません。
 - **クイックアクセスの所属と表示順を分離する:** ピン留めの所属とShell属性は専用STAスレッドで実際のQuick Access名前空間から取得し、KirihaはShellに位置指定APIがないため表示順だけをアプリ設定へ保存します。ピン留め／解除はShell verbへ委譲し、操作後は期待状態になるまで再取得することで、Explorerとの共有と任意の並び順を両立します。
 - **表示資産を遅延処理する:** 大きいフォルダーでも入力を優先するため、サムネイル・Shellアイコン・プレビューを可視範囲から非同期取得します。画像が届く前はプレースホルダーを表示します。
 - **フォルダー別表示を独立保存する:** Explorer同様に場所ごとの表示を再現できます。全体既定とフォルダー記録の二層を保ち、リセット操作で明示的に統合します。

@@ -471,6 +471,9 @@ public partial class MainWindow : Window
             case Key.Z when ctrl:
                 if (tab is { IsSettingsTab: false }) _ = tab.UndoLastOperationAsync();
                 break;
+            case Key.Y when ctrl:
+                if (tab is { IsSettingsTab: false }) _ = tab.RedoLastOperationAsync();
+                break;
             case Key.A when ctrl:
                 // ファイル一覧の外（背景クリック後やツールバー操作後など）にフォーカスがあっても
                 // 全選択できるようにするフォールバック。テキストボックス内は各自の Ctrl+A が先に消費する。
@@ -3329,6 +3332,9 @@ public partial class MainWindow : Window
             case Key.Z when ctrl:
                 _ = tab.UndoLastOperationAsync();
                 break;
+            case Key.Y when ctrl:
+                _ = tab.RedoLastOperationAsync();
+                break;
             default:
                 return;
         }
@@ -3410,6 +3416,10 @@ public partial class MainWindow : Window
                 break;
             case Key.Z when ctrl:
                 _ = tab.UndoLastOperationAsync();
+                e.Handled = true;
+                break;
+            case Key.Y when ctrl:
+                _ = tab.RedoLastOperationAsync();
                 e.Handled = true;
                 break;
             case Key.A when ctrl:
@@ -5931,6 +5941,7 @@ public partial class MainWindow : Window
         var invoked = ShellContextMenuService.Show(handle.Handle, paths, screen.X, screen.Y,
             verb => invokedVerb = verb,
             extendedVerbs,
+            verb => TryHandleKirihaFileOperationVerb(paths, verb),
             BuildOpenInTabsItem(paths),
             BuildPinInTabsItem(paths),
             BuildOpenInTerminalItem(tab, paths),
@@ -5939,6 +5950,68 @@ public partial class MainWindow : Window
         {
             RefreshAfterShellOperation(tab);
             ReflectQuickAccessShellVerb(invokedVerb, paths);
+        }
+    }
+
+    /// <summary>
+    /// Windows 標準メニューや「その他のオプション」から選ばれた基本ファイル操作を、実行前に
+    /// Kiriha の経路へ戻す。Shell へ直接委譲すると完了項目を履歴化できず、削除の共有違反も
+    /// Restart Manager によるプロセス終了確認を通らないため。
+    /// </summary>
+    private bool TryHandleKirihaFileOperationVerb(IReadOnlyList<string> paths, string? verb)
+    {
+        if (ViewModel is not { } vm || verb is null)
+        {
+            return false;
+        }
+
+        // ごみ箱・ライブラリなど実パスを持たない Shell 名前空間は、この層で完了項目を安全に
+        // 追跡できない。従来どおり Windows 側へ委譲する。
+        if (paths.Any(path => !File.Exists(path) && !Directory.Exists(path)))
+        {
+            return false;
+        }
+
+        var modifiable = paths.Where(path => !IsDriveRoot(path)).ToList();
+        switch (verb.ToLowerInvariant())
+        {
+            case "cut":
+                if (modifiable.Count == 0)
+                {
+                    return true;
+                }
+
+                SetPathClipboard(vm, modifiable, cut: true);
+                return true;
+            case "copy":
+                if (modifiable.Count == 0)
+                {
+                    return true;
+                }
+
+                SetPathClipboard(vm, modifiable, cut: false);
+                return true;
+            case "copyaspath":
+                _ = CopyPathsTextAsync(vm, paths);
+                return true;
+            case "delete":
+                // ドライブは Kiriha 側の全削除防止を優先する。空なら Shell へも渡さない。
+                _ = DeletePathsAsync(vm, modifiable);
+                return true;
+            case "rename":
+                // Kiriha の名前変更は 1 件だけを安全に扱う。複数やドライブへの Shell 直行は
+                // 履歴・保護規則をすり抜けるので実行しない。
+                if (modifiable.Count == 1 && paths.Count == 1)
+                {
+                    _ = RenamePathAsync(vm, modifiable[0]);
+                }
+
+                return true;
+            case "paste" when paths.Count == 1 && Directory.Exists(paths[0]):
+                _ = PasteIntoFolderAsync(vm, paths[0]);
+                return true;
+            default:
+                return false;
         }
     }
 

@@ -47,6 +47,43 @@ public sealed class ProcessLockSafetyTests
         => Assert.Equal(expected, FileOperationService.IsSharingViolation(code));
 
     [Fact]
+    public void 項目別の共有違反は中断フラグより優先して失敗として返す()
+    {
+        var sink = new FileOperationTrackingSink();
+        sink.PostDeleteItem(
+            flags: 0,
+            item: null!,
+            deleteResult: unchecked((int)0x80270028),
+            newlyCreated: null);
+
+        var result = FileOperationService.ClassifyCompletion(
+            performOperationsResult: 0,
+            getAnyOperationsAbortedResult: 0,
+            aborted: true,
+            itemFailureHResult: sink.FirstFailureHResult);
+
+        Assert.Equal(FileOperationOutcome.Failed, result.Outcome);
+        Assert.Equal(unchecked((int)0x80270028), result.NativeErrorCode);
+        Assert.True(FileOperationService.IsSharingViolation(result.NativeErrorCode));
+    }
+
+    [Fact]
+    public void 項目別失敗が無い中断だけはキャンセルとして返す()
+    {
+        var result = FileOperationService.ClassifyCompletion(
+            performOperationsResult: 0,
+            getAnyOperationsAbortedResult: 0,
+            aborted: true,
+            itemFailureHResult: null);
+
+        Assert.Equal(FileOperationOutcome.Cancelled, result.Outcome);
+    }
+
+    [Fact]
+    public void HRESULT形式の共有違反もWin32エラーへ正規化する()
+        => Assert.Equal(32, FileOperationService.ToErrorCode(unchecked((int)0x80070020)));
+
+    [Fact]
     public async Task CopyEngineの移動先共有違反でもロック元を終了して削除を再試行すること()
     {
         using var temp = new TempDirectory("locked-delete");

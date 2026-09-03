@@ -359,7 +359,15 @@ internal static partial class ShellContextMenuService
     /// （渡した順に並ぶ）。null 要素は無視するので、条件付きの項目はそのまま並べてよい。
     /// </summary>
     public static bool Show(nint hwnd, IReadOnlyList<string> paths, int x, int y, params ShellMenuExtraItem?[] extraItems)
-        => Show(hwnd, paths, x, y, onShellCommandInvoked: null, extendedVerbs: false, extraItems);
+        => Show(
+            hwnd,
+            paths,
+            x,
+            y,
+            onShellCommandInvoked: null,
+            extendedVerbs: false,
+            tryHandleShellCommand: null,
+            extraItems);
 
     /// <summary>実行されたシェル項目の正規 verb を呼び出し側へ返す版。
     /// Kiriha 独自の追加項目では callback を呼ばない。</summary>
@@ -370,6 +378,7 @@ internal static partial class ShellContextMenuService
         int y,
         Action<string?>? onShellCommandInvoked,
         bool extendedVerbs,
+        Func<string?, bool>? tryHandleShellCommand,
         params ShellMenuExtraItem?[] extraItems)
     {
         // GetUIObjectOf へ渡す child PIDL は 1 つの親フォルダーに属する必要がある。
@@ -393,10 +402,11 @@ internal static partial class ShellContextMenuService
             return pidls.Count > 0
                    && ShowForPidls(
                        hwnd, pidls, x, y,
-                        [.. extraItems.Where(item => item is not null).Select(item => item!)],
-                        ResolveWorkingDirectory(paths[0]),
-                        extendedVerbs,
-                        onShellCommandInvoked);
+                         [.. extraItems.Where(item => item is not null).Select(item => item!)],
+                         ResolveWorkingDirectory(paths[0]),
+                         extendedVerbs,
+                         onShellCommandInvoked,
+                         tryHandleShellCommand);
         }
         finally
         {
@@ -415,7 +425,8 @@ internal static partial class ShellContextMenuService
         IReadOnlyList<ShellMenuExtraItem> extraItems,
         string? workingDirectory,
         bool extendedVerbs,
-        Action<string?>? onShellCommandInvoked)
+        Action<string?>? onShellCommandInvoked,
+        Func<string?, bool>? tryHandleShellCommand)
     {
         // プロセス内で最初の QueryContextMenu は Windows 11 系のハンドラーが欠けるため、
         // 起動時の先読みが走っている最中ならその完了を待つ（ShellMenuSession.WarmUp 参照）。
@@ -557,6 +568,11 @@ internal static partial class ShellContextMenuService
                 // 「どの項目を実行した直後か」をログから追えるよう、実行前に記録し遅延も計測する
                 Logger.Log($"シェルメニュー項目を実行: cmd={cmd}", LogLevel.Debug);
                 var invokedVerb = TryGetVerb(menu, cmd);
+                if (tryHandleShellCommand?.Invoke(invokedVerb) == true)
+                {
+                    return true;
+                }
+
                 var invokeStart = sw.ElapsedMilliseconds;
                 var hr = InvokeCommandInDirectory(
                     menu, hwnd, verbName: null, commandId: cmd - 1, workingDirectory);
@@ -726,7 +742,13 @@ internal static partial class ShellContextMenuService
                 return null;
             }
 
-            return new string(buffer);
+            var length = 0;
+            while (length < 260 && buffer[length] != '\0')
+            {
+                length++;
+            }
+
+            return length == 0 ? null : new string(buffer, 0, length);
         }
     }
 

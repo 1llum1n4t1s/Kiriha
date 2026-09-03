@@ -160,7 +160,13 @@ public partial class MainWindow
             CreateFileListTarget(tab, paths, SelectionMatches(tab, paths), screen), kirihaVerbs);
         kirihaVerbs.IntersectWith(WindowsTerminalVerbs);
 
-        var items = ConvertShellItems(session, session.Items, paths, kirihaVerbs, thirdPartyOnly: false);
+        var items = ConvertShellItems(
+            session,
+            session.Items,
+            paths,
+            kirihaVerbs,
+            thirdPartyOnly: false,
+            tryHandleShellVerb: verb => TryHandleKirihaFileOperationVerb(paths, verb));
         if (extras.Count > 0)
         {
             items.Add(ExplorerMenuEntry.Separator);
@@ -403,7 +409,8 @@ public partial class MainWindow
         IReadOnlyList<ShellMenuItem> source,
         IReadOnlyList<string> paths,
         HashSet<string>? excludedVerbs,
-        bool thirdPartyOnly)
+        bool thirdPartyOnly,
+        Func<string?, bool>? tryHandleShellVerb = null)
     {
         var list = new List<ExplorerMenuEntry>(source.Count);
         foreach (var item in source)
@@ -425,7 +432,7 @@ public partial class MainWindow
             }
 
             var children = item.Children.Count > 0
-                ? ConvertShellItems(session, item.Children, paths, excludedVerbs, thirdPartyOnly)
+                ? ConvertShellItems(session, item.Children, paths, excludedVerbs, thirdPartyOnly, tryHandleShellVerb)
                 : [];
 
             // 中身を全部間引いたサブメニューは出さない
@@ -443,7 +450,7 @@ public partial class MainWindow
                 IsDefault = item.IsDefault,
                 IsChecked = item.IsChecked,
                 Children = children,
-                Invoke = children.Count > 0 ? null : CreateShellInvoke(session, item, paths),
+                Invoke = children.Count > 0 ? null : CreateShellInvoke(session, item, paths, tryHandleShellVerb),
             });
         }
 
@@ -467,7 +474,11 @@ public partial class MainWindow
                || KeptWindowsVerbs.Contains(verb);
     }
 
-    private Action? CreateShellInvoke(ShellMenuSession session, ShellMenuItem item, IReadOnlyList<string> paths)
+    private Action? CreateShellInvoke(
+        ShellMenuSession session,
+        ShellMenuItem item,
+        IReadOnlyList<string> paths,
+        Func<string?, bool>? tryHandleShellVerb)
     {
         if (item.CommandId <= 0)
         {
@@ -479,6 +490,11 @@ public partial class MainWindow
                               && string.Equals(item.Verb, "properties", StringComparison.OrdinalIgnoreCase);
         return () =>
         {
+            if (tryHandleShellVerb?.Invoke(item.Verb) == true)
+            {
+                return;
+            }
+
             if (multiProperties && session.TryShowMultiFileProperties())
             {
                 return;

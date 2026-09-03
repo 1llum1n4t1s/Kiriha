@@ -54,8 +54,23 @@ internal static partial class FileOperationService
     private const int CopyEngineSharingViolationDestination = unchecked((int)0x80270028);
 
     /// <summary>コピーまたは移動。競合時はエクスプローラー標準のダイアログが出る。</summary>
-    public static FileOperationResult CopyOrMove(IReadOnlyList<string> sources, string destDir, bool move, bool renameOnCollision = false)
-        => Execute(
+    public static FileOperationResult CopyOrMove(
+        IReadOnlyList<string> sources,
+        string destDir,
+        bool move,
+        bool renameOnCollision = false,
+        List<FileOperationTransfer>? completed = null)
+    {
+        var sink = new FileOperationTrackingSink();
+        var sourceSet = sources.ToHashSet(WindowsPathIdentity.Instance);
+        // 既存項目を上書き・結合した場合に履歴の Undo がその項目を消してしまわないよう、
+        // 操作前から存在した出力先は履歴化しない。自動改名された出力先は別パスなので残せる。
+        var existingDestinations = sources
+            .Select(source => Path.Combine(destDir, Path.GetFileName(source)))
+            .Where(path => File.Exists(path) || Directory.Exists(path))
+            .ToHashSet(WindowsPathIdentity.Instance);
+
+        var result = Execute(
             FofAllowUndo | (renameOnCollision ? FofRenameOnCollision : 0),
             move ? "移動" : "コピー",
             (operation, destination) =>
@@ -74,7 +89,19 @@ internal static partial class FileOperationService
 
                 return 0;
             },
-            destDir);
+            destDir,
+            sink);
+
+        if (completed is not null)
+        {
+            var transfers = move ? sink.Moved : sink.Copied;
+            completed.AddRange(transfers.Where(transfer =>
+                sourceSet.Contains(transfer.SourcePath)
+                && !existingDestinations.Contains(transfer.DestinationPath)));
+        }
+
+        return result;
+    }
 
     /// <summary>ごみ箱へ削除（Explorer 同様 Undo 可能）。permanent = true で完全削除（システム確認あり）。
     /// <paramref name="recycled"/> を渡すと、ごみ箱へ入った項目（Ctrl+Z の復元元）を受け取れる。</summary>
@@ -83,8 +110,9 @@ internal static partial class FileOperationService
         bool permanent = false,
         List<RecycledItem>? recycled = null)
     {
-        // 完全削除は復元しようがないので、シンクも張らない
-        var sink = permanent || recycled is null ? null : new DeleteRecycleSink();
+        // 完全削除でも項目別の失敗 HRESULT が必要。これを拾わないと FOF_NOERRORUI 下の
+        // 共有違反を成功扱いにして、ロック元プロセスを閉じる確認へ到達できない。
+        var sink = new FileOperationTrackingSink();
         var result = Execute(
             (permanent ? 0 : FofAllowUndo | FofxRecycleOnDelete) | FofxEarlyFailure | FofNoErrorUi,
             "削除",
@@ -108,10 +136,10 @@ internal static partial class FileOperationService
         // 複数選択のうち先に処理された項目は既にごみ箱へ入っている。成功時だけ受け取っていたときは、
         // その部分成功が呼び出し側へ渡らず Ctrl+Z で戻せなかった（＝ごみ箱から手で戻すしかなかった）。
         // シンクは deleteResult >= 0 かつごみ箱側の項目が取れたものだけを積むので、
-        // 失敗した項目が混ざることはない（DeleteRecycleSink.PostDeleteItem 参照）。
-        if (sink is not null)
+        // 失敗した項目が混ざることはない（FileOperationTrackingSink.PostDeleteItem 参照）。
+        if (recycled is not null)
         {
-            recycled!.AddRange(sink.Recycled);
+            recycled.AddRange(sink.Recycled);
         }
 
         return result;
@@ -120,8 +148,12 @@ internal static partial class FileOperationService
     /// <summary>ごみ箱の項目を元の場所へ戻す（Ctrl+Z の実体）。
     /// ごみ箱名前空間の項目のまま移動するため、エクスプローラーで「元に戻す」を選んだときと同じく
     /// $I 側の記録も片付く（$R ファイルを実パスとして move すると、その記録が孤立して残る）。</summary>
-    public static FileOperationResult RestoreFromRecycleBin(IReadOnlyList<RecycledItem> items)
-        => Execute(
+    public static FileOperationResult RestoreFromRecycleBin(
+        IReadOnlyList<RecycledItem> items,
+        List<FileOperationTransfer>? restored = null)
+    {
+        var sink = new FileOperationTrackingSink();
+        var result = Execute(
             FofAllowUndo,
             "元に戻す",
             (operation, _) =>
@@ -146,7 +178,12 @@ internal static partial class FileOperationService
 
                 return 0;
             },
-            destination: null);
+            destination: null,
+            sink);
+
+        restored?.AddRange(sink.Moved);
+        return result;
+    }
 
     /// <summary>ごみ箱を空にする（システム確認ダイアログあり）。</summary>
     public static void EmptyRecycleBin(nint hwnd)
@@ -156,12 +193,71 @@ internal static partial class FileOperationService
     private static partial int SHEmptyRecycleBinW(nint hwnd, nint pszRootPath, uint flags);
 
     /// <summary>名前の変更。</summary>
-    public static FileOperationResult Rename(string source, string newPath)
-        => Execute(
+    public static FileOperationResult Rename(
+        string source,
+        string newPath,
+        List<FileOperationTransfer>? renamed = null)
+    {
+        var sink = new FileOperationTrackingSink();
+        var result = Execute(
             FofAllowUndo,
             "名前の変更",
             (operation, _) => operation.RenameItem(CreateShellItem(source), Path.GetFileName(newPath), 0),
-            destination: null);
+            destination: null,
+            sink);
+
+        renamed?.AddRange(sink.Renamed);
+        return result;
+    }
+
+    /// <summary>履歴の元に戻す / やり直し用に、各項目を指定した正確なパスへ移動または改名する。</summary>
+    public static FileOperationResult MoveToPaths(
+        IReadOnlyList<FileOperationTransfer> transfers,
+        List<FileOperationTransfer>? completed = null)
+    {
+        var sink = new FileOperationTrackingSink();
+        var result = Execute(
+            FofAllowUndo,
+            "履歴移動",
+            (operation, _) =>
+            {
+                foreach (var transfer in transfers)
+                {
+                    var destinationDirectory = Path.GetDirectoryName(transfer.DestinationPath);
+                    if (destinationDirectory is not { Length: > 0 })
+                    {
+                        return unchecked((int)0x80070057); // E_INVALIDARG
+                    }
+
+                    var sameParent = WindowsPathIdentity.Instance.Equals(
+                        Path.GetDirectoryName(transfer.SourcePath), destinationDirectory);
+                    var source = CreateShellItem(transfer.SourcePath);
+                    var hr = sameParent
+                        ? operation.RenameItem(source, Path.GetFileName(transfer.DestinationPath), 0)
+                        : operation.MoveItem(
+                            source,
+                            CreateShellItem(destinationDirectory),
+                            Path.GetFileName(transfer.DestinationPath),
+                            0);
+                    if (hr < 0)
+                    {
+                        return hr;
+                    }
+                }
+
+                return 0;
+            },
+            destination: null,
+            sink);
+
+        if (completed is not null)
+        {
+            completed.AddRange(sink.Moved);
+            completed.AddRange(sink.Renamed);
+        }
+
+        return result;
+    }
 
     /// <summary>エクスプローラーの「プロパティ」ダイアログを表示する。</summary>
     public static void ShowProperties(string path)
@@ -259,7 +355,7 @@ internal static partial class FileOperationService
         if (error is not null)
         {
             Logger.LogException($"ファイル操作を実行できませんでした: {operationName}", error);
-            return new FileOperationResult(FileOperationOutcome.Failed, Marshal.GetHRForException(error));
+            return new FileOperationResult(FileOperationOutcome.Failed, ToErrorCode(Marshal.GetHRForException(error)));
         }
 
         return result;
@@ -322,9 +418,16 @@ internal static partial class FileOperationService
             }
 
             // シンクは操作単位で 1 回だけ登録する（項目ごとの DeleteItem に渡す必要はない）。
-            // 失敗しても操作自体は続行できるため、ここでは中断しない。
-            if (sink is not null && operation.Advise(sink, out var sinkCookie) >= 0)
+            // FOF_NOERRORUI 下の個別失敗と履歴の実パスはここからしか得られないため、登録できない
+            // 操作を続行して成功扱いにはしない。
+            if (sink is not null)
             {
+                hr = operation.Advise(sink, out var sinkCookie);
+                if (hr < 0)
+                {
+                    return Fail(operationName, hr, destination);
+                }
+
                 adviseCookie = sinkCookie;
             }
 
@@ -337,20 +440,20 @@ internal static partial class FileOperationService
             }
 
             hr = operation.PerformOperations();
-            // ユーザーがキャンセルした場合も HRESULT が返るため、中断フラグより先に判定する。
-            if (hr == CoprocErrorCancelled)
+            var getAbortedResult = operation.GetAnyOperationsAborted(out var aborted);
+            var completion = ClassifyCompletion(
+                hr,
+                getAbortedResult,
+                aborted,
+                (sink as FileOperationTrackingSink)?.FirstFailureHResult);
+            if (completion.Outcome == FileOperationOutcome.Failed)
             {
-                return new FileOperationResult(FileOperationOutcome.Cancelled, 0);
+                Logger.Log(
+                    $"IFileOperation 失敗: 操作={operationName}, code={completion.NativeErrorCode}（{DescribeError(completion.NativeErrorCode)}）, to={destination}",
+                    LogLevel.Warning);
             }
 
-            if (hr < 0)
-            {
-                return Fail(operationName, hr, destination);
-            }
-
-            return operation.GetAnyOperationsAborted(out var aborted) >= 0 && aborted
-                ? new FileOperationResult(FileOperationOutcome.Cancelled, 0)
-                : new FileOperationResult(FileOperationOutcome.Success, 0);
+            return completion;
         }
         finally
         {
@@ -384,7 +487,42 @@ internal static partial class FileOperationService
     /// <summary>HRESULT を利用者に見せるエラーコードへ変換する。
     /// HRESULT_FROM_WIN32 形式（0x8007xxxx）なら Win32 エラー番号を取り出し、
     /// それ以外（コピーエンジン固有エラー等）は HRESULT をそのまま数値として見せる。</summary>
-    private static int ToErrorCode(int hr)
+    internal static FileOperationResult ClassifyCompletion(
+        int performOperationsResult,
+        int getAnyOperationsAbortedResult,
+        bool aborted,
+        int? itemFailureHResult)
+    {
+        // FOF_NOERRORUI 中は全体 HRESULT や中断フラグだけでは項目別失敗が消えることがある。
+        // ProgressSink の実操作 HRESULT を先に見ると、共有違反を Restart Manager の経路へ渡せる。
+        if (itemFailureHResult is { } itemFailure)
+        {
+            return itemFailure == CoprocErrorCancelled
+                ? new FileOperationResult(FileOperationOutcome.Cancelled, 0)
+                : new FileOperationResult(FileOperationOutcome.Failed, ToErrorCode(itemFailure));
+        }
+
+        if (performOperationsResult == CoprocErrorCancelled)
+        {
+            return new FileOperationResult(FileOperationOutcome.Cancelled, 0);
+        }
+
+        if (performOperationsResult < 0)
+        {
+            return new FileOperationResult(FileOperationOutcome.Failed, ToErrorCode(performOperationsResult));
+        }
+
+        if (getAnyOperationsAbortedResult < 0)
+        {
+            return new FileOperationResult(FileOperationOutcome.Failed, ToErrorCode(getAnyOperationsAbortedResult));
+        }
+
+        return aborted
+            ? new FileOperationResult(FileOperationOutcome.Cancelled, 0)
+            : new FileOperationResult(FileOperationOutcome.Success, 0);
+    }
+
+    internal static int ToErrorCode(int hr)
         => (hr & unchecked((int)0xFFFF0000)) == unchecked((int)0x80070000) ? hr & 0xFFFF : hr;
 
     /// <summary>1 回の操作で作った IShellItem。操作ごとに専用 STA スレッドが立つので
