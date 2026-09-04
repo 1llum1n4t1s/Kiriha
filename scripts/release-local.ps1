@@ -270,7 +270,25 @@ Write-Host ("  ⏱️  R2 アップロード全体: {0:N1} 秒" -f $uploadTimer.
 # (CDN は max-age 経過で自然に新版へ追従する)。
 Write-Host '== Cloudflare キャッシュパージ ==' -ForegroundColor Cyan
 $purgeTimer = [System.Diagnostics.Stopwatch]::StartNew()
-$purgeUrls = @($orderedFiles | Where-Object { $_.Name -notlike '*.nupkg' } | ForEach-Object { "$BaseUrl/$($_.Name)" })
+# キャッシュ回避付き GET で内容を先に照合し、旧内容の残存を確認できた URL だけパージする。
+# 取得不能は stale の証拠ではないため、この時点ではパージせず後段の配信確認で失敗させる。
+$cacheCheckDir = Join-Path $WorkDir 'cache-verification'
+New-Item -ItemType Directory -Path $cacheCheckDir -Force | Out-Null
+$purgeUrls = @(
+    foreach ($file in $orderedFiles | Where-Object { $_.Name -notlike '*.nupkg' }) {
+        $url = "$BaseUrl/$($file.Name)"
+        $downloadPath = Join-Path $cacheCheckDir $file.Name
+        try {
+            Invoke-WebRequest -Uri "$url`?verify=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" `
+                -Headers @{ 'Cache-Control' = 'no-cache' } -OutFile $downloadPath -TimeoutSec 180
+            if ((Get-FileHash $downloadPath -Algorithm SHA256).Hash -ne (Get-FileHash $file.FullName -Algorithm SHA256).Hash) {
+                $url
+            }
+        } catch {
+            Write-Warning "キャッシュ事前照合を完了できませんでした: $($file.Name)"
+        }
+    }
+)
 if ($purgeUrls.Count -gt 0) {
     try {
         # purge_cache は 1 リクエストあたり最大 30 URL までのため分割送信する
