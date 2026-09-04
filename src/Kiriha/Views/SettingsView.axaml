@@ -463,7 +463,7 @@
                                     <TextBlock Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).VersionText}"
                                                FontSize="15" FontWeight="SemiBold"
                                                Foreground="{DynamicResource TextPrimary}" />
-                                    <TextBlock Text=".NET 10 / Avalonia UI / Native AOT" Margin="0,4,0,0"
+                                    <TextBlock Text=".NET 11 Preview / Avalonia UI / Native AOT" Margin="0,4,0,0"
                                                FontSize="12.5" Foreground="{DynamicResource TextSecondary}" />
                                 </StackPanel>
                                 <CheckBox Grid.Row="1" Grid.Column="1" Margin="0,12,0,0"
