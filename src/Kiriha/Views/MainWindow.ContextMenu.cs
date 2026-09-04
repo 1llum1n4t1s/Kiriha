@@ -103,7 +103,8 @@ public partial class MainWindow
         ContextMenuStyle style,
         bool extendedVerbs,
         PixelPoint screen,
-        Rect? anchor)
+        Rect? anchor,
+        bool isBackground)
     {
         if (TryGetPlatformHandle() is not { } handle)
         {
@@ -114,7 +115,8 @@ public partial class MainWindow
             handle.Handle,
             paths,
             extendedVerbs,
-            includeSubmenus: style == ContextMenuStyle.Shell);
+            includeSubmenus: style == ContextMenuStyle.Shell,
+            isBackground: isBackground);
         if (session is null)
         {
             return false;
@@ -124,8 +126,8 @@ public partial class MainWindow
         {
             var header = new List<ExplorerMenuEntry>();
             var items = style == ContextMenuStyle.Shell
-                ? BuildShellStyleMenu(tab, session, paths, screen)
-                : BuildModernMenu(tab, session, paths, screen, header, extendedVerbs);
+                ? BuildShellStyleMenu(tab, session, paths, screen, isBackground)
+                : BuildModernMenu(tab, session, paths, screen, header, extendedVerbs, isBackground);
 
             if (items.Count == 0)
             {
@@ -149,7 +151,8 @@ public partial class MainWindow
         TabViewModel tab,
         ShellMenuSession session,
         IReadOnlyList<string> paths,
-        PixelPoint screen)
+        PixelPoint screen,
+        bool isBackground)
     {
         // このモードはシェルの項目をそのまま並べるのが約束なので、原則 excludedVerbs は使わない。
         // 「開く」「貼り付け」は先に入れておくことで共通ビルダー側が自前項目を出さず、シェルの項目が残る。
@@ -157,7 +160,7 @@ public partial class MainWindow
         // どちらを押したかで昇格するかが変わってしまう。表示名の違う重複（お気に入りに追加など）は従来どおり残す。
         var kirihaVerbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "open", "paste" };
         var extras = BuildCommonPathEntries(
-            CreateFileListTarget(tab, paths, SelectionMatches(tab, paths), screen), kirihaVerbs);
+            CreateFileListTarget(tab, paths, !isBackground && SelectionMatches(tab, paths), screen), kirihaVerbs);
         kirihaVerbs.IntersectWith(WindowsTerminalVerbs);
 
         var items = ConvertShellItems(
@@ -183,16 +186,17 @@ public partial class MainWindow
         IReadOnlyList<string> paths,
         PixelPoint screen,
         List<ExplorerMenuEntry> header,
-        bool extendedVerbs)
+        bool extendedVerbs,
+        bool isBackground)
     {
         // 自前項目が「選択中の項目」を対象にできるのは、右クリック対象が今の選択と一致するときだけ。
-        // 背景クリック（対象は現在のフォルダー自身）はアイコン行の中身が変わる。
-        var usesSelection = SelectionMatches(tab, paths);
+        // 背景かどうかはクリック時点の対象を保持し、後の選択状態から推測し直さない。
+        var usesSelection = !isBackground && SelectionMatches(tab, paths);
         var excludedVerbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var items = new List<ExplorerMenuEntry>();
         var target = CreateFileListTarget(tab, paths, usesSelection, screen, extendedVerbs);
 
-        if (usesSelection)
+        if (!isBackground)
         {
             // アイコン行と本文は他の 5 か所と同じ組み立てを通す（MainWindow.UnifiedMenu.cs）
             BuildCommonHeaderRow(target, session, header, excludedVerbs);
@@ -204,7 +208,7 @@ public partial class MainWindow
 
         // 背景の右クリックは「今のフォルダーの見せ方」を変える場所でもあるので、
         // コマンドバーと同じ 並べ替え / 表示 をサブメニューとして出す（エクスプローラーの背景メニューと同じ並び）。
-        if (!usesSelection)
+        if (isBackground)
         {
             items.Add(BuildSortSubMenu(tab));
             items.Add(BuildViewSubMenu(tab));
@@ -235,7 +239,7 @@ public partial class MainWindow
             Text = LocalizationService.Text("Text.Menu.ShowMoreOptions"),
             Shortcut = "Shift+F10",
             Glyph = GlyphMore,
-            Invoke = () => ShowSystemContextMenu(tab, paths, screen, extendedVerbs),
+            Invoke = () => ShowSystemContextMenu(tab, paths, screen, extendedVerbs, isBackground),
         });
 
         return items;

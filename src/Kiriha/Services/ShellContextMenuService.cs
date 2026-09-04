@@ -107,15 +107,20 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>対象の項目が入っているフォルダー（= 起動するプログラムの作業ディレクトリ）。
+    /// <summary>シェル実行の作業ディレクトリ。背景は表示中フォルダー自身、項目はその親を使う。
     /// ドライブ直下などで親が取れない場合はそのパス自身を使う。</summary>
-    private static string? ResolveWorkingDirectory(string path)
+    internal static string? ResolveWorkingDirectory(string path, bool isBackground = false)
     {
         try
         {
             if (path.Length == 0 || path == FileSystemService.ComputerPath)
             {
                 return null;
+            }
+
+            if (isBackground)
+            {
+                return path;
             }
 
             var parent = Path.GetDirectoryName(path);
@@ -367,6 +372,7 @@ internal static partial class ShellContextMenuService
             onShellCommandInvoked: null,
             extendedVerbs: false,
             tryHandleShellCommand: null,
+            isBackground: false,
             extraItems);
 
     /// <summary>実行されたシェル項目の正規 verb を呼び出し側へ返す版。
@@ -379,11 +385,12 @@ internal static partial class ShellContextMenuService
         Action<string?>? onShellCommandInvoked,
         bool extendedVerbs,
         Func<string?, bool>? tryHandleShellCommand,
+        bool isBackground,
         params ShellMenuExtraItem?[] extraItems)
     {
         // GetUIObjectOf へ渡す child PIDL は 1 つの親フォルダーに属する必要がある。
         // 複数のお気に入りなどで先頭項目の親へ別フォルダーの child PIDL を混ぜない。
-        if (!WindowsPathIdentity.HaveSameParentDirectory(paths))
+        if ((isBackground && paths.Count != 1) || !WindowsPathIdentity.HaveSameParentDirectory(paths))
         {
             return false;
         }
@@ -403,8 +410,9 @@ internal static partial class ShellContextMenuService
                    && ShowForPidls(
                        hwnd, pidls, x, y,
                          [.. extraItems.Where(item => item is not null).Select(item => item!)],
-                         ResolveWorkingDirectory(paths[0]),
+                         ResolveWorkingDirectory(paths[0], isBackground),
                          extendedVerbs,
+                         isBackground,
                          onShellCommandInvoked,
                          tryHandleShellCommand);
         }
@@ -425,6 +433,7 @@ internal static partial class ShellContextMenuService
         IReadOnlyList<ShellMenuExtraItem> extraItems,
         string? workingDirectory,
         bool extendedVerbs,
+        bool isBackground,
         Action<string?>? onShellCommandInvoked,
         Func<string?, bool>? tryHandleShellCommand)
     {
@@ -436,47 +445,10 @@ internal static partial class ShellContextMenuService
         // シェル拡張（クラウドストレージ・AV 等）の不調で QueryContextMenu が数十秒ブロックすることが
         // あるため、所要時間を計測して遅延時だけ記録する（犯人特定の手掛かりを残す）。
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        // 親フォルダーは先頭項目から取得する（ファイル一覧の複数選択は常に同一フォルダー内）
-        if (SHBindToParent(pidls[0], IidIShellFolder, out var folderPtr, out var firstChild) < 0 || folderPtr == 0)
+        if (!TryBindContextMenu(hwnd, pidls, isBackground, out var folder, out var menu, out var children))
         {
             return false;
         }
-
-        var wrappers = new StrategyBasedComWrappers();
-        var folder = (IShellFolder)wrappers.GetOrCreateObjectForComInstance(folderPtr, CreateObjectFlags.None);
-        Marshal.Release(folderPtr);
-
-        // 各絶対 pidl の末尾（子 pidl）を集める。子 pidl は元 pidl 内を指すため個別解放は不要。
-        var children = new nint[pidls.Count];
-        children[0] = firstChild;
-        for (var i = 1; i < pidls.Count; i++)
-        {
-            if (SHBindToParent(pidls[i], IidIShellFolder, out var parentPtr, out var child) < 0 || parentPtr == 0)
-            {
-                ComRelease.Release(folder);
-                return false;
-            }
-
-            Marshal.Release(parentPtr);
-            children[i] = child;
-        }
-
-        nint ctxPtr;
-        unsafe
-        {
-            fixed (nint* pChildren = children)
-            {
-                if (folder.GetUIObjectOf(hwnd, (uint)children.Length, (nint)pChildren, IidIContextMenu, 0, out ctxPtr) < 0
-                    || ctxPtr == 0)
-                {
-                    ComRelease.Release(folder);
-                    return false;
-                }
-            }
-        }
-
-        var menu = (IContextMenu)wrappers.GetOrCreateObjectForComInstance(ctxPtr, CreateObjectFlags.None);
-        Marshal.Release(ctxPtr);
         var uiObjectMs = sw.ElapsedMilliseconds;
 
         var hmenu = CreatePopupMenu();
@@ -528,7 +500,13 @@ internal static partial class ShellContextMenuService
 
             // 前面でないウィンドウからだとメニュー外クリックで閉じなくなるため前面化する
             SetForegroundWindow(hwnd);
-            var cmd = TrackPopupMenuEx(hmenu, TpmReturnCmd | TpmRightButton, x, y, hwnd, 0);
+            int cmd;
+            // 拡張の遅延サブメニューとオーナー描画に必要な通知を、表示中だけ転送する。
+            // コマンド実行で別のダイアログが開く前に解除し、そちらの通知を取り込まない。
+            using (var hook = ShellMenuMessageHook.Attach(hwnd, menu))
+            {
+                cmd = TrackPopupMenuEx(hmenu, TpmReturnCmd | TpmRightButton, x, y, hwnd, 0);
+            }
             if (cmd <= 0)
             {
                 return false;

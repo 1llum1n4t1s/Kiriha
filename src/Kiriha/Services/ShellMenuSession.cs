@@ -51,15 +51,13 @@ internal sealed class ShellMenuItem
 /// 描画は Avalonia 側（<see cref="Controls.ExplorerContextMenu"/>）が行う。
 /// <para>
 /// 項目の実行にはシェル拡張の COM オブジェクトが生きている必要があるため、メニューを閉じて
-/// 実行し終えるまで <see cref="Dispose"/> してはいけない。P/Invoke 宣言が
-/// <see cref="ShellContextMenuService"/> と一部重複しているのは意図的で、実績のある
-/// Win32 表示パス（設定「Windows 標準」で使う）には手を入れずに済ませるため。
+/// 実行し終えるまで <see cref="Dispose"/> してはいけない。項目と背景の COM 取得は
+/// <see cref="ShellContextMenuService.TryBindContextMenu"/> を Win32 表示と共有し、
+/// その後の HMENU 走査・描画用変換はこのセッションが担当する。
 /// </para>
 /// </remarks>
 internal sealed partial class ShellMenuSession : IDisposable
 {
-    private static readonly Guid IidIShellFolder = new("000214E6-0000-0000-C000-000000000046");
-    private static readonly Guid IidIContextMenu = new("000214E4-0000-0000-C000-000000000046");
     private static readonly Guid IidIDataObject = new("0000010E-0000-0000-C000-000000000046");
 
     private const uint CmfNormal = 0x0000;
@@ -250,11 +248,12 @@ internal sealed partial class ShellMenuSession : IDisposable
         nint hwnd,
         IReadOnlyList<string> paths,
         bool extendedVerbs,
-        bool includeSubmenus)
+        bool includeSubmenus,
+        bool isBackground = false)
     {
         // GetUIObjectOf へ渡す child PIDL は 1 つの親フォルダーに属する必要がある。
         // お気に入りの横断複数選択などを先頭項目の親へ混ぜない。
-        if (!WindowsPathIdentity.HaveSameParentDirectory(paths))
+        if ((isBackground && paths.Count != 1) || !WindowsPathIdentity.HaveSameParentDirectory(paths))
         {
             return null;
         }
@@ -280,7 +279,8 @@ internal sealed partial class ShellMenuSession : IDisposable
             }
 
             var session = CreateCore(
-                hwnd, pidls, ResolveWorkingDirectory(paths[0]), extendedVerbs, includeSubmenus);
+                hwnd, pidls, ShellContextMenuService.ResolveWorkingDirectory(paths[0], isBackground),
+                extendedVerbs, includeSubmenus, isBackground);
             if (session is null)
             {
                 foreach (var pidl in pidls)
@@ -308,51 +308,17 @@ internal sealed partial class ShellMenuSession : IDisposable
         List<nint> pidls,
         string? workingDirectory,
         bool extendedVerbs,
-        bool includeSubmenus)
+        bool includeSubmenus,
+        bool isBackground)
     {
         // シェル拡張（クラウドストレージ・AV 等）の不調で QueryContextMenu が数十秒ブロックすることが
         // あるため、Win32 表示パスと同じく所要時間を測って遅延時だけ記録する。
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        if (SHBindToParent(pidls[0], IidIShellFolder, out var folderPtr, out var firstChild) < 0 || folderPtr == 0)
+        if (!ShellContextMenuService.TryBindContextMenu(
+                hwnd, pidls, isBackground, out var folder, out var menu, out var children))
         {
             return null;
         }
-
-        var wrappers = new StrategyBasedComWrappers();
-        var folder = (IShellFolder)wrappers.GetOrCreateObjectForComInstance(folderPtr, CreateObjectFlags.None);
-        Marshal.Release(folderPtr);
-
-        // 各絶対 pidl の末尾（子 pidl）を集める。子 pidl は元 pidl 内を指すため個別解放は不要。
-        var children = new nint[pidls.Count];
-        children[0] = firstChild;
-        for (var i = 1; i < pidls.Count; i++)
-        {
-            if (SHBindToParent(pidls[i], IidIShellFolder, out var parentPtr, out var child) < 0 || parentPtr == 0)
-            {
-                ComRelease.Release(folder);
-                return null;
-            }
-
-            Marshal.Release(parentPtr);
-            children[i] = child;
-        }
-
-        nint ctxPtr;
-        unsafe
-        {
-            fixed (nint* pChildren = children)
-            {
-                if (folder.GetUIObjectOf(hwnd, (uint)children.Length, (nint)pChildren, IidIContextMenu, 0, out ctxPtr) < 0
-                    || ctxPtr == 0)
-                {
-                    ComRelease.Release(folder);
-                    return null;
-                }
-            }
-        }
-
-        var menu = (IContextMenu)wrappers.GetOrCreateObjectForComInstance(ctxPtr, CreateObjectFlags.None);
-        Marshal.Release(ctxPtr);
 
         var hmenu = CreatePopupMenu();
         if (hmenu == 0)
@@ -860,26 +826,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         _pidls.Clear();
     }
 
-    /// <summary>対象の項目が入っているフォルダー（= 起動するプログラムの作業ディレクトリ）。</summary>
-    private static string? ResolveWorkingDirectory(string path)
-    {
-        try
-        {
-            if (path.Length == 0 || path == FileSystemService.ComputerPath)
-            {
-                return null;
-            }
-
-            var parent = Path.GetDirectoryName(path);
-            return parent is { Length: > 0 } ? parent : path;
-        }
-        catch (ArgumentException)
-        {
-            // シェル名前空間の仮想パス（::{GUID} 等）は実フォルダーではないので指定しない
-            return null;
-        }
-    }
-
     /// <summary>lpDirectory 付きで InvokeCommand する（理由は ShellContextMenuService 側のコメント参照）。</summary>
     private static unsafe int InvokeCommandCore(
         IContextMenu menu,
@@ -984,9 +930,6 @@ internal sealed partial class ShellMenuSession : IDisposable
 
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SHParseDisplayName(string pszName, nint pbc, out nint ppidl, uint sfgaoIn, out uint psfgaoOut);
-
-    [LibraryImport("shell32.dll")]
-    private static partial int SHBindToParent(nint pidl, in Guid riid, out nint ppv, out nint ppidlLast);
 
     [LibraryImport("shell32.dll")]
     private static partial int SHMultiFileProperties(nint pdtobj, uint flags);

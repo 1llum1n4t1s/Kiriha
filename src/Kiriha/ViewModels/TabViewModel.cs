@@ -49,6 +49,9 @@ public partial class TabViewModel : ObservableObject
     private bool _suppressSearchFilter;
     private long _searchGeneration;
     private long _navigationGeneration;
+    /// <summary>起動引数のファイルを親フォルダーへ解決し終えるまで、「上へ」が一時的なファイルパスを
+    /// 現在地と誤認しないよう待ち合わせる初回ナビゲーション。</summary>
+    private readonly Task _initialNavigationTask = Task.CompletedTask;
     private long _tabIconGeneration;
     private string? _tabIconPath;
     private FileIconSet? _tabIconSet;
@@ -3165,7 +3168,7 @@ public partial class TabViewModel : ObservableObject
             // SavePinned / SaveOpenTabsAndSettings がまだ空のパスを永続化してしまう。
             // 実際のフォルダー読み込みを待たず、ここで同期的に確定させておく。
             CurrentPath = initialPath;
-            NavigateTo(initialPath, record: false);
+            _initialNavigationTask = NavigateToAsync(initialPath, record: false);
         }
     }
 
@@ -5565,7 +5568,12 @@ public partial class TabViewModel : ObservableObject
     [RelayCommand]
     private async Task GoUpAsync()
     {
-        if (CurrentPath == FileSystemService.ComputerPath)
+        // ファイル指定で起動した直後は、初回列挙がファイルを親フォルダーへ解決するまで
+        // CurrentPath にファイル自身が入っている。この間に押された「上へ」は解決完了後の
+        // 表示フォルダーを基準にしないと、同じフォルダーを再度開くだけになってしまう。
+        await _initialNavigationTask;
+
+        if (_isDetached || CurrentPath == FileSystemService.ComputerPath)
         {
             return;
         }

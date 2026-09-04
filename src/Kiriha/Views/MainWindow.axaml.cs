@@ -3335,6 +3335,13 @@ public partial class MainWindow : Window
             case Key.Y when ctrl:
                 _ = tab.RedoLastOperationAsync();
                 break;
+            case Key.Apps:
+            case Key.F10 when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                e.Handled = ShowKeyboardContextMenu(tab,
+                    tab.SelectedEntry is { } entry
+                        ? ResolveContextSelection(tab.Selection, entry).Select(item => item.FullPath).ToList()
+                        : [], sender as Control ?? this);
+                return;
             default:
                 return;
         }
@@ -3373,7 +3380,8 @@ public partial class MainWindow : Window
             return;
         }
 
-        ShowShellContextMenu(tab, entry.FullPath, e);
+        ShowShellContextMenu(tab,
+            ResolveContextSelection(tab.Selection, entry).Select(item => item.FullPath).ToList(), e);
         e.Handled = true;
     }
 
@@ -3459,20 +3467,10 @@ public partial class MainWindow : Window
                 break;
             case Key.Apps:
             case Key.F10 when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
-                // アプリケーションキー / Shift+F10 で選択項目のシェルメニュー
-                if (listBox.SelectedItem is FileSystemEntry sel)
-                {
-                    var selection = ResolveContextSelection(listBox, sel);
-                    // マウスポインターは無関係な場所にあり得るので、一覧の左上あたりを基準に出す。
-                    // Shift+F10 の Shift は「メニューを開く」操作の一部なので拡張 verb 扱いにはしない。
-                    var origin = listBox.TranslatePoint(new Point(80, 80), this) ?? new Point(200, 200);
-                    ShowShellContextMenu(
-                        tab, selection.Select(entry => entry.FullPath).ToList(), this.PointToScreen(origin),
-                        extendedVerbs: false,
-                        anchor: new Rect(origin, new Size(1, 1)));
-                    e.Handled = true;
-                }
-
+                e.Handled = ShowKeyboardContextMenu(tab,
+                    listBox.SelectedItem is FileSystemEntry sel
+                        ? ResolveContextSelection(listBox, sel).Select(entry => entry.FullPath).ToList()
+                        : [], listBox);
                 break;
             case Key.Enter:
                 if (GetListSelection(listBox).Count > 0)
@@ -3501,10 +3499,12 @@ public partial class MainWindow : Window
     }
 
     private static List<FileSystemEntry> ResolveContextSelection(ListBox listBox, FileSystemEntry anchor)
-    {
-        var selected = GetListSelection(listBox);
-        return selected.Count > 1 && selected.Contains(anchor) ? selected : [anchor];
-    }
+        => ResolveContextSelection(GetListSelection(listBox), anchor);
+
+    /// <summary>押した項目が選択内なら選択全体、それ以外は押した項目だけを対象にする。</summary>
+    internal static List<FileSystemEntry> ResolveContextSelection(
+        IReadOnlyList<FileSystemEntry> selected, FileSystemEntry anchor)
+        => selected.Count > 1 && selected.Contains(anchor) ? selected.ToList() : [anchor];
 
     private void OpenFileListSelection(TabViewModel tab, ListBox listBox)
     {
@@ -5492,8 +5492,9 @@ public partial class MainWindow : Window
         }
         else if (tab.CurrentPath != FileSystemService.ComputerPath)
         {
-            // 背景も現在のフォルダーに対するWindows標準シェルメニューを直接表示する。
-            ShowShellContextMenu(tab, tab.CurrentPath, e);
+            // 選択が残っていても背景のメニュー。現在のフォルダー自身を項目として扱わない。
+            ShowShellContextMenu(tab, [tab.CurrentPath], this.PointToScreen(e.GetPosition(this)),
+                e.KeyModifiers.HasFlag(KeyModifiers.Shift), isBackground: true);
         }
 
         e.Handled = true;
@@ -5887,6 +5888,28 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>未選択なら背景、選択ありなら項目。実パスの無い PC 背景では何も開かない。</summary>
+    internal static (IReadOnlyList<string> Paths, bool IsBackground)? ResolveKeyboardContextMenuTarget(
+        string currentPath, IReadOnlyList<string> selection)
+        => selection.Count > 0
+            ? (selection, false)
+            : currentPath != FileSystemService.ComputerPath ? (new[] { currentPath }, true) : null;
+
+    private bool ShowKeyboardContextMenu(TabViewModel tab, IReadOnlyList<string> selection, Control anchor)
+    {
+        if (ResolveKeyboardContextMenuTarget(tab.CurrentPath, selection) is not { } target)
+        {
+            return false;
+        }
+
+        // マウス位置ではなくフォーカスのある領域を基準にする。
+        // Shift+F10 の Shift は開く操作の一部であり、拡張 verb の要求ではない。
+        var origin = anchor.TranslatePoint(new Point(80, 80), this) ?? new Point(200, 200);
+        ShowShellContextMenu(tab, target.Paths, this.PointToScreen(origin),
+            extendedVerbs: false, anchor: new Rect(origin, new Size(1, 1)), isBackground: target.IsBackground);
+        return true;
+    }
+
     /// <summary>指定パスに対するコンテキストメニューを表示する。</summary>
     private void ShowShellContextMenu(TabViewModel tab, string path, PointerReleasedEventArgs e)
         => ShowShellContextMenu(tab, [path], this.PointToScreen(e.GetPosition(this)),
@@ -5912,16 +5935,17 @@ public partial class MainWindow : Window
         IReadOnlyList<string> paths,
         PixelPoint screen,
         bool extendedVerbs = false,
-        Rect? anchor = null)
+        Rect? anchor = null,
+        bool isBackground = false)
     {
         var style = ViewModel?.ContextMenuStyle ?? ContextMenuStyle.Modern;
         if (style != ContextMenuStyle.System
-            && TryShowCustomContextMenu(tab, paths, style, extendedVerbs, screen, anchor))
+            && TryShowCustomContextMenu(tab, paths, style, extendedVerbs, screen, anchor, isBackground))
         {
             return;
         }
 
-        ShowSystemContextMenu(tab, paths, screen, extendedVerbs);
+        ShowSystemContextMenu(tab, paths, screen, extendedVerbs, isBackground);
     }
 
     /// <summary>Windows 標準の Win32 メニュー（TrackPopupMenuEx）を表示する。</summary>
@@ -5929,7 +5953,8 @@ public partial class MainWindow : Window
         TabViewModel tab,
         IReadOnlyList<string> paths,
         PixelPoint screen,
-        bool extendedVerbs = false)
+        bool extendedVerbs = false,
+        bool isBackground = false)
     {
         var handle = TryGetPlatformHandle();
         if (handle is null)
@@ -5942,6 +5967,7 @@ public partial class MainWindow : Window
             verb => invokedVerb = verb,
             extendedVerbs,
             verb => TryHandleKirihaFileOperationVerb(paths, verb),
+            isBackground,
             BuildOpenInTabsItem(paths),
             BuildPinInTabsItem(paths),
             BuildOpenInTerminalItem(tab, paths),

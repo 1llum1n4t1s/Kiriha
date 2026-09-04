@@ -12,7 +12,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 | --- | --- | --- |
 | 起動・プロセス | `Program.cs`, `App.axaml.cs` | Velopack初期化、単一プロセス化、Avalonia起動、未処理例外記録。既存プロセスへの起動引数転送はユーザーSIDで保護したNamed Pipeを使う |
 | UI・状態調停 | `MainWindow.axaml*`, `MainWindowViewModel`, `TabViewModel` | 選択タブ、ナビゲーション、表示モード、入力、DnD、ギャラリーを調停する。動的Shellメニューや座標依存操作はViewのコードビハインドが担当する |
-| ファイル・Shell | `FileSystemService`, `FileOperationService`, `Shell*Service`, `ClipboardFileService` | 列挙、監視、コピー・移動・削除、Shellメニュー、ショートカット、クリップボードをWindows APIへ接続する。ShellメニューはUIスレッドのSTA、バックグラウンドのShell処理は専用STAスレッドで実行する |
+| ファイル・Shell | `FileSystemService`, `FileOperationService`, `FileUndoService`, `Shell*Service`, `ClipboardFileService` | 列挙、監視、コピー・移動・削除、Undo/Redo履歴、Shellメニュー、ショートカット、クリップボードをWindows APIへ接続する。ShellメニューはUIスレッドのSTA、バックグラウンドのShell処理は専用STAスレッドで実行する |
 | 永続化 | `SettingsService`, `FolderViewSettingsService`, `AppStoragePaths` | アプリ全体設定とフォルダー別の表示・並べ替え・列幅を `%LocalAppData%\Kiriha` に保存する。テストは必ず上書き先へ隔離する |
 | 表示資産・メディア | `ImageDecodeService`, `ThumbnailService`, `MediaFoundationFrameServer`, `MaterialIconService` | 画像・PDF・動画・Shellアイコンを遅延取得し、UIスレッドを塞がずに表示可能な形式へ変換する |
 | ローカライズ | `LocalizationService`, `Assets/Locales/*.axaml` | 17言語の同一キー集合を実行時に切り替え、Avalonia組み込みUIを含む利用者向け文言を解決する |
@@ -44,7 +44,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 1. UI操作を `TabViewModel` または `MainWindow.PathOperations` が対象パスへ解決します。
 2. `FileOperationService` がWindows `IFileOperation` を専用STAスレッドで実行します。
 3. 使用中エラーはRestart Managerでロック元を確認し、利用者の確認後に対象プロセスの終了を待って残存パスだけ再試行します。
-4. 完了したコピー・移動・名前変更・ごみ箱への削除は、Shellが返した実パス（削除はごみ箱のShell item）としてUndo/Redo履歴へ記録し、完了後に一覧と選択を更新します。
+4. 完了したコピー・移動・名前変更・ごみ箱への削除は、Shellが完了通知で返した実パス（削除はごみ箱のShell item）だけをUndo/Redo履歴へ記録し、完了後に一覧と選択を更新します。
 
 ### ギャラリーとメディア
 
@@ -70,6 +70,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 - 詳細表示の名前列は実ビューポートの余剰を埋め、タブ切替でも表示領域を再同期します。
 - 利用者向け文字列は全ロケールに同じ `Text.*` キーと同じプレースホルダー数を持たせます。
 - テストは実際の `%LocalAppData%\Kiriha` と `HKCU\Software\Kiriha` を読み書きしません。
+- Undo/Redo はShellの完了通知で確認できた項目だけを対象にし、操作前から存在した出力先・他プロセスによる競合生成物・復元時に置換された既存項目を後続の削除対象に含めません。新しいファイル操作は古いRedo履歴を無効化します。
 - ファイル書き換えは `AtomicFile` の置換手順を使い、失敗時に元ファイルを保持します。
 - 出荷済みアプリを支える旧 `nephilim.jp` の更新・ライセンス経路は移行期限まで維持します。
 
