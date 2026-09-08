@@ -41,6 +41,8 @@ internal static partial class FileOperationService
     private const uint FofxEarlyFailure = 0x00100000;
     /// <summary>エラー時にシェルのエラー UI（使用中ダイアログ等）を出さない（FOF_NOERRORUI）。</summary>
     private const uint FofNoErrorUi = 0x0400;
+    /// <summary>エラー UI を抑止していても、必要な管理者権限の確認は Windows に表示させる。</summary>
+    private const uint FofxShowElevationPrompt = 0x00040000;
 
     private static readonly Guid ClsidFileOperation = new("3ad05575-8857-4850-9277-11b85bdb8e09");
     private static readonly Guid IidIFileOperation = new("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8");
@@ -114,7 +116,7 @@ internal static partial class FileOperationService
         // 共有違反を成功扱いにして、ロック元プロセスを閉じる確認へ到達できない。
         var sink = new FileOperationTrackingSink();
         var result = Execute(
-            (permanent ? 0 : FofAllowUndo | FofxRecycleOnDelete) | FofxEarlyFailure | FofNoErrorUi,
+            GetDeleteOperationFlags(permanent),
             "削除",
             (operation, _) =>
             {
@@ -210,6 +212,12 @@ internal static partial class FileOperationService
         return result;
     }
 
+    // 使用中エラーは独自の再試行へ返すが、Program Files 配下などの削除で必要な
+    // 権限昇格まで抑止しない。通常削除と完全削除の両方で同じ確認経路を使う。
+    internal static uint GetDeleteOperationFlags(bool permanent)
+        => (permanent ? 0 : FofAllowUndo | FofxRecycleOnDelete)
+            | FofxEarlyFailure | FofNoErrorUi | FofxShowElevationPrompt;
+
     /// <summary>履歴の元に戻す / やり直し用に、各項目を指定した正確なパスへ移動または改名する。</summary>
     public static FileOperationResult MoveToPaths(
         IReadOnlyList<FileOperationTransfer> transfers,
@@ -291,8 +299,8 @@ internal static partial class FileOperationService
     /// 未知のコードは空文字を返し、呼び出し元は生コード表示のままにする。
     ///
     /// 旧 SHFileOperationW 時代のコピーエンジン固有コード（DE_SAMEFILE=0x71 / DE_INVALIDFILES=0x7C）は
-    /// Win32 エラーと数値衝突するため扱わない。Shell Copy Engine 固有値のうち共有違反だけは、
-    /// ロック解除フローと同じ判定で説明を返す。
+    /// Win32 エラーと数値衝突するため扱わない。Shell Copy Engine 固有値の共有違反とアクセス拒否は、
+    /// 対応する Win32 エラーと同じ説明を返す。
     /// </summary>
     public static string DescribeError(int code)
     {
@@ -304,7 +312,8 @@ internal static partial class FileOperationService
         return code switch
         {
             2 or 3 => LocalizationService.Text("Text.Error.PathNotFound"),      // ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND
-            5 => LocalizationService.Text("Text.Error.AccessDenied"),           // ERROR_ACCESS_DENIED
+            5 or unchecked((int)0x80270021) or unchecked((int)0x80270022)
+                => LocalizationService.Text("Text.Error.AccessDenied"),         // Win32 / Copy Engine のアクセス拒否
             19 => LocalizationService.Text("Text.Error.WriteProtected"),        // ERROR_WRITE_PROTECT
             80 => LocalizationService.Text("Text.Error.FileExists"),            // ERROR_FILE_EXISTS
             112 => LocalizationService.Text("Text.Error.DiskFull"),             // ERROR_DISK_FULL
@@ -449,7 +458,7 @@ internal static partial class FileOperationService
             if (completion.Outcome == FileOperationOutcome.Failed)
             {
                 Logger.Log(
-                    $"IFileOperation 失敗: 操作={operationName}, code={completion.NativeErrorCode}（{DescribeError(completion.NativeErrorCode)}）, to={destination}",
+                    $"IFileOperation 失敗: 操作={operationName}, code={completion.NativeErrorCode}（{DescribeError(completion.NativeErrorCode)}）, from={(sink as FileOperationTrackingSink)?.FirstFailurePath}, to={destination}",
                     LogLevel.Warning);
             }
 

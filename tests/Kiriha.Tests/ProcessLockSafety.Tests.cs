@@ -42,6 +42,8 @@ public sealed class ProcessLockSafetyTests
     [InlineData(unchecked((int)0x80270027), true)]
     [InlineData(unchecked((int)0x80270028), true)]
     [InlineData(5, false)]
+    [InlineData(unchecked((int)0x80270021), false)]
+    [InlineData(unchecked((int)0x80270022), false)]
     [InlineData(unchecked((int)0x80270029), false)]
     public void Win32とCopyEngineの共有違反だけを再試行対象にすること(int code, bool expected)
         => Assert.Equal(expected, FileOperationService.IsSharingViolation(code));
@@ -82,6 +84,31 @@ public sealed class ProcessLockSafetyTests
     [Fact]
     public void HRESULT形式の共有違反もWin32エラーへ正規化する()
         => Assert.Equal(32, FileOperationService.ToErrorCode(unchecked((int)0x80070020)));
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 削除は使用中エラーを返しながら必要な権限確認を許可する(bool permanent)
+    {
+        var flags = FileOperationService.GetDeleteOperationFlags(permanent);
+        Assert.NotEqual(0u, flags & 0x00040000); // FOFX_SHOWELEVATIONPROMPT
+        Assert.NotEqual(0u, flags & 0x00100000); // FOFX_EARLYFAILURE
+        Assert.NotEqual(0u, flags & 0x00000400); // FOF_NOERRORUI
+        Assert.Equal(permanent ? 0u : 0x00080040u, flags & 0x00080040u); // ごみ箱と Undo
+        Assert.Equal(0u, flags & 0x10000010u); // 昇格の確認と削除の確認を省略しない
+    }
+
+    [Theory]
+    [InlineData(unchecked((int)0x80270021))]
+    [InlineData(unchecked((int)0x80270022))]
+    public void CopyEngineのアクセス拒否は説明付きの失敗として返す(int hr)
+    {
+        var result = FileOperationService.ClassifyCompletion(0, 0, true, hr);
+        Assert.Equal(FileOperationOutcome.Failed, result.Outcome);
+        Assert.Equal(hr, result.NativeErrorCode);
+        Assert.Equal(FileOperationService.DescribeError(5), FileOperationService.DescribeError(hr));
+        Assert.NotEmpty(FileOperationService.DescribeError(hr));
+    }
 
     [Fact]
     public async Task CopyEngineの移動先共有違反でもロック元を終了して削除を再試行すること()

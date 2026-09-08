@@ -33,6 +33,9 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
 
     private int _firstFailureHResult;
 
+    /// <summary>項目別の失敗が発生した元パス。全体完了通知だけの失敗では空。</summary>
+    public string? FirstFailurePath { get; private set; }
+
     /// <summary>項目別完了または全体完了で最初に通知された失敗 HRESULT。</summary>
     public int? FirstFailureHResult
     {
@@ -45,7 +48,7 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
 
     public int PostDeleteItem(uint flags, IShellItem item, int deleteResult, IShellItem? newlyCreated)
     {
-        RememberFailure(deleteResult);
+        RememberFailure(deleteResult, item);
 
         // newlyCreated はごみ箱へ入った後の姿。完全削除ではここが null になる。
         if (deleteResult >= 0
@@ -79,7 +82,7 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
 
     private void RecordTransfer(List<FileOperationTransfer> target, IShellItem item, int result, IShellItem? newlyCreated)
     {
-        RememberFailure(result);
+        RememberFailure(result, item);
         // ごみ箱からの復元では通常のファイルシステムパスが $R 実体を指し得るため、
         // 履歴照合に使う DesktopAbsoluteParsing 名を優先する。通常の項目では同じ実パスになる。
         var source = GetName(item, SigdnDesktopAbsoluteParsing);
@@ -99,11 +102,14 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         target.Add(new FileOperationTransfer(source, destination));
     }
 
-    private void RememberFailure(int result)
+    private void RememberFailure(int result, IShellItem? item = null)
     {
         if (result < 0)
         {
-            _ = Interlocked.CompareExchange(ref _firstFailureHResult, result, 0);
+            if (Interlocked.CompareExchange(ref _firstFailureHResult, result, 0) == 0)
+            {
+                FirstFailurePath = GetName(item, SigdnDesktopAbsoluteParsing);
+            }
         }
     }
 
