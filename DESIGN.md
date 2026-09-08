@@ -17,7 +17,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 | 表示資産・メディア | `ImageDecodeService`, `ThumbnailService`, `MediaFoundationFrameServer`, `MaterialIconService` | 画像・PDF・動画・Shellアイコンを遅延取得し、UIスレッドを塞がずに表示可能な形式へ変換する |
 | ローカライズ | `LocalizationService`, `Assets/Locales/*.axaml` | 17言語の同一キー集合を実行時に切り替え、Avalonia組み込みUIを含む利用者向け文言を解決する |
 | 問い合わせ | `SupportDialog`, `Kagayoi.Support.Client` | Kiriha側はUIとローカライズを持ち、認証・検証・送信契約は共有クライアントを正本とする |
-| 更新・配信 | `UpdateService`, `scripts/release-local.ps1`, `web/` | Velopack更新の確認・適用、署名済みx64／ARM64成果物のR2配信、landing Workerからの更新ファイル提供を担う |
+| 更新・配信 | `UpdateService`, `scripts/release-local.ps1`, `../vps-web/lp/kiriha/` | Velopack更新の確認・適用、署名済みx64／ARM64成果物のR2配信、landing Workerからの更新ファイル提供を担う |
 | 検証 | `tests/Kiriha.Tests` | 純粋ロジック、永続化、並行性、パス、ローカライズをxUnit 4で検証する。画面レイアウトと操作は実行中Debugビルドで補完する |
 
 依存性注入コンテナーは使わず、`MainWindowViewModel` が共有サービスを直接構築し、各 `TabViewModel` へ渡します。Windows固有処理はServices層とViewのプラットフォーム境界へ閉じ込め、ViewModelは表示状態と操作の調停を担当します。
@@ -39,6 +39,8 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 4. サムネイルとShellアイコンは表示領域へ入った行からバックグラウンドで取得し、Background優先度でUIへ戻します。
 5. `DirectoryObservationService` の変更通知は再読込へ集約され、表示状態と選択を復元します。
 
+ファイルを指定して起動した直後の「上へ」は、初回ナビゲーションがファイルを表示先フォルダーへ解決し終えるまで待ち、そのフォルダーの親へ移動します。一時的なファイルパスを現在のフォルダーとして扱わないためです。
+
 ### ファイル操作
 
 1. UI操作を `TabViewModel` または `MainWindow.PathOperations` が対象パスへ解決します。
@@ -57,13 +59,14 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 
 1. `UpdateService` が `kiriha.kagayoi.com` のVelopack manifestを確認します。
 2. ローカルリリースはx64／ARM64をNative AOT publishし、Velopackで署名・パッケージ化します。
-3. 成果物をR2へ置き、固定URLのキャッシュを限定パージした後、manifest・サイズ・SHA-256・署名を公開URLから再検証します。
-4. `web/worker.js` がlanding pageとR2成果物を同一ホストで配信します。
+3. 成果物をR2へ置き、固定URLの配信内容をローカル成果物と照合して、不一致を確認できたURLだけキャッシュをパージします。取得不能はパージの根拠にせず、後段の配信確認で失敗として扱います。その後、manifest・サイズ・SHA-256・署名を公開URLから再検証します。
+4. `../vps-web/deploy/lp-gateways/kiriha/worker.js` がlanding pageとR2成果物を同一ホストで配信します。
 
 ## 重要な不変条件
 
 - ファイル・Shellの利用者向け挙動はExplorer、タブ型UIはChromeを基準にします。
 - Shell COM、P/Invoke、JSONシリアライズはNative AOTで利用可能なsource-generated方式を使います。
+- Shellメニューは項目と背景の区別を表示方式の切替やフォールバックでも保持し、共通の取得境界で対象を解決します。Win32メニューの通知転送は表示中だけ有効にし、コマンド実行前に解除します。取得APIと通知の詳細は [references/architecture.md](references/architecture.md) の統合メニュー節を参照してください。
 - ファイル列挙や画像取得のワーカースレッドからAvaloniaプロパティを読み書きしません。
 - パス比較とルート判定は `WindowsPathIdentity` に集約し、区切り文字や大文字小文字の表記差を局所実装へ持ち込みません。
 - フォルダー別設定の適用中は保存を抑止し、未記録フォルダーへ直前の状態を持ち越しません。
@@ -87,3 +90,9 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 - **ローカル署名リリースを使う:** クラウド署名の対話承認が必要なためCIでは完結できません。`vava.config.json` と `scripts/release-local.ps1` が直列publish、署名、R2公開、配信確認を一つの経路にまとめます。
 
 詳細な実装上の注意、実測結果、変更時に維持すべき局所契約は [references/architecture.md](references/architecture.md) にあります。
+
+## 製品ページの配信先
+
+製品ページの配信HTMLは `../vps-web/lp/kiriha/`（編集元は `../vps-web/tools/lp/templates/`）、公開実体はVPSの `/srv/www/lp/kiriha/`。
+Cloudflare側の中継設定は `../vps-web/deploy/lp-gateways/kiriha/` に置く。
+公開URLと既存のR2・ライセンス通信を維持し、配信は `vps-web/deploy/deploy-lp.ps1` へ統一する。
