@@ -132,6 +132,10 @@ public partial class TabViewModel : ObservableObject
     /// キーボードフォーカスの行き先を立て直す（<see cref="RevealEntryRequested"/> と同じ理由で static）。</summary>
     public static event Action<TabViewModel>? NavigationCompleted;
 
+    /// <summary>手動更新で表示を作り直す前後。View がスクロール位置を保持し、再描画する。</summary>
+    public static event Action<TabViewModel>? DisplayRefreshStarting;
+    public static event Action<TabViewModel>? DisplayRefreshCompleted;
+
     /// <summary>ギャラリー表示に入った（true）/ 出た（false）ことの通知。
     /// 入る・出るで表示中のコントロールが丸ごと入れ替わり、フォーカスの行き先が無くなるため
     /// View 側で当て直す。</summary>
@@ -2447,8 +2451,7 @@ public partial class TabViewModel : ObservableObject
     // 1段目に出す低解像度。Exif 埋め込みサムネイルや Windows のサムネイルキャッシュがそのまま返る大きさ。
     private const int ThumbnailPreviewPixelSize = 96;
     private const int WindowsIconPixelSize = 256;
-    private readonly SemaphoreSlim _windowsIconGate = new(4, 4);
-    private readonly ConcurrentDictionary<string, byte> _loadingWindowsIcons = new(StringComparer.OrdinalIgnoreCase);
+    private ThumbnailScope? _windowsIconScope;
 
     /// <summary>サムネイル読み込みの世代。フォルダー移動のたびに作り直して旧フォルダー分を打ち切る。
     /// 同時実行枠と読み込み中セットも世代ごとに分けることで、応答の遅い項目（クラウド同期フォルダー等）が
@@ -2924,16 +2927,17 @@ public partial class TabViewModel : ObservableObject
     public async Task EnsureWindowsIconAsync(FileSystemEntry entry)
     {
         if (_options.IconSet != FileIconSet.Windows || _isDetached || entry.WindowsIcon is not null
-            || !ReferenceEquals(_entryByPath.GetValueOrDefault(entry.FullPath), entry)
-            || !_loadingWindowsIcons.TryAdd(entry.FullPath, 0))
+            || !ReferenceEquals(_entryByPath.GetValueOrDefault(entry.FullPath), entry))
         {
             return;
         }
 
-        var token = _lifetimeCts.Token;
+        var scope = _windowsIconScope ??= new ThumbnailScope(_lifetimeCts.Token);
+        if (!scope.Loading.TryAdd(entry.FullPath, 0)) return;
+        var token = scope.Token;
         try
         {
-            await _windowsIconGate.WaitAsync(token).ConfigureAwait(false);
+            await scope.Gate.WaitAsync(token).ConfigureAwait(false);
             try
             {
                 var bitmap = await Task.Run(() =>
@@ -2949,7 +2953,7 @@ public partial class TabViewModel : ObservableObject
             }
             finally
             {
-                _windowsIconGate.Release();
+                scope.Gate.Release();
             }
         }
         catch (OperationCanceledException) { }
@@ -2959,14 +2963,14 @@ public partial class TabViewModel : ObservableObject
         }
         finally
         {
-            _loadingWindowsIcons.TryRemove(entry.FullPath, out _);
+            scope.Loading.TryRemove(entry.FullPath, out _);
         }
     }
 
     /// <summary>取得した Windows 標準アイコンを現行 entry へ渡す（UI スレッド）。
     /// 一覧のリフレッシュで entry インスタンスが置き換わっていた場合、旧 entry ごと捨てると
-    /// 新 entry 側の読み込みは _loadingWindowsIcons の重複ガードで弾かれた後なので誰もアイコンを
-    /// 持てなくなる。同一パスの現行 entry を探して引き渡す。</summary>
+    /// 新 entry 側の読み込みは重複ガードで弾かれた後なので誰もアイコンを持てなくなる。
+    /// 同一世代の現行 entry へ引き渡す。手動更新で取り消した世代の結果は破棄する。</summary>
     private void PublishWindowsIcon(FileSystemEntry entry, Bitmap? bitmap, CancellationToken token)
     {
         var target = bitmap is null || token.IsCancellationRequested || _options.IconSet != FileIconSet.Windows
@@ -3199,6 +3203,8 @@ public partial class TabViewModel : ObservableObject
         _selectionSizeCts?.Dispose();
         _selectionSizeCts = null;
         CancelThumbnailScope();
+        _windowsIconScope?.Cancel();
+        _windowsIconScope = null;
         foreach (var column in DetailColumns) column.Detach();
         DisposeEntryImages(_allEntries);
         ClearPreview();
@@ -3234,7 +3240,7 @@ public partial class TabViewModel : ObservableObject
         OnPropertyChanged(nameof(ShowOriginalIcons));
         if (e.Kind != ShellOptionKind.ShowCheckBoxes)
         {
-            Refresh();
+            ReloadAfterOperation();
         }
     }
 
@@ -3309,7 +3315,8 @@ public partial class TabViewModel : ObservableObject
     public async Task NavigateToAsync(
         string path,
         bool record = true,
-        bool allowPinnedPathUpdate = false)
+        bool allowPinnedPathUpdate = false,
+        bool forceRefresh = false)
     {
         if (_isDetached) return;
 
@@ -3440,9 +3447,21 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        // 同一フォルダーの読み直し（フォルダー監視による自動更新・F5・オプション変更）かどうか。
+        // 同一フォルダーの読み直しかどうか。明示更新だけは表示資産も作り直す。
         // 移動と違って表示は基本そのままなので、一覧・パンくず・選択・サムネイルを作り直さない。
         var isReload = WindowsPathIdentity.Instance.Equals(path, CurrentPath);
+        if (forceRefresh)
+        {
+            DisplayRefreshStarting?.Invoke(this);
+            CancelThumbnailScope();
+            if (UsesThumbnails) ResetThumbnailScope();
+            _windowsIconScope?.Cancel();
+            _windowsIconScope = null;
+            ClearPreview();
+            _tabIconPath = null;
+            DriveLabelCache.Clear();
+            MaterialIconService.ClearImageCache();
+        }
 
         if (record && !WindowsPathIdentity.Instance.Equals(CurrentPath, path))
         {
@@ -3457,7 +3476,7 @@ public partial class TabViewModel : ObservableObject
         Title = folderDisplayName;
         RefreshTabIcon();
 
-        if (isReload)
+        if (isReload && !forceRefresh)
         {
             MergeReloadedEntries(entries);
         }
@@ -3472,12 +3491,12 @@ public partial class TabViewModel : ObservableObject
         _suppressSearchFilter = true;
         SearchText = "";
         _suppressSearchFilter = false;
-        ApplyFilter();
+        ApplyFilter(forceReset: forceRefresh);
         SetListLoadState(loading: false, failed: false);
 
         // 読み直しではパンくずも選択の内訳も変わらない。作り直すとパンくずが毎回組み直されて
         // ちらつき、選択が残っているのに「n 個の項目を選択」だけ消える。
-        if (!isReload || Breadcrumbs.Count == 0)
+        if (!isReload || forceRefresh || Breadcrumbs.Count == 0)
         {
             BuildBreadcrumbs(path);
         }
@@ -3542,6 +3561,7 @@ public partial class TabViewModel : ObservableObject
         // 移動で一覧を作り直すと、フォーカスを持っていた行コンテナごと消えてフォーカスが宙に浮く。
         // 誰が拾うかは View 側の判断（ボタンやサイドバーで操作を続けている場合は奪わない）。
         NavigationCompleted?.Invoke(this);
+        if (forceRefresh) DisplayRefreshCompleted?.Invoke(this);
     }
 
     /// <summary>直近でフォルダー別設定を適用したパス。初回ナビゲーション判定に使う。</summary>
@@ -3767,7 +3787,7 @@ public partial class TabViewModel : ObservableObject
     }
 
     /// <summary>検索テキストで現在のフォルダー内容を絞り込む。</summary>
-    private void ApplyFilter()
+    private void ApplyFilter(bool forceReset = false)
     {
         // ApplyFilter が組み立てるのは常に現在のフォルダー直下（_allEntries）だけの一覧で、
         // サブフォルダーを含む再帰結果ではない。NavigateToAsync の移動・再読み込み、検索語を
@@ -3783,7 +3803,7 @@ public partial class TabViewModel : ObservableObject
         }
         var filtered = filteredQuery.ToList();
 
-        ReplaceEntries(filtered);
+        ReplaceEntries(filtered, forceReset);
 
         StatusText = query.Length == 0
             ? LocalizationService.Text("Text.Status.ItemCount", filtered.Count)
@@ -3794,7 +3814,7 @@ public partial class TabViewModel : ObservableObject
     /// どの経路（更新・並べ替え・絞り込み・監視による自動更新）でも選択が飛ばないよう、
     /// 置換前の選択をパスで記憶し、置換後の新インスタンスへ復元する。別フォルダーへの移動では
     /// パスが一致しないため自然に復元なしとなる。</summary>
-    private void ReplaceEntries(IEnumerable<FileSystemEntry> entries)
+    private void ReplaceEntries(IEnumerable<FileSystemEntry> entries, bool forceReset = false)
     {
         var next = entries as List<FileSystemEntry> ?? entries.ToList();
 
@@ -3809,7 +3829,7 @@ public partial class TabViewModel : ObservableObject
 
         // 増減だけで済むなら、その行だけを Add / Remove で通知する。ListBox は残りの行の
         // コンテナを作り直さないので、スクロール位置・選択・進行中のクリックが保たれる。
-        if (TryPatchEntries(next))
+        if (!forceReset && TryPatchEntries(next))
         {
             OnPropertyChanged(nameof(HasNoEntries));
             return;
@@ -4543,7 +4563,7 @@ public partial class TabViewModel : ObservableObject
                 await Task.Delay(delayMs);
                 if (NeedsShellRefreshBackup && LastListLoadStartUtc <= pasteInvokedAtUtc)
                 {
-                    Refresh();
+                    ReloadAfterOperation();
                 }
             }
 
@@ -4573,7 +4593,7 @@ public partial class TabViewModel : ObservableObject
         if (result.IsSuccess && isCut) ClipboardFileService.Clear();
         if (result.IsSuccess)
         {
-            Refresh();
+            ReloadAfterOperation();
         }
         else
         {
@@ -4581,7 +4601,7 @@ public partial class TabViewModel : ObservableObject
             // 履歴と一覧表示を同じ実績へ揃える。
             if (completed.Count > 0)
             {
-                Refresh();
+                ReloadAfterOperation();
             }
 
             if (!result.IsCancelled)
@@ -5172,7 +5192,7 @@ public partial class TabViewModel : ObservableObject
             }
             else
             {
-                Refresh();
+                ReloadAfterOperation();
             }
 
             StatusText = LocalizationService.Text(move ? "Text.Op.Moved" : "Text.Op.Copied", effective.Count);
@@ -5181,7 +5201,7 @@ public partial class TabViewModel : ObservableObject
         {
             if (completed.Count > 0)
             {
-                Refresh();
+                ReloadAfterOperation();
             }
 
             if (!result.IsCancelled)
@@ -5263,25 +5283,34 @@ public partial class TabViewModel : ObservableObject
 
     /// <summary>Link ドロップと右ドラッグメニューのショートカット作成。既存 .lnk は内容を保って複製する。</summary>
     public async Task DropShortcutsAsync(IReadOnlyList<string> files, string destDir)
+        => await DropShortcutsCoreAsync(files.Count, destDir,
+            created => ShellLinkService.Create(files, destDir, created));
+
+    internal async Task DropShellShortcutsAsync(IReadOnlyList<byte[]> idLists, string destDir)
+        => await DropShortcutsCoreAsync(idLists.Count, destDir,
+            created => ShellLinkService.CreateShellItems(idLists, destDir, created));
+
+    private async Task DropShortcutsCoreAsync(
+        int count, string destDir, Func<List<string>, FileOperationResult> create)
     {
-        if (files.Count == 0 || destDir.Length == 0)
+        if (count == 0 || destDir.Length == 0)
         {
             return;
         }
 
         var created = new List<string>();
-        var result = await Task.Run(() => ShellLinkService.Create(files, destDir, created));
+        var result = await Task.Run(() => create(created));
         FileUndoService.RecordCreated(created);
         if (result.IsSuccess)
         {
-            Refresh();
+            ReloadAfterOperation();
             StatusText = LocalizationService.Text("Text.Op.ShortcutsCreated", created.Count);
         }
         else
         {
             if (created.Count > 0)
             {
-                Refresh();
+                ReloadAfterOperation();
             }
 
             if (!result.IsCancelled)
@@ -5672,10 +5701,9 @@ public partial class TabViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private void Refresh()
-    {
-        NavigateTo(CurrentPath, record: false);
-    }
+    private Task RefreshAsync() => NavigateToAsync(CurrentPath, record: false, forceRefresh: true);
+
+    private void ReloadAfterOperation() => NavigateTo(CurrentPath, record: false);
 
     /// <summary>パンくずのセグメントクリックで移動する。</summary>
     [RelayCommand]

@@ -27,6 +27,13 @@ public static class MaterialIconService
     private static readonly ConcurrentQueue<string> ImageCacheOrder = new();
     private const int ImageCacheLimit = 256;
 
+    /// <summary>手動更新時に画像を再読み込みする。他のタブが表示中の画像は破棄しない。</summary>
+    public static void ClearImageCache()
+    {
+        ImageCache.Clear();
+        ImageCacheOrder.Clear();
+    }
+
     private static MaterialIconManifest Manifest => _manifest ??= Load();
 
     private static MaterialIconManifest Load()

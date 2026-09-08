@@ -27,6 +27,15 @@ internal static partial class ShellLinkService
         IReadOnlyList<string> targets,
         string destDir,
         List<string>? created = null)
+        => CreateCore(targets.Select(target => (Path: target, IdList: (byte[]?)null)), destDir, created);
+
+    /// <summary>スタートメニュー等の仮想 Shell 項目へのリンクを作る。</summary>
+    public static FileOperationResult CreateShellItems(
+        IReadOnlyList<byte[]> idLists, string destDir, List<string>? created = null)
+        => CreateCore(idLists.Select(idList => (Path: "", IdList: (byte[]?)idList)), destDir, created);
+
+    private static FileOperationResult CreateCore(
+        IEnumerable<(string Path, byte[]? IdList)> targets, string destDir, List<string>? created)
     {
         var initializeResult = CoInitializeEx(0, CoinitApartmentThreaded);
         var shouldUninitialize = initializeResult >= 0;
@@ -39,7 +48,7 @@ internal static partial class ShellLinkService
         {
             foreach (var target in targets)
             {
-                var hr = CreateOne(target, destDir, out var createdPath);
+                var hr = CreateOne(target.Path, target.IdList, destDir, out var createdPath);
                 if (hr < 0)
                 {
                     Logger.Log($"ショートカットの作成に失敗しました: {target} -> {destDir} (0x{hr:X8})", LogLevel.Error);
@@ -127,10 +136,10 @@ internal static partial class ShellLinkService
         }
     }
 
-    private static int CreateOne(string target, string destDir, out string? createdPath)
+    private static unsafe int CreateOne(string target, byte[]? idList, string destDir, out string? createdPath)
     {
         createdPath = null;
-        if (string.Equals(Path.GetExtension(target), ".lnk", StringComparison.OrdinalIgnoreCase))
+        if (idList is null && string.Equals(Path.GetExtension(target), ".lnk", StringComparison.OrdinalIgnoreCase))
         {
             // スタートメニューのリンクは起動引数・作業フォルダー・アイコン等を含む。
             // リンクへのリンクを作らず、元の内容をそのまま複製する。
@@ -153,14 +162,40 @@ internal static partial class ShellLinkService
             Marshal.Release(instance);
             instance = 0;
 
-            hr = link.SetPath(target);
+            if (idList is not null)
+            {
+                fixed (byte* pidl = idList)
+                {
+                    hr = SHGetNameFromIDList((nint)pidl, 0, out var namePointer);
+                    if (hr < 0)
+                        return hr;
+                    try
+                    {
+                        var name = Marshal.PtrToStringUni(namePointer);
+                        if (string.IsNullOrWhiteSpace(name))
+                            return EFail;
+                        // Shell の表示名を単一ファイル名にし、宛先の外へ出さない。
+                        target = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c))
+                            .TrimEnd(' ', '.') + ".lnk";
+                    }
+                    finally
+                    {
+                        Marshal.FreeCoTaskMem(namePointer);
+                    }
+                    hr = link.SetIDList((nint)pidl);
+                }
+            }
+            else
+            {
+                hr = link.SetPath(target);
+            }
             if (hr < 0)
             {
                 return hr;
             }
 
             // 作業フォルダーはエクスプローラーが作るショートカットと同じく元の場所にしておく
-            if (Path.GetDirectoryName(target) is { Length: > 0 } workingDirectory)
+            if (idList is null && Path.GetDirectoryName(target) is { Length: > 0 } workingDirectory)
             {
                 link.SetWorkingDirectory(workingDirectory);
             }
@@ -223,6 +258,9 @@ internal static partial class ShellLinkService
 
     [LibraryImport("ole32.dll")]
     private static partial int CoInitializeEx(nint reserved, uint coInit);
+
+    [LibraryImport("shell32.dll")]
+    private static partial int SHGetNameFromIDList(nint idList, uint nameKind, out nint name);
 
     [LibraryImport("ole32.dll")]
     private static partial void CoUninitialize();

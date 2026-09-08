@@ -158,6 +158,8 @@ public partial class MainWindow : Window
 
         // 移動で一覧を作り直したあとのキーボードフォーカス復帰
         TabViewModel.NavigationCompleted += OnTabNavigationCompleted;
+        TabViewModel.DisplayRefreshStarting += OnDisplayRefreshStarting;
+        TabViewModel.DisplayRefreshCompleted += OnDisplayRefreshCompleted;
 
         // ギャラリー表示の出入りに伴うキーボードフォーカスの当て直し
         TabViewModel.GalleryTransitioned += OnTabGalleryTransitioned;
@@ -4885,9 +4887,7 @@ public partial class MainWindow : Window
         var files = GetDroppedPaths(e);
         if (files.Count == 0)
         {
-            UpdateTabHoverSwitch(null);
-            ClearFileDropVisual();
-            e.DragEffects = DragDropEffects.None;
+            HandleShellItemDrop(e, drop: false);
             return;
         }
 
@@ -5042,6 +5042,11 @@ public partial class MainWindow : Window
         _rightButtonDragObserved = false;
         UpdateTabHoverSwitch(null);
         var files = GetDroppedPaths(e);
+        if (files.Count == 0)
+        {
+            HandleShellItemDrop(e, drop: true, rightDrop);
+            return;
+        }
 
         // ドロップ先の領域判定は ClearFileDropVisual より先に確定させる。プレビュータブの上で
         // 離した場合、ClearFileDropVisual がそのタブを取り除くと e.Source が視覚ツリーから外れ、
@@ -5209,7 +5214,8 @@ public partial class MainWindow : Window
     /// キャンセル」を出す。既定になる操作（同一ドライブなら移動、別ドライブならコピー）は
     /// エクスプローラーと同じく太字にする。</summary>
     private void ShowRightDragDropMenu(
-        TabViewModel tab, List<string> files, string destDir, Point position, DragDropEffects allowedEffects)
+        TabViewModel tab, List<string> files, string destDir, Point position, DragDropEffects allowedEffects,
+        IReadOnlyList<byte[]>? shellItems = null)
     {
         var flyout = new MenuFlyout
         {
@@ -5230,9 +5236,11 @@ public partial class MainWindow : Window
 
         var shortcut = new MenuItem { Header = LocalizationService.Text("Text.Drop.CreateShortcutHere") };
         shortcut.IsEnabled = allowedEffects.HasFlag(DragDropEffects.Link);
-        shortcut.Click += (_, _) => _ = tab.DropShortcutsAsync(files, destDir);
+        shortcut.Click += (_, _) => _ = shellItems is null
+            ? tab.DropShortcutsAsync(files, destDir) : tab.DropShellShortcutsAsync(shellItems, destDir);
 
-        var defaultEffect = ResolveDropEffect(KeyModifiers.None, files, destDir, allowedEffects);
+        var defaultEffect = shellItems is null
+            ? ResolveDropEffect(KeyModifiers.None, files, destDir, allowedEffects) : DragDropEffects.Link;
         if (defaultEffect == DragDropEffects.Move)
         {
             move.FontWeight = FontWeight.Bold;
@@ -5320,6 +5328,55 @@ public partial class MainWindow : Window
                .ToList()
            ?? [];
 
+    private IDataTransfer? _shellDropTransfer;
+    private IReadOnlyList<byte[]> _shellDropIdLists = [];
+
+    /// <summary>通常のファイルパスがない Shell 項目は、移動せずリンクとして受け取る。</summary>
+    private void HandleShellItemDrop(DragEventArgs e, bool drop, bool rightDrop = false)
+    {
+        if (!ReferenceEquals(_shellDropTransfer, e.DataTransfer))
+        {
+            _shellDropTransfer = e.DataTransfer;
+            _shellDropIdLists = ShellDropData.Read(e.DataTransfer);
+        }
+
+        var idLists = _shellDropIdLists;
+        var allowed = e.DragEffects & DragDropEffects.Link;
+        var effect = FileDropPolicy.Resolve(e.KeyModifiers, DragDropEffects.Link, allowed);
+        // タブ・お気に入りへの登録はパス付き項目の既存契約のままにする。
+        TabViewModel? tab = null;
+        Task<string?>? pendingLink = null;
+        var target = IsOnVerticalTabStrip(e) || IsOnBookmarkPane(e)
+            ? null : ResolveAnyDropTarget(e, out tab, out pendingLink);
+        var position = e.GetPosition(this);
+        UpdateTabHoverSwitch(!drop && idLists.Count > 0 && IsOnVerticalTabStrip(e)
+            ? ResolveHoveredTab(e) : null);
+        ClearFileDropVisual();
+        e.Handled = true;
+        e.DragEffects = idLists.Count > 0 && target is not null ? effect : DragDropEffects.None;
+        if (e.DragEffects != DragDropEffects.None)
+        {
+            if (!drop)
+                UpdateFileDropVisual(e, e.DragEffects, isBookmark: false);
+            else if (target is not null && tab is not null)
+                _ = CompleteShellItemDropAsync(tab, idLists, target, pendingLink, rightDrop, position);
+        }
+        if (drop)
+            ResetDropResolutionCaches();
+    }
+
+    private async Task CompleteShellItemDropAsync(
+        TabViewModel tab, IReadOnlyList<byte[]> idLists, string destination, Task<string?>? pendingLink,
+        bool rightDrop, Point position)
+    {
+        if (pendingLink is not null && await pendingLink is { Length: > 0 } linked)
+            destination = linked;
+        if (rightDrop)
+            ShowRightDragDropMenu(tab, [], destination, position, DragDropEffects.Link, idLists);
+        else
+            await tab.DropShellShortcutsAsync(idLists, destination);
+    }
+
     /// <summary>フォルダー行の上ならそのフォルダー、それ以外は現在のフォルダーへドロップ。
     /// ショートカット行のリンク先がまだ解決できていない場合は、その Task を
     /// <paramref name="pendingLink"/> で返す（DragOver は待たず、ドロップだけが待つ）。</summary>
@@ -5399,6 +5456,8 @@ public partial class MainWindow : Window
 
     private void ResetDropResolutionCaches()
     {
+        _shellDropTransfer = null;
+        _shellDropIdLists = [];
         _dragFolderCheckKey = null;
         _dragFolderCheckFolders = null;
         _dropTargetLinkCheckKey = null;
@@ -5685,6 +5744,33 @@ public partial class MainWindow : Window
     /// <summary>移動・再読み込みで一覧を作り直したあと、宙に浮いたキーボードフォーカスを一覧へ戻す。
     /// ギャラリー表示中は一覧が出ていないので触らない（ギャラリー側は
     /// <see cref="OnTabGalleryTransitioned"/> が受け持つ）。</summary>
+    private (TabViewModel Tab, ListBox List, ScrollViewer Viewer, Vector Offset)? _displayRefreshPosition;
+
+    private void OnDisplayRefreshStarting(TabViewModel tab)
+    {
+        if (ReferenceEquals(ViewModel?.SelectedTab, tab)
+            && FindActiveFileList() is { } list
+            && list.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } viewer)
+        {
+            _displayRefreshPosition = (tab, list, viewer, viewer.Offset);
+        }
+    }
+
+    private void OnDisplayRefreshCompleted(TabViewModel tab)
+    {
+        if (_displayRefreshPosition is not { } saved || !ReferenceEquals(saved.Tab, tab)) return;
+        _displayRefreshPosition = null;
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (!ReferenceEquals(ViewModel?.SelectedTab, tab) || !ReferenceEquals(FindActiveFileList(), saved.List)) return;
+            saved.Viewer.Offset = saved.Offset;
+            saved.List.InvalidateMeasure();
+            saved.List.InvalidateArrange();
+            saved.List.InvalidateVisual();
+            ResetDropResolutionCaches();
+        }, DispatcherPriority.Background);
+    }
+
     private void OnTabNavigationCompleted(TabViewModel tab)
     {
         if (ViewModel is not { } vm)
@@ -5706,7 +5792,7 @@ public partial class MainWindow : Window
         }
 
         // 判定はここで同期的に行う（IsKeyboardFocusLost の説明を参照）。
-        // 一覧を作り直さない再読み込み（フォルダー監視の自動更新・F5）ではフォーカスが行に
+        // 一覧を作り直さない再読み込み（フォルダー監視の自動更新など）ではフォーカスが行に
         // 残ったままなので false になり、ユーザーが見ている行からフォーカスを動かさない。
         if (!ReferenceEquals(vm.SelectedTab, tab) || tab.IsGalleryView || !IsKeyboardFocusLost())
         {
