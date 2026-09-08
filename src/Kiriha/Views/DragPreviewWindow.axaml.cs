@@ -17,12 +17,8 @@ public partial class DragPreviewWindow : Window
     private const long WsExTransparent = 0x00000020L;
     private const long WsExToolWindow = 0x00000080L;
     private const long WsExNoActivate = 0x08000000L;
-    private const int VkShift = 0x10;
-    private const int VkControl = 0x11;
 
     private readonly DispatcherTimer _followTimer = new() { Interval = TimeSpan.FromMilliseconds(16) };
-    private string _operationText = LocalizationService.Text("Text.Drag.Dragging");
-    private string _resolvedOperationText = LocalizationService.Text("Text.Drag.Dragging");
 
     public DragPreviewWindow()
     {
@@ -86,22 +82,13 @@ public partial class DragPreviewWindow : Window
         }
 
         Position = new PixelPoint(Math.Max(workArea.X, x), Math.Max(workArea.Y, y));
-
-        var operation = IsKeyDown(VkControl)
-            ? LocalizationService.Text("Text.Drag.Copy")
-            : IsKeyDown(VkShift)
-                ? LocalizationService.Text("Text.Drag.Move")
-                : _resolvedOperationText;
-        if (_operationText != operation)
-        {
-            _operationText = operation;
-            DragPreviewOperation.Text = operation;
-        }
     }
 
     public void SetDropOperation(DragDropEffects effect, bool isBookmark, bool isTabOpen = false)
     {
-        _resolvedOperationText = isTabOpen
+        // 操作はドロップ先が解決した結果を表示する。修飾キーだけでは拒否や追加先を判断できない。
+        // アプリ外は ClearFileDropVisual が「ドラッグ中」へ戻し、操作可否は OS のカーソルに任せる。
+        DragPreviewOperation.Text = isTabOpen
             ? LocalizationService.Text("Text.Drag.OpenInTab")
             : isBookmark
                 ? LocalizationService.Text("Text.Drag.Add")
@@ -109,10 +96,10 @@ public partial class DragPreviewWindow : Window
                     ? LocalizationService.Text("Text.Drag.Copy")
                     : effect.HasFlag(DragDropEffects.Move)
                         ? LocalizationService.Text("Text.Drag.Move")
-                        : LocalizationService.Text("Text.Drag.Dragging");
+                        : effect.HasFlag(DragDropEffects.Link)
+                            ? LocalizationService.Text("Text.Drop.CreateShortcutHere")
+                            : LocalizationService.Text("Text.Drag.Dragging");
     }
-
-    private static bool IsKeyDown(int virtualKey) => (GetKeyState(virtualKey) & 0x8000) != 0;
 
     [StructLayout(LayoutKind.Sequential)]
     private struct NativePoint
@@ -130,7 +117,4 @@ public partial class DragPreviewWindow : Window
 
     [LibraryImport("user32.dll", EntryPoint = "SetWindowLongPtrW")]
     private static partial nint SetWindowLongPtrW(nint hWnd, int index, nint newLong);
-
-    [LibraryImport("user32.dll")]
-    private static partial short GetKeyState(int virtualKey);
 }

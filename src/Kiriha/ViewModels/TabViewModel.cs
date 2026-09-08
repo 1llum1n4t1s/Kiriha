@@ -5261,7 +5261,7 @@ public partial class TabViewModel : ObservableObject
             : FileSystemService.ComputerPath;
     }
 
-    /// <summary>右ボタンドラッグの「ショートカットをここに作成」。ドロップされたパスごとに .lnk を作る。</summary>
+    /// <summary>Link ドロップと右ドラッグメニューのショートカット作成。既存 .lnk は内容を保って複製する。</summary>
     public async Task DropShortcutsAsync(IReadOnlyList<string> files, string destDir)
     {
         if (files.Count == 0 || destDir.Length == 0)

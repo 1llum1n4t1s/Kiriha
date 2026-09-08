@@ -122,6 +122,7 @@ public partial class MainWindow : Window
         UpdateMaximizeRestoreGlyph(WindowState);
 
         // DnD 受け入れ（DragDrop.AllowDrop を立てた要素からバブルしてくる）
+        AddHandler(DragDrop.DragEnterEvent, OnDragOver);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         AddHandler(DragDrop.DropEvent, OnDrop);
@@ -1602,8 +1603,7 @@ public partial class MainWindow : Window
             && !IsSelfDrop(files, into.Path!)
             && ViewModel?.SelectedTab is { } dropTab)
         {
-            var move = ResolveDropEffect(modifiers, files, into.Path!) == DragDropEffects.Move;
-            _ = dropTab.DropFilesAsync(files, into.Path!, move);
+            _ = ExecuteFileDropAsync(dropTab, files, into.Path!, ResolveDropEffect(modifiers, files, into.Path!));
             return;
         }
 
@@ -3937,11 +3937,8 @@ public partial class MainWindow : Window
                 return;
             }
 
-            // 右ボタンドラッグは、リリース時のメニューに「ショートカットをここに作成」が出るよう
-            // Link も許可する（エクスプローラーへ落としたときは向こう側がこの許可を見てメニューを作る）。
-            var allowed = rightDrag
-                ? DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link
-                : DragDropEffects.Copy | DragDropEffects.Move;
+            // 右ドラッグのメニューと左ドラッグの Ctrl+Shift / Alt の両方でリンク作成を許可する。
+            var allowed = FileDropPolicy.AllEffects;
             if (rightDrag)
             {
                 _rightButtonDragObserved = true;
@@ -4890,6 +4887,7 @@ public partial class MainWindow : Window
         {
             UpdateTabHoverSwitch(null);
             ClearFileDropVisual();
+            e.DragEffects = DragDropEffects.None;
             return;
         }
 
@@ -5110,12 +5108,12 @@ public partial class MainWindow : Window
             {
                 if (rightDrop)
                 {
-                    ShowRightDragDropMenu(dropTab, files, intoTarget.Path!, e.GetPosition(this));
+                    ShowRightDragDropMenu(dropTab, files, intoTarget.Path!, e.GetPosition(this), e.DragEffects);
                     return;
                 }
 
-                var moveIntoBookmark = ResolveDropEffect(e, files, intoTarget.Path!) == DragDropEffects.Move;
-                _ = dropTab.DropFilesAsync(files, intoTarget.Path!, moveIntoBookmark);
+                e.DragEffects = ResolveDropEffect(e, files, intoTarget.Path!);
+                _ = ExecuteFileDropAsync(dropTab, files, intoTarget.Path!, e.DragEffects);
                 return;
             }
 
@@ -5145,8 +5143,12 @@ public partial class MainWindow : Window
         e.Handled = true;
 
         // DragEventArgs は await をまたいで触らない（視覚ツリーが動く）。必要な値はここで取り出す。
+        var allowedEffects = e.DragEffects;
+        var preferredEffect = FileDropPolicy.GetPreferredEffect(e.DataTransfer);
+        e.DragEffects = ResolveDropEffect(e.KeyModifiers, files, destDir, allowedEffects, preferredEffect);
         _ = CompleteFileDropAsync(
-            refreshTab, files, destDir, pendingLink, e.KeyModifiers, rightDrop, e.GetPosition(this));
+            refreshTab, files, destDir, pendingLink, e.KeyModifiers, rightDrop, e.GetPosition(this),
+            allowedEffects, preferredEffect);
     }
 
     /// <summary>
@@ -5163,7 +5165,9 @@ public partial class MainWindow : Window
         Task<string?>? pendingLink,
         KeyModifiers modifiers,
         bool rightDrop,
-        Point position)
+        Point position,
+        DragDropEffects allowedEffects,
+        DragDropEffects preferredEffect)
     {
         if (pendingLink is not null)
         {
@@ -5183,18 +5187,29 @@ public partial class MainWindow : Window
         // 右ボタンドラッグはドロップ時に操作を選ばせる（エクスプローラーと同じ）
         if (rightDrop)
         {
-            ShowRightDragDropMenu(tab, files, destDir, position);
+            ShowRightDragDropMenu(tab, files, destDir, position, allowedEffects);
             return;
         }
 
-        var move = ResolveDropEffect(modifiers, files, destDir) == DragDropEffects.Move;
-        await tab.DropFilesAsync(files, destDir, move);
+        var effect = ResolveDropEffect(modifiers, files, destDir, allowedEffects, preferredEffect);
+        await ExecuteFileDropAsync(tab, files, destDir, effect);
     }
+
+    private static Task ExecuteFileDropAsync(
+        TabViewModel tab, List<string> files, string destDir, DragDropEffects effect)
+        => effect switch
+        {
+            DragDropEffects.Link => tab.DropShortcutsAsync(files, destDir),
+            DragDropEffects.Copy => tab.DropFilesAsync(files, destDir, move: false),
+            DragDropEffects.Move => tab.DropFilesAsync(files, destDir, move: true),
+            _ => Task.CompletedTask,
+        };
 
     /// <summary>右ボタンドラッグのドロップ地点に「ここにコピー / ここに移動 / ショートカットをここに作成 /
     /// キャンセル」を出す。既定になる操作（同一ドライブなら移動、別ドライブならコピー）は
     /// エクスプローラーと同じく太字にする。</summary>
-    private void ShowRightDragDropMenu(TabViewModel tab, List<string> files, string destDir, Point position)
+    private void ShowRightDragDropMenu(
+        TabViewModel tab, List<string> files, string destDir, Point position, DragDropEffects allowedEffects)
     {
         var flyout = new MenuFlyout
         {
@@ -5206,17 +5221,25 @@ public partial class MainWindow : Window
         };
 
         var copy = new MenuItem { Header = LocalizationService.Text("Text.Drop.CopyHere") };
+        copy.IsEnabled = allowedEffects.HasFlag(DragDropEffects.Copy);
         copy.Click += (_, _) => _ = tab.DropFilesAsync(files, destDir, move: false);
 
         var move = new MenuItem { Header = LocalizationService.Text("Text.Drop.MoveHere") };
+        move.IsEnabled = allowedEffects.HasFlag(DragDropEffects.Move);
         move.Click += (_, _) => _ = tab.DropFilesAsync(files, destDir, move: true);
 
         var shortcut = new MenuItem { Header = LocalizationService.Text("Text.Drop.CreateShortcutHere") };
+        shortcut.IsEnabled = allowedEffects.HasFlag(DragDropEffects.Link);
         shortcut.Click += (_, _) => _ = tab.DropShortcutsAsync(files, destDir);
 
-        if (ResolveDefaultDropEffect(files, destDir) == DragDropEffects.Move)
+        var defaultEffect = ResolveDropEffect(KeyModifiers.None, files, destDir, allowedEffects);
+        if (defaultEffect == DragDropEffects.Move)
         {
             move.FontWeight = FontWeight.Bold;
+        }
+        else if (defaultEffect == DragDropEffects.Link)
+        {
+            shortcut.FontWeight = FontWeight.Bold;
         }
         else
         {
@@ -5382,26 +5405,18 @@ public partial class MainWindow : Window
         _dropTargetLinkTask = null;
     }
 
-    /// <summary>エクスプローラーと同じ既定則: 同一ドライブ = 移動 / 別ドライブ = コピー。Ctrl でコピー、Shift で移動を強制。</summary>
+    /// <summary>ドラッグ元の許可・希望を尊重する。Ctrl はコピー、Shift は移動、Ctrl+Shift / Alt はリンク。</summary>
     private static DragDropEffects ResolveDropEffect(DragEventArgs e, List<string> files, string destDir)
-        => ResolveDropEffect(e.KeyModifiers, files, destDir);
+        => ResolveDropEffect(e.KeyModifiers, files, destDir, e.DragEffects,
+            FileDropPolicy.GetPreferredEffect(e.DataTransfer));
 
     /// <summary><see cref="ResolveDropEffect(DragEventArgs, List{string}, string)"/> の本体。
     /// タブのドラッグは OLE ではないので、修飾キーだけを渡せる形も要る。</summary>
-    private static DragDropEffects ResolveDropEffect(KeyModifiers modifiers, List<string> files, string destDir)
-    {
-        if (modifiers.HasFlag(KeyModifiers.Control))
-        {
-            return DragDropEffects.Copy;
-        }
-
-        if (modifiers.HasFlag(KeyModifiers.Shift))
-        {
-            return DragDropEffects.Move;
-        }
-
-        return ResolveDefaultDropEffect(files, destDir);
-    }
+    private static DragDropEffects ResolveDropEffect(
+        KeyModifiers modifiers, List<string> files, string destDir,
+        DragDropEffects allowedEffects = FileDropPolicy.AllEffects,
+        DragDropEffects preferredEffect = DragDropEffects.None)
+        => FileDropPolicy.Resolve(modifiers, ResolveDefaultDropEffect(files, destDir), allowedEffects, preferredEffect);
 
     /// <summary>修飾キーなしの既定則: 同一ドライブ = 移動 / 別ドライブ = コピー。</summary>
     private static DragDropEffects ResolveDefaultDropEffect(List<string> files, string destDir)

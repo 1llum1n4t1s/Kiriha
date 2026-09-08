@@ -4,9 +4,9 @@ using System.Runtime.InteropServices.Marshalling;
 namespace Kiriha.Services;
 
 /// <summary>
-/// ドロップ先に .lnk ショートカットを作る（右ボタンドラッグの「ショートカットをここに作成」）。
+/// ドロップ先に .lnk ショートカットを作る（Link 操作または右ドラッグのメニュー）。
 /// エクスプローラーと同じく Windows の IShellLink / IPersistFile を使い、名前も
-/// 「元の名前 - ショートカット.lnk」（重複時は「 (2)」を付ける）に揃える。
+/// 「元の名前 - ショートカット.lnk」（既存 .lnk は元の名前、重複時は「 (2)」を付ける）に揃える。
 /// Native AOT 対応のため source-generated COM と source-generated P/Invoke を使う。
 /// </summary>
 internal static partial class ShellLinkService
@@ -130,6 +130,16 @@ internal static partial class ShellLinkService
     private static int CreateOne(string target, string destDir, out string? createdPath)
     {
         createdPath = null;
+        if (string.Equals(Path.GetExtension(target), ".lnk", StringComparison.OrdinalIgnoreCase))
+        {
+            // スタートメニューのリンクは起動引数・作業フォルダー・アイコン等を含む。
+            // リンクへのリンクを作らず、元の内容をそのまま複製する。
+            var shortcutPath = BuildUniqueShortcutPath(target, destDir);
+            File.Copy(target, shortcutPath, overwrite: false);
+            createdPath = shortcutPath;
+            return 0;
+        }
+
         var hr = CoCreateInstance(ClsidShellLink, 0, ClsctxInprocServer, IidIShellLinkW, out var instance);
         if (hr < 0 || instance == 0)
         {
@@ -199,7 +209,9 @@ internal static partial class ShellLinkService
             baseName = "shortcut";
         }
 
-        var stem = baseName + LocalizationService.Text("Text.Drop.ShortcutSuffix");
+        var stem = string.Equals(Path.GetExtension(baseName), ".lnk", StringComparison.OrdinalIgnoreCase)
+            ? Path.GetFileNameWithoutExtension(baseName)
+            : baseName + LocalizationService.Text("Text.Drop.ShortcutSuffix");
         var candidate = Path.Combine(destDir, stem + ".lnk");
         for (var index = 2; exists(candidate); index++)
         {
