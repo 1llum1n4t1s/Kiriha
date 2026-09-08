@@ -50,6 +50,8 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 
 通常削除・完全削除とも、使用中エラーを独自の再試行経路へ返すためShellのエラーUIを抑止しますが、必要な権限昇格の確認はWindowsへ委ねます。アクセス拒否はWin32とShell Copy Engineのどちらのエラーも理由付きの失敗として扱い、ロック解除の再試行対象には含めません。
 
+ファイルのDnDは `FileDropPolicy` がドラッグ元の許可・希望と修飾キーから操作を解決し、Viewがその結果をプレビューと実行へ渡します。明示された操作が許可されない場合は拒否し、表示と実行の食い違いを防ぎます。Link操作は `TabViewModel.DropShortcutsAsync` から `ShellLinkService` へ分岐し、既存 `.lnk` は起動引数などを保持するため内容を複製します。作成完了したパスだけをUndo履歴へ記録します。操作の優先順位とイベント処理の詳細は [references/architecture.md](references/architecture.md) の「入力とDnD」を参照してください。
+
 ### ギャラリーとメディア
 
 1. 選択項目に応じて画像・PDF・動画のデコード経路を選びます。
