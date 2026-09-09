@@ -98,6 +98,4 @@ Verification is: build clean (0 warnings), `dotnet test` green, and — for anyt
 
 ## 製品ページの配信先
 
-製品ページの配信HTMLは `../vps-web/lp/kiriha/`（編集元は `../vps-web/tools/lp/templates/`）、公開実体はVPSの `/srv/www/lp/kiriha/`。
-Cloudflare側の中継設定は `../vps-web/deploy/lp-gateways/kiriha/` に置く。
-公開URLと既存のR2・ライセンス通信を維持し、配信は `vps-web/deploy/deploy-lp.ps1` へ統一する。
+製品ページの構成と配置先は [DESIGN.md](DESIGN.md#製品ページの配信先) を参照する。製品ページの配信を依頼されたときは `../vps-web/deploy/deploy-lp.ps1` を使い、公開URLと既存のR2・ライセンス通信を維持する。

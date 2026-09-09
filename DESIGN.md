@@ -37,7 +37,9 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 2. `FileSystemService` がワーカースレッドで列挙し、結果を並べ替え・絞り込みして `Entries` へ反映します。
 3. Details／List／Icons／Tilesの各ListBoxが同じ `Entries` を表示し、必要な行だけを仮想化します。
 4. サムネイルとShellアイコンは表示領域へ入った行からバックグラウンドで取得し、Background優先度でUIへ戻します。
-5. `DirectoryObservationService` の変更通知は再読込へ集約され、表示状態と選択を復元します。
+5. `DirectoryObservationService` の変更通知はバッチへ集約し、変更パスを再取得して該当行だけを更新します。通知欠落などで `NeedsFullReload` になった場合は再列挙し、変化のない行と画像を再利用します。
+
+手動の `RefreshCommand` は `NavigateToAsync(..., forceRefresh: true)` を通り、列挙成功後に表示キャッシュを無効化して行とパンくずを再構築します。画像取得の旧世代を取り消すことで、更新前の非同期結果が再表示されるのを防ぎます。選択はパスで復元し、Viewは開始・完了イベントを受けてスクロール位置を復元します。操作後の再読込と監視通知は差分更新を維持し、通常時のちらつき抑制と、手動で古い表示を解消する操作を両立します。キャッシュごとの扱いは [references/architecture.md](references/architecture.md) の「ファイルリスト描画」を参照してください。
 
 ファイルを指定して起動した直後の「上へ」は、初回ナビゲーションがファイルを表示先フォルダーへ解決し終えるまで待ち、そのフォルダーの親へ移動します。一時的なファイルパスを現在のフォルダーとして扱わないためです。
 
@@ -51,6 +53,8 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 通常削除・完全削除とも、使用中エラーを独自の再試行経路へ返すためShellのエラーUIを抑止しますが、必要な権限昇格の確認はWindowsへ委ねます。アクセス拒否はWin32とShell Copy Engineのどちらのエラーも理由付きの失敗として扱い、ロック解除の再試行対象には含めません。
 
 ファイルのDnDは `FileDropPolicy` がドラッグ元の許可・希望と修飾キーから操作を解決し、Viewがその結果をプレビューと実行へ渡します。明示された操作が許可されない場合は拒否し、表示と実行の食い違いを防ぎます。Link操作は `TabViewModel.DropShortcutsAsync` から `ShellLinkService` へ分岐し、既存 `.lnk` は起動引数などを保持するため内容を複製します。作成完了したパスだけをUndo履歴へ記録します。操作の優先順位とイベント処理の詳細は [references/architecture.md](references/architecture.md) の「入力とDnD」を参照してください。
+
+通常のファイルパスがない場合は、`ShellDropData` が `Shell IDList Array` の構造・サイズ・終端を検証し、親子を結合した絶対PIDLをコピーします。この経路はフォルダーへのLinkだけを受け付け、タブやお気に入りへの登録には使いません。Viewはコピー済みデータを `DropShellShortcutsAsync` へ渡し、ドロップ後に `ShellLinkService` が名前解決と `IShellLinkW.SetIDList` による保存を行います。これにより、スタートメニューの仮想アプリ項目を扱いながら、DragOver中のCOM名前解決とOLE終了後のイベントデータ参照を避けます。作成結果は通常のリンクと同じUndo経路へ渡します。
 
 ### ギャラリーとメディア
 
@@ -99,4 +103,4 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 
 製品ページの配信HTMLは `../vps-web/lp/kiriha/`（編集元は `../vps-web/tools/lp/templates/`）、公開実体はVPSの `/srv/www/lp/kiriha/`。
 Cloudflare側の中継設定は `../vps-web/deploy/lp-gateways/kiriha/` に置く。
-公開URLと既存のR2・ライセンス通信を維持し、配信は `vps-web/deploy/deploy-lp.ps1` へ統一する。
+製品ページの配信経路は `../vps-web/deploy/deploy-lp.ps1` です。公開URLと既存のR2・ライセンス通信を維持したまま、VPS側のHTMLを更新します。
