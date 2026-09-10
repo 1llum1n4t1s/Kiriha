@@ -407,6 +407,7 @@ public partial class MainWindow : Window
 
     protected override void OnClosed(EventArgs e)
     {
+        StopFileDragAutoScroll();
         FileOperationService.SetOwnerWindow(0);
         base.OnClosed(e);
     }
@@ -2243,7 +2244,7 @@ public partial class MainWindow : Window
 
     /// <summary>お気に入りの項目を選んだときの動作。フォルダーはそのまま移動、ファイルは関連付けアプリで
     /// 起動する（お気に入りにはファイルも登録できるため）。グループ分けのフォルダーノードは開閉のみ。
-    /// アプリ側からこのツリーの選択を動かすことは無いので、ツリー表示側のような同期ガードは要らない。
+    /// 通常クリック後の選択解除は追加項目を持たないので、ツリー表示側のような同期ガードは要らない。
     /// ただしこのツリーは複数選択できるので、「1 項目だけを選び直した」ときに限って開く。Ctrl / Shift
     /// クリックでの選択追加や、右クリックでメニューを出すための選択では開かない
     /// （<see cref="DragEventArgs"/> と同じく <see cref="SelectionChangedEventArgs"/> にもボタン種別は
@@ -2434,13 +2435,25 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>お気に入り項目の中クリック / 右クリック（旧お気に入りバーと同じ操作）。</summary>
+    /// <summary>お気に入り項目のクリック後の選択解除と、中クリック / 右クリック。</summary>
     private void BookmarkTree_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (sender is not TreeView tree
             || ViewModel is not { } vm
             || (e.Source as Visual)?.FindAncestorOfType<TreeViewItem>() is not { DataContext: BookmarkNode node } item)
         {
+            return;
+        }
+
+        // 通常クリックで開いたリンクの選択表示を残さず、同じ項目も再びクリックで開けるようにする。
+        // 修飾キーによる複数選択と、グループの開閉に使う選択は維持する。
+        if (e.InitialPressMouseButton == MouseButton.Left
+            && e.KeyModifiers == KeyModifiers.None
+            && !node.IsFolder
+            && SelectedBookmarkNodes(tree) is [var selected]
+            && ReferenceEquals(selected, node))
+        {
+            tree.UnselectAll();
             return;
         }
 
@@ -4877,6 +4890,14 @@ public partial class MainWindow : Window
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
+        UpdateDragOver(e);
+        // ドロップ不可の行でも、その先へ移動するためのスクロールは必要。
+        // 宛先表示のクリアより後で更新し、一覧外へ移った場合もここで停止する。
+        UpdateFileDragAutoScroll(e);
+    }
+
+    private void UpdateDragOver(DragEventArgs e)
+    {
         // ドロップ時点では既にボタンが離れているため、ドラッグ中に一度でも右ボタンを観測したら
         // このセッションは右ボタンドラッグとして扱う（アプリ外から来たドラッグもこれで判定できる）。
         if (!_rightButtonDragObserved && MouseButtonState.IsRightButtonDown)
@@ -4957,7 +4978,7 @@ public partial class MainWindow : Window
             else
             {
                 e.DragEffects = DragDropEffects.None;
-                ClearFileDropVisual();
+                ClearFileDropVisual(stopFileAutoScroll: false);
             }
 
             e.Handled = true;
@@ -4972,7 +4993,7 @@ public partial class MainWindow : Window
             || IsSelfDrop(files, dest))
         {
             e.DragEffects = DragDropEffects.None;
-            ClearFileDropVisual();
+            ClearFileDropVisual(stopFileAutoScroll: false);
             e.Handled = true;
             return;
         }
@@ -5308,8 +5329,9 @@ public partial class MainWindow : Window
         };
     }
 
-    private void ClearFileDropVisual()
+    private void ClearFileDropVisual(bool stopFileAutoScroll = true)
     {
+        if (stopFileAutoScroll) { StopFileDragAutoScroll(); }
         _fileDropVisualRevision++;
         ClearQuickAccessDropMark();
         ClearBookmarkDropMark();
