@@ -48,6 +48,8 @@ When an explicit release is requested, use the `vava` workflow: `vava.config.jso
 
 Verification is: build clean (0 warnings), `dotnet test` green, and — for anything touching XAML or interaction — run the Debug exe and screenshot/exercise the actual UI. The tests deliberately cover only what can be checked without touching real user data or a live UI (pure logic, path/format handling, settings serialization, locale resources); a green build and green tests still do not mean a feature works on screen.
 
+DnD の自動スクロールを変更するときは、端の判定ロジックのテストに加え、実際のドラッグでポインターを端へ静止させた継続スクロールと、一覧外への移動・ドロップ・キャンセル後の停止を確認する。責務と選択解除の設計は [DESIGN.md](DESIGN.md#ファイル操作) と [お気に入りの選択と起動](DESIGN.md#お気に入りの選択と起動) を参照する。
+
 **Tests must never touch the real `%LocalAppData%\Kiriha` or `HKCU\Software\Kiriha`.** `AppStoragePaths.OverrideForTests` redirects both, and `AppStorageScope` (tests/Kiriha.Tests/TestSupport.cs) is the `using`-scoped wrapper that sets and restores them. Because that override is static, every test that touches persistence must join the `AppStorageCollection` xUnit collection so they run serially — parallel runs race on the override and can write to the developer's real settings. `FileUndoService` also stores global mutable history, so tests that exercise it directly must join `FileHistoryCollection` and run serially. `TempDirectory` builds throwaway trees (and strips Hidden/System/ReadOnly on cleanup), and `CultureScope.With` pins a culture on a dedicated thread so it can't leak into other tests through async flow.
 
 `xUnit1051` is suppressed in the test csproj on purpose: the concurrency tests coordinate with `Barrier`/`CountdownEvent`, so honoring a cancellation token would turn a failure into a hang instead of a deterministic assert.
