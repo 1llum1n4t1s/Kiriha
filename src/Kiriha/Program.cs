@@ -94,6 +94,8 @@ internal static partial class Program
             })
             .Run();
 
+        MoveCurrentDirectoryOutsideInstallTree();
+
         // v1.0.10以前のStartMenu指定で作られたショートカットを、現在のStartMenuRootへ移す。
         // 通常起動時にも補正し、旧版からの更新経路や既に更新済みの環境を取りこぼさない。
         MigrateLegacyStartMenuShortcut();
@@ -117,6 +119,59 @@ internal static partial class Program
             Logger.LogException("アプリケーション起動エラー", ex);
             throw;
         }
+    }
+
+    /// <summary>
+    /// 関連付けアプリなど、Kiriha が起動した子プロセスへ Velopack の <c>current</c> を
+    /// カレントディレクトリとして継承させない。
+    ///
+    /// Windows では子プロセスがこのディレクトリを保持したまま生存すると、Kiriha 自身が終了しても
+    /// Velopack が <c>current</c> を退避できず、更新後に旧版が再起動して更新通知を繰り返す。
+    /// Velopack のフック処理中は既定の配置を維持し、通常起動へ戻った直後にだけ移動する。
+    /// </summary>
+    internal static void MoveCurrentDirectoryOutsideInstallTree()
+    {
+        var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        var temporaryDirectory = Path.GetTempPath();
+
+        try
+        {
+            Environment.CurrentDirectory = SelectSafeCurrentDirectory(
+                AppContext.BaseDirectory,
+                userProfile,
+                temporaryDirectory);
+        }
+        catch (Exception ex)
+        {
+            // 起動自体は継続する。失敗時は更新を妨げる可能性が残るため、原因をログへ残す。
+            Logger.LogException("カレントディレクトリをインストール先の外へ移動できませんでした", ex);
+        }
+    }
+
+    internal static string SelectSafeCurrentDirectory(
+        string appBaseDirectory,
+        params string[] candidates)
+    {
+        var appBase = Path.GetFullPath(appBaseDirectory)
+            .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+
+        foreach (var candidate in candidates)
+        {
+            if (string.IsNullOrWhiteSpace(candidate) || !Directory.Exists(candidate))
+            {
+                continue;
+            }
+
+            var fullPath = Path.GetFullPath(candidate)
+                .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+            if (!fullPath.Equals(appBase, StringComparison.OrdinalIgnoreCase)
+                && !fullPath.StartsWith(appBase + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase))
+            {
+                return fullPath;
+            }
+        }
+
+        throw new DirectoryNotFoundException("インストール先の外に利用可能なカレントディレクトリがありません");
     }
 
     /// <summary>
