@@ -1025,18 +1025,18 @@ public partial class TabViewModel : ObservableObject
     [ObservableProperty]
     private bool _canRotateSelected;
 
-    /// <summary>回転の書き込みを諦めるまでの時間。Exif の書き換えは一瞬で終わるが、
-    /// PNG は画素の並べ替えと再圧縮を挟むため、大きな画像でも間に合う長さにしてある。</summary>
+    /// <summary>回転の書き込みに時間がかかっていると警告するまでの時間。Exif の書き換えは一瞬で終わるが、
+    /// PNG は画素の並べ替えと再圧縮を挟むため、通常の大きな画像では警告されない長さにしてある。</summary>
     private static readonly TimeSpan RotateTimeout = TimeSpan.FromSeconds(60);
 
     /// <summary>いま回転の書き込みが走っているファイル。同じ画像が複数のタブで開かれていても
     /// 二重に回さないよう、タブ単位ではなくアプリ全体で 1 本持つ（<see cref="FileUndoService"/> と同じ考え方）。</summary>
     private static readonly ConcurrentDictionary<string, byte> RotatingPaths = new(StringComparer.OrdinalIgnoreCase);
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private Task RotateSelectedLeft() => RotateSelectedAsync(clockwise: false);
 
-    [RelayCommand]
+    [RelayCommand(AllowConcurrentExecutions = true)]
     private Task RotateSelectedRight() => RotateSelectedAsync(clockwise: true);
 
     /// <summary>静止画を無劣化で回転して保存し、表示とサムネイルを作り直す
@@ -1058,36 +1058,33 @@ public partial class TabViewModel : ObservableObject
 
         var path = entry.FullPath;
 
-        // タイムアウトで待つのをやめても、書き込み自体は止められない（待たされているのは
-        // キャンセルできないファイル open なので、CancellationToken を渡しても抜けられない）。
-        // 打ち切った後にもう一度回すと、遅れて完了した 90 度の上にさらに 90 度が乗って
-        // 180 度回ってしまうため、同じファイルへの回転が走っている間は次を受け付けない。
+        // 書き込み用のファイル open はキャンセルできないため、同じ画像が複数タブで開かれていても
+        // 実際の処理が終わるまでは次の回転を受け付けない。
         if (!RotatingPaths.TryAdd(path, 0))
         {
-            StatusText = LocalizationService.Text("Text.Gallery.RotateFailed");
+            // 別タブから同じ画像を回転中。実処理の失敗ではないため失敗表示へ変えない。
             return;
         }
 
         bool rotated;
         var work = Task.Run(() => ImageRotationService.TryRotate(path, clockwise));
-        // 打ち切った場合も含め、書き込みが実際に終わった時点で受付を再開する。
-        _ = work.ContinueWith(
-            completed => RotatingPaths.TryRemove(path, out _),
-            CancellationToken.None,
-            TaskContinuationOptions.None,
-            TaskScheduler.Default);
-
         try
         {
-            // 他プロセス（ウイルス対策等）が oplock を握っていると、書き込み用の open は
-            // 例外も出さずに待ち続けることがある。待ちきりにするとコマンドが完了扱いにならず
-            // ボタンが二度と押せなくなるため、上限を切って失敗として扱う。
-            rotated = await work.WaitAsync(RotateTimeout);
+            rotated = await WaitForRotationCompletionAsync(
+                work,
+                RotateTimeout,
+                () => Logger.Log(
+                    $"画像の回転に時間がかかっています（ファイルがロックされている可能性）: {path}",
+                    LogLevel.Warning));
         }
-        catch (TimeoutException)
+        finally
         {
-            Logger.Log($"画像の回転がタイムアウトしました（ファイルがロックされている可能性）: {path}", LogLevel.Warning);
-            rotated = false;
+            RotatingPaths.TryRemove(path, out _);
+        }
+
+        if (_isDetached)
+        {
+            return;
         }
 
         if (!rotated)
@@ -1107,6 +1104,23 @@ public partial class TabViewModel : ObservableObject
         UpdatePreview();
         UpdateGalleryMetadata();
         _ = EnsureThumbnailAsync(entry);
+    }
+
+    /// <summary>
+    /// 所定時間を超えたことは通知するが、キャンセル不能な書き込みの最終結果が出るまで待つ。
+    /// 遅延成功を失敗として返すと、利用者の再操作で同じ画像へ意図せず二度目の回転を適用し得るため。
+    /// </summary>
+    internal static async Task<bool> WaitForRotationCompletionAsync(
+        Task<bool> work,
+        TimeSpan warningAfter,
+        Action delayed)
+    {
+        if (await Task.WhenAny(work, Task.Delay(warningAfter)) != work)
+        {
+            delayed();
+        }
+
+        return await work;
     }
 
     private void ClearPreview()
@@ -5345,12 +5359,9 @@ public partial class TabViewModel : ObservableObject
             entered = true;
             var currentPath = CurrentPath;
             var baseName = LocalizationService.Text("Text.New.FolderName");
-            var path = await Task.Run(() =>
-            {
-                var unique = GetUniquePath(currentPath, baseName, "");
-                Directory.CreateDirectory(unique);
-                return unique;
-            }, _lifetimeCts.Token);
+            var path = await Task.Run(
+                () => CreateUniqueDirectory(currentPath, baseName),
+                _lifetimeCts.Token);
             FileUndoService.RecordCreated([path]);
             if (_isDetached || !WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
             {
@@ -5380,6 +5391,35 @@ public partial class TabViewModel : ObservableObject
             if (entered)
             {
                 _newItemGate.Release();
+            }
+        }
+    }
+
+    /// <summary>
+    /// 空き名の確認後に別タブや外部プロセスが同名フォルダーを作っても、その項目を自分の
+    /// 作成履歴へ入れない。排他作成に失敗したときだけ名前を取り直す。
+    /// </summary>
+    internal static string CreateUniqueDirectory(string directory, string baseName)
+    {
+        const int maxAttempts = 16;
+        for (var attempt = 1; ; attempt++)
+        {
+            var path = GetUniquePath(directory, baseName, "");
+            try
+            {
+                if (FileSystemService.TryCreateDirectory(path))
+                {
+                    return path;
+                }
+            }
+            catch (Win32Exception ex) when (FileSystemService.IsAlreadyExistsError(ex))
+            {
+                // 空き名を調べた直後に同名ファイルが現れた場合も、新しい候補へ進む。
+            }
+
+            if (attempt >= maxAttempts)
+            {
+                throw new IOException("同名フォルダーとの競合が続いたため作成できませんでした");
             }
         }
     }

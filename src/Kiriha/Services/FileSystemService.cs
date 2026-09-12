@@ -1,12 +1,56 @@
+using System.ComponentModel;
+using System.Runtime.InteropServices;
 using Kiriha.Models;
 
 namespace Kiriha.Services;
 
 /// <summary>ディレクトリ / ドライブの列挙を担当するサービス。</summary>
-public static class FileSystemService
+public static partial class FileSystemService
 {
     /// <summary>PC（ドライブ一覧）を表す仮想パス。</summary>
     public const string ComputerPath = "";
+
+    /// <summary>ディレクトリを原子的に作成し、この呼び出しが作成した場合だけ true を返す。</summary>
+    internal static bool TryCreateDirectory(string path)
+    {
+        if (CreateDirectory(ToExtendedLengthPath(path), 0))
+        {
+            return true;
+        }
+
+        var error = Marshal.GetLastPInvokeError();
+        if (error == ErrorAlreadyExists && Directory.Exists(path))
+        {
+            return false;
+        }
+
+        throw new Win32Exception(error);
+    }
+
+    /// <summary>作成の直前に同名ファイルまたはフォルダーが現れた競合かを判定する。</summary>
+    internal static bool IsAlreadyExistsError(Win32Exception exception)
+        => exception.NativeErrorCode == ErrorAlreadyExists;
+
+    /// <summary>CreateDirectoryW でも .NET のファイル API と同じ長い絶対パスを扱える形へ揃える。</summary>
+    private static string ToExtendedLengthPath(string path)
+    {
+        var fullPath = Path.GetFullPath(path);
+        if (fullPath.StartsWith("\\\\?\\", StringComparison.Ordinal)
+            || fullPath.StartsWith("\\\\.\\", StringComparison.Ordinal))
+        {
+            return fullPath;
+        }
+
+        return fullPath.StartsWith("\\\\", StringComparison.Ordinal)
+            ? $"\\\\?\\UNC\\{fullPath[2..]}"
+            : $"\\\\?\\{fullPath}";
+    }
+
+    private const int ErrorAlreadyExists = 183;
+
+    [LibraryImport("kernel32.dll", EntryPoint = "CreateDirectoryW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool CreateDirectory(string path, nint securityAttributes);
 
     /// <summary>
     /// サイドバー / パンくず / 一覧に表示するドライブラベル（例: "Windows (C:)"）。

@@ -1,6 +1,5 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.Runtime.InteropServices;
 using Avalonia;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
@@ -522,7 +521,7 @@ public partial class MainWindowViewModel : ObservableObject
                     foreach (var segment in directorySegments)
                     {
                         current = Path.Combine(current, segment);
-                        if (TryCreateDirectory(current))
+                        if (FileSystemService.TryCreateDirectory(current))
                         {
                             // 入力が a/b/c なら、最初に新規作成した a だけをごみ箱へ送れば
                             // その下の b/c も一緒に戻せる。中間項目を個別に履歴へ積んで、
@@ -595,29 +594,6 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     private static readonly char[] TreeInputSeparators = ['/', '\\'];
-
-    /// <summary>ディレクトリを原子的に作成し、この呼び出しが作成した場合だけ true を返す。</summary>
-    private static bool TryCreateDirectory(string path)
-    {
-        if (CreateDirectory(path, 0))
-        {
-            return true;
-        }
-
-        var error = Marshal.GetLastPInvokeError();
-        if (error == ErrorAlreadyExists && Directory.Exists(path))
-        {
-            return false;
-        }
-
-        throw new Win32Exception(error);
-    }
-
-    private const int ErrorAlreadyExists = 183;
-
-    [LibraryImport("kernel32.dll", EntryPoint = "CreateDirectoryW", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool CreateDirectory(string path, nint securityAttributes);
 
     /// <summary>Windows で予約されているデバイス名（拡張子を付けても不可）。</summary>
     private static readonly string[] ReservedDeviceNames =
