@@ -122,14 +122,23 @@ internal static class DirectoryObservationService
             var watcher = new FileSystemWatcher(_path)
             {
                 NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
-                EnableRaisingEvents = true,
             };
             watcher.Created += (_, e) => Record(DirectoryChangeKind.Created, e.FullPath);
             watcher.Deleted += (_, e) => Record(DirectoryChangeKind.Deleted, e.FullPath);
             watcher.Changed += (_, e) => Record(DirectoryChangeKind.Updated, e.FullPath);
             watcher.Renamed += OnRenamed;
             watcher.Error += OnWatcherError;
-            return watcher;
+            try
+            {
+                // ハンドルを開く前に通知先を接続する。開始失敗時も生成済みの資源を残さない。
+                watcher.EnableRaisingEvents = true;
+                return watcher;
+            }
+            catch
+            {
+                watcher.Dispose();
+                throw;
+            }
         }
 
         private void OnRenamed(object sender, RenamedEventArgs e)
@@ -142,9 +151,9 @@ internal static class DirectoryObservationService
 
         private void OnWatcherError(object sender, ErrorEventArgs e)
         {
-            Logger.LogException($"フォルダー監視でエラーが発生しました: {_path}", e.GetException());
             // FileSystemWatcher は Error 後にイベントを出さなくなることがある（ネットワーク瞬断・
             // バッファ溢れ等）。共有中の全タブが監視を失ったままにならないよう作り直して復旧する。
+            CancellationTokenSource restartCts;
             lock (Gate)
             {
                 if (_disposed || _restartCts is not null)
@@ -152,14 +161,18 @@ internal static class DirectoryObservationService
                     return;
                 }
 
-                _restartCts = new CancellationTokenSource();
-                _ = RestartWatcherAsync(_restartCts);
+                restartCts = new CancellationTokenSource();
+                _restartCts = restartCts;
             }
+
+            Logger.LogException($"フォルダー監視でエラーが発生しました: {_path}", e.GetException());
+            _ = RestartWatcherAsync(restartCts);
         }
 
         private async Task RestartWatcherAsync(CancellationTokenSource restartCts)
         {
             var delays = new[] { 2000, 4000, 8000, 16000, 30000 };
+            (Type Type, int HResult)? lastFailure = null;
             try
             {
                 for (var attempt = 0; ; attempt++)
@@ -180,11 +193,25 @@ internal static class DirectoryObservationService
                     try
                     {
                         previous.Dispose();
+                        // 削除・移動・切断中は復帰を待つ。存在しないパスで毎回 watcher を
+                        // 生成すると ArgumentException を記録し続ける。I/O は Gate の外で行う。
+                        if (!Directory.Exists(_path)) continue;
                         fresh = CreateWatcher();
+                    }
+                    catch (Exception ex) when (
+                        (ex is ArgumentException or IOException or UnauthorizedAccessException)
+                        && !Directory.Exists(_path))
+                    {
+                        // 存在確認の直後に消えた場合も、同じ復帰待ちとして扱う。
                     }
                     catch (Exception ex)
                     {
-                        Logger.LogException($"フォルダー監視を再開できませんでした: {_path}", ex);
+                        var failure = (ex.GetType(), ex.HResult);
+                        if (lastFailure != failure)
+                        {
+                            Logger.LogException($"フォルダー監視を再開できませんでした: {_path}", ex);
+                            lastFailure = failure;
+                        }
                     }
 
                     var restarted = false;
@@ -209,6 +236,7 @@ internal static class DirectoryObservationService
 
                     if (restarted)
                     {
+                        Logger.Log($"フォルダー監視を再開しました: {_path}");
                         // 停止中に見逃した変更は差分では埋められないため、全体の読み直しを依頼する
                         RequestFullReload();
                         return;
