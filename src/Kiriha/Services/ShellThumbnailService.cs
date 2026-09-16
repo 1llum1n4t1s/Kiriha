@@ -11,9 +11,28 @@ internal static partial class ShellThumbnailService
 {
     private const uint SiigbfIconOnly = 0x00000004;
     private const uint SiigbfThumbnailOnly = 0x00000008;
+    private const uint ShgfiUseFileAttributes = 0x00000010;
+    private const uint ShgfiAttributes = 0x00000800;
+    private const uint ShgfiSysIconIndex = 0x00004000;
+    private const uint FileAttributeNormal = 0x00000080;
+    private const uint SfgaoStream = 0x00400000;
+    private const uint SfgaoFolder = 0x20000000;
+    private const uint IldTransparent = 0x00000001;
+    private const uint DiMask = 0x00000001;
+    private const uint DiNormal = 0x00000003;
     private const uint DibRgbColors = 0;
     private const uint BiRgb = 0;
     private const int RpcEChangedMode = unchecked((int)0x80010106);
+    private const int ShilLarge = 0;
+    private const int ShilSmall = 1;
+    private const int ShilExtraLarge = 2;
+    private const int ShilJumbo = 4;
+
+    /// <summary>SHFILEINFOW 全体の大きさ。先頭 3 フィールドだけを読み、文字列領域は Shell の書き込み先として確保する。</summary>
+    private static readonly int ShellFileInfoSize = nint.Size + 4 + 4 + (260 * 2) + (80 * 2);
+
+    /// <summary>登録がまず存在しない拡張子。実パスから返った番号が汎用ファイルアイコンかを判別する。</summary>
+    private const string UnregisteredFileExtension = ".kiriha-unregistered-file-type-57d3e86b";
 
     /// <summary>GetImage が「その画像はまだ用意できていない」ことを示す HRESULT。抽出はシェル側で
     /// 進んでいるため、少し待って取り直せば取れる一時的な失敗（恒久的な失敗と区別する）。</summary>
@@ -28,6 +47,8 @@ internal static partial class ShellThumbnailService
 
     private static readonly Guid IidIShellItemImageFactory =
         new("bcc18b79-ba16-442f-80c4-8a59c30c463b");
+    private static readonly Guid IidIImageList =
+        new("46eb5926-582e-4017-9fdf-e8998daa0950");
     private static readonly StrategyBasedComWrappers ComWrappers = new();
 
     /// <summary>
@@ -41,7 +62,469 @@ internal static partial class ShellThumbnailService
     /// サムネイルと違って代わりに出せる絵が無く、取れなければ空欄になってしまうため、
     /// 一時的な失敗（E_PENDING）はここで取り切る。</summary>
     public static Bitmap? TryGetIcon(string path, int requestedSize)
-        => TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount);
+    {
+        // 実行ファイル・ショートカット・アイコン類は項目自身が絵を持つ。ImageFactory はその絵を
+        // 要求サイズいっぱいで返す一方、jumbo system list では小さい絵が 256 px の中央に置かれる
+        // 形式もあるため、この種類だけは従来経路を先にする。
+        if (UsesPerItemIcon(Path.GetExtension(path)))
+        {
+            return TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount)
+                ?? TryGetSystemImageListIcon(path, requestedSize);
+        }
+
+        return TryGetSystemImageListIcon(path, requestedSize)
+            ?? TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount);
+    }
+
+    /// <summary>
+    /// Explorer と同じシステムイメージ一覧からアイコンを取得する。クラウドプロバイダーが実パスに
+    /// 汎用ファイルアイコンを返した場合だけ、拡張子に登録されたアイコンへ切り替える。
+    /// </summary>
+    private static Bitmap? TryGetSystemImageListIcon(string path, int requestedSize)
+    {
+        if (string.IsNullOrEmpty(path) || requestedSize <= 0)
+        {
+            return null;
+        }
+
+        var initializeResult = CoInitializeEx(0, 0);
+        var shouldUninitialize = initializeResult >= 0;
+        if (initializeResult < 0 && initializeResult != RpcEChangedMode)
+        {
+            return null;
+        }
+
+        try
+        {
+            var hasActualIndex = TryGetSystemIconIndex(
+                path,
+                0,
+                ShgfiAttributes,
+                out var actualIndex,
+                out var shellAttributes,
+                out var actualImageList);
+            // ZIP などは Shell 上で FOLDER と STREAM を両方持つ。拡張子に関連付けられた
+            // ファイルアイコンを使うべき項目なので、実ファイル属性が Directory の場合だけ加える。
+            var isFolderOrDrive = (hasActualIndex && IsShellFolder(shellAttributes))
+                || IsDirectoryOrDrive(path);
+            var extension = isFolderOrDrive ? string.Empty : Path.GetExtension(path);
+            var prefersActualItemIcon = UsesPerItemIcon(extension);
+
+            int? extensionIndex = null;
+            int? genericIndex = null;
+            if (!isFolderOrDrive && extension.Length > 0 && (!hasActualIndex || !prefersActualItemIcon))
+            {
+                if (TryGetSystemIconIndex(
+                        extension,
+                        FileAttributeNormal,
+                        ShgfiUseFileAttributes,
+                        out var resolvedExtensionIndex,
+                        out _,
+                        out var extensionImageList))
+                {
+                    extensionIndex = resolvedExtensionIndex;
+                    if (actualImageList == 0)
+                    {
+                        actualImageList = extensionImageList;
+                    }
+                }
+
+                if (hasActualIndex
+                    && TryGetSystemIconIndex(
+                        UnregisteredFileExtension,
+                        FileAttributeNormal,
+                        ShgfiUseFileAttributes,
+                        out var resolvedGenericIndex,
+                        out _,
+                        out _))
+                {
+                    genericIndex = resolvedGenericIndex;
+                }
+            }
+
+            var selectedIndex = SelectSystemIconIndex(
+                hasActualIndex ? actualIndex : null,
+                extensionIndex,
+                genericIndex,
+                isFolderOrDrive,
+                prefersActualItemIcon);
+            return selectedIndex is { } index
+                ? TryCopySystemIcon(index, requestedSize, actualImageList)
+                : null;
+        }
+        catch (Exception ex)
+        {
+            // システムイメージ一覧が利用できない環境でも、従来の ImageFactory 経路を残す。
+            Logger.LogException($"システムアイコン一覧から読み込めませんでした: {path}", ex);
+            return null;
+        }
+        finally
+        {
+            if (shouldUninitialize)
+            {
+                CoUninitialize();
+            }
+        }
+    }
+
+    /// <summary>実パス・拡張子・汎用ファイルの各番号から使用する番号を決める。</summary>
+    internal static int? SelectSystemIconIndex(
+        int? actualIndex,
+        int? extensionIndex,
+        int? genericIndex,
+        bool isFolderOrDrive,
+        bool prefersActualItemIcon)
+    {
+        if (actualIndex is { } actual
+            && (isFolderOrDrive
+                || prefersActualItemIcon
+                || genericIndex is null
+                || actual != genericIndex.Value))
+        {
+            return actual;
+        }
+
+        return extensionIndex ?? actualIndex;
+    }
+
+    /// <summary>内容またはメタデータに項目固有のアイコンを持てる形式は実パスの結果を優先する。</summary>
+    internal static bool UsesPerItemIcon(string extension)
+        => extension.Equals(".exe", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".lnk", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".ico", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".cur", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".ani", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".scr", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".cpl", StringComparison.OrdinalIgnoreCase)
+            || extension.Equals(".url", StringComparison.OrdinalIgnoreCase);
+
+    internal static bool IsShellFolder(uint shellAttributes)
+        => (shellAttributes & SfgaoFolder) != 0
+            && (shellAttributes & SfgaoStream) == 0;
+
+    private static bool IsDirectoryOrDrive(string path)
+    {
+        if (WindowsPathIdentity.IsRoot(path))
+        {
+            return true;
+        }
+
+        try
+        {
+            return (File.GetAttributes(path) & FileAttributes.Directory) != 0;
+        }
+        catch
+        {
+            return Directory.Exists(path);
+        }
+    }
+
+    internal static bool TryGetSystemIconIndex(
+        string path,
+        uint fileAttributes,
+        uint additionalFlags,
+        out int iconIndex,
+        out uint shellAttributes,
+        out nint imageList)
+    {
+        var buffer = Marshal.AllocHGlobal(ShellFileInfoSize);
+        try
+        {
+            // 初回の型別アイコン照会を並行すると、Shell の初期化が終わるまで 0 が返ることがある。
+            // 実ファイルへの照会は再試行せず、ファイルへ触れない拡張子照会だけ短時間取り直す。
+            var retryCount = (additionalFlags & ShgfiUseFileAttributes) != 0 ? PendingRetryCount : 0;
+            for (var attempt = 0; ; attempt++)
+            {
+                imageList = SHGetFileInfo(
+                    path,
+                    fileAttributes,
+                    buffer,
+                    (uint)ShellFileInfoSize,
+                    ShgfiSysIconIndex | additionalFlags);
+                if (imageList != 0 || attempt >= retryCount) break;
+                Thread.Sleep(PendingRetryDelay * (attempt + 1));
+            }
+            if (imageList == 0)
+            {
+                iconIndex = 0;
+                shellAttributes = 0;
+                return false;
+            }
+
+            iconIndex = Marshal.ReadInt32(buffer, nint.Size);
+            shellAttributes = unchecked((uint)Marshal.ReadInt32(buffer, nint.Size + 4));
+            return true;
+        }
+        finally
+        {
+            Marshal.FreeHGlobal(buffer);
+        }
+    }
+
+    private static Bitmap? TryCopySystemIcon(int iconIndex, int requestedSize, nint fallbackImageList)
+    {
+        if (SHGetImageList(SelectImageListSize(requestedSize), IidIImageList, out var imageListPointer) >= 0
+            && imageListPointer != 0)
+        {
+            IImageList imageList;
+            try
+            {
+                // 共有 RCW は FinalRelease の対象にならないため、呼び出しごとの COM 参照を確実に
+                // 解放できる固有ラッパーを作る。システム一覧そのものの所有権は Windows 側にある。
+                imageList = (IImageList)ComWrappers.GetOrCreateObjectForComInstance(
+                    imageListPointer,
+                    CreateObjectFlags.UniqueInstance);
+            }
+            finally
+            {
+                Marshal.Release(imageListPointer);
+            }
+
+            try
+            {
+                if (imageList.GetIcon(iconIndex, IldTransparent, out var icon) >= 0 && icon != 0)
+                {
+                    try
+                    {
+                        if (DrawIconToBitmap(icon, requestedSize) is { } bitmap)
+                        {
+                            return bitmap;
+                        }
+                    }
+                    finally
+                    {
+                        _ = DestroyIcon(icon);
+                    }
+                }
+            }
+            finally
+            {
+                ComRelease.Release(imageList);
+            }
+        }
+
+        // Common Controls v6 の activation context がないホストでは、SHGetFileInfo と
+        // SHGetImageList が別世代の一覧を返して番号が一致しない。SHGetFileInfo が返した
+        // 読み取り専用 HIMAGELIST から同じ番号を取れば、少なくとも既定の大アイコンは表示できる。
+        if (fallbackImageList == 0)
+        {
+            return null;
+        }
+
+        var fallbackIcon = ImageListGetIcon(fallbackImageList, iconIndex, IldTransparent);
+        if (fallbackIcon == 0)
+        {
+            return null;
+        }
+
+        try
+        {
+            return DrawIconToBitmap(fallbackIcon, requestedSize);
+        }
+        finally
+        {
+            _ = DestroyIcon(fallbackIcon);
+        }
+    }
+
+    internal static int SelectImageListSize(int requestedSize)
+        => requestedSize <= 16
+            ? ShilSmall
+            : requestedSize <= 32
+                ? ShilLarge
+                : requestedSize <= 48
+                    ? ShilExtraLarge
+                    : ShilJumbo;
+
+    private static Bitmap? DrawIconToBitmap(nint icon, int requestedSize)
+    {
+        var info = new BitmapInfo
+        {
+            Header = new BitmapInfoHeader
+            {
+                Size = (uint)Marshal.SizeOf<BitmapInfoHeader>(),
+                Width = requestedSize,
+                Height = -requestedSize,
+                Planes = 1,
+                BitCount = 32,
+                Compression = BiRgb,
+                SizeImage = checked((uint)(requestedSize * requestedSize * 4)),
+            },
+        };
+        var bitmap = CreateDIBSection(0, ref info, DibRgbColors, out var bits, 0, 0);
+        if (bitmap == 0 || bits == 0)
+        {
+            if (bitmap != 0)
+            {
+                _ = DeleteObject(bitmap);
+            }
+
+            return null;
+        }
+
+        try
+        {
+            Marshal.Copy(new byte[checked(requestedSize * requestedSize * 4)], 0, bits, checked(requestedSize * requestedSize * 4));
+            var deviceContext = CreateCompatibleDC(0);
+            if (deviceContext == 0)
+            {
+                return null;
+            }
+
+            try
+            {
+                var previous = SelectObject(deviceContext, bitmap);
+                if (previous == 0 || previous == -1)
+                {
+                    return null;
+                }
+
+                try
+                {
+                    if (!DrawIconEx(
+                            deviceContext,
+                            0,
+                            0,
+                            icon,
+                            requestedSize,
+                            requestedSize,
+                            0,
+                            0,
+                            DiNormal))
+                    {
+                        return null;
+                    }
+
+                    if (!HasVisibleAlpha(bits, checked(requestedSize * requestedSize))
+                        && !ApplyIconMask(icon, requestedSize, bits))
+                    {
+                        return null;
+                    }
+                }
+                finally
+                {
+                    _ = SelectObject(deviceContext, previous);
+                }
+            }
+            finally
+            {
+                _ = DeleteDC(deviceContext);
+            }
+
+            return CopyBitmap(bitmap, AlphaFormat.Premul);
+        }
+        finally
+        {
+            _ = DeleteObject(bitmap);
+        }
+    }
+
+    private static bool HasVisibleAlpha(nint bits, int pixelCount)
+    {
+        for (var index = 3; index < checked(pixelCount * 4); index += 4)
+        {
+            if (Marshal.ReadByte(bits, index) != 0)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /// <summary>
+    /// 古い mask-only HICON は DrawIconEx 後も alpha が全て 0 のままになる。
+    /// 同じ大きさへ AND mask を描画し、透明部分と不透明部分を alpha に戻す。
+    /// </summary>
+    private static bool ApplyIconMask(nint icon, int requestedSize, nint targetBits)
+    {
+        var info = new BitmapInfo
+        {
+            Header = new BitmapInfoHeader
+            {
+                Size = (uint)Marshal.SizeOf<BitmapInfoHeader>(),
+                Width = requestedSize,
+                Height = -requestedSize,
+                Planes = 1,
+                BitCount = 32,
+                Compression = BiRgb,
+                SizeImage = checked((uint)(requestedSize * requestedSize * 4)),
+            },
+        };
+        var maskBitmap = CreateDIBSection(0, ref info, DibRgbColors, out var maskBits, 0, 0);
+        if (maskBitmap == 0 || maskBits == 0)
+        {
+            if (maskBitmap != 0)
+            {
+                _ = DeleteObject(maskBitmap);
+            }
+
+            return false;
+        }
+
+        try
+        {
+            var byteCount = checked(requestedSize * requestedSize * 4);
+            var white = new byte[byteCount];
+            Array.Fill(white, byte.MaxValue);
+            Marshal.Copy(white, 0, maskBits, byteCount);
+
+            var deviceContext = CreateCompatibleDC(0);
+            if (deviceContext == 0)
+            {
+                return false;
+            }
+
+            try
+            {
+                var previous = SelectObject(deviceContext, maskBitmap);
+                if (previous == 0 || previous == -1)
+                {
+                    return false;
+                }
+
+                try
+                {
+                    if (!DrawIconEx(
+                            deviceContext,
+                            0,
+                            0,
+                            icon,
+                            requestedSize,
+                            requestedSize,
+                            0,
+                            0,
+                            DiMask))
+                    {
+                        return false;
+                    }
+                }
+                finally
+                {
+                    _ = SelectObject(deviceContext, previous);
+                }
+            }
+            finally
+            {
+                _ = DeleteDC(deviceContext);
+            }
+
+            var hasOpaquePixel = false;
+            for (var pixel = 0; pixel < requestedSize * requestedSize; pixel++)
+            {
+                var offset = pixel * 4;
+                var isOpaque = Marshal.ReadByte(maskBits, offset) < 128;
+                Marshal.WriteByte(targetBits, offset + 3, isOpaque ? byte.MaxValue : byte.MinValue);
+                hasOpaquePixel |= isOpaque;
+            }
+
+            return hasOpaquePixel;
+        }
+        finally
+        {
+            _ = DeleteObject(maskBitmap);
+        }
+    }
 
     private static Bitmap? TryGetShellImage(
         string path,
@@ -226,6 +709,20 @@ internal static partial class ShellThumbnailService
         in Guid interfaceId,
         out nint shellItem);
 
+    [LibraryImport("shell32.dll", EntryPoint = "SHGetFileInfoW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint SHGetFileInfo(
+        string path,
+        uint fileAttributes,
+        nint fileInfo,
+        uint fileInfoSize,
+        uint flags);
+
+    [LibraryImport("shell32.dll")]
+    private static partial int SHGetImageList(int imageList, in Guid interfaceId, out nint result);
+
+    [LibraryImport("comctl32.dll", EntryPoint = "ImageList_GetIcon")]
+    private static partial nint ImageListGetIcon(nint imageList, int index, uint flags);
+
     [LibraryImport("gdi32.dll", EntryPoint = "GetObjectW")]
     private static partial int GetObject(nint handle, int bufferSize, out NativeBitmap bitmap);
 
@@ -243,11 +740,47 @@ internal static partial class ShellThumbnailService
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DeleteObject(nint handle);
 
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreateCompatibleDC(nint deviceContext);
+
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DeleteDC(nint deviceContext);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint SelectObject(nint deviceContext, nint graphicsObject);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial nint CreateDIBSection(
+        nint deviceContext,
+        ref BitmapInfo bitmapInfo,
+        uint usage,
+        out nint bits,
+        nint section,
+        uint offset);
+
     [LibraryImport("user32.dll")]
     private static partial nint GetDC(nint window);
 
     [LibraryImport("user32.dll")]
     private static partial int ReleaseDC(nint window, nint deviceContext);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DrawIconEx(
+        nint deviceContext,
+        int x,
+        int y,
+        nint icon,
+        int width,
+        int height,
+        uint animationStep,
+        nint flickerFreeBrush,
+        uint flags);
+
+    [LibraryImport("user32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool DestroyIcon(nint icon);
 
     [StructLayout(LayoutKind.Sequential)]
     internal readonly struct NativeSize
@@ -307,4 +840,34 @@ internal partial interface IShellItemImageFactory
         ShellThumbnailService.NativeSize size,
         uint flags,
         out nint bitmap);
+}
+
+/// <summary>SHGetImageList が返すシステムイメージ一覧。GetIcon までの vtable 順を保つ。</summary>
+[GeneratedComInterface]
+[Guid("46eb5926-582e-4017-9fdf-e8998daa0950")]
+internal partial interface IImageList
+{
+    [PreserveSig]
+    int Add(nint image, nint mask, out int index);
+
+    [PreserveSig]
+    int ReplaceIcon(int index, nint icon, out int replacedIndex);
+
+    [PreserveSig]
+    int SetOverlayImage(int imageIndex, int overlayIndex);
+
+    [PreserveSig]
+    int Replace(int index, nint image, nint mask);
+
+    [PreserveSig]
+    int AddMasked(nint image, uint maskColor, out int index);
+
+    [PreserveSig]
+    int Draw(nint drawParameters);
+
+    [PreserveSig]
+    int Remove(int index);
+
+    [PreserveSig]
+    int GetIcon(int index, uint flags, out nint icon);
 }

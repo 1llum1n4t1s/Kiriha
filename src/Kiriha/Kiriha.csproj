@@ -3,6 +3,7 @@
   <PropertyGroup>
     <OutputType>WinExe</OutputType>
     <ApplicationIcon>icon\app.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
     <UseWPF>false</UseWPF>
     <UseWindowsForms>false</UseWindowsForms>
     <Optimize>true</Optimize>
