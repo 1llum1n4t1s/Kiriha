@@ -12,7 +12,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 | --- | --- | --- |
 | 起動・プロセス | `Program.cs`, `App.axaml.cs` | Velopack初期化、単一プロセス化、Avalonia起動、未処理例外記録。既存プロセスへの起動引数転送はユーザーSIDで保護したNamed Pipeを使う |
 | UI・状態調停 | `MainWindow.axaml*`, `MainWindowViewModel`, `TabViewModel` | 選択タブ、ナビゲーション、表示モード、入力、DnD、ギャラリーを調停する。動的Shellメニューや座標依存操作はViewのコードビハインドが担当する |
-| ファイル・Shell | `FileSystemService`, `FileOperationService`, `FileUndoService`, `Shell*Service`, `ClipboardFileService` | 列挙、監視、コピー・移動・削除、Undo/Redo履歴、Shellメニュー、ショートカット、クリップボードをWindows APIへ接続する。ShellメニューはUIスレッドのSTA、バックグラウンドのShell処理は専用STAスレッドで実行する |
+| ファイル・Shell | `FileSystemService`, `DirectoryObservationService`, `FileOperationService`, `FileUndoService`, `Shell*Service`, `ClipboardFileService` | 列挙、監視、コピー・移動・削除、Undo/Redo履歴、Shellメニュー、ショートカット、クリップボードをWindows APIへ接続する。Shellメニューの表示はUIスレッドのSTA、ファイル操作やQuick Access取得は専用STA、Shell画像取得はワーカースレッドでCOMを初期化して実行する |
 | 永続化 | `SettingsService`, `FolderViewSettingsService`, `AppStoragePaths` | アプリ全体設定とフォルダー別の表示・並べ替え・列幅を `%LocalAppData%\Kiriha` に保存する。テストは必ず上書き先へ隔離する |
 | 表示資産・メディア | `ImageDecodeService`, `ThumbnailService`, `MediaFoundationFrameServer`, `MaterialIconService` | 画像・PDF・動画・Shellアイコンを遅延取得し、UIスレッドを塞がずに表示可能な形式へ変換する |
 | ローカライズ | `LocalizationService`, `Assets/Locales/*.axaml` | 17言語の同一キー集合を実行時に切り替え、Avalonia組み込みUIを含む利用者向け文言を解決する |
@@ -38,6 +38,8 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 3. Details／List／Icons／Tilesの各ListBoxが同じ `Entries` を表示し、必要な行だけを仮想化します。
 4. サムネイルとShellアイコンは表示領域へ入った行からバックグラウンドで取得し、Background優先度でUIへ戻します。
 5. `DirectoryObservationService` の変更通知はバッチへ集約し、変更パスを再取得して該当行だけを更新します。通知欠落などで `NeedsFullReload` になった場合は再列挙し、変化のない行と画像を再利用します。
+
+監視は同じパスのタブ間で共有します。監視エラー後は再試行間隔を2秒から最大30秒まで延ばし、対象フォルダーが存在しない間は監視を生成せず復帰を待ちます。同じ種類・HRESULTの再開失敗を連続記録せず、復旧時は全購読先へ再列挙を要求して停止中の変更を補います。存在確認と監視の生成・破棄は共有ロックの外で行い、無関係なフォルダーの通知を止めません。最後の購読解除で再試行と通知を停止します。
 
 手動の `RefreshCommand` は `NavigateToAsync(..., forceRefresh: true)` を通り、列挙成功後に表示キャッシュを無効化して行とパンくずを再構築します。画像取得の旧世代を取り消すことで、更新前の非同期結果が再表示されるのを防ぎます。選択はパスで復元し、Viewは開始・完了イベントを受けてスクロール位置を復元します。操作後の再読込と監視通知は差分更新を維持し、通常時のちらつき抑制と、手動で古い表示を解消する操作を両立します。キャッシュごとの扱いは [references/architecture.md](references/architecture.md) の「ファイルリスト描画」を参照してください。
 
@@ -102,6 +104,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 - **Shell APIを正本にし、コンテキストメニューを二段構えにする:** Explorerとの相互運用性を保つため、管理フォルダーの表示名・アイコン、クリップボード、メニュー、ファイル操作、ショートカットは公開Windows APIを利用します。表示名とアイコンはファイル一覧・タブ・お気に入りで同じShell情報を正本とし、COM apartmentとライフタイム管理の複雑さを受け入れます。Kiriha独自のModernメニューは直接実行できる項目だけを取り込み、サブメニューを含む完全なメニューは「その他のオプションを確認」からWin32メニューへ委ねます。Shiftを押した右クリックは両経路で拡張verbを要求し、複数項目のShell照会は同一親フォルダーに限定して、異なる親の選択にShell項目を混ぜません。
 - **クイックアクセスの所属と表示順を分離する:** ピン留めの所属とShell属性は専用STAスレッドで実際のQuick Access名前空間から取得し、KirihaはShellに位置指定APIがないため表示順だけをアプリ設定へ保存します。ピン留め／解除はShell verbへ委譲し、操作後は期待状態になるまで再取得することで、Explorerとの共有と任意の並び順を両立します。
 - **表示資産を遅延処理する:** 大きいフォルダーでも入力を優先するため、サムネイル・Shellアイコン・プレビューを可視範囲から非同期取得します。画像が届く前はプレースホルダーを表示します。
+- **Windows標準アイコンは項目固有の表示を優先する:** 通常の項目はシステムイメージ一覧から取得し、実パスの照会が失敗した場合や汎用ファイルアイコンを返した場合は拡張子の関連付けで補います。フォルダーや項目固有のアイコンは保持します。実行ファイル・ショートカット・アイコン形式などは、小さい元画像が大きなキャンバス中央へ縮んで表示されるのを避けるためImageFactoryを先に使います。両経路を相互のフォールバックにし、システム一覧の所有権はWindowsに残して取得した画像だけをアプリが管理します。APIとCommon Controls v6のmanifest依存は [references/architecture.md](references/architecture.md) を参照してください。
 - **フォルダー別表示を独立保存する:** Explorer同様に場所ごとの表示を再現できます。全体既定とフォルダー記録の二層を保ち、リセット操作で明示的に統合します。
 - **ローカル署名リリースを使う:** クラウド署名の対話承認が必要なためCIでは完結できません。`vava.config.json` と `scripts/release-local.ps1` が直列publish、署名、R2公開、配信確認を一つの経路にまとめます。
 

@@ -46,7 +46,9 @@ When an explicit release is requested, use the `vava` workflow: `vava.config.jso
 
 `RestorePackagesWithLockFile` is on, so `src/Kiriha/packages.lock.json` is committed and `dotnet restore` validates against it. Changing a `PackageReference` regenerates the lock file — commit that change together with the csproj edit rather than deleting the lock file.
 
-Verification is: build clean (0 warnings), `dotnet test` green, and — for anything touching XAML or interaction — run the Debug exe and screenshot/exercise the actual UI. The tests deliberately cover only what can be checked without touching real user data or a live UI (pure logic, path/format handling, settings serialization, locale resources); a green build and green tests still do not mean a feature works on screen.
+Verification is: build clean (0 warnings), `dotnet test` green, and — for anything touching XAML or interaction — run the Debug exe and screenshot/exercise the actual UI. Tests cover pure logic, path/format handling, settings serialization, locale resources, and Windows integration with isolated temporary data (including directory watcher recovery and Shell icon queries); they must not touch real user data or a live UI. A green build and green tests still do not mean a feature works on screen.
+
+Windows 標準アイコンを変更するときは `ShellThumbnailServiceTests` に加え、Debug exe で通常ファイル・フォルダー・実行ファイル・ショートカットの表示を確認する。テストホストとアプリでは manifest の適用条件が異なるため、テストの成功だけでアプリのシステムアイコン一覧を検証済みとしない。`ApplicationManifest` と実行権限の制約は [references/architecture.md](references/architecture.md) を参照する。
 
 DnD の自動スクロールを変更するときは、端の判定ロジックのテストに加え、実際のドラッグでポインターを端へ静止させた継続スクロールと、一覧外への移動・ドロップ・キャンセル後の停止を確認する。責務と選択解除の設計は [DESIGN.md](DESIGN.md#ファイル操作) と [お気に入りの選択と起動](DESIGN.md#お気に入りの選択と起動) を参照する。
 
