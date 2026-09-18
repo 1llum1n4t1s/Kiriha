@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.ApplicationLifetimes;
@@ -17,6 +18,9 @@ public partial class App : Application
 
     /// <summary>フィールドで保持して GC されないようにする（ローカル変数のままだと理論上回収されうる）。</summary>
     private DispatcherTimer? _periodicUpdateCheckTimer;
+
+    /// <summary>Steam が既定フォルダーアプリを迂回して開くスクリーンショットフォルダーを監視する。</summary>
+    private Services.SteamScreenshotExplorerBridge? _steamScreenshotExplorerBridge;
 
     public override void Initialize()
     {
@@ -56,10 +60,43 @@ public partial class App : Application
 
             SetupTrayIcon(mainWindow, viewModel, desktop);
 
+            void UpdateSteamScreenshotExplorerBridge()
+            {
+                if (viewModel.OptDefaultFolderApp)
+                {
+                    _steamScreenshotExplorerBridge ??= new Services.SteamScreenshotExplorerBridge(path =>
+                        Dispatcher.UIThread.Post(() =>
+                        {
+                            viewModel.OpenShellPaths([path]);
+                            mainWindow.RestoreFromTray();
+                        }));
+                    return;
+                }
+
+                _steamScreenshotExplorerBridge?.Dispose();
+                _steamScreenshotExplorerBridge = null;
+            }
+
+            UpdateSteamScreenshotExplorerBridge();
+            PropertyChangedEventHandler onViewModelPropertyChanged = (_, e) =>
+            {
+                if (e.PropertyName == nameof(MainWindowViewModel.OptDefaultFolderApp))
+                {
+                    UpdateSteamScreenshotExplorerBridge();
+                }
+            };
+            viewModel.PropertyChanged += onViewModelPropertyChanged;
+
             // プロセス終了時にフォルダー別表示設定の遅延保存タイマーを止め、保留分を書き切る。
             // ウィンドウの Closing ではなく Shutdown に繋ぐ: トレイ格納運用ではウィンドウが閉じても
             // アプリは生き続けるため、Closing で破棄すると以降の記憶が保存されなくなる。
-            desktop.ShutdownRequested += (_, _) => viewModel.Shutdown();
+            desktop.ShutdownRequested += (_, _) =>
+            {
+                viewModel.PropertyChanged -= onViewModelPropertyChanged;
+                _steamScreenshotExplorerBridge?.Dispose();
+                _steamScreenshotExplorerBridge = null;
+                viewModel.Shutdown();
+            };
 
             // Opened はトレイ格納からの Show() 復元でも再発火するため、起動時1回だけ行うべき
             // 更新チェック・トレイ格納開始は購読解除して多重実行を防ぐ（Lhamiel と同方式）。
