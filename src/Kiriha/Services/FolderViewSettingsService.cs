@@ -266,9 +266,15 @@ internal sealed class FolderViewSettingsService : IDisposable
 
         try
         {
-            return JsonSerializer.Deserialize(
+            var store = JsonSerializer.Deserialize(
                 File.ReadAllText(path),
                 FolderViewSettingsJsonContext.Default.FolderViewSettingsStore);
+            if (store?.Folders is null)
+            {
+                throw new JsonException("Folders が null のフォルダー別表示設定は読み込めません。");
+            }
+
+            return store;
         }
         catch (Exception ex)
         {

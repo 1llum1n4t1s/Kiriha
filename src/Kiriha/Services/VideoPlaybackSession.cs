@@ -156,6 +156,7 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         IWICImagingFactory? wicFactory = null;
         IMFMediaEngineClassFactory? factory = null;
         IMFAttributes? attributes = null;
+        VideoPlaybackSession? session = null;
         // セッションを作れたら wicFactory の解放責任はセッション側（Dispose）へ移る
         var wicFactoryOwnedBySession = false;
         try
@@ -223,8 +224,11 @@ internal sealed partial class VideoPlaybackSession : IDisposable
                 return null;
             }
 
-            var session = new VideoPlaybackSession(engine, wicFactory, notify, notifyComPointer);
+            session = new VideoPlaybackSession(engine, wicFactory, notify, notifyComPointer);
             wicFactoryOwnedBySession = true;
+            // ここから notify の生ポインターもセッションが所有する。Open が例外を投げた場合も
+            // catch で session.Dispose() するため、ローカル側から二重解放しない。
+            notifyComPointer = 0;
             if (!session.Open(path))
             {
                 session.Dispose();
@@ -236,7 +240,11 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         catch (Exception ex)
         {
             Logger.LogException($"動画再生セッションを作成できませんでした: {path}", ex);
-            if (notifyComPointer != 0)
+            if (session is not null)
+            {
+                session.Dispose();
+            }
+            else if (notifyComPointer != 0)
             {
                 Marshal.Release(notifyComPointer);
             }

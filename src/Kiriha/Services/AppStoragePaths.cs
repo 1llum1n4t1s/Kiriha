@@ -17,6 +17,9 @@ internal static class AppStoragePaths
         => _directoryOverride ?? Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiriha");
 
+    /// <summary>アプリの診断ログを置くディレクトリ。</summary>
+    public static string LogsDirectory => Path.Combine(Directory, "logs");
+
     /// <summary>HKCU 配下のキーパスへ付ける接頭辞。既定は空文字（＝実キーを直接指す）。</summary>
     public static string RegistryPrefix => _registryPrefix;
 

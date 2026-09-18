@@ -27,9 +27,7 @@ public static class Logger
 
             try
             {
-                var dir = Path.Combine(
-                    Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                    "Kiriha", "logs");
+                var dir = AppStoragePaths.LogsDirectory;
                 Directory.CreateDirectory(dir);
 
                 LogManager.Configure(builder =>

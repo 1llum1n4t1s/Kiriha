@@ -1247,8 +1247,7 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void OpenLogFolder()
     {
-        var dir = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiriha", "logs");
+        var dir = AppStoragePaths.LogsDirectory;
         try
         {
             Directory.CreateDirectory(dir);

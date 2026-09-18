@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Text.Json;
 using Kiriha.Models;
 using Kiriha.Services;
+using Kiriha.ViewModels;
 using Xunit;
 
 namespace Kiriha.Tests;
@@ -656,6 +657,43 @@ public class FolderViewSettingsServiceChaosTests
         Assert.Equal("Icons", stored.ViewMode);
         Assert.Equal(160, stored.IconSize);
         Assert.False(stored.SortAscending);
+    }
+
+    /// @severity=high
+    /// @description JSON としては有効でもルート配列が null の設定は破損扱いにし、
+    /// 起動を止めずバックアップへ切り替えること。
+    [Fact]
+    public void フォルダー配列がnullならバックアップから復旧されること()
+    {
+        using var scope = new AppStorageScope();
+        File.WriteAllText(scope.FolderViewsPath, """{"SchemaVersion":1,"Folders":null}""");
+        File.WriteAllText(
+            scope.FolderViewsPath + ".bak",
+            "{\"SchemaVersion\":1,\"Folders\":[{\"Path\":" + JsonSerializer.Serialize(SamplePath)
+                + ",\"ViewMode\":\"List\",\"IconSize\":24,\"SortKey\":\"Name\",\"SortAscending\":true,\"UpdatedUtcTicks\":123}]}");
+
+        using var service = new FolderViewSettingsService();
+
+        Assert.True(service.TryGet(SamplePath, out var stored));
+        Assert.Equal("List", stored.ViewMode);
+        Assert.Equal(24, stored.IconSize);
+    }
+
+    /// @severity=high
+    /// @description Enum.TryParse が受け入れる未定義の数値文字列で、一覧の全表示モードを
+    /// false にしないこと。
+    [Fact]
+    public void 未定義の表示モードは現在の有効な表示を維持すること()
+    {
+        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true)
+        {
+            ViewMode = ViewMode.List,
+        };
+
+        tab.ApplyFolderViewSettings(new FolderViewSettings { ViewMode = "999" });
+
+        Assert.Equal(ViewMode.List, tab.ViewMode);
+        Assert.True(tab.IsListView);
     }
 }
 

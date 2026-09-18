@@ -3645,7 +3645,9 @@ public partial class TabViewModel : ObservableObject
         _isApplyingFolderViewSettings = true;
         try
         {
-            if (Enum.TryParse<ViewMode>(settings.ViewMode, out var mode))
+            // Enum.TryParse は "999" のような数値文字列も成功扱いにする。
+            // 未定義値を入れると全表示モードの判定が false になり、一覧全体が消えるため弾く。
+            if (Enum.TryParse<ViewMode>(settings.ViewMode, out var mode) && Enum.IsDefined(mode))
             {
                 ViewMode = mode;
             }
