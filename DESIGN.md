@@ -13,7 +13,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 | 起動・プロセス | `Program.cs`, `App.axaml.cs` | Velopack初期化、単一プロセス化、Avalonia起動、未処理例外記録。既存プロセスへの起動引数転送はユーザーSIDで保護したNamed Pipeを使う |
 | UI・状態調停 | `MainWindow.axaml*`, `MainWindowViewModel`, `TabViewModel` | 選択タブ、ナビゲーション、表示モード、入力、DnD、ギャラリーを調停する。動的Shellメニューや座標依存操作はViewのコードビハインドが担当する |
 | ファイル・Shell | `FileSystemService`, `DirectoryObservationService`, `FileOperationService`, `FileUndoService`, `Shell*Service`, `ClipboardFileService` | 列挙、監視、コピー・移動・削除、Undo/Redo履歴、Shellメニュー、ショートカット、クリップボードをWindows APIへ接続する。Shellメニューの表示はUIスレッドのSTA、ファイル操作やQuick Access取得は専用STA、Shell画像取得はワーカースレッドでCOMを初期化して実行する |
-| 永続化 | `SettingsService`, `FolderViewSettingsService`, `AppStoragePaths` | アプリ全体設定とフォルダー別の表示・並べ替え・列幅を `%LocalAppData%\Kiriha` に保存する。テストは必ず上書き先へ隔離する |
+| 永続化・診断ログ | `SettingsService`, `FolderViewSettingsService`, `Logger`, `AppStoragePaths` | アプリ全体設定、フォルダー別の表示・並べ替え・列幅、診断ログの保存先を `AppStoragePaths` に集約する。通常は `%LocalAppData%\Kiriha` 配下を使い、テスト時は上書き先へ隔離する |
 | 表示資産・メディア | `ImageDecodeService`, `ThumbnailService`, `MediaFoundationFrameServer`, `MaterialIconService` | 画像・PDF・動画・Shellアイコンを遅延取得し、UIスレッドを塞がずに表示可能な形式へ変換する |
 | ローカライズ | `LocalizationService`, `Assets/Locales/*.axaml` | 17言語の同一キー集合を実行時に切り替え、Avalonia組み込みUIを含む利用者向け文言を解決する |
 | 問い合わせ | `SupportDialog`, `Kagayoi.Support.Client` | Kiriha側はUIとローカライズを持ち、認証・検証・送信契約は共有クライアントを正本とする |
@@ -30,6 +30,16 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 2. 二重起動時は引数を既存プロセスへ送り、新しいUIは作りません。
 3. `App` がテーマ・ロケール・Shellオプションを初期化し、`MainWindowViewModel` が設定、固定タブ、前回タブを復元します。
 4. `MainWindow` は選択タブを一つのContentTemplateへ投影し、タブ切替時に一覧幅やギャラリービューポートを新しい `TabViewModel` へ同期します。
+
+### Windows連携とSteamからのフォルダー表示
+
+通常のフォルダー起動は `WindowsIntegrationService` がユーザー単位の `Directory` / `Drive` の既定verbを登録し、起動引数を `MainWindowViewModel.OpenShellPaths` へ渡す経路を使います。Steamのスクリーンショット操作はこの登録を経由しないため、`App` が補完用の `SteamScreenshotExplorerBridge` のライフタイムを管理します。
+
+1. `App` は起動時と `OptDefaultFolderApp` の変更時に設定を読み、有効な間だけ監視します。トレイ格納中も監視を続け、設定を無効にすると監視を破棄し、アプリ終了要求時には購読も解除します。
+2. Bridgeは専用STAスレッドでWindowsイベントとShellの表示先を照合します。対象の限定条件と既存Explorerウィンドウを保護する判定は [references/architecture.md](references/architecture.md) のSteam連携の説明を参照してください。
+3. 対象パスを受け取った `App` がUIスレッドへ処理を送り、`OpenShellPaths` でタブを開いて `RestoreFromTray` でウィンドウを表示します。Shell照会とUI操作のスレッドを分離し、通常のタブ起動経路を共有します。
+
+既定アプリの登録を広げず、実行中のKirihaによる限定的な補完とする設計です。ShellWindowsの照会は生COMポインターと明示的な解放を使い、Native AOTで利用できない動的COM呼び出しを避けます。
 
 ### フォルダーの表示
 
@@ -71,7 +81,13 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 2. 画像はファイル全体をメモリへ読み込んでからネイティブデコーダーへ渡し、ネイティブ境界を越えるI/O例外を防ぎます。
 3. Viewが領域サイズとDPIを `TabViewModel` へ渡し、表示サイズ用デコード、回転、ズーム、パンの中心を決定します。
 4. 静止画の回転は同じパスにつきプロセス全体で一つに制限し、キャンセル不能な書き込みの完了まで結果判定を待ち、次の回転を受け付けません。警告期限を超えたことだけでは失敗扱いにしません。
-5. 動画はMedia Foundationのフレームサーバーから映像・音声・シーク状態を受け取ります。
+5. 動画はMedia Foundationのフレームサーバーから映像・音声・シーク状態を受け取ります。再生セッションはソースを開く前にネイティブ資源を引き受け、初期化途中の失敗でも破棄します。所有権の詳細は [references/architecture.md](references/architecture.md) の「Media Foundation フレームサーバ」を参照してください。
+
+### ウィンドウ装飾とギャラリーの余白
+
+キャプションボタンはアプリが描画するため、通常のウィンドウ装飾は `BorderOnly` です。`MainWindow.ApplyWindowDecorations` は最大化・全画面で `None` に切り替え、Windowsのサイズ変更枠による画面外への張り出しを避けます。
+
+画面内の余白と輪郭は別の責務です。`MainWindowViewModel.IsGalleryEdgeToEdge` がギャラリー全画面、またはギャラリー表示中の最大化を判定し、コンテンツ領域と画像の余白・角丸・輪郭をなくします。それ以外では通常の角丸領域を保ちます。ウィンドウ状態はViewからViewModelへ同期します。
 
 ### 更新と配信
 
@@ -83,8 +99,8 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 ## 重要な不変条件
 
 - ファイル・Shellの利用者向け挙動はExplorer、タブ型UIはChromeを基準にします。
-- Shell COM、P/Invoke、JSONシリアライズはNative AOTで利用可能なsource-generated方式を使います。
-- Shellメニューは項目と背景の区別を表示方式の切替やフォールバックでも保持し、共通の取得境界で対象を解決します。Win32メニューの通知転送は表示中だけ有効にし、コマンド実行前に解除します。取得APIと通知の詳細は [references/architecture.md](references/architecture.md) の統合メニュー節を参照してください。
+- P/InvokeとJSONシリアライズはsource-generated方式、Shell COMはsource-generated方式または所有権を明示した生ポインター操作を使い、Native AOTで動作する境界を保ちます。
+- Shellメニューは項目と背景の区別を表示方式の切替やフォールバックでも保持し、共通の取得境界で対象を解決します。Win32メニューの追加フォルダー操作は、表示ごとに一度だけ存在確認してコピーした対象を共有し、ネットワーク先などへの同期I/Oを重複させません。通知転送は表示中だけ有効にし、コマンド実行前に解除します。取得APIと通知の詳細は [references/architecture.md](references/architecture.md) の統合メニュー節を参照してください。
 - ファイル列挙や画像取得のワーカースレッドからAvaloniaプロパティを読み書きしません。
 - パス比較とルート判定は `WindowsPathIdentity` に集約し、区切り文字や大文字小文字の表記差を局所実装へ持ち込みません。
 - フォルダー別設定の適用中は保存を抑止し、未記録フォルダーへ直前の状態を持ち越しません。
@@ -105,7 +121,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 - **クイックアクセスの所属と表示順を分離する:** ピン留めの所属とShell属性は専用STAスレッドで実際のQuick Access名前空間から取得し、KirihaはShellに位置指定APIがないため表示順だけをアプリ設定へ保存します。ピン留め／解除はShell verbへ委譲し、操作後は期待状態になるまで再取得することで、Explorerとの共有と任意の並び順を両立します。
 - **表示資産を遅延処理する:** 大きいフォルダーでも入力を優先するため、サムネイル・Shellアイコン・プレビューを可視範囲から非同期取得します。画像が届く前はプレースホルダーを表示します。
 - **Windows標準アイコンは項目固有の表示を優先する:** 通常の項目はシステムイメージ一覧から取得し、実パスの照会が失敗した場合や汎用ファイルアイコンを返した場合は拡張子の関連付けで補います。フォルダーや項目固有のアイコンは保持します。実行ファイル・ショートカット・アイコン形式などは、小さい元画像が大きなキャンバス中央へ縮んで表示されるのを避けるためImageFactoryを先に使います。両経路を相互のフォールバックにし、システム一覧の所有権はWindowsに残して取得した画像だけをアプリが管理します。APIとCommon Controls v6のmanifest依存は [references/architecture.md](references/architecture.md) を参照してください。
-- **フォルダー別表示を独立保存する:** Explorer同様に場所ごとの表示を再現できます。全体既定とフォルダー記録の二層を保ち、リセット操作で明示的に統合します。
+- **フォルダー別表示を独立保存する:** Explorer同様に場所ごとの表示を再現できます。全体既定とフォルダー記録の二層を保ち、リセット操作で明示的に統合します。`FolderViewSettingsService` はJSONの読込失敗や `Folders: null` を検出するとバックアップを試し、両方を読めなければ空の記録から開始します。`TabViewModel` は未定義の表示モードを適用せず、現在の有効な表示を維持して一覧が消えるのを防ぎます。
 - **ローカル署名リリースを使う:** クラウド署名の対話承認が必要なためCIでは完結できません。`vava.config.json` と `scripts/release-local.ps1` が直列publish、署名、R2公開、配信確認を一つの経路にまとめます。
 
 詳細な実装上の注意、実測結果、変更時に維持すべき局所契約は [references/architecture.md](references/architecture.md) にあります。

@@ -44,7 +44,7 @@ When an explicit release is requested, use the `vava` workflow: `vava.config.jso
 
 `TreatWarningsAsErrors` is on (`Directory.Build.props`). `IL3053` is suppressed in the csproj — it's a known false-positive from Velopack's COM interop that ILC misreads as invalid IL; don't "fix" it, it's already handled.
 
-`RestorePackagesWithLockFile` is on, so `src/Kiriha/packages.lock.json` is committed and `dotnet restore` validates against it. Changing a `PackageReference` regenerates the lock file — commit that change together with the csproj edit rather than deleting the lock file.
+`RestorePackagesWithLockFile` is on, and both projects commit `packages.lock.json`. Use `dotnet restore Kiriha.slnx --locked-mode` to verify that dependency resolution matches the lock files. When changing a `PackageReference`, run a normal restore to regenerate the affected lock files and commit them with the project edit; do not delete them.
 
 Verification is: build clean (0 warnings), `dotnet test` green, and — for anything touching XAML or interaction — run the Debug exe and screenshot/exercise the actual UI. Tests cover pure logic, path/format handling, settings serialization, locale resources, and Windows integration with isolated temporary data (including directory watcher recovery and Shell icon queries); they must not touch real user data or a live UI. A green build and green tests still do not mean a feature works on screen.
 
@@ -52,7 +52,11 @@ Windows 標準アイコンを変更するときは `ShellThumbnailServiceTests` 
 
 DnD の自動スクロールを変更するときは、端の判定ロジックのテストに加え、実際のドラッグでポインターを端へ静止させた継続スクロールと、一覧外への移動・ドロップ・キャンセル後の停止を確認する。責務と選択解除の設計は [DESIGN.md](DESIGN.md#ファイル操作) と [お気に入りの選択と起動](DESIGN.md#お気に入りの選択と起動) を参照する。
 
+Steam連携を変更するときは `SteamScreenshotExplorerBridgeTests` に加え、Debug exeで既定フォルダーアプリ設定のON/OFF、トレイ格納中、既存Explorerウィンドウの再利用と新規ウィンドウの両方を確認する。通常の「エクスプローラーで開く」とSteam以外からの起動が影響を受けないことも確認する。責務と監視のライフタイムは [DESIGN.md](DESIGN.md#windows連携とsteamからのフォルダー表示) を参照する。
+
 **Tests must never touch the real `%LocalAppData%\Kiriha` or `HKCU\Software\Kiriha`.** `AppStoragePaths.OverrideForTests` redirects both, and `AppStorageScope` (tests/Kiriha.Tests/TestSupport.cs) is the `using`-scoped wrapper that sets and restores them. Because that override is static, every test that touches persistence must join the `AppStorageCollection` xUnit collection so they run serially — parallel runs race on the override and can write to the developer's real settings. `FileUndoService` also stores global mutable history, so tests that exercise it directly must join `FileHistoryCollection` and run serially. `TempDirectory` builds throwaway trees (and strips Hidden/System/ReadOnly on cleanup), and `CultureScope.With` pins a culture on a dedicated thread so it can't leak into other tests through async flow.
+
+診断ログの保存先も `AppStoragePaths.LogsDirectory` を使い、`LocalApplicationData` から独自に組み立てない。保存先の変更時は `AppStoragePathsTests` でテスト用ディレクトリへの隔離を確認する。
 
 `xUnit1051` is suppressed in the test csproj on purpose: the concurrency tests coordinate with `Barrier`/`CountdownEvent`, so honoring a cancellation token would turn a failure into a hang instead of a deterministic assert.
 
@@ -81,9 +85,8 @@ DnD の自動スクロールを変更するときは、端の判定ロジック�
 - No dependency injection container — everything is constructed directly and wired via constructor params / shared instances passed down from `MainWindowViewModel`.
 - 問い合わせAPIの認証・検証・送信契約は `Kagayoi.Support.Client` が正本。ローカルに兄弟リポジトリ `Kagayoi.Support` があるときは `Kiriha.csproj` がそのプロジェクトを参照し、それ以外は `KagayoiSupportClientVersion` で固定したプライベートNuGetを使う。共通処理をKiriha側へ複製せず、UIとローカライズだけをここに置く。
 - For app-supplied helper commands (terminal, PowerShell, cmd, Explorer, editor), use `TrustedProcessLauncher` and argument lists instead of concatenating a command line. Direct `UseShellExecute` remains appropriate when opening the user-selected file itself through its registered shell handler.
-- Avalonia 12's `WindowDecorations="BorderOnly"` is used deliberately so the custom-drawn caption buttons in the tab strip don't double up with OS-drawn ones — if captions ever look doubled, this is the property to check, not a bug in the custom buttons. `MainWindow.ApplyWindowDecorations` drops it to `None` while maximized or full screen: with `BorderOnly` a maximized window is 7 px larger than the monitor on every side (measured 2062×1118 against a 2048×1152 monitor), which is the classic Win32 maximize overhang. It must be applied **again from `Opened`** — writing `WindowDecorations` before the platform window exists is silently lost, which is exactly what happens when the app restores into a maximized state. Verified by measurement that this does **not** make the window swallow the taskbar: maximized, `GetWindowRect` equals the monitor's *working* area exactly (0,0–2048,1104), and `WS_THICKFRAME` comes back on restore.
-
-**The "frame" users see around a maximized window is mostly not the OS border — it is the content island's own 6 px margin plus its 1 px outline.** `MainWindowViewModel.IsGalleryEdgeToEdge` (gallery full screen, or maximized while in gallery) drives `ContentIslandMargin` / `ContentIslandCornerRadius` / `IsContentIslandOutlineVisible` / `GalleryImageMargin` so the picture reaches the physical screen edge; outside gallery the Chrome-ish rounded island is unchanged. Two traps when touching this: the clip `RectangleGeometry` is **not** in the logical tree, so `$parent[Window]` does not resolve there — it takes its radius from the Border via `ElementName=ContentIsland`, `CornerRadius.TopLeft`; and `IsWindowMaximized` has to be pushed in from `MainWindow` (both from the `WindowState` property change and once after restore), since the view model cannot see the window state.
+- ウィンドウ装飾を変更するときは [DESIGN.md](DESIGN.md#ウィンドウ装飾とギャラリーの余白) の状態分岐を維持する。`ApplyWindowDecorations` は `Opened` からも再適用する（プラットフォームウィンドウ生成前の設定だけでは反映されない）。最大化での起動、復元後のリサイズ、タスクバー領域の保持を実画面で確認する。
+- ギャラリーの余白を変更するときは `ContentIslandMargin` / `ContentIslandCornerRadius` / `IsContentIslandOutlineVisible` / `GalleryImageMargin` を併せて確認する。`IsWindowMaximized` は `WindowState` 変更時と状態復元後にViewから同期する。クリップ用 `RectangleGeometry` は論理ツリー外なので `$parent[Window]` を使わず、`ElementName=ContentIsland` の `CornerRadius.TopLeft` にバインドする。
 
 **Screenshots of this app can be taken headlessly with `PrintWindow(hwnd, hdc, PW_RENDERFULLCONTENT)`** even when the console session is locked, which `Graphics.CopyFromScreen` cannot do. That is the way to verify layout changes here: capture the current build and the installed release the same way and compare pixel extents.
 
