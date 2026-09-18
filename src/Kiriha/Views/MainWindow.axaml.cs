@@ -6086,15 +6086,19 @@ public partial class MainWindow : Window
         }
 
         string? invokedVerb = null;
+        // 4 個の追加項目は同じ「全件が実在フォルダーか」を条件にする。Directory.Exists は
+        // UNC / クラウド先で同期的に待つことがあるため、対象のコピーと判定をメニューごとに
+        // 繰り返さず、この表示につき 1 回だけ行う。
+        var directoryTargets = CollectDirectoryTargets(paths);
         var invoked = ShellContextMenuService.Show(handle.Handle, paths, screen.X, screen.Y,
             verb => invokedVerb = verb,
             extendedVerbs,
             verb => TryHandleKirihaFileOperationVerb(paths, verb),
             isBackground,
-            BuildOpenInTabsItem(paths),
-            BuildPinInTabsItem(paths),
-            BuildOpenInTerminalItem(tab, paths),
-            BuildOpenInExplorerItem(tab, paths));
+            BuildOpenInTabsItem(directoryTargets),
+            BuildPinInTabsItem(directoryTargets),
+            BuildOpenInTerminalItem(tab, directoryTargets),
+            BuildOpenInExplorerItem(tab, directoryTargets));
         if (invoked)
         {
             RefreshAfterShellOperation(tab);
@@ -6169,14 +6173,13 @@ public partial class MainWindow : Window
     /// まとめて開く（エクスプローラーの「新しいウィンドウで開く」に相当する導線）。
     /// 最後に開いたタブを選択状態にして、そのまま作業を続けられるようにする。
     /// </summary>
-    private ShellMenuExtraItem? BuildOpenInTabsItem(IReadOnlyList<string> paths)
+    private ShellMenuExtraItem? BuildOpenInTabsItem(IReadOnlyList<string>? targets)
     {
-        if (ViewModel is not { } vm || paths.Count == 0 || !paths.All(Directory.Exists))
+        if (ViewModel is not { } vm || targets is null)
         {
             return null;
         }
 
-        var targets = paths.ToList();
         return new ShellMenuExtraItem(
             LocalizationService.Text("Text.Tab.OpenInTabs", targets.Count),
             () => vm.OpenFolderTabs(targets),
@@ -6187,14 +6190,13 @@ public partial class MainWindow : Window
     /// フォルダーを右クリックしたときに足す「新しいタブでピン留め」項目。
     /// よく使うフォルダーを常駐させる導線で、選択は今のタブに残したまま固定ブロックへ積む。
     /// </summary>
-    private ShellMenuExtraItem? BuildPinInTabsItem(IReadOnlyList<string> paths)
+    private ShellMenuExtraItem? BuildPinInTabsItem(IReadOnlyList<string>? targets)
     {
-        if (ViewModel is not { } vm || paths.Count == 0 || !paths.All(Directory.Exists))
+        if (ViewModel is not { } vm || targets is null)
         {
             return null;
         }
 
-        var targets = paths.ToList();
         return new ShellMenuExtraItem(
             LocalizationService.Text("Text.Tab.PinInTabs", targets.Count),
             () => vm.PinFolderTabs(targets),
@@ -6206,14 +6208,15 @@ public partial class MainWindow : Window
     /// 設定「ターミナルを管理者として開く」を効かせるため Kiriha 側で用意し、同じ機能の
     /// Windows Terminal のシェル拡張は ReplacesShellVerbs で落とす（自前描画のメニューと同じ扱い）。
     /// </summary>
-    private static ShellMenuExtraItem? BuildOpenInTerminalItem(TabViewModel tab, IReadOnlyList<string> paths)
+    private static ShellMenuExtraItem? BuildOpenInTerminalItem(
+        TabViewModel tab,
+        IReadOnlyList<string>? targets)
     {
-        if (paths.Count == 0 || !paths.All(Directory.Exists))
+        if (targets is null)
         {
             return null;
         }
 
-        var targets = paths.ToList();
         return new ShellMenuExtraItem(
             tab.OpenTerminalText,
             () =>
@@ -6234,14 +6237,15 @@ public partial class MainWindow : Window
     /// Windows 11 のシェルメニューには同等の項目が無く、Kiriha を既定のフォルダー表示にしていると
     /// エクスプローラー側で開き直す手段が無くなるため、こちらで補う。
     /// </summary>
-    private static ShellMenuExtraItem? BuildOpenInExplorerItem(TabViewModel tab, IReadOnlyList<string> paths)
+    private static ShellMenuExtraItem? BuildOpenInExplorerItem(
+        TabViewModel tab,
+        IReadOnlyList<string>? targets)
     {
-        if (paths.Count == 0 || !paths.All(Directory.Exists))
+        if (targets is null)
         {
             return null;
         }
 
-        var targets = paths.ToList();
         return new ShellMenuExtraItem(
             LocalizationService.Text("Text.Common.OpenInExplorer"),
             () =>
@@ -6252,6 +6256,38 @@ public partial class MainWindow : Window
                 }
             },
             ShellContextMenuService.StockIconFolder);
+    }
+
+    private static IReadOnlyList<string>? CollectDirectoryTargets(IReadOnlyList<string> paths)
+        => CollectDirectoryTargets(paths, static path => Directory.Exists(path));
+
+    /// <summary>
+    /// 追加のフォルダー操作が共有する対象を 1 回の存在確認でコピーする。
+    /// 判定処理を引数に分離し、遅い Shell パスでも各項目につき 1 回だけ呼ぶ契約をテストできるようにする。
+    /// </summary>
+    internal static IReadOnlyList<string>? CollectDirectoryTargets(
+        IReadOnlyList<string> paths,
+        Func<string, bool> directoryExists)
+    {
+        ArgumentNullException.ThrowIfNull(paths);
+        ArgumentNullException.ThrowIfNull(directoryExists);
+        if (paths.Count == 0)
+        {
+            return null;
+        }
+
+        var targets = new List<string>(paths.Count);
+        foreach (var path in paths)
+        {
+            if (!directoryExists(path))
+            {
+                return null;
+            }
+
+            targets.Add(path);
+        }
+
+        return targets;
     }
 
     /// <summary>

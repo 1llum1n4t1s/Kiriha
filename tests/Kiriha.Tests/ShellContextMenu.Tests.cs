@@ -88,6 +88,39 @@ public sealed class ShellContextMenuTests
         Assert.False(target.Value.IsBackground);
     }
 
+    [Fact]
+    public void 追加フォルダー操作の存在確認は各対象につき一回だけ行う()
+    {
+        string[] paths = [@"C:\sample\a", @"C:\sample\b", @"C:\sample\c"];
+        var calls = new List<string>();
+
+        var targets = MainWindow.CollectDirectoryTargets(paths, path =>
+        {
+            calls.Add(path);
+            return true;
+        });
+
+        Assert.Equal(paths, targets);
+        Assert.Equal(paths, calls);
+        Assert.NotSame(paths, targets);
+    }
+
+    [Fact]
+    public void フォルダー以外を含む対象は最初の不一致で追加操作を作らない()
+    {
+        string[] paths = [@"C:\sample\folder", @"C:\sample\file.txt", @"C:\sample\unreached"];
+        var calls = 0;
+
+        var targets = MainWindow.CollectDirectoryTargets(paths, path =>
+        {
+            calls++;
+            return !path.EndsWith(".txt", StringComparison.Ordinal);
+        });
+
+        Assert.Null(targets);
+        Assert.Equal(2, calls);
+    }
+
     [Theory]
     [InlineData(0x0117u)]
     [InlineData(0x002Bu)]
