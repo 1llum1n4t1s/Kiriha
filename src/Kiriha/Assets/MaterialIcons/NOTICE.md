@@ -18,7 +18,8 @@
 
 ギャラリーのコントロールバーにある回転ボタンのパスデータは
 [material-design-icons](https://github.com/google/material-design-icons) の
-`rotate_left` / `rotate_right`（`src/image/rotate_*/materialicons/24px.svg`）をそのまま埋め込んだもの。
+`rotate_left` / `rotate_right`（`src/image/rotate_*/materialicons/24px.svg`、
+upstream commit `d3d4aca5a7cf50bc68bbd401cefa708e364194e8`）をそのまま埋め込んだもの。
 
 - ライセンス: Apache License 2.0
 - 埋め込み先: `src/Kiriha/Views/MainWindow.axaml`（`Path.Data` として直書き）
