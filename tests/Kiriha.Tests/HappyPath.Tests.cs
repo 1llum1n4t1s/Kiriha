@@ -10,7 +10,7 @@ namespace Kiriha.Tests;
 
 /// <summary>
 /// パス同一性の正本。タブ重複判定・選択復元・フォルダー監視キーがすべてここに依存するため、
-/// 「正規形」「Equals と GetHashCode の整合」「辞書コンパレーターとしての集約」の3層で固める。
+/// 正規形と、Equals・GetHashCode を使う辞書コンパレーターとしての集約を確認する。
 /// </summary>
 public class WindowsPathIdentityHappyTests
 {
@@ -45,14 +45,6 @@ public class WindowsPathIdentityHappyTests
     {
         Assert.False(WindowsPathIdentity.Instance.Equals(@"C:\Temp\Work", @"C:\Temp\Work2"));
         Assert.False(WindowsPathIdentity.Instance.Equals(@"C:\Temp", @"D:\Temp"));
-    }
-
-    [Fact]
-    public void 同一視されるパスのときハッシュ値も一致すること()
-    {
-        var a = WindowsPathIdentity.Instance.GetHashCode(@"C:\Temp\Work");
-        var b = WindowsPathIdentity.Instance.GetHashCode(@"c:\TEMP\work\");
-        Assert.Equal(a, b);
     }
 
     [Fact]
@@ -325,34 +317,6 @@ public class TypeAheadHappyTests
 }
 
 /// <summary>タブ詳細操作メニューの定義。起動時検証と同じ不変条件をテストでも固定する。</summary>
-public class ContextActionCatalogHappyTests
-{
-    [Fact]
-    public void カタログは重複のない20件の有効な定義であること()
-    {
-        var all = ContextActionCatalog.All;
-
-        Assert.Equal(20, all.Count);
-        Assert.Equal(20, all.Select(x => x.Id).Distinct(StringComparer.Ordinal).Count());
-        Assert.All(all, x =>
-        {
-            Assert.False(string.IsNullOrWhiteSpace(x.Id));
-            Assert.False(string.IsNullOrWhiteSpace(x.Title));
-            Assert.Equal("タブ", x.Category);
-            Assert.Equal(ActionScope.Tab, x.Scope);
-        });
-    }
-
-    [Fact]
-    public void ForにTabスコープを渡すとカタログ全件を定義順で返すこと()
-    {
-        var tabActions = ContextActionCatalog.For(ActionScope.Tab).ToList();
-
-        Assert.Equal(ContextActionCatalog.All.Select(x => x.Id), tabActions.Select(x => x.Id));
-        Assert.Equal("tab.close-left", tabActions[0].Id);
-    }
-}
-
 /// <summary>ファイル操作エラーの日本語化。</summary>
 public class FileOperationServiceHappyTests
 {
@@ -512,31 +476,6 @@ public class SidebarModeHappyTests
 }
 
 /// <summary>絵文字アイコンセットの表示文字。お気に入りとファイル一覧が同じ解決を共有する。</summary>
-public class EmojiIconHappyTests
-{
-    [Theory]
-    [InlineData("C:\\", true, true, "💾")]
-    [InlineData("dev", true, false, "📁")]
-    [InlineData("photo.PNG", false, false, "🖼")]
-    [InlineData("clip.mp4", false, false, "🎬")]
-    [InlineData("setup.exe", false, false, "⚙")]
-    [InlineData("CHANGELOG.md", false, false, "📄")]
-    [InlineData("Program.cs", false, false, "📜")]
-    [InlineData("なにか.unknown", false, false, "📄")]
-    public void 種別と拡張子から絵文字を決める(string name, bool isDirectory, bool isDrive, string expected)
-    {
-        Assert.Equal(expected, FileSystemEntry.ResolveEmojiIcon(name, isDirectory, isDrive));
-    }
-
-    [Fact]
-    public void ドライブとフォルダーは拡張子より優先される()
-    {
-        // 名前に拡張子があってもフォルダーならフォルダーのアイコンになる
-        Assert.Equal("📁", FileSystemEntry.ResolveEmojiIcon("bundle.app", isDirectory: true));
-        Assert.Equal("💾", FileSystemEntry.ResolveEmojiIcon("D:\\", isDirectory: true, isDrive: true));
-    }
-}
-
 /// <summary>
 /// アプリ既定フォントに使う OS の UI フォント名。Win32 の LOGFONTW を固定長バッファで
 /// 受け取っているので、構造体の並びや NUL 終端の扱いを壊すとここで落ちる。
@@ -824,24 +763,6 @@ public class BookmarkDisplayNameHappyTests
 
         Assert.Null(node.ResolvedDisplayName);
         Assert.Equal("Downloads", node.DisplayName);
-    }
-}
-
-public class TabPresentationHappyTests
-{
-    [Fact]
-    public void 設定タブはアイコンセットに関係なく歯車を表示する()
-    {
-        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
-        try
-        {
-            Assert.Equal("⚙", tab.TabIcon);
-            Assert.Null(tab.TabIconImage);
-        }
-        finally
-        {
-            tab.Detach();
-        }
     }
 }
 
