@@ -64,7 +64,6 @@ internal static partial class Program
     {
         TrySetCurrentProcessAppUserModelId();
 
-        StartupArgs = args;
         Logger.Initialize();
 
         // グローバルな未処理例外をログに残す（多重防御）。async void ハンドラや fire-and-forget な
@@ -94,6 +93,10 @@ internal static partial class Program
             })
             .Run();
 
+        // Velopack のフック引数には触れず、通常起動のパスだけを起動元の作業ディレクトリで確定する。
+        // 初回起動と既存プロセスへの転送で、同じ絶対パスを使う。
+        args = args.Select(ToAbsoluteDirectoryArgument).ToArray();
+        StartupArgs = args;
         MoveCurrentDirectoryOutsideInstallTree();
 
         // v1.0.10以前のStartMenu指定で作られたショートカットを、現在のStartMenuRootへ移す。
@@ -112,12 +115,17 @@ internal static partial class Program
 
         try
         {
+            LicenseService.StartStateMonitoring();
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         catch (Exception ex)
         {
             Logger.LogException("アプリケーション起動エラー", ex);
             throw;
+        }
+        finally
+        {
+            LicenseService.StopStateMonitoring();
         }
     }
 
@@ -400,7 +408,6 @@ internal static partial class Program
             using var writer = new StreamWriter(client) { AutoFlush = true };
             var safeArgs = args.Take(32)
                 .Where(arg => !arg.Contains('\n') && !arg.Contains('\r'))
-                .Select(ToAbsoluteDirectoryArgument)
                 .ToArray();
             writer.WriteLine(safeArgs.Length);
             foreach (var arg in safeArgs) writer.WriteLine(arg);
@@ -417,7 +424,7 @@ internal static partial class Program
     ///
     /// 受け取った側は自分の作業ディレクトリで <c>Path.GetFullPath</c> を掛けるため、そのまま送ると
     /// 「<c>kiriha .</c>」のような相対指定が既存インスタンスの
-    /// 作業ディレクトリ（通常はインストール先）として解決され、別のフォルダーが開くか何も開かない。
+    /// 作業ディレクトリとして解決され、別のフォルダーが開くか何も開かない。
     /// ファイルシステムへの実在確認は切断中のネットワークでブロックするため、文字列として
     /// 正規化できるものだけを変換し、実在確認は受信側タブの非同期列挙へ任せる。
     /// </summary>

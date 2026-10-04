@@ -92,6 +92,7 @@
   <x:String x:Key="Text.Drop.MoveHere" xml:space="preserve">Mover aqui</x:String>
   <x:String x:Key="Text.Drop.ShortcutSuffix" xml:space="preserve"> - Atalho</x:String>
   <x:String x:Key="Text.Error.AccessDenied" xml:space="preserve">Acesso negado</x:String>
+  <x:String x:Key="Text.Error.ElevationRequired" xml:space="preserve">Esta operação requer privilégios de administrador</x:String>
   <x:String x:Key="Text.Error.Code" xml:space="preserve">Erro {0}</x:String>
   <x:String x:Key="Text.Error.CodeWithDesc" xml:space="preserve">Erro {0}: {1}</x:String>
   <x:String x:Key="Text.Error.DiskFull" xml:space="preserve">Não há espaço suficiente no disco</x:String>

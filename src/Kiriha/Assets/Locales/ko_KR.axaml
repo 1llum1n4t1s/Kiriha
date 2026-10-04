@@ -92,6 +92,7 @@
   <x:String x:Key="Text.Drop.MoveHere" xml:space="preserve">여기로 이동</x:String>
   <x:String x:Key="Text.Drop.ShortcutSuffix" xml:space="preserve"> - 바로 가기</x:String>
   <x:String x:Key="Text.Error.AccessDenied" xml:space="preserve">액세스가 거부되었습니다</x:String>
+  <x:String x:Key="Text.Error.ElevationRequired" xml:space="preserve">이 작업에는 관리자 권한이 필요합니다</x:String>
   <x:String x:Key="Text.Error.Code" xml:space="preserve">오류 {0}</x:String>
   <x:String x:Key="Text.Error.CodeWithDesc" xml:space="preserve">오류 {0}: {1}</x:String>
   <x:String x:Key="Text.Error.DiskFull" xml:space="preserve">디스크 공간이 부족합니다</x:String>

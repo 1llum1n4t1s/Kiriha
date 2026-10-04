@@ -18,6 +18,7 @@
 param(
     [switch]$SkipUpload,
     [switch]$PreflightOnly,
+    [switch]$UploadOnly,
     [string[]]$Runtimes = @('win-x64', 'win-arm64')
 )
 
@@ -40,8 +41,6 @@ $RuntimeMatrix = @{
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
-$WorkDir = Join-Path $RepoRoot 'local-release'
-$ArtifactsDir = Join-Path $WorkDir 'artifacts'
 $WranglerToolDir = Join-Path $RepoRoot ".release-tools\wrangler-$WranglerVersion"
 $WranglerCommand = Join-Path $WranglerToolDir 'node_modules\.bin\wrangler.cmd'
 
@@ -89,15 +88,6 @@ function Invoke-Wrangler {
     & $WranglerCommand @Arguments
 }
 
-function Remove-WorkDirectory {
-    if (-not (Test-Path $WorkDir)) { return }
-    $resolved = (Resolve-Path $WorkDir).Path
-    if (-not $resolved.StartsWith($RepoRoot + [IO.Path]::DirectorySeparatorChar)) {
-        throw "作業ディレクトリがリポジトリ外です: $resolved"
-    }
-    Remove-Item -LiteralPath $resolved -Recurse -Force
-}
-
 Write-Host '== プリフライト ==' -ForegroundColor Cyan
 if (-not ${env:ProgramFiles(x86)}) {
     ${env:ProgramFiles(x86)} = 'C:\Program Files (x86)'
@@ -117,6 +107,8 @@ $versionNode = ([xml](Get-Content 'Directory.Build.props' -Raw)).SelectSingleNod
 $version = if ($versionNode) { $versionNode.InnerText.Trim() } else { $null }
 if (-not $version) { throw 'Directory.Build.props からバージョンを取得できませんでした' }
 Write-Host "バージョン: $version"
+$WorkDir = Join-Path (Join-Path $RepoRoot 'local-release') $version
+$ArtifactsDir = Join-Path $WorkDir 'artifacts'
 
 $cert = Get-ChildItem Cert:\CurrentUser\My |
     Where-Object { $_.Subject -like "CN=$CertSubjectName*" -and $_.NotAfter -gt (Get-Date) }
@@ -162,7 +154,10 @@ if ($PreflightOnly) {
     return
 }
 
-Remove-WorkDirectory
+if ($UploadOnly -and $SkipUpload) { throw 'UploadOnly と SkipUpload は同時に指定できません' }
+if (-not $UploadOnly -and (Test-Path $ArtifactsDir) -and (Get-ChildItem $ArtifactsDir -File)) {
+    throw '署名済み成果物があります。確認済みの配信再開には -UploadOnly を指定してください。'
+}
 New-Item -ItemType Directory -Path $ArtifactsDir -Force | Out-Null
 
 $publishPlans = @(
@@ -178,12 +173,19 @@ foreach ($runtime in $Runtimes) {
     }
 })
 
+if (-not $UploadOnly) {
 $publishStageTimer = [System.Diagnostics.Stopwatch]::StartNew()
 foreach ($plan in $publishPlans) {
+    # component ID に依存せず、インストール済みの開発環境を対象 CPU ごとに読み込む。
+    $vsPath = & (Join-Path $vsInstallerDir 'vswhere.exe') -latest -prerelease -products '*' -property installationPath
+    if (-not $vsPath) { throw 'Visual Studio のインストール先が見つかりません' }
+    Import-Module (Join-Path $vsPath 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
+    $targetArch = if ($plan.Runtime -eq 'win-arm64') { 'arm64' } else { 'amd64' }
+    Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=$targetArch -host_arch=amd64"
     Write-Host "== publish: $($plan.Runtime) ==" -ForegroundColor Cyan
     Invoke-Native "dotnet publish ($($plan.Runtime))" {
         dotnet publish src/Kiriha/Kiriha.csproj -c Release -r $plan.Runtime `
-            -p:PlatformTarget=$($plan.PlatformTarget) -o $plan.PublishDir `
+            -p:PlatformTarget=$($plan.PlatformTarget) -p:IlcUseEnvironmentalTools=true -o $plan.PublishDir `
             --artifacts-path $plan.BuildArtifactsDir
     }
 }
@@ -226,6 +228,26 @@ foreach ($plan in $publishPlans) {
     }
 }
 
+}
+foreach ($plan in $publishPlans) {
+    $manifestPath = Join-Path $ArtifactsDir "releases.$($plan.Channel).json"
+    if (-not (Test-Path $manifestPath)) { throw "配信 manifest がありません: $manifestPath" }
+    $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+    if (-not $manifest.Assets -or @($manifest.Assets | Where-Object { $_.Version -ne $version }).Count -ne 0) {
+        throw "manifest の版が一致しません: $manifestPath"
+    }
+    foreach ($asset in $manifest.Assets) {
+        if ([IO.Path]::GetFileName($asset.FileName) -ne $asset.FileName) { throw 'パッケージ名にパスが含まれています' }
+        $packagePath = Join-Path $ArtifactsDir $asset.FileName
+        if (-not (Test-Path $packagePath) -or (Get-Item $packagePath).Length -ne $asset.Size -or
+            (Get-FileHash $packagePath -Algorithm SHA256).Hash -ne $asset.SHA256) {
+            throw "パッケージのサイズまたはハッシュが一致しません: $packagePath"
+        }
+    }
+    if (-not (Test-Path (Join-Path $ArtifactsDir "Kiriha-$($plan.Channel)-Setup.exe"))) {
+        throw "インストーラーがありません: $($plan.Channel)"
+    }
+}
 Write-Host '== 署名検証 ==' -ForegroundColor Cyan
 foreach ($exe in Get-ChildItem $ArtifactsDir -Filter '*.exe') {
     $signature = Get-AuthenticodeSignature $exe.FullName
@@ -233,6 +255,22 @@ foreach ($exe in Get-ChildItem $ArtifactsDir -Filter '*.exe') {
         throw "署名検証に失敗しました: $($exe.Name) ($($signature.Status))"
     }
     Write-Host "  ✅ $($exe.Name)"
+}
+
+$verifiedPath = Join-Path $WorkDir 'verified-artifacts.json'
+$verifiedFiles = @(Get-ChildItem $ArtifactsDir -File | Sort-Object Name | ForEach-Object {
+    [pscustomobject]@{ name = $_.Name; size = $_.Length; sha256 = (Get-FileHash $_.FullName -Algorithm SHA256).Hash }
+})
+if ($UploadOnly) {
+    if (-not (Test-Path $verifiedPath)) { throw '署名付き事前検証の記録がありません' }
+    $verified = Get-Content $verifiedPath -Raw | ConvertFrom-Json
+    if ($verified.version -ne $version -or ($verified.runtimes -join ',') -ne ($Runtimes -join ',') -or
+        (ConvertTo-Json -InputObject $verified.files -Compress) -ne (ConvertTo-Json -InputObject $verifiedFiles -Compress)) {
+        throw '事前検証後に成果物の版、対象 CPU、ファイル一覧またはハッシュが変わっています'
+    }
+} else {
+    [pscustomobject]@{ version = $version; runtimes = $Runtimes; files = $verifiedFiles } |
+        ConvertTo-Json -Depth 5 | Set-Content $verifiedPath -Encoding utf8
 }
 
 if ($SkipUpload) {

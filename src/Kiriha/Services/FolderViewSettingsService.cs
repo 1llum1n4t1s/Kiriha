@@ -274,6 +274,14 @@ internal sealed class FolderViewSettingsService : IDisposable
                 throw new JsonException("Folders が null のフォルダー別表示設定は読み込めません。");
             }
 
+            // 旧世代は Load で全件破棄する。現行世代の壊れた項目は本体全体の読込失敗とし、
+            // 辞書へ取り込む前にバックアップの読込へ戻せるようにする。
+            if (store.SchemaVersion >= FolderViewSettingsStore.CurrentSchemaVersion
+                && store.Folders.Any(entry => entry is null || string.IsNullOrWhiteSpace(entry.Path)))
+            {
+                throw new JsonException("項目または Path が空のフォルダー別表示設定は読み込めません。");
+            }
+
             return store;
         }
         catch (Exception ex)

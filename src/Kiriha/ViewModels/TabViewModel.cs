@@ -81,6 +81,49 @@ public partial class TabViewModel : ObservableObject
     [ObservableProperty]
     private string _statusText = "";
 
+    private string? _statusKey;
+    private object?[] _statusArguments = [];
+    private bool _isRefreshingStatusText;
+
+    /// <summary>操作エラーは翻訳済み文字列ではなくコードを保持し、言語変更時にも再翻訳する。</summary>
+    private sealed record StatusOperationError(int Code);
+
+    internal void SetStatus(string key, params object?[] arguments)
+    {
+        _statusKey = key;
+        _statusArguments = arguments;
+        RefreshStatusText();
+    }
+
+    internal void SetStatusError(string key, int code)
+        => SetStatus(key, new StatusOperationError(code));
+
+    partial void OnStatusTextChanged(string value)
+    {
+        if (!_isRefreshingStatusText)
+        {
+            _statusKey = null;
+            _statusArguments = [];
+        }
+    }
+
+    private void RefreshStatusText()
+    {
+        if (_statusKey is { } key)
+        {
+            _isRefreshingStatusText = true;
+            try
+            {
+                StatusText = LocalizationService.Text(key, _statusArguments.Select(argument =>
+                    argument is StatusOperationError error ? FormatOpError(error.Code) : argument).ToArray());
+            }
+            finally
+            {
+                _isRefreshingStatusText = false;
+            }
+        }
+    }
+
     /// <summary>ステータスバーの選択情報（「3 個の項目を選択 12.5 KB」）。</summary>
     [ObservableProperty]
     private string _selectionText = "";
@@ -1089,7 +1132,7 @@ public partial class TabViewModel : ObservableObject
 
         if (!rotated)
         {
-            StatusText = LocalizationService.Text("Text.Gallery.RotateFailed");
+            SetStatus("Text.Gallery.RotateFailed");
             return;
         }
 
@@ -2005,8 +2048,16 @@ public partial class TabViewModel : ObservableObject
                     (ref SysEntry e) => e.Length,
                     options)
                 {
-                    ShouldIncludePredicate = (ref SysEntry e) => !e.IsDirectory,
-                    ShouldRecursePredicate = (ref SysEntry e) => (e.Attributes & FileAttributes.ReparsePoint) == 0,
+                    ShouldIncludePredicate = (ref SysEntry e) =>
+                    {
+                        token.ThrowIfCancellationRequested();
+                        return !e.IsDirectory;
+                    },
+                    ShouldRecursePredicate = (ref SysEntry e) =>
+                    {
+                        token.ThrowIfCancellationRequested();
+                        return (e.Attributes & FileAttributes.ReparsePoint) == 0;
+                    },
                 };
 
                 long total = 0;
@@ -2334,7 +2385,7 @@ public partial class TabViewModel : ObservableObject
     public async Task SearchRecursiveAsync()
     {
         var query = SearchText.Trim();
-        if (query.Length == 0 || CurrentPath == FileSystemService.ComputerPath)
+        if (_isDetached || query.Length == 0 || CurrentPath == FileSystemService.ComputerPath)
         {
             return;
         }
@@ -2346,8 +2397,9 @@ public partial class TabViewModel : ObservableObject
         _searchCts?.Dispose();
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token);
         _searchCts = cts;
+        var token = cts.Token;
         var generation = Interlocked.Increment(ref _searchGeneration);
-        StatusText = LocalizationService.Text("Text.Search.Searching");
+        SetStatus("Text.Search.Searching");
 
         var root = CurrentPath;
         var showExt = _options.ShowExtensions;
@@ -2402,8 +2454,16 @@ public partial class TabViewModel : ObservableObject
                     },
                     options)
                 {
-                    ShouldIncludePredicate = (ref SysEntry e) => e.FileName.Contains(query, StringComparison.OrdinalIgnoreCase),
-                    ShouldRecursePredicate = (ref SysEntry e) => (e.Attributes & FileAttributes.ReparsePoint) == 0,
+                    ShouldIncludePredicate = (ref SysEntry e) =>
+                    {
+                        token.ThrowIfCancellationRequested();
+                        return e.FileName.Contains(query, StringComparison.OrdinalIgnoreCase);
+                    },
+                    ShouldRecursePredicate = (ref SysEntry e) =>
+                    {
+                        token.ThrowIfCancellationRequested();
+                        return (e.Attributes & FileAttributes.ReparsePoint) == 0;
+                    },
                 };
 
                 foreach (var item in matches)
@@ -2423,7 +2483,7 @@ public partial class TabViewModel : ObservableObject
                 }
 
                 return (list, wasTruncated);
-            }, cts.Token);
+            }, token);
         }
         catch (OperationCanceledException)
         {
@@ -2435,7 +2495,7 @@ public partial class TabViewModel : ObservableObject
             Logger.LogException($"再帰検索に失敗しました: {root}", ex);
             if (!_isDetached && generation == _searchGeneration)
             {
-                StatusText = LocalizationService.Text("Text.Search.Failed", ex.Message);
+                SetStatus("Text.Search.Failed", ex.Message);
             }
 
             return;
@@ -2449,12 +2509,15 @@ public partial class TabViewModel : ObservableObject
         }
 
         // ここから先が「検索結果を表示している」区間の開始点。詳細表示の「場所」列はこのフラグで出す。
+        ClearSearchEntries();
+        foreach (var entry in results)
+        {
+            _searchEntryByPath[entry.FullPath] = entry;
+        }
         IsSearchResults = true;
         ReplaceEntries(ApplySort(results));
 
-        StatusText = truncated
-            ? LocalizationService.Text("Text.Search.Truncated", results.Count)
-            : LocalizationService.Text("Text.Search.Found", results.Count);
+        SetStatus(truncated ? "Text.Search.Truncated" : "Text.Search.Found", results.Count);
     }
 
     // ===== アイコンビューの画像・動画・PDFサムネイル =====
@@ -2601,6 +2664,7 @@ public partial class TabViewModel : ObservableObject
         // 1 項目あたりレイアウト中に何度も呼ばれるため、対象外のときに拡張子判定まで
         // 走らせると（詳細・一覧表示では毎回まるごと無駄になる）無視できない回数になる。
         if (!UsesThumbnails || _isDetached || entry.IsDirectory || entry.IsThumbnailFinal
+            || !ReferenceEquals(GetImageEntry(entry.FullPath), entry)
             || _thumbnailScope is not { } scope)
         {
             return;
@@ -2703,9 +2767,9 @@ public partial class TabViewModel : ObservableObject
     /// 置き換わっていたら同一パスの現行 entry を探して引き渡す。</summary>
     private void PublishThumbnail(FileSystemEntry entry, Bitmap? bitmap, CancellationToken token, bool isFinal)
     {
-        var target = token.IsCancellationRequested || !UsesThumbnails
+        var target = token.IsCancellationRequested || _isDetached || !UsesThumbnails
             ? null
-            : _entryByPath.GetValueOrDefault(entry.FullPath);
+            : GetImageEntry(entry.FullPath);
         if (target is null || target.IsThumbnailFinal)
         {
             bitmap?.Dispose();
@@ -2729,9 +2793,21 @@ public partial class TabViewModel : ObservableObject
     /// <summary>フィルタ前の全エントリ（検索の母集合）。</summary>
     private List<FileSystemEntry> _allEntries = new();
 
-    /// <summary>パス→現行エントリの対応表。アイコン/サムネイル読込完了時の線形探索を避ける
+    /// <summary>通常フォルダーのパス→現行エントリの対応表。監視差分と画像反映の線形探索を避ける
     /// （数万件フォルダーでは全件スクロールで累積 O(n²) になるため）。</summary>
     private Dictionary<string, FileSystemEntry> _entryByPath = new(WindowsPathIdentity.Instance);
+
+    /// <summary>再帰検索の行は通常フォルダーの監視対象とは別に所有する。</summary>
+    private readonly Dictionary<string, FileSystemEntry> _searchEntryByPath = new(WindowsPathIdentity.Instance);
+
+    private FileSystemEntry? GetImageEntry(string path)
+        => (IsSearchResults ? _searchEntryByPath : _entryByPath).GetValueOrDefault(path);
+
+    private void ClearSearchEntries()
+    {
+        DisposeEntryImages(_searchEntryByPath.Values);
+        _searchEntryByPath.Clear();
+    }
 
     /// <summary>_allEntries と _entryByPath を常に同時に差し替える。</summary>
     private void SetAllEntries(List<FileSystemEntry> entries)
@@ -2773,6 +2849,8 @@ public partial class TabViewModel : ObservableObject
     /// <summary>利用不能になった固定先の古い行と選択を破棄し、同名パスへの誤操作を防ぐ。</summary>
     private void ClearEntriesForUnavailablePath()
     {
+        ClearSearchEntries();
+        IsSearchResults = false;
         DisposeEntryImages(_allEntries);
         SelectedEntry = null;
         if (_selection.Count > 0)
@@ -2941,7 +3019,7 @@ public partial class TabViewModel : ObservableObject
     public async Task EnsureWindowsIconAsync(FileSystemEntry entry)
     {
         if (_options.IconSet != FileIconSet.Windows || _isDetached || entry.WindowsIcon is not null
-            || !ReferenceEquals(_entryByPath.GetValueOrDefault(entry.FullPath), entry))
+            || !ReferenceEquals(GetImageEntry(entry.FullPath), entry))
         {
             return;
         }
@@ -2987,9 +3065,9 @@ public partial class TabViewModel : ObservableObject
     /// 同一世代の現行 entry へ引き渡す。手動更新で取り消した世代の結果は破棄する。</summary>
     private void PublishWindowsIcon(FileSystemEntry entry, Bitmap? bitmap, CancellationToken token)
     {
-        var target = bitmap is null || token.IsCancellationRequested || _options.IconSet != FileIconSet.Windows
+        var target = bitmap is null || token.IsCancellationRequested || _isDetached || _options.IconSet != FileIconSet.Windows
             ? null
-            : _entryByPath.GetValueOrDefault(entry.FullPath);
+            : GetImageEntry(entry.FullPath);
         if (bitmap is not null && target is { WindowsIcon: null })
         {
             target.WindowsIcon = bitmap;
@@ -3220,6 +3298,7 @@ public partial class TabViewModel : ObservableObject
         _windowsIconScope?.Cancel();
         _windowsIconScope = null;
         foreach (var column in DetailColumns) column.Detach();
+        ClearSearchEntries();
         DisposeEntryImages(_allEntries);
         ClearPreview();
     }
@@ -3274,6 +3353,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(OpenTerminalText));
+        RefreshStatusText();
     }
 
     private void OnCutStateChanged(object? sender, EventArgs e)
@@ -3308,11 +3388,13 @@ public partial class TabViewModel : ObservableObject
         }
 
         var path = CurrentPath;
+        var generation = _navigationGeneration;
         try
         {
             var exists = await Task.Run(() => Directory.Exists(path), _lifetimeCts.Token);
             if ((!exists || _lastListLoadFailed)
                 && !_isDetached
+                && generation == _navigationGeneration
                 && string.Equals(path, CurrentPath, StringComparison.OrdinalIgnoreCase))
             {
                 // Exists はアクセス不能時にも false になるため実際の列挙で確定する。前回失敗後に
@@ -3393,6 +3475,7 @@ public partial class TabViewModel : ObservableObject
             catch (OperationCanceledException) { return; }
             catch (DirectoryNotFoundException ex) when (path != FileSystemService.ComputerPath)
             {
+                if (_isDetached || generation != _navigationGeneration) return;
                 bool currentFolderExists;
                 try
                 {
@@ -3400,11 +3483,13 @@ public partial class TabViewModel : ObservableObject
                 }
                 catch (OperationCanceledException) { return; }
 
+                if (_isDetached || generation != _navigationGeneration) return;
+
                 // 列挙中に子項目だけが削除された場合は、表示中のフォルダー自体が消えたとは扱わない。
                 if (currentFolderExists)
                 {
                     Logger.LogException($"フォルダーを開けませんでした: {path}", ex);
-                    StatusText = LocalizationService.Text("Text.Nav.OpenFailed", ex.Message);
+                    SetStatus("Text.Nav.OpenFailed", ex.Message);
                     PathText = CurrentPath;
                     if (generation == _navigationGeneration)
                     {
@@ -3420,7 +3505,7 @@ public partial class TabViewModel : ObservableObject
                     Logger.Log($"固定タブのフォルダーが利用できないためパスを保持します: {path}: {ex.GetType().Name}",
                         LogLevel.Warning);
                     ClearEntriesForUnavailablePath();
-                    StatusText = LocalizationService.Text("Text.Nav.OpenFailed", ex.Message);
+                    SetStatus("Text.Nav.OpenFailed", ex.Message);
                     PathText = CurrentPath;
                     if (generation == _navigationGeneration)
                     {
@@ -3438,6 +3523,7 @@ public partial class TabViewModel : ObservableObject
             }
             catch (Exception ex)
             {
+                if (_isDetached || generation != _navigationGeneration) return;
                 Logger.LogException($"フォルダーを開けませんでした: {path}", ex);
                 if (IsPinned)
                 {
@@ -3445,7 +3531,7 @@ public partial class TabViewModel : ObservableObject
                     // 固定先を保持する場合は、例外種別にかかわらず切断前の一覧を操作対象から外す。
                     ClearEntriesForUnavailablePath();
                 }
-                StatusText = LocalizationService.Text("Text.Nav.OpenFailed", ex.Message);
+                SetStatus("Text.Nav.OpenFailed", ex.Message);
                 PathText = CurrentPath;
                 if (generation == _navigationGeneration)
                 {
@@ -3809,6 +3895,7 @@ public partial class TabViewModel : ObservableObject
         // サブフォルダーを含む再帰結果ではない。NavigateToAsync の移動・再読み込み、検索語を
         // 空へ戻したときの絞り込み解除、フォルダー監視の差分反映後の再絞り込みなど、
         // 「検索結果を離れる」経路はすべてここを通るため、ここを唯一の false 復帰点にする。
+        ClearSearchEntries();
         IsSearchResults = false;
 
         var query = SearchText.Trim();
@@ -3821,9 +3908,14 @@ public partial class TabViewModel : ObservableObject
 
         ReplaceEntries(filtered, forceReset);
 
-        StatusText = query.Length == 0
-            ? LocalizationService.Text("Text.Status.ItemCount", filtered.Count)
-            : LocalizationService.Text("Text.Status.ItemCountFiltered", filtered.Count, query);
+        if (query.Length == 0)
+        {
+            SetStatus("Text.Status.ItemCount", filtered.Count);
+        }
+        else
+        {
+            SetStatus("Text.Status.ItemCountFiltered", filtered.Count, query);
+        }
     }
 
     /// <summary>一覧をスナップショット単位で置換し、3 つの ListBox へ各 1 回だけ通知する。
@@ -4149,7 +4241,7 @@ public partial class TabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = LocalizationService.Text("Text.Launch.Failed", ex.Message);
+            SetStatus("Text.Launch.Failed", ex.Message);
         }
     }
 
@@ -4185,7 +4277,7 @@ public partial class TabViewModel : ObservableObject
             }
             catch (Exception ex)
             {
-                StatusText = LocalizationService.Text("Text.Launch.Failed", ex.Message);
+                SetStatus("Text.Launch.Failed", ex.Message);
             }
 
             return;
@@ -4384,9 +4476,17 @@ public partial class TabViewModel : ObservableObject
                         (ref SysEntry entry) => entry.Length,
                         options)
                     {
-                        ShouldIncludePredicate = (ref SysEntry entry) => !entry.IsDirectory,
+                        ShouldIncludePredicate = (ref SysEntry entry) =>
+                        {
+                            token.ThrowIfCancellationRequested();
+                            return !entry.IsDirectory;
+                        },
                         // ジャンクション / シンボリックリンクの先へは潜らない（循環すると終わらないため）
-                        ShouldRecursePredicate = (ref SysEntry entry) => (entry.Attributes & FileAttributes.ReparsePoint) == 0,
+                        ShouldRecursePredicate = (ref SysEntry entry) =>
+                        {
+                            token.ThrowIfCancellationRequested();
+                            return (entry.Attributes & FileAttributes.ReparsePoint) == 0;
+                        },
                     };
 
                     foreach (var size in sizes)
@@ -4399,6 +4499,10 @@ public partial class TabViewModel : ObservableObject
                             Post(total, computing: true);
                         }
                     }
+                }
+                catch (OperationCanceledException)
+                {
+                    return;
                 }
                 catch (Exception ex)
                 {
@@ -4521,9 +4625,8 @@ public partial class TabViewModel : ObservableObject
 
         if (ClipboardFileService.SetFiles(targets.Select(e => e.FullPath).ToList(), cut))
         {
-            var message = LocalizationService.Text(
-                cut ? "Text.Clipboard.Cut" : "Text.Clipboard.Copied", targets.Count);
-            StatusText = message;
+            SetStatus(cut ? "Text.Clipboard.Cut" : "Text.Clipboard.Copied", targets.Count);
+            var message = StatusText;
             // ステータスバーは非表示にもできるうえ視線から遠いので、結果はトーストでも返す。
             ToastRequested?.Invoke(this, new ToastRequest(
                 LocalizationService.Text(cut ? "Text.Command.Cut" : "Text.Common.Copy"), message));
@@ -4531,7 +4634,7 @@ public partial class TabViewModel : ObservableObject
         }
         else
         {
-            StatusText = LocalizationService.Text("Text.Clipboard.WriteFailed");
+            SetStatus("Text.Clipboard.WriteFailed");
         }
     }
 
@@ -4568,7 +4671,7 @@ public partial class TabViewModel : ObservableObject
             var pasteInvokedAtUtc = DateTime.UtcNow;
             if (!ShellContextMenuService.InvokeDirectoryBackgroundVerb(0, dest, "paste"))
             {
-                StatusText = LocalizationService.Text("Text.Clipboard.VirtualPasteFailed");
+                SetStatus("Text.Clipboard.VirtualPasteFailed");
                 return;
             }
 
@@ -4622,7 +4725,7 @@ public partial class TabViewModel : ObservableObject
 
             if (!result.IsCancelled)
             {
-                StatusText = LocalizationService.Text("Text.Op.PasteFailed", FormatOpError(result.NativeErrorCode));
+                SetStatus("Text.Op.PasteFailed", new StatusOperationError(result.NativeErrorCode));
             }
         }
     }
@@ -4674,7 +4777,7 @@ public partial class TabViewModel : ObservableObject
 
         if (!result.IsSuccess)
         {
-            if (!result.IsCancelled) StatusText = LocalizationService.Text("Text.Op.DeleteFailed", FormatOpError(result.NativeErrorCode));
+            if (!result.IsCancelled) SetStatus("Text.Op.DeleteFailed", new StatusOperationError(result.NativeErrorCode));
             // 部分的に消えているなら一覧の見た目が実体と食い違うので読み直す。
             if (recycled.Count > 0) await NavigateToAsync(CurrentPath, record: false);
             return;
@@ -4889,16 +4992,16 @@ public partial class TabViewModel : ObservableObject
             if (execution.CompletedCount > 0)
             {
                 await NavigateToAsync(CurrentPath, record: false);
-                StatusText = LocalizationService.Text(
+                SetStatus(
                     undo ? "Text.Op.Undone" : "Text.Op.Redone",
                     execution.CompletedCount);
             }
 
             if (!execution.OperationResult.IsSuccess && !execution.OperationResult.IsCancelled)
             {
-                StatusText = LocalizationService.Text(
+                SetStatus(
                     undo ? "Text.Op.UndoFailed" : "Text.Op.RedoFailed",
-                    FormatOpError(execution.OperationResult.NativeErrorCode));
+                    new StatusOperationError(execution.OperationResult.NativeErrorCode));
             }
         }
         finally
@@ -5070,7 +5173,7 @@ public partial class TabViewModel : ObservableObject
 
         if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            StatusText = LocalizationService.Text("Text.Rename.InvalidChars");
+            SetStatus("Text.Rename.InvalidChars");
             return null;
         }
 
@@ -5084,7 +5187,7 @@ public partial class TabViewModel : ObservableObject
         var isCaseOnlyRename = string.Equals(entry.FullPath, newPath, StringComparison.OrdinalIgnoreCase);
         if (!isCaseOnlyRename && (File.Exists(newPath) || Directory.Exists(newPath)))
         {
-            StatusText = LocalizationService.Text("Text.Rename.AlreadyExists", newName);
+            SetStatus("Text.Rename.AlreadyExists", newName);
             return null;
         }
 
@@ -5098,7 +5201,7 @@ public partial class TabViewModel : ObservableObject
             var first = await Task.Run(() => FileOperationService.Rename(entry.FullPath, temporary));
             if (!first.IsSuccess)
             {
-                if (!first.IsCancelled) StatusText = LocalizationService.Text("Text.Op.RenameFailed", FormatOpError(first.NativeErrorCode));
+                if (!first.IsCancelled) SetStatus("Text.Op.RenameFailed", new StatusOperationError(first.NativeErrorCode));
                 return null;
             }
 
@@ -5108,9 +5211,14 @@ public partial class TabViewModel : ObservableObject
             if (!second.IsSuccess)
             {
                 var rollback = await Task.Run(() => FileOperationService.Rename(temporary, entry.FullPath));
-                StatusText = rollback.IsSuccess
-                    ? LocalizationService.Text("Text.Rename.RevertedToOriginal")
-                    : LocalizationService.Text("Text.Rename.StuckAsTemporary", Path.GetFileName(temporary));
+                if (rollback.IsSuccess)
+                {
+                    SetStatus("Text.Rename.RevertedToOriginal");
+                }
+                else
+                {
+                    SetStatus("Text.Rename.StuckAsTemporary", Path.GetFileName(temporary));
+                }
                 await NavigateToAsync(CurrentPath, record: false);
                 return null;
             }
@@ -5128,7 +5236,7 @@ public partial class TabViewModel : ObservableObject
             var result = await Task.Run(() => FileOperationService.Rename(entry.FullPath, newPath, completedRename));
             if (!result.IsSuccess)
             {
-                if (!result.IsCancelled) StatusText = LocalizationService.Text("Text.Op.RenameFailed", FormatOpError(result.NativeErrorCode));
+                if (!result.IsCancelled) SetStatus("Text.Op.RenameFailed", new StatusOperationError(result.NativeErrorCode));
                 return null;
             }
 
@@ -5211,7 +5319,7 @@ public partial class TabViewModel : ObservableObject
                 ReloadAfterOperation();
             }
 
-            StatusText = LocalizationService.Text(move ? "Text.Op.Moved" : "Text.Op.Copied", effective.Count);
+            SetStatus(move ? "Text.Op.Moved" : "Text.Op.Copied", effective.Count);
         }
         else
         {
@@ -5222,7 +5330,7 @@ public partial class TabViewModel : ObservableObject
 
             if (!result.IsCancelled)
             {
-                StatusText = LocalizationService.Text("Text.Op.Failed", FormatOpError(result.NativeErrorCode));
+                SetStatus("Text.Op.Failed", new StatusOperationError(result.NativeErrorCode));
             }
         }
     }
@@ -5320,7 +5428,7 @@ public partial class TabViewModel : ObservableObject
         if (result.IsSuccess)
         {
             ReloadAfterOperation();
-            StatusText = LocalizationService.Text("Text.Op.ShortcutsCreated", created.Count);
+            SetStatus("Text.Op.ShortcutsCreated", created.Count);
         }
         else
         {
@@ -5331,7 +5439,7 @@ public partial class TabViewModel : ObservableObject
 
             if (!result.IsCancelled)
             {
-                StatusText = LocalizationService.Text("Text.Op.Failed", FormatOpError(result.NativeErrorCode));
+                SetStatus("Text.Op.Failed", new StatusOperationError(result.NativeErrorCode));
             }
         }
     }
@@ -5386,7 +5494,7 @@ public partial class TabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = LocalizationService.Text("Text.New.CreateFailed", ex.Message);
+            SetStatus("Text.New.CreateFailed", ex.Message);
         }
         finally
         {
@@ -5461,7 +5569,7 @@ public partial class TabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = LocalizationService.Text("Text.New.UndoFailed", ex.Message);
+            SetStatus("Text.New.UndoFailed", ex.Message);
         }
     }
 
@@ -5488,7 +5596,7 @@ public partial class TabViewModel : ObservableObject
     {
         if (TerminalLauncher.TryOpen(path) is { } error)
         {
-            StatusText = LocalizationService.Text("Text.Launch.TerminalFailed", error);
+            SetStatus("Text.Launch.TerminalFailed", error);
         }
     }
 
@@ -5510,7 +5618,7 @@ public partial class TabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = LocalizationService.Text("Text.Launch.ExplorerFailed", ex.Message);
+            SetStatus("Text.Launch.ExplorerFailed", ex.Message);
         }
     }
 
@@ -5580,7 +5688,7 @@ public partial class TabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            StatusText = LocalizationService.Text("Text.New.CreateFailed", ex.Message);
+            SetStatus("Text.New.CreateFailed", ex.Message);
         }
         finally
         {

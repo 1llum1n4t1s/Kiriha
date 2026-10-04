@@ -92,6 +92,7 @@
   <x:String x:Key="Text.Drop.MoveHere" xml:space="preserve">Huc movere</x:String>
   <x:String x:Key="Text.Drop.ShortcutSuffix" xml:space="preserve"> - Compendium</x:String>
   <x:String x:Key="Text.Error.AccessDenied" xml:space="preserve">Aditus negatus est</x:String>
+  <x:String x:Key="Text.Error.ElevationRequired" xml:space="preserve">Ad hanc operationem privilegia administratoris requiruntur</x:String>
   <x:String x:Key="Text.Error.Code" xml:space="preserve">Error {0}</x:String>
   <x:String x:Key="Text.Error.CodeWithDesc" xml:space="preserve">Error {0}: {1}</x:String>
   <x:String x:Key="Text.Error.DiskFull" xml:space="preserve">Spatium in disco non sufficit</x:String>

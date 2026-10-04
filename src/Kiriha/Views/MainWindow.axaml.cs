@@ -803,14 +803,14 @@ public partial class MainWindow : Window
             // 切り取り / コピーと同じくステータスバーで結果を返す（ツールバーのボタンからだと
             // 見た目が変わらず、コピーできたのか分からないため）。
             var message = LocalizationService.Text("Text.Clipboard.CopiedToClipboard");
-            tab.StatusText = message;
+            tab.SetStatus("Text.Clipboard.CopiedToClipboard");
             ShowActionToast(LocalizationService.Text(labelKey), message);
         }
         catch (Exception ex)
         {
             // 他プロセスがクリップボードを掴んでいる場合など。async void なので未捕捉のまま落とさない。
             Logger.LogException("パスのコピーに失敗しました", ex);
-            tab.StatusText = LocalizationService.Text("Text.Clipboard.CopyFailed");
+            tab.SetStatus("Text.Clipboard.CopyFailed");
         }
     }
 
@@ -1402,7 +1402,7 @@ public partial class MainWindow : Window
         if (text is not null && Clipboard is not null)
         {
             await Clipboard.SetTextAsync(text);
-            tab.StatusText = LocalizationService.Text("Text.Clipboard.CopiedToClipboard");
+            tab.SetStatus("Text.Clipboard.CopiedToClipboard");
             return;
         }
         vm.ExecuteTabManagement(action.Id, tab);
@@ -1851,7 +1851,7 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Logger.LogException("現在パスのクリップボードコピーに失敗しました", ex);
-            tab.StatusText = LocalizationService.Text("Text.Clipboard.CopyFailed");
+            tab.SetStatus("Text.Clipboard.CopyFailed");
         }
     }
 

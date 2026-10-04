@@ -92,6 +92,7 @@
   <x:String x:Key="Text.Drop.MoveHere" xml:space="preserve">Перемістити сюди</x:String>
   <x:String x:Key="Text.Drop.ShortcutSuffix" xml:space="preserve"> - ярлик</x:String>
   <x:String x:Key="Text.Error.AccessDenied" xml:space="preserve">Відмовлено в доступі</x:String>
+  <x:String x:Key="Text.Error.ElevationRequired" xml:space="preserve">Для цієї операції потрібні права адміністратора</x:String>
   <x:String x:Key="Text.Error.Code" xml:space="preserve">Помилка {0}</x:String>
   <x:String x:Key="Text.Error.CodeWithDesc" xml:space="preserve">Помилка {0}: {1}</x:String>
   <x:String x:Key="Text.Error.DiskFull" xml:space="preserve">Недостатньо місця на диску</x:String>

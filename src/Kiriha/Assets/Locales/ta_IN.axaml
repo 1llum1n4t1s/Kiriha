@@ -92,6 +92,7 @@
   <x:String x:Key="Text.Drop.MoveHere" xml:space="preserve">இங்கே நகர்த்து</x:String>
   <x:String x:Key="Text.Drop.ShortcutSuffix" xml:space="preserve"> - குறுக்குவழி</x:String>
   <x:String x:Key="Text.Error.AccessDenied" xml:space="preserve">அணுகல் மறுக்கப்பட்டது</x:String>
+  <x:String x:Key="Text.Error.ElevationRequired" xml:space="preserve">இந்தச் செயலுக்கு நிர்வாகி அனுமதிகள் தேவை</x:String>
   <x:String x:Key="Text.Error.Code" xml:space="preserve">பிழை {0}</x:String>
   <x:String x:Key="Text.Error.CodeWithDesc" xml:space="preserve">பிழை {0}: {1}</x:String>
   <x:String x:Key="Text.Error.DiskFull" xml:space="preserve">வட்டில் போதிய இடம் இல்லை</x:String>

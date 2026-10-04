@@ -44,7 +44,7 @@ public partial class MainWindow
 
         if (!ClipboardFileService.SetFiles(paths, cut))
         {
-            SetPathStatus(vm, LocalizationService.Text("Text.Clipboard.WriteFailed"));
+            SetPathStatus(vm, "Text.Clipboard.WriteFailed");
             return;
         }
 
@@ -54,7 +54,7 @@ public partial class MainWindow
             tab.NotifyClipboardChanged();
         }
 
-        SetPathStatus(vm, LocalizationService.Text(cut ? "Text.Clipboard.Cut" : "Text.Clipboard.Copied", paths.Count));
+        SetPathStatus(vm, cut ? "Text.Clipboard.Cut" : "Text.Clipboard.Copied", paths.Count);
     }
 
     /// <summary>指定パス群をテキストとしてコピーする（1 行 1 パス、エクスプローラーと同じ引用符付き）。</summary>
@@ -83,7 +83,7 @@ public partial class MainWindow
             destination => ShellContextMenuService.InvokeDirectoryBackgroundVerb(0, destination, "paste"));
         if (virtualPaste == VirtualPasteInvocationResult.Failed)
         {
-            SetPathStatus(vm, LocalizationService.Text("Text.Clipboard.VirtualPasteFailed"));
+            SetPathStatus(vm, "Text.Clipboard.VirtualPasteFailed");
             return;
         }
 
@@ -131,7 +131,7 @@ public partial class MainWindow
         {
             if (!result.IsCancelled)
             {
-                SetPathStatus(vm, LocalizationService.Text("Text.Op.PasteFailed", FormatPathOpError(result.NativeErrorCode)));
+                SetPathErrorStatus(vm, "Text.Op.PasteFailed", result.NativeErrorCode);
             }
 
             if (completed.Count > 0)
@@ -197,14 +197,14 @@ public partial class MainWindow
 
         if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            SetPathStatus(vm, LocalizationService.Text("Text.Rename.InvalidChars"));
+            SetPathStatus(vm, "Text.Rename.InvalidChars");
             return;
         }
 
         var newPath = Path.Combine(dir, newName);
         if (Directory.Exists(newPath) || File.Exists(newPath))
         {
-            SetPathStatus(vm, LocalizationService.Text("Text.Rename.AlreadyExists", newName));
+            SetPathStatus(vm, "Text.Rename.AlreadyExists", newName);
             return;
         }
 
@@ -215,7 +215,7 @@ public partial class MainWindow
         {
             if (!result.IsCancelled)
             {
-                SetPathStatus(vm, LocalizationService.Text("Text.Op.RenameFailed", FormatPathOpError(result.NativeErrorCode)));
+                SetPathErrorStatus(vm, "Text.Op.RenameFailed", result.NativeErrorCode);
             }
 
             return;
@@ -257,7 +257,7 @@ public partial class MainWindow
         {
             if (!result.IsCancelled)
             {
-                SetPathStatus(vm, LocalizationService.Text("Text.Op.DeleteFailed", FormatPathOpError(result.NativeErrorCode)));
+                SetPathErrorStatus(vm, "Text.Op.DeleteFailed", result.NativeErrorCode);
             }
 
             // 部分的に消えているならツリーと一覧の見た目が実体と食い違うので反映する。
@@ -285,20 +285,20 @@ public partial class MainWindow
         }
     }
 
-    private static void SetPathStatus(MainWindowViewModel vm, string text)
+    private static void SetPathStatus(MainWindowViewModel vm, string key, params object?[] arguments)
     {
         if (vm.SelectedTab is { IsSettingsTab: false } tab)
         {
-            tab.StatusText = text;
+            tab.SetStatus(key, arguments);
         }
     }
 
-    /// <summary>ファイル操作エラーを「エラー 206: パスが長すぎます」の形式に整形する。</summary>
-    private static string FormatPathOpError(int code)
+    private static void SetPathErrorStatus(MainWindowViewModel vm, string key, int code)
     {
-        var desc = FileOperationService.DescribeError(code);
-        return desc.Length > 0
-            ? LocalizationService.Text("Text.Error.CodeWithDesc", code, desc)
-            : LocalizationService.Text("Text.Error.Code", code);
+        if (vm.SelectedTab is { IsSettingsTab: false } tab)
+        {
+            tab.SetStatusError(key, code);
+        }
     }
+
 }

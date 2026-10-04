@@ -92,6 +92,7 @@
   <x:String x:Key="Text.Drop.MoveHere" xml:space="preserve">Pindahkan ke sini</x:String>
   <x:String x:Key="Text.Drop.ShortcutSuffix" xml:space="preserve"> - Pintasan</x:String>
   <x:String x:Key="Text.Error.AccessDenied" xml:space="preserve">Akses ditolak</x:String>
+  <x:String x:Key="Text.Error.ElevationRequired" xml:space="preserve">Operasi ini memerlukan hak administrator</x:String>
   <x:String x:Key="Text.Error.Code" xml:space="preserve">Kesalahan {0}</x:String>
   <x:String x:Key="Text.Error.CodeWithDesc" xml:space="preserve">Kesalahan {0}: {1}</x:String>
   <x:String x:Key="Text.Error.DiskFull" xml:space="preserve">Ruang disk tidak mencukupi</x:String>

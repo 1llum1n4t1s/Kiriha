@@ -77,6 +77,38 @@ public static class LicenseService
 
     private static readonly Lock Gate = new();
     private static PersistedLicense _persisted = new();
+    private static Timer? _stateTimer;
+    private static int _monitorGeneration;
+    private static bool _canSaveLocalState;
+    private static DateTime? _trialStartUtc;
+
+    /// <summary>通常のアプリ実行中だけ、通信せず期限と試用日数を再評価する。</summary>
+    internal static void StartStateMonitoring()
+    {
+        lock (Gate)
+        {
+            if (_stateTimer is not null) return;
+            var generation = ++_monitorGeneration;
+            _stateTimer = new Timer(static state =>
+            {
+                lock (Gate)
+                {
+                    // 停止後に次の監視が始まっていても、前のタイマーの待機中コールバックは使わない。
+                    if (_stateTimer is null || (int)state! != _monitorGeneration) return;
+                    RefreshLocalState();
+                }
+            }, generation, Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
+        }
+    }
+
+    internal static void StopStateMonitoring()
+    {
+        lock (Gate)
+        {
+            _stateTimer?.Dispose();
+            _stateTimer = null;
+        }
+    }
 
     public static LicenseState State { get; private set; } = LicenseState.Trial;
     public static string? Email { get; private set; }
@@ -115,6 +147,8 @@ public static class LicenseService
         lock (Gate)
         {
             _persisted = loaded;
+            _canSaveLocalState = canSave;
+            _trialStartUtc = null;
         }
 
         // 時計巻き戻し対策: 観測済み最大時刻を進める（保存は状態確定後にまとめて行う）
@@ -157,25 +191,63 @@ public static class LicenseService
         // 観測させないよう、3 つの代入を Gate で 1 かたまりにする。
         lock (Gate)
         {
+            var now = EffectiveUtcNow();
+            _persisted.MaxSeenUtc = now.ToString("O");
             if (_persisted.Key is not null && TryParseAndVerify(_persisted.Key, out var payload))
             {
                 Email = payload.Email;
 
                 // オンライン失効確認が猶予期間を超えて成功していなければ再確認を要求する
                 var lastCheck = ParseUtc(_persisted.LastOnlineCheckUtc) ?? ParseUtc(_persisted.ActivatedAtUtc);
-                State = lastCheck is { } t && (EffectiveUtcNow() - t).TotalDays <= OfflineGraceDays
+                State = lastCheck is { } t && (now - t).TotalDays <= OfflineGraceDays
                     ? LicenseState.Licensed
                     : LicenseState.OnlineCheckRequired;
                 TrialDaysLeft = 0;
+                ScheduleStateRefresh(lastCheck is { } checkedAt
+                    ? TimeSpan.FromDays(OfflineGraceDays) - (now - checkedAt) + TimeSpan.FromMilliseconds(1)
+                    : null);
                 return;
             }
 
             Email = null;
-            var start = GetOrCreateTrialStartUtc();
-            var elapsed = (int)Math.Floor((EffectiveUtcNow() - start).TotalDays);
+            // 開始日の二重記録は初回の状態評価だけで行い、監視のたびに同じ値を書き戻さない。
+            var start = _trialStartUtc ??= GetOrCreateTrialStartUtc();
+            var elapsed = (int)Math.Floor((now - start).TotalDays);
             TrialDaysLeft = Math.Max(0, TrialDays - elapsed);
             State = TrialDaysLeft > 0 ? LicenseState.Trial : LicenseState.TrialExpired;
+            ScheduleStateRefresh(TrialDaysLeft > 0 ? TimeSpan.FromDays(elapsed + 1) - (now - start) : null);
         }
+    }
+
+    /// <summary>期限は境界で更新し、時計変更やスリープ復帰も最長1分で再評価する。</summary>
+    private static void ScheduleStateRefresh(TimeSpan? remaining)
+    {
+        var delay = TimeSpan.FromMinutes(1);
+        if (remaining is { } untilBoundary && untilBoundary > TimeSpan.Zero && untilBoundary < delay)
+        {
+            delay = untilBoundary;
+        }
+
+        _stateTimer?.Change(delay < TimeSpan.FromMilliseconds(1) ? TimeSpan.FromMilliseconds(1) : delay,
+            Timeout.InfiniteTimeSpan);
+    }
+
+    private static void RefreshLocalState()
+    {
+        bool changed;
+        lock (Gate)
+        {
+            var previous = (State, Email, TrialDaysLeft);
+            RecomputeState();
+            changed = previous != (State, Email, TrialDaysLeft);
+            if (changed && _canSaveLocalState)
+            {
+                // 日数・期限が変わった時点の最大観測時刻も残し、時計巻き戻しで猶予を戻さない。
+                _ = Save(_persisted);
+            }
+        }
+
+        if (changed) NotifyStateChanged();
     }
 
     private static DateTime? ParseUtc(string? value)
@@ -271,14 +343,16 @@ public static class LicenseService
     /// <summary>署名検証済みキーを永続化し、成功した場合だけ現在状態へ確定する。</summary>
     internal static bool PersistVerifiedActivation(string key, DateTime activatedAtUtc)
     {
-        var now = activatedAtUtc.ToUniversalTime().ToString("O");
+        var activated = activatedAtUtc.ToUniversalTime();
+        var now = activated.ToString("O");
         lock (Gate)
         {
+            var maxSeen = ParseUtc(_persisted.MaxSeenUtc) is { } seen && seen > activated ? seen : activated;
             // LastOnlineCheckUtc は「失効照会に成功した時刻」なので、ここでは立てない。
             var candidate = new PersistedLicense
             {
                 Key = key,
-                MaxSeenUtc = now,
+                MaxSeenUtc = maxSeen.ToString("O"),
                 ActivatedAtUtc = now,
             };
             if (!Save(candidate))
@@ -287,6 +361,7 @@ public static class LicenseService
             }
 
             _persisted = candidate;
+            _canSaveLocalState = true;
             return true;
         }
     }
@@ -527,6 +602,7 @@ public static class LicenseService
         var purchaseId = CurrentPurchaseId();
         if (purchaseId is null)
         {
+            RefreshLocalState();
             return false;
         }
 
@@ -552,7 +628,7 @@ public static class LicenseService
                     if (CurrentPurchaseId() == purchaseId)
                     {
                         Logger.Log("ライセンスが失効しています（返金等）。ローカルのキーを無効化します", LogLevel.Warning);
-                        _persisted = new PersistedLicense { MaxSeenUtc = DateTime.UtcNow.ToString("O") };
+                        _persisted = new PersistedLicense { MaxSeenUtc = EffectiveUtcNow().ToString("O") };
                         _ = Save(_persisted);
                         revoked = true;
                     }
@@ -598,6 +674,11 @@ public static class LicenseService
             // オフライン等。猶予期間内はローカル検証を信頼して続行する
             Logger.Log($"ライセンス失効確認をスキップ: {ex.Message}", LogLevel.Debug);
             return true;
+        }
+        finally
+        {
+            // 到達不能・不完全な応答でも、消費済みの試用期間とオフライン猶予は再評価する。
+            RefreshLocalState();
         }
     }
 

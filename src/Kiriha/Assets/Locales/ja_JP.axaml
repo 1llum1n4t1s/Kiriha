@@ -92,6 +92,7 @@
   <x:String x:Key="Text.Drop.MoveHere" xml:space="preserve">ここに移動</x:String>
   <x:String x:Key="Text.Drop.ShortcutSuffix" xml:space="preserve"> - ショートカット</x:String>
   <x:String x:Key="Text.Error.AccessDenied" xml:space="preserve">アクセスが拒否されました</x:String>
+  <x:String x:Key="Text.Error.ElevationRequired" xml:space="preserve">この操作には管理者の権限が必要です</x:String>
   <x:String x:Key="Text.Error.Code" xml:space="preserve">エラー {0}</x:String>
   <x:String x:Key="Text.Error.CodeWithDesc" xml:space="preserve">エラー {0}: {1}</x:String>
   <x:String x:Key="Text.Error.DiskFull" xml:space="preserve">ディスクの空き領域が不足しています</x:String>

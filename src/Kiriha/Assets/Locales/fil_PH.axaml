@@ -92,6 +92,7 @@
   <x:String x:Key="Text.Drop.MoveHere" xml:space="preserve">Ilipat dito</x:String>
   <x:String x:Key="Text.Drop.ShortcutSuffix" xml:space="preserve"> - Shortcut</x:String>
   <x:String x:Key="Text.Error.AccessDenied" xml:space="preserve">Tinanggihan ang pag-access</x:String>
+  <x:String x:Key="Text.Error.ElevationRequired" xml:space="preserve">Kailangan ng mga pribilehiyo ng administrator para sa operasyong ito</x:String>
   <x:String x:Key="Text.Error.Code" xml:space="preserve">Error {0}</x:String>
   <x:String x:Key="Text.Error.CodeWithDesc" xml:space="preserve">Error {0}: {1}</x:String>
   <x:String x:Key="Text.Error.DiskFull" xml:space="preserve">Kulang ang espasyo sa disk</x:String>

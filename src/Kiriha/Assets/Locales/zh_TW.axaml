@@ -92,6 +92,7 @@
   <x:String x:Key="Text.Drop.MoveHere" xml:space="preserve">移動到目前位置</x:String>
   <x:String x:Key="Text.Drop.ShortcutSuffix" xml:space="preserve"> - 捷徑</x:String>
   <x:String x:Key="Text.Error.AccessDenied" xml:space="preserve">存取被拒</x:String>
+  <x:String x:Key="Text.Error.ElevationRequired" xml:space="preserve">此操作需要系統管理員權限</x:String>
   <x:String x:Key="Text.Error.Code" xml:space="preserve">錯誤 {0}</x:String>
   <x:String x:Key="Text.Error.CodeWithDesc" xml:space="preserve">錯誤 {0}: {1}</x:String>
   <x:String x:Key="Text.Error.DiskFull" xml:space="preserve">磁碟空間不足</x:String>

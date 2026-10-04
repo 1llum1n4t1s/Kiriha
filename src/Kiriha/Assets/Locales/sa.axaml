@@ -92,6 +92,7 @@
   <x:String x:Key="Text.Drop.MoveHere" xml:space="preserve">अत्र चाल्यताम्</x:String>
   <x:String x:Key="Text.Drop.ShortcutSuffix" xml:space="preserve"> - संक्षेपमार्गः</x:String>
   <x:String x:Key="Text.Error.AccessDenied" xml:space="preserve">प्रवेशः निषिद्धः</x:String>
+  <x:String x:Key="Text.Error.ElevationRequired" xml:space="preserve">अस्य कार्यस्य कृते प्रशासकस्य अधिकाराः आवश्यकाः सन्ति</x:String>
   <x:String x:Key="Text.Error.Code" xml:space="preserve">दोषः {0}</x:String>
   <x:String x:Key="Text.Error.CodeWithDesc" xml:space="preserve">दोषः {0}: {1}</x:String>
   <x:String x:Key="Text.Error.DiskFull" xml:space="preserve">चक्रे पर्याप्तम् अवकाशः नास्ति</x:String>

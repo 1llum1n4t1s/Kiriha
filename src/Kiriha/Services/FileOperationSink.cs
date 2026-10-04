@@ -31,24 +31,38 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
 
     public List<FileOperationTransfer> Renamed { get; } = [];
 
-    private int _firstFailureHResult;
+    private readonly Lock _failureGate = new();
+    private readonly Dictionary<string, int> _itemFailures = new(WindowsPathIdentity.Instance);
+    private int? _finishFailureHResult;
 
     /// <summary>項目別の失敗が発生した元パス。全体完了通知だけの失敗では空。</summary>
-    public string? FirstFailurePath { get; private set; }
+    public string? FirstFailurePath
+    {
+        get
+        {
+            lock (_failureGate)
+            {
+                var path = _itemFailures.Keys.FirstOrDefault();
+                return string.IsNullOrEmpty(path) ? null : path;
+            }
+        }
+    }
 
-    /// <summary>項目別完了または全体完了で最初に通知された失敗 HRESULT。</summary>
+    /// <summary>まだ成功が確認できていない項目の失敗、または全体完了の失敗 HRESULT。</summary>
     public int? FirstFailureHResult
     {
         get
         {
-            var result = Volatile.Read(ref _firstFailureHResult);
-            return result == 0 ? null : result;
+            lock (_failureGate)
+            {
+                return _itemFailures.Count > 0 ? _itemFailures.First().Value : _finishFailureHResult;
+            }
         }
     }
 
     public int PostDeleteItem(uint flags, IShellItem item, int deleteResult, IShellItem? newlyCreated)
     {
-        RememberFailure(deleteResult, item);
+        RememberItemResult(deleteResult, item, newlyCreated);
 
         // newlyCreated はごみ箱へ入った後の姿。完全削除ではここが null になる。
         if (deleteResult >= 0
@@ -82,7 +96,7 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
 
     private void RecordTransfer(List<FileOperationTransfer> target, IShellItem item, int result, IShellItem? newlyCreated)
     {
-        RememberFailure(result, item);
+        RememberItemResult(result, item, newlyCreated);
         // ごみ箱からの復元では通常のファイルシステムパスが $R 実体を指し得るため、
         // 履歴照合に使う DesktopAbsoluteParsing 名を優先する。通常の項目では同じ実パスになる。
         var source = GetName(item, SigdnDesktopAbsoluteParsing);
@@ -102,13 +116,29 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         target.Add(new FileOperationTransfer(source, destination));
     }
 
-    private void RememberFailure(int result, IShellItem? item = null)
+    private void RememberItemResult(int result, IShellItem item, IShellItem? newlyCreated)
     {
-        if (result < 0)
+        var path = GetName(item, SigdnDesktopAbsoluteParsing);
+        lock (_failureGate)
         {
-            if (Interlocked.CompareExchange(ref _firstFailureHResult, result, 0) == 0)
+            if (result < 0)
             {
-                FirstFailurePath = GetName(item, SigdnDesktopAbsoluteParsing);
+                if (path.Length == 0)
+                {
+                    // 元項目を特定できない通知は、別項目の失敗で上書きしない。
+                    _itemFailures.TryAdd(path, result);
+                }
+                else
+                {
+                    _itemFailures[path] = result;
+                }
+            }
+            else if (path.Length > 0 && (result == 0 || newlyCreated is not null))
+            {
+                // 昇格前の REQUIRES_ELEVATION に続き、同じ項目の成功が通知される。
+                // フォルダーをごみ箱へ移した成功は S_OK ではなく 0x00270008 の場合もある。
+                // 戻り先の実項目が無い pending / skip 通知だけでは失敗を解消しない。
+                _itemFailures.Remove(path);
             }
         }
     }
@@ -135,7 +165,10 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
 
     public int FinishOperations(int result)
     {
-        RememberFailure(result);
+        lock (_failureGate)
+        {
+            _finishFailureHResult = result < 0 ? result : null;
+        }
         return 0;
     }
 

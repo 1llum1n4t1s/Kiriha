@@ -311,6 +311,8 @@ internal static partial class FileOperationService
 
         return code switch
         {
+            740 or unchecked((int)0x80270002)
+                => LocalizationService.Text("Text.Error.ElevationRequired"),     // Win32 / Copy Engine の昇格要求
             2 or 3 => LocalizationService.Text("Text.Error.PathNotFound"),      // ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND
             5 or unchecked((int)0x80270021) or unchecked((int)0x80270022)
                 => LocalizationService.Text("Text.Error.AccessDenied"),         // Win32 / Copy Engine のアクセス拒否
@@ -458,7 +460,7 @@ internal static partial class FileOperationService
             if (completion.Outcome == FileOperationOutcome.Failed)
             {
                 Logger.Log(
-                    $"IFileOperation 失敗: 操作={operationName}, code={completion.NativeErrorCode}（{DescribeError(completion.NativeErrorCode)}）, from={(sink as FileOperationTrackingSink)?.FirstFailurePath}, to={destination}",
+                    $"IFileOperation 失敗: 操作={operationName}, code={completion.NativeErrorCode}（{DescribeError(completion.NativeErrorCode)}）, perform=0x{hr:X8}, aborted={aborted}, from={(sink as FileOperationTrackingSink)?.FirstFailurePath}, to={destination}",
                     LogLevel.Warning);
             }
 
