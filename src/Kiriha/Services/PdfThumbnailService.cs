@@ -15,10 +15,18 @@ internal static class PdfThumbnailService
     /// </summary>
     public const long MaxFileBytes = 64 * 1024 * 1024;
 
+    private const int MaxRenderDimension = 4096;
+    private const int MaxRenderPixels = 4_000_000;
+
     public static Bitmap? TryGetThumbnail(string path, int width)
     {
         try
         {
+            if (width <= 0)
+            {
+                return null;
+            }
+
             // 呼び出し側（一覧）は列挙済みのサイズで先に弾くが、そこを通らない経路や
             // 列挙後に差し替えられた場合に備えて、実ファイルのサイズでもう一度見る。
             if (new FileInfo(path).Length > MaxFileBytes)
@@ -35,6 +43,22 @@ internal static class PdfThumbnailService
                 return null;
             }
 
+            var pageSize = Conversion.GetPageSize(bytes, page: 0, password: null);
+            if (!float.IsFinite(pageSize.Width) || !float.IsFinite(pageSize.Height)
+                || pageSize.Width <= 0 || pageSize.Height <= 0)
+            {
+                return null;
+            }
+
+            // 幅だけ指定すると、極端に縦長のページでは小さな PDF でも巨大な画像になる。
+            // 通常ページの指定幅を保ちつつ、辺長と総画素数の両方を描画前に制限する。
+            var renderWidth = (double)Math.Min(width, MaxRenderDimension);
+            var renderHeight = pageSize.Height / (double)pageSize.Width * renderWidth;
+            var scale = Math.Min(1, Math.Min(MaxRenderDimension / renderHeight,
+                Math.Sqrt(MaxRenderPixels / (renderWidth * renderHeight))));
+            var boundedWidth = Math.Max(1, (int)(renderWidth * scale));
+            var boundedHeight = Math.Max(1, (int)(renderHeight * scale));
+
             using var pdfStream = new MemoryStream(bytes, writable: false);
             using var rendered = Conversion.ToImage(
                 pdfStream,
@@ -43,8 +67,9 @@ internal static class PdfThumbnailService
                 password: null,
                 options: new RenderOptions
                 {
-                    Width = width,
-                    Height = null,
+                    // PDFtoImage は両辺指定時には比率を調整しないため、上で計算済みの寸法を渡す。
+                    Width = boundedWidth,
+                    Height = boundedHeight,
                     WithAspectRatio = true,
                 });
             using var image = SKImage.FromBitmap(rendered);

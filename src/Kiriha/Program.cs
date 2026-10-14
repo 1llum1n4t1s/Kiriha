@@ -375,17 +375,36 @@ internal static partial class Program
     {
         var result = new System.Text.StringBuilder(Math.Min(maxLength, 256));
         var buffer = new char[1];
+        var pendingCarriageReturn = false;
         while (true)
         {
             var read = await reader.ReadAsync(buffer.AsMemory(), cancellationToken);
             if (read == 0)
             {
-                return result.Length == 0 ? null : result.ToString().TrimEnd('\r');
+                return result.Length == 0 && !pendingCarriageReturn ? null : result.ToString();
             }
 
             if (buffer[0] == '\n')
             {
-                return result.ToString().TrimEnd('\r');
+                return result.ToString();
+            }
+
+            // CRLF の CR は内容長に数えない。後続が改行以外なら行内文字として上限を適用する。
+            if (pendingCarriageReturn)
+            {
+                if (result.Length >= maxLength)
+                {
+                    throw new InvalidDataException($"起動引数が上限 {maxLength} 文字を超えています");
+                }
+
+                result.Append('\r');
+                pendingCarriageReturn = false;
+            }
+
+            if (buffer[0] == '\r')
+            {
+                pendingCarriageReturn = true;
+                continue;
             }
 
             if (result.Length >= maxLength)

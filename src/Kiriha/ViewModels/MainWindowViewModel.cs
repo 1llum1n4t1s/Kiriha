@@ -2344,9 +2344,10 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var missing = new List<string>();
         var seen = new HashSet<string>(WindowsPathIdentity.Instance);
+        IndexBookmarkPaths(existing, seen);
         foreach (var path in paths)
         {
-            if (!seen.Add(path) || FindBookmarkByPath(existing, path) is not null)
+            if (!seen.Add(path))
             {
                 continue;
             }
@@ -2355,6 +2356,22 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         return missing;
+    }
+
+    private static void IndexBookmarkPaths(List<BookmarkNode> bookmarks, HashSet<string> paths)
+    {
+        foreach (var node in bookmarks)
+        {
+            if (node.Children is { } children)
+            {
+                IndexBookmarkPaths(children, paths);
+            }
+            else if (node.Path is { } path)
+            {
+                // グループ自身のパスは登録済みリンクに含めず、「PC」の空文字は含める。
+                paths.Add(path);
+            }
+        }
     }
 
     /// <summary>＋ボタンでは一覧の選択を優先し、未選択時だけ現在の場所を登録対象にする。</summary>

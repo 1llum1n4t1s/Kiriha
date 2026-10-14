@@ -118,12 +118,20 @@ public partial class FolderTreeNode : ObservableObject
     private static List<FolderTreeNode> BuildDriveChildren()
     {
         var children = new List<FolderTreeNode>();
-        foreach (var drive in DriveInfo.GetDrives().Where(d => d.IsReady))
+        foreach (var drive in FileSystemService.GetReadyDrives())
         {
-            children.Add(CreateFolderNode(
-                drive.RootDirectory.FullName,
-                FileSystemService.GetDriveLabel(drive),
-                "💾"));
+            try
+            {
+                children.Add(CreateFolderNode(
+                    drive.RootDirectory.FullName,
+                    FileSystemService.GetDriveLabel(drive),
+                    "💾"));
+            }
+            catch (Exception ex)
+            {
+                // 準備状態の確認後に切断されても、ほかのドライブの子ノードは残す。
+                Logger.LogException($"ドライブをツリーに追加できませんでした: {drive.Name}", ex);
+            }
         }
 
         return children;

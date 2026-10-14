@@ -261,6 +261,7 @@ public static class SettingsService
 
         if (TryLoadFrom(BackupPath, isBackup: true) is { } backup)
         {
+            Logger.Log("設定バックアップを採用して復旧しました");
             return backup;
         }
 
@@ -339,8 +340,21 @@ public static class SettingsService
         settings.PinnedPaths = settings.PinnedPaths?.OfType<string>().ToList() ?? [];
         settings.OpenTabPaths = settings.OpenTabPaths?.OfType<string>().ToList() ?? [];
         settings.Bookmarks = settings.Bookmarks?.OfType<Kiriha.Models.BookmarkNode>().ToList() ?? [];
+        NormalizeBookmarkChildren(settings.Bookmarks);
         settings.QuickAccessOrder = settings.QuickAccessOrder?.OfType<string>().ToList() ?? [];
         return settings;
+    }
+
+    private static void NormalizeBookmarkChildren(List<Kiriha.Models.BookmarkNode> bookmarks)
+    {
+        foreach (var node in bookmarks)
+        {
+            if (node.Children is { } children)
+            {
+                node.Children = children.OfType<Kiriha.Models.BookmarkNode>().ToList();
+                NormalizeBookmarkChildren(node.Children);
+            }
+        }
     }
 
     private static void PreserveCorruptSettings()
