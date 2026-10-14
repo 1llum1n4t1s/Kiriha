@@ -19,7 +19,8 @@ param(
     [switch]$SkipUpload,
     [switch]$PreflightOnly,
     [switch]$UploadOnly,
-    [string[]]$Runtimes = @('win-x64', 'win-arm64')
+    [string[]]$Runtimes = @('win-x64', 'win-arm64'),
+    [string]$VerificationRoot
 )
 
 $ErrorActionPreference = 'Stop'
@@ -109,6 +110,11 @@ if (-not $version) { throw 'Directory.Build.props からバージョンを取得
 Write-Host "バージョン: $version"
 $WorkDir = Join-Path (Join-Path $RepoRoot 'local-release') $version
 $ArtifactsDir = Join-Path $WorkDir 'artifacts'
+# 配信確認用のダウンロードはリポジトリ外の一時領域へ置く。
+if (-not $VerificationRoot) {
+    $VerificationRoot = Join-Path ([IO.Path]::GetTempPath()) ('Codex\Kiriha\release-' + [Guid]::NewGuid().ToString('N'))
+}
+$VerificationRoot = [IO.Path]::GetFullPath($VerificationRoot)
 
 $cert = Get-ChildItem Cert:\CurrentUser\My |
     Where-Object { $_.Subject -like "CN=$CertSubjectName*" -and $_.NotAfter -gt (Get-Date) }
@@ -310,7 +316,7 @@ Write-Host '== Cloudflare キャッシュパージ ==' -ForegroundColor Cyan
 $purgeTimer = [System.Diagnostics.Stopwatch]::StartNew()
 # キャッシュ回避付き GET で内容を先に照合し、旧内容の残存を確認できた URL だけパージする。
 # 取得不能は stale の証拠ではないため、この時点ではパージせず後段の配信確認で失敗させる。
-$cacheCheckDir = Join-Path $WorkDir 'cache-verification'
+$cacheCheckDir = Join-Path $VerificationRoot 'cache-verification'
 New-Item -ItemType Directory -Path $cacheCheckDir -Force | Out-Null
 $purgeUrls = @(
     foreach ($file in $orderedFiles | Where-Object { $_.Name -notlike '*.nupkg' }) {
@@ -350,7 +356,7 @@ Write-Host ("  ⏱️  キャッシュパージ: {0:N1} 秒" -f $purgeTimer.Elap
 
 Write-Host '== 配信確認 ==' -ForegroundColor Cyan
 $verificationTimer = [System.Diagnostics.Stopwatch]::StartNew()
-$verifyDir = Join-Path $WorkDir 'remote-verification'
+$verifyDir = Join-Path $VerificationRoot 'remote-verification'
 New-Item -ItemType Directory -Path $verifyDir -Force | Out-Null
 foreach ($runtime in $Runtimes) {
     $channel = $RuntimeMatrix[$runtime].Channel
