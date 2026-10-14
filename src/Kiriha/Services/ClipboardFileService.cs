@@ -140,9 +140,14 @@ internal static partial class ClipboardFileService
     /// クリップボードを開けないかデータを取得できなかった状態であり、空とは区別する。
     /// </summary>
     public static bool TryGetFiles(out List<string> files, out bool isCut)
+        => TryGetFiles(out files, out isCut, out _);
+
+    /// <summary>読み取った内容の世代も控え、貼り付け中の別のコピーを消さないようにする。</summary>
+    public static bool TryGetFiles(out List<string> files, out bool isCut, out uint sequence)
     {
         files = [];
         isCut = false;
+        sequence = 0;
 
         if (!IsClipboardFormatAvailable(CfHdrop))
         {
@@ -202,6 +207,7 @@ internal static partial class ClipboardFileService
                 }
             }
 
+            sequence = GetClipboardSequenceNumber();
             return true;
         }
         finally
@@ -211,16 +217,27 @@ internal static partial class ClipboardFileService
     }
 
     /// <summary>切り取り → 貼り付け完了後にクリップボードを空にする（エクスプローラーと同じ挙動）。</summary>
-    public static void Clear()
+    public static bool ClearIfUnchanged(uint sequence)
     {
-        if (TryOpenClipboard())
+        if (sequence == 0 || !TryOpenClipboard())
         {
-            EmptyClipboard();
+            return false;
+        }
+
+        var cleared = false;
+        try
+        {
+            // 確認から削除まで同じ OpenClipboard の間に行い、外部の書き換えを挟ませない。
+            cleared = GetClipboardSequenceNumber() == sequence && EmptyClipboard();
+        }
+        finally
+        {
             CloseClipboard();
         }
 
-        _cutPaths = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        CutStateChanged?.Invoke(null, EventArgs.Empty);
+        // 内容が変わっていた場合も、半透明表示は現在のクリップボードへ揃える。
+        SyncFromClipboard();
+        return cleared;
     }
 
     private static nint CreateHDrop(IReadOnlyList<string> paths)
@@ -312,6 +329,9 @@ internal static partial class ClipboardFileService
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool EmptyClipboard();
+
+    [LibraryImport("user32.dll")]
+    private static partial uint GetClipboardSequenceNumber();
 
     [LibraryImport("user32.dll")]
     private static partial nint SetClipboardData(uint format, nint handle);

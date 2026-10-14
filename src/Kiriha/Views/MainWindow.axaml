@@ -20,6 +20,40 @@
         <StyleInclude Source="avares://Kiriha/Views/MainWindowStyles.axaml" />
     </Window.Styles>
 
+    <Window.Resources>
+        <!-- 通常表示のサイドパネルと全画面の操作パネルで、同じ操作とタブを使う。 -->
+        <DataTemplate x:Key="GalleryActionsTemplate" x:DataType="vm:TabViewModel">
+            <StackPanel Spacing="6">
+                <Button Classes="galleryaction galleryfullscreen" Click="GalleryFullScreen_Click"
+                        Classes.fullscreen="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryFullScreen}"
+                        ToolTip.Tip="{DynamicResource Text.Gallery.FullScreen}">
+                    <Grid ColumnDefinitions="20,*">
+                        <Panel VerticalAlignment="Center">
+                            <TextBlock Classes="fico" FontSize="14" Text="&#xE740;"
+                                       IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}" />
+                            <TextBlock Classes="fico" FontSize="14" Text="&#xE73F;"
+                                       IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryFullScreen}" />
+                        </Panel>
+                        <Panel Grid.Column="1">
+                            <TextBlock Text="{DynamicResource Text.Gallery.FullScreenLabel}" TextWrapping="Wrap"
+                                       IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}" />
+                            <TextBlock Text="{DynamicResource Text.Gallery.ExitFullScreenLabel}" TextWrapping="Wrap"
+                                       IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryFullScreen}" />
+                        </Panel>
+                    </Grid>
+                </Button>
+                <Button Classes="galleryaction" Click="GalleryClose_Click"
+                        AutomationProperties.Name="{DynamicResource Text.Gallery.CloseLabel}"
+                        ToolTip.Tip="{DynamicResource Text.Gallery.CloseTip}">
+                    <Grid ColumnDefinitions="20,*">
+                        <TextBlock Classes="fico" FontSize="13" Text="&#xE711;" VerticalAlignment="Center" />
+                        <TextBlock Grid.Column="1" Text="{DynamicResource Text.Gallery.CloseLabel}" TextWrapping="Wrap" />
+                    </Grid>
+                </Button>
+            </StackPanel>
+        </DataTemplate>
+    </Window.Resources>
+
     <Panel>
         <!-- Lhamiel / RealTimeTranslator と同等のアクリル背景（設定 > 表示 でON/OFF）。
              実際にぼかしが乗るには Window.Background 側（TabStripBg）が透明である必要があり、
@@ -179,50 +213,55 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <!-- ギャラリー表示中はタブ一覧の場所に、選択中画像の Exif・メタ情報を出す。
+                    <!-- ギャラリー表示中はタブ一覧の場所に、表示操作と選択中画像の Exif・メタ情報を出す。
                          新しいタブ / 設定のフッター（下 2 行）はそのまま残す。 -->
                     <Border Grid.Row="0" Padding="12,10,10,8"
                             IsVisible="{Binding SelectedTab.IsGalleryView}">
-                        <ScrollViewer VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled">
-                            <StackPanel Spacing="2">
-                                <!-- 回転と拡大縮小の操作は、メイン画像へ重なる共通コントロールバーへ集約した
-                                     （MainWindow.axaml の Border.gallerybar）。ここには Exif 等の情報だけを出す。 -->
-                                <TextBlock Text="{DynamicResource Text.Gallery.ImageInfo}" FontSize="11" FontWeight="SemiBold"
-                                           Margin="0,0,0,8"
-                                           Foreground="{DynamicResource TextSecondary}" />
-                                <!-- ファイル名は Exif の読み取りを待たずに出したいので、メタ情報の一覧
-                                     （GalleryMetadata）へ混ぜず独立して置く。混ぜると読み込み中は消え、
-                                     Exif を持たないファイルでは「情報なし」の案内が出せなくなる。
-                                     ラベルは詳細表示の「名前」列と同じキーを使い回す。 -->
-                                <StackPanel Margin="0,0,0,9"
-                                            IsVisible="{Binding SelectedTab.SelectedEntry, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                    <TextBlock Text="{DynamicResource Text.Column.Name}" FontSize="10.5"
+                        <Grid RowDefinitions="Auto,*">
+                            <ContentControl Content="{Binding SelectedTab}"
+                                            ContentTemplate="{StaticResource GalleryActionsTemplate}"
+                                            Margin="0,0,0,16" />
+                            <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
+                                          HorizontalScrollBarVisibility="Disabled">
+                                <StackPanel Spacing="2">
+                                    <!-- 回転と拡大縮小の操作は、メイン画像へ重なる共通コントロールバーへ集約した
+                                         （MainWindow.axaml の Border.gallerybar）。表示の切替と終了は上の固定ボタンで行う。 -->
+                                    <TextBlock Text="{DynamicResource Text.Gallery.ImageInfo}" FontSize="11" FontWeight="SemiBold"
+                                               Margin="0,0,0,8"
                                                Foreground="{DynamicResource TextSecondary}" />
-                                    <TextBlock Text="{Binding SelectedTab.SelectedEntry.DisplayName}" FontSize="12.5"
-                                               Foreground="{DynamicResource TextPrimary}"
+                                    <!-- ファイル名は Exif の読み取りを待たずに出したいので、メタ情報の一覧
+                                         （GalleryMetadata）へ混ぜず独立して置く。混ぜると読み込み中は消え、
+                                         Exif を持たないファイルでは「情報なし」の案内が出せなくなる。
+                                         ラベルは詳細表示の「名前」列と同じキーを使い回す。 -->
+                                    <StackPanel Margin="0,0,0,9"
+                                                IsVisible="{Binding SelectedTab.SelectedEntry, Converter={x:Static ObjectConverters.IsNotNull}}">
+                                        <TextBlock Text="{DynamicResource Text.Column.Name}" FontSize="10.5"
+                                                   Foreground="{DynamicResource TextSecondary}" />
+                                        <TextBlock Text="{Binding SelectedTab.SelectedEntry.DisplayName}" FontSize="12.5"
+                                                   Foreground="{DynamicResource TextPrimary}"
+                                                   TextWrapping="Wrap"
+                                                   ToolTip.Tip="{Binding SelectedTab.SelectedEntry.FullPath}" />
+                                    </StackPanel>
+                                    <ItemsControl ItemsSource="{Binding SelectedTab.GalleryMetadata}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="m:GalleryMetadataItem">
+                                                <StackPanel Margin="0,0,0,9">
+                                                    <TextBlock Text="{Binding Label}" FontSize="10.5"
+                                                               Foreground="{DynamicResource TextSecondary}" />
+                                                    <TextBlock Text="{Binding Value}" FontSize="12.5"
+                                                               Foreground="{DynamicResource TextPrimary}"
+                                                               TextWrapping="Wrap" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                    <TextBlock Text="{DynamicResource Text.Gallery.NoImageInfo}" FontSize="11.5"
                                                TextWrapping="Wrap"
-                                               ToolTip.Tip="{Binding SelectedTab.SelectedEntry.FullPath}" />
+                                               Foreground="{DynamicResource TextSecondary}"
+                                               IsVisible="{Binding SelectedTab.GalleryMetadataEmpty}" />
                                 </StackPanel>
-                                <ItemsControl ItemsSource="{Binding SelectedTab.GalleryMetadata}">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate x:DataType="m:GalleryMetadataItem">
-                                            <StackPanel Margin="0,0,0,9">
-                                                <TextBlock Text="{Binding Label}" FontSize="10.5"
-                                                           Foreground="{DynamicResource TextSecondary}" />
-                                                <TextBlock Text="{Binding Value}" FontSize="12.5"
-                                                           Foreground="{DynamicResource TextPrimary}"
-                                                           TextWrapping="Wrap" />
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                                <TextBlock Text="{DynamicResource Text.Gallery.NoImageInfo}" FontSize="11.5"
-                                           TextWrapping="Wrap"
-                                           Foreground="{DynamicResource TextSecondary}"
-                                           IsVisible="{Binding SelectedTab.GalleryMetadataEmpty}" />
-                            </StackPanel>
-                        </ScrollViewer>
+                            </ScrollViewer>
+                        </Grid>
                     </Border>
 
                     <!-- タブ一覧のフッター。アイコンだけを横に並べ、意味はツールチップで伝える。
@@ -467,7 +506,8 @@
                                         VerticalAlignment="Center" Margin="4,0" />
 
                                 <Button Classes="cmd" VerticalAlignment="Center" Click="NewFolderButton_Click"
-                                        IsEnabled="{Binding CanCreateNew}">
+                                        IsEnabled="{Binding CanCreateNew}"
+                                        AutomationProperties.Name="{DynamicResource Text.Command.NewFolder}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <TextBlock Classes="fico" Text="&#xE8F4;" FontSize="14" VerticalAlignment="Center" />
                                         <TextBlock Text="{DynamicResource Text.Command.NewFolder}" VerticalAlignment="Center" />
@@ -512,7 +552,8 @@
                                 <Button Classes="cmd cmdicon" Content="&#xE72C;" ToolTip.Tip="{DynamicResource Text.Command.Refresh}" AutomationProperties.Name="{DynamicResource Text.Command.Refresh}"
                                         VerticalAlignment="Center" Command="{Binding RefreshCommand}" />
 
-                                <Button Classes="cmd" VerticalAlignment="Center">
+                                <Button Classes="cmd" VerticalAlignment="Center"
+                                        AutomationProperties.Name="{DynamicResource Text.Command.Sort}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <TextBlock Classes="fico" Text="&#xE8CB;" FontSize="14" VerticalAlignment="Center" />
                                         <TextBlock Text="{DynamicResource Text.Command.Sort}" VerticalAlignment="Center" />
@@ -546,7 +587,8 @@
                                     </Button.Flyout>
                                 </Button>
 
-                                <Button Classes="cmd" VerticalAlignment="Center">
+                                <Button Classes="cmd" VerticalAlignment="Center"
+                                        AutomationProperties.Name="{DynamicResource Text.Command.View}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
                                         <TextBlock Classes="fico" Text="&#xE890;" FontSize="14" VerticalAlignment="Center" />
                                         <TextBlock Text="{DynamicResource Text.Command.View}" VerticalAlignment="Center" />
@@ -983,7 +1025,8 @@
                                                 <Grid ColumnDefinitions="*,6">
                                                     <Button Grid.Column="0" Classes="colhead"
                                                             Command="{Binding Owner.SortByColumnCommand}"
-                                                            CommandParameter="{Binding Key}">
+                                                            CommandParameter="{Binding Key}"
+                                                            AutomationProperties.Name="{Binding Title}">
                                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                                             <TextBlock Text="{Binding Title}" FontSize="12" />
                                                             <TextBlock Classes="fico" Text="{Binding SortGlyph}" FontSize="9"
@@ -1025,6 +1068,7 @@
                                                             ItemsSource="{Binding $parent[ListBox].((vm:TabViewModel)DataContext).DetailColumns}"
                                                             EffectiveViewportChanged="FileItem_EffectiveViewportChanged"
                                                             DataContextChanged="FileItem_DataContextChanged"
+                                                            DetachedFromVisualTree="FileItem_DetachedFromVisualTree"
                                                             Height="{Binding $parent[ListBox].((vm:TabViewModel)DataContext).RowHeight}"
                                                             Opacity="{Binding RowOpacity}"
                                                             ToolTip.Tip="{Binding RowTooltip}">
@@ -1130,6 +1174,7 @@
                                                             Background="Transparent"
                                                             EffectiveViewportChanged="FileItem_EffectiveViewportChanged"
                                                             DataContextChanged="FileItem_DataContextChanged"
+                                                            DetachedFromVisualTree="FileItem_DetachedFromVisualTree"
                                                             Height="{Binding $parent[ListBox].((vm:TabViewModel)DataContext).ListRowHeight}"
                                                             Opacity="{Binding RowOpacity}">
                                                     <CheckBox MinWidth="0" Padding="0" Margin="0,0,-4,0"
@@ -1172,6 +1217,7 @@
                                                       Background="Transparent"
                                                       EffectiveViewportChanged="FileItem_EffectiveViewportChanged"
                                                       DataContextChanged="FileItem_DataContextChanged"
+                                                            DetachedFromVisualTree="FileItem_DetachedFromVisualTree"
                                                       Opacity="{Binding RowOpacity}"
                                                       ToolTip.Tip="{Binding RowTooltip}">
                                                     <Panel Grid.Column="0" Width="48" Height="48"
@@ -1254,6 +1300,7 @@
                                                 <StackPanel Width="{Binding $parent[ListBox].((vm:TabViewModel)DataContext).IconItemWidth}"
                                                             EffectiveViewportChanged="FileItem_EffectiveViewportChanged"
                                                             DataContextChanged="FileItem_DataContextChanged"
+                                                            DetachedFromVisualTree="FileItem_DetachedFromVisualTree"
                                                             Background="Transparent"
                                                             Opacity="{Binding RowOpacity}"
                                                             ToolTip.Tip="{Binding RowTooltip}">
@@ -1369,17 +1416,28 @@
                                                     ToolTip.Tip="{DynamicResource Text.Gallery.Next}">
                                                 <TextBlock Classes="fico" Text="&#xE76C;" FontSize="26" />
                                             </Button>
-                                            <!-- ギャラリーの操作を 1 本に集約したコントロールバー。左に画像の操作
-                                                 （回転・拡大縮小）、中央に動画の操作（再生・シーク・音量・速度）、
-                                                 右端に全画面表示とギャラリー終了。メイン画像領域でマウスを動かして
+                                            <!-- 全画面中は情報サイドパネルを畳むため、左上に同じ表示操作を出す。 -->
+                                            <Border Classes="gallerybar"
+                                                    Classes.shown="{Binding IsGalleryOverlayVisible}"
+                                                    IsHitTestVisible="{Binding IsGalleryOverlayVisible}"
+                                                    IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryFullScreen}"
+                                                    HorizontalAlignment="Left" VerticalAlignment="Top"
+                                                    Width="220" Margin="12" Padding="10">
+                                                <ContentControl Content="{Binding}"
+                                                                ContentTemplate="{StaticResource GalleryActionsTemplate}" />
+                                            </Border>
+                                            <!-- メディア操作のコントロールバー。左に画像の操作
+                                                 （回転・拡大縮小）、右に動画の操作（再生・シーク・音量・速度）。
+                                                 メイン画像領域でマウスを動かして
                                                  いる間だけフェード表示するオーバーレイ（鑑賞中は画像だけが残る）。 -->
                                         <Border Classes="gallerybar"
                                                 Classes.shown="{Binding IsGalleryOverlayVisible}"
                                                 IsHitTestVisible="{Binding IsGalleryOverlayVisible}"
                                                 VerticalAlignment="Bottom">
-                                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="2"
-                                                            VerticalAlignment="Center">
+                                            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                                            <StackPanel>
+                                                <WrapPanel>
+                                                    <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,3,12,3">
                                                     <!-- 回転。静止画は無劣化回転（Exif の向きだけを書き換えて即保存）、
                                                          動画は表示だけを回す（ファイルは書き換えない）。
                                                          アイコンは Material Icons の rotate_left / rotate_right
@@ -1401,7 +1459,8 @@
                                                               Data="M15.55 5.55L11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42l1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z" />
                                                     </Button>
 
-                                                    <Border Classes="gallerysep" />
+                                                    </StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,3,12,3">
 
                                                     <!-- 表示倍率。Ctrl+ホイールと同じ値を触る。 -->
                                                     <TextBlock Classes="fico videotime" Text="&#xE71F;" FontSize="13"
@@ -1422,7 +1481,8 @@
                                                         <TextBlock Text="{Binding GalleryZoomText}" FontSize="12" />
                                                     </Button>
 
-                                                    <Border Classes="gallerysep" />
+                                                    </StackPanel>
+                                                    <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,3,12,3">
 
                                                     <!-- ガンマ補正。暗い写真・動画の暗部を持ち上げる表示だけの調整で、
                                                          ファイルは書き換えない。静止画と動画のどちらにも効く。 -->
@@ -1441,11 +1501,12 @@
                                                             ToolTip.Tip="{DynamicResource Text.Gallery.GammaReset}">
                                                         <TextBlock Text="{Binding GalleryGammaText}" FontSize="12" />
                                                     </Button>
-                                                </StackPanel>
+                                                    </StackPanel>
+                                                </WrapPanel>
 
-                                                <Grid Grid.Column="1" Margin="12,0,0,0"
+                                                <Grid Margin="0,4,0,0"
                                                       IsVisible="{Binding IsVideoPreview}"
-                                                      ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto,Auto,Auto,Auto,Auto" RowDefinitions="Auto">
+                                                      ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowDefinitions="Auto,Auto">
                                                     <!-- 巻き戻し / 早送り。1 回あたりの秒数は設定 > 表示 で変えられる。 -->
                                                     <Button Grid.Column="0" Classes="videobtn"
                                                             Command="{Binding SeekVideoBackwardCommand}"
@@ -1478,7 +1539,9 @@
                                                             Value="{Binding VideoPositionSeconds, Mode=TwoWay}" />
                                                     <TextBlock Grid.Column="5" Text="{Binding VideoDurationText}"
                                                                Classes="videotime" Margin="8,0,4,0" />
-                                                    <Button Grid.Column="6" Classes="videobtn"
+                                                    <StackPanel Grid.Row="1" Grid.ColumnSpan="6" Orientation="Horizontal"
+                                                                HorizontalAlignment="Right" Margin="0,6,0,0" Spacing="2">
+                                                    <Button Classes="videobtn"
                                                             Command="{Binding ToggleVideoMuteCommand}"
                                                             AutomationProperties.Name="{DynamicResource Text.Video.MuteTip}"
                                                             ToolTip.Tip="{DynamicResource Text.Video.MuteTip}">
@@ -1489,12 +1552,12 @@
                                                                        IsVisible="{Binding IsVideoMuted}" />
                                                         </Panel>
                                                     </Button>
-                                                    <Slider Grid.Column="7" Classes="videovolume" VerticalAlignment="Center"
+                                                    <Slider Classes="videovolume" VerticalAlignment="Center"
                                                             Width="82" Minimum="0" Maximum="1"
                                                             AutomationProperties.Name="{DynamicResource Text.Video.VolumeTip}"
                                                             ToolTip.Tip="{DynamicResource Text.Video.VolumeTip}"
                                                             Value="{Binding VideoVolume, Mode=TwoWay}" />
-                                                    <Button Grid.Column="8" Classes="videobtn"
+                                                    <Button Classes="videobtn"
                                                             Command="{Binding ToggleVideoLoopCommand}"
                                                             Classes.active="{Binding IsVideoLooping}"
                                                             AutomationProperties.Name="{DynamicResource Text.Video.LoopTip}"
@@ -1503,38 +1566,16 @@
                                                     </Button>
                                                     <!-- 再生速度は候補から選ぶ（巡回ボタンだと目的の倍率まで押し続ける必要があった）。
                                                          選んだ倍率は音量・ミュートと同じく settings.json へ保存する。 -->
-                                                    <ComboBox Grid.Column="9" Classes="videorate" Margin="8,0,0,0"
+                                                    <ComboBox Classes="videorate" Margin="8,0,0,0"
                                                               ItemsSource="{Binding VideoRateOptions}"
                                                               SelectedIndex="{Binding VideoRateIndex, Mode=TwoWay}"
                                                               AutomationProperties.Name="{DynamicResource Text.Video.RateTip}"
                                                               ToolTip.Tip="{DynamicResource Text.Video.RateTip}" />
+                                                    </StackPanel>
                                                 </Grid>
 
-                                                <!-- 右端は表示そのものの操作（全画面・ギャラリー終了）。画像・動画を問わず出す。 -->
-                                                <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2"
-                                                            Margin="8,0,0,0" VerticalAlignment="Center">
-                                                    <!-- 全画面表示（Esc / F11 / もう一度押すで戻る） -->
-                                                    <Button Classes="videobtn"
-                                                            Click="GalleryFullScreen_Click"
-                                                            AutomationProperties.Name="{DynamicResource Text.Gallery.FullScreen}"
-                                                            ToolTip.Tip="{DynamicResource Text.Gallery.FullScreen}">
-                                                        <Panel>
-                                                            <TextBlock Classes="fico" FontSize="14" Text="&#xE740;"
-                                                                       IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}" />
-                                                            <TextBlock Classes="fico" FontSize="14" Text="&#xE73F;"
-                                                                       IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryFullScreen}" />
-                                                        </Panel>
-                                                    </Button>
-                                                    <!-- ギャラリー終了（Esc / スライダーでも戻れる）。
-                                                         画像へ重ねる独立ボタンは廃止し、他の操作と同じバーへ集約している。 -->
-                                                    <Button Classes="videobtn galleryclose"
-                                                            Click="GalleryClose_Click"
-                                                            AutomationProperties.Name="{DynamicResource Text.Gallery.CloseTip}"
-                                                            ToolTip.Tip="{DynamicResource Text.Gallery.CloseTip}">
-                                                        <TextBlock Classes="fico" FontSize="13" Text="&#xE711;" />
-                                                    </Button>
-                                                </StackPanel>
-                                            </Grid>
+                                            </StackPanel>
+                                            </ScrollViewer>
                                         </Border>
                                         </Panel>
 
@@ -1568,6 +1609,7 @@
                                                            Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).GalleryThumbSize}"
                                                            EffectiveViewportChanged="FileItem_EffectiveViewportChanged"
                                                            DataContextChanged="FileItem_DataContextChanged"
+                                                            DetachedFromVisualTree="FileItem_DetachedFromVisualTree"
                                                            Background="Transparent"
                                                            Opacity="{Binding RowOpacity}"
                                                            ToolTip.Tip="{Binding RowTooltip}">

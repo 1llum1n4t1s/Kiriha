@@ -71,7 +71,7 @@ public partial class MainWindow
     /// <summary>指定フォルダーへ貼り付ける（一覧の貼り付けと同じ規則：切り取りなら移動、同一フォルダーなら自動リネーム）。</summary>
     private static async Task PasteIntoFolderAsync(MainWindowViewModel vm, string dest)
     {
-        if (!ClipboardFileService.TryGetFiles(out var files, out var isCut))
+        if (!ClipboardFileService.TryGetFiles(out var files, out var isCut, out var clipboardSequence))
         {
             return;
         }
@@ -144,7 +144,7 @@ public partial class MainWindow
 
         if (isCut)
         {
-            ClipboardFileService.Clear();
+            ClipboardFileService.ClearIfUnchanged(clipboardSequence);
         }
 
         await AfterPathMutationAsync(vm);

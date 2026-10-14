@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.Collections.Concurrent;
 using System.ComponentModel;
 using System.Diagnostics;
+using System.Globalization;
 using Avalonia;
 using Avalonia.Controls.Primitives;
 using Avalonia.Media;
@@ -49,6 +50,7 @@ public partial class TabViewModel : ObservableObject
     private bool _suppressSearchFilter;
     private long _searchGeneration;
     private long _navigationGeneration;
+    private long _addressRequestGeneration;
     /// <summary>起動引数のファイルを親フォルダーへ解決し終えるまで、「上へ」が一時的なファイルパスを
     /// 現在地と誤認しないよう待ち合わせる初回ナビゲーション。</summary>
     private readonly Task _initialNavigationTask = Task.CompletedTask;
@@ -620,6 +622,7 @@ public partial class TabViewModel : ObservableObject
 
     partial void OnSelectedEntryChanged(FileSystemEntry? value)
     {
+        TrimRetainedThumbnails();
         var extension = value is { IsDirectory: false }
             ? Path.GetExtension(value.Name).ToLowerInvariant()
             : "";
@@ -1143,6 +1146,8 @@ public partial class TabViewModel : ObservableObject
         }
 
         ResetGalleryZoom();
+        // 行は残るため可視登録を保ち、次の要求で回転後の画像を読み直す。
+        ForgetRetainedThumbnail(entry);
         entry.DisposeThumbnail();
         UpdatePreview();
         UpdateGalleryMetadata();
@@ -2278,7 +2283,7 @@ public partial class TabViewModel : ObservableObject
                     continue;
                 }
 
-                existing.DisposeThumbnail();
+                DisposeRetainedThumbnail(existing);
                 existing.DisposeWindowsIcon();
                 changed = true;
                 continue;
@@ -2295,7 +2300,7 @@ public partial class TabViewModel : ObservableObject
             {
                 // 表示名や種別が変わった行は作り直す（同名で上書きされた場合など）
                 replacements[existing] = fresh;
-                existing.DisposeThumbnail();
+                DisposeRetainedThumbnail(existing);
                 existing.DisposeWindowsIcon();
                 changed = true;
                 continue;
@@ -2509,6 +2514,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         // ここから先が「検索結果を表示している」区間の開始点。詳細表示の「場所」列はこのフラグで出す。
+        if (UsesThumbnails) ResetThumbnailScope();
         ClearSearchEntries();
         foreach (var entry in results)
         {
@@ -2523,6 +2529,124 @@ public partial class TabViewModel : ObservableObject
     // ===== アイコンビューの画像・動画・PDFサムネイル =====
 
     private ThumbnailScope? _thumbnailScope;
+    // 表示中・選択中の作業セットは保護し、それ以外の古い画像をこの保持予算で回収する。
+    private const long ThumbnailRetentionBudgetBytes = 128L * 1024 * 1024;
+    private long _thumbnailRetainedBytes;
+    private readonly LinkedList<FileSystemEntry> _thumbnailRecency = new();
+    private readonly Dictionary<FileSystemEntry, (long Bytes, LinkedListNode<FileSystemEntry> Node)> _thumbnailRetention = new();
+    private readonly Dictionary<object, FileSystemEntry> _thumbnailViewportOwners = new(ReferenceEqualityComparer.Instance);
+    private readonly ConcurrentDictionary<FileSystemEntry, byte> _thumbnailVisibleEntries = new();
+    private bool _thumbnailTrimPending;
+
+    /// <summary>表示世代の切替後、残っている行のビューポート通知を View から再登録する。</summary>
+    public event EventHandler? ThumbnailViewportResetRequested;
+
+    /// <summary>行コントロールをキーに実際の可視状態を登録する。再利用時は旧 entry の登録を外す。</summary>
+    public void SetThumbnailViewport(object owner, FileSystemEntry? entry, bool visible)
+    {
+        if (_isDetached || !visible || entry is null || !ReferenceEquals(GetImageEntry(entry.FullPath), entry))
+        {
+            ClearThumbnailViewport(owner);
+            return;
+        }
+
+        if (_thumbnailViewportOwners.TryGetValue(owner, out var previous) && ReferenceEquals(previous, entry))
+        {
+            TouchRetainedThumbnail(entry);
+            return;
+        }
+
+        RemoveThumbnailViewportOwner(owner);
+        _thumbnailViewportOwners[owner] = entry;
+        _thumbnailVisibleEntries[entry] = 0;
+        TouchRetainedThumbnail(entry);
+        RequestThumbnailTrim();
+    }
+
+    public void ClearThumbnailViewport(object owner)
+    {
+        RemoveThumbnailViewportOwner(owner);
+        RequestThumbnailTrim();
+    }
+
+    private void RemoveThumbnailViewportOwner(object owner)
+    {
+        if (_thumbnailViewportOwners.Remove(owner, out var previous)
+            && !_thumbnailViewportOwners.Values.Any(entry => ReferenceEquals(entry, previous)))
+        {
+            _thumbnailVisibleEntries.TryRemove(previous, out _);
+        }
+    }
+
+    private void ResetThumbnailViewports()
+    {
+        _thumbnailViewportOwners.Clear();
+        _thumbnailVisibleEntries.Clear();
+        if (!_isDetached) ThumbnailViewportResetRequested?.Invoke(this, EventArgs.Empty);
+        RequestThumbnailTrim();
+    }
+
+    private void RequestThumbnailTrim()
+    {
+        if (_thumbnailTrimPending || _isDetached) return;
+        _thumbnailTrimPending = true;
+        Dispatcher.UIThread.Post(() =>
+        {
+            _thumbnailTrimPending = false;
+            TrimRetainedThumbnails();
+        }, DispatcherPriority.Background);
+    }
+
+    private void TouchRetainedThumbnail(FileSystemEntry entry)
+    {
+        if (!_thumbnailRetention.TryGetValue(entry, out var retained)) return;
+        _thumbnailRecency.Remove(retained.Node);
+        _thumbnailRecency.AddLast(retained.Node);
+    }
+
+    private void ForgetRetainedThumbnail(FileSystemEntry entry)
+    {
+        if (!_thumbnailRetention.Remove(entry, out var retained)) return;
+        _thumbnailRecency.Remove(retained.Node);
+        _thumbnailRetainedBytes -= retained.Bytes;
+    }
+
+    private void RetainThumbnail(FileSystemEntry entry, Bitmap bitmap)
+    {
+        ForgetRetainedThumbnail(entry);
+        var pixels = (long)bitmap.PixelSize.Width * bitmap.PixelSize.Height;
+        var bytes = Math.Min(pixels, long.MaxValue / 4) * 4;
+        _thumbnailRetention[entry] = (bytes, _thumbnailRecency.AddLast(entry));
+        _thumbnailRetainedBytes += bytes;
+        TrimRetainedThumbnails();
+    }
+
+    private void TrimRetainedThumbnails()
+    {
+        if (_thumbnailRetainedBytes <= ThumbnailRetentionBudgetBytes) return;
+        var protectedEntries = new HashSet<FileSystemEntry>(_selection);
+        if (SelectedEntry is { } selected) protectedEntries.Add(selected);
+        for (var node = _thumbnailRecency.First; node is not null && _thumbnailRetainedBytes > ThumbnailRetentionBudgetBytes;)
+        {
+            var next = node.Next;
+            var entry = node.Value;
+            if (!_thumbnailVisibleEntries.ContainsKey(entry) && !protectedEntries.Contains(entry))
+            {
+                ForgetRetainedThumbnail(entry);
+                // entry が所有する画像だけを解放し、再訪時の読み込み完了フラグも戻す。
+                entry.DisposeThumbnail();
+            }
+            node = next;
+        }
+    }
+
+    private void DisposeRetainedThumbnail(FileSystemEntry entry)
+    {
+        ForgetRetainedThumbnail(entry);
+        entry.DisposeThumbnail();
+        foreach (var owner in _thumbnailViewportOwners.Where(pair => ReferenceEquals(pair.Value, entry)).Select(pair => pair.Key).ToArray())
+            RemoveThumbnailViewportOwner(owner);
+    }
     // 最大160論理pxを200% DPIでも等倍表示できる解像度。画質と一覧のメモリ使用量を両立する。
     private const int ThumbnailPixelSize = 320;
     // 1段目に出す低解像度。Exif 埋め込みサムネイルや Windows のサムネイルキャッシュがそのまま返る大きさ。
@@ -2561,12 +2685,14 @@ public partial class TabViewModel : ObservableObject
         var previous = _thumbnailScope;
         _thumbnailScope = new ThumbnailScope(_lifetimeCts.Token);
         previous?.Cancel();
+        ResetThumbnailViewports();
     }
 
     private void CancelThumbnailScope()
     {
         _thumbnailScope?.Cancel();
         _thumbnailScope = null;
+        ResetThumbnailViewports();
     }
 
     partial void OnViewModeChanged(ViewMode value)
@@ -2660,10 +2786,12 @@ public partial class TabViewModel : ObservableObject
 
     public async Task EnsureThumbnailAsync(FileSystemEntry entry)
     {
+        TouchRetainedThumbnail(entry);
         // 安価な判定を先に済ませる。このメソッドは EffectiveViewportChanged から
         // 1 項目あたりレイアウト中に何度も呼ばれるため、対象外のときに拡張子判定まで
         // 走らせると（詳細・一覧表示では毎回まるごと無駄になる）無視できない回数になる。
         if (!UsesThumbnails || _isDetached || entry.IsDirectory || entry.IsThumbnailFinal
+            || !_thumbnailVisibleEntries.ContainsKey(entry)
             || !ReferenceEquals(GetImageEntry(entry.FullPath), entry)
             || _thumbnailScope is not { } scope)
         {
@@ -2688,6 +2816,14 @@ public partial class TabViewModel : ObservableObject
         }
 
         var token = scope.Token;
+        var skippedOutsideViewport = false;
+        var finalQueued = false;
+        void RequireVisible()
+        {
+            if (_thumbnailVisibleEntries.ContainsKey(entry)) return;
+            skippedOutsideViewport = true;
+            throw new OperationCanceledException();
+        }
         try
         {
             // 1段目: ファイルが持つ低解像度サムネイル（Exif 埋め込み / Windows のサムネイルキャッシュ）。
@@ -2698,7 +2834,11 @@ public partial class TabViewModel : ObservableObject
                 var preview = await LoadThumbnailAsync(
                     scope,
                     token,
-                    () => ShellThumbnailService.TryGetThumbnail(entry.FullPath, ThumbnailPreviewPixelSize))
+                    () =>
+                    {
+                        RequireVisible();
+                        return ShellThumbnailService.TryGetThumbnail(entry.FullPath, ThumbnailPreviewPixelSize);
+                    })
                     .ConfigureAwait(false);
                 PostThumbnail(entry, preview, token, isFinal: false);
             }
@@ -2706,6 +2846,8 @@ public partial class TabViewModel : ObservableObject
             // 2段目: 表示解像度。同時実行枠を握り直すため、画面内の各項目へ1段目が行き渡ってから走る。
             var full = await LoadThumbnailAsync(scope, token, () =>
             {
+                // スクロールで画面外へ出た待機要求は、デコードせず終える。
+                RequireVisible();
                 if (isPdf)
                 {
                     return PdfThumbnailService.TryGetThumbnail(entry.FullPath, ThumbnailPixelSize);
@@ -2718,7 +2860,8 @@ public partial class TabViewModel : ObservableObject
 
                 return ImageDecodeService.TryDecodeToWidth(entry.FullPath, ThumbnailPixelSize, token);
             }).ConfigureAwait(false);
-            PostThumbnail(entry, full, token, isFinal: true);
+            PostThumbnail(entry, full, token, isFinal: true, completedScope: scope);
+            finalQueued = true;
         }
         catch (OperationCanceledException) { }
         // 世代交代で linked CTS を破棄した直後に待機へ入った場合。打ち切りと同じ扱いにする。
@@ -2729,7 +2872,15 @@ public partial class TabViewModel : ObservableObject
         }
         finally
         {
-            scope.Loading.TryRemove(entry.FullPath, out _);
+            if (!finalQueued) Dispatcher.UIThread.Post(() =>
+            {
+                // 中断した要求だけ解放し、再訪した現行行へ引き継ぐ。
+                scope.Loading.TryRemove(entry.FullPath, out _);
+                // 旧要求の待機中に再訪した場合だけ、新たに読み込む。
+                if (skippedOutsideViewport && ReferenceEquals(scope, _thumbnailScope) && !token.IsCancellationRequested
+                    && GetImageEntry(entry.FullPath) is { } current && _thumbnailVisibleEntries.ContainsKey(current))
+                    _ = EnsureThumbnailAsync(current);
+            }, DispatcherPriority.Background);
         }
     }
 
@@ -2758,10 +2909,20 @@ public partial class TabViewModel : ObservableObject
     /// <summary>読み込み済みサムネイルを UI スレッドへ渡す。読み込み自体は ConfigureAwait(false) で
     /// UI スレッドを経由させず、反映だけを入力より低い優先度で流すことで、画像が大量にあるフォルダーでも
     /// ダブルクリックやスクロールがサムネイル処理に待たされないようにする。</summary>
-    private void PostThumbnail(FileSystemEntry entry, Bitmap? bitmap, CancellationToken token, bool isFinal)
-        => Dispatcher.UIThread.Post(
-            () => PublishThumbnail(entry, bitmap, token, isFinal),
-            DispatcherPriority.Background);
+    private void PostThumbnail(FileSystemEntry entry, Bitmap? bitmap, CancellationToken token, bool isFinal,
+        ThumbnailScope? completedScope = null)
+        => Dispatcher.UIThread.Post(() =>
+        {
+            try
+            {
+                PublishThumbnail(entry, bitmap, token, isFinal);
+            }
+            finally
+            {
+                // 最終画像の反映と占有解除の間に、再訪の読込要求を挟ませない。
+                completedScope?.Loading.TryRemove(entry.FullPath, out _);
+            }
+        }, DispatcherPriority.Background);
 
     /// <summary>読み込んだサムネイルを現行 entry へ渡す。アイコンと同様、リフレッシュで entry が
     /// 置き換わっていたら同一パスの現行 entry を探して引き渡す。</summary>
@@ -2779,8 +2940,9 @@ public partial class TabViewModel : ObservableObject
         if (bitmap is not null)
         {
             target.SetThumbnail(bitmap, isFinal);
+            RetainThumbnail(target, bitmap);
         }
-        else if (isFinal)
+        else if (isFinal && _thumbnailVisibleEntries.ContainsKey(target))
         {
             // 高解像度が得られなかった項目は、スクロールのたびに再試行しないよう完了扱いにする。
             target.MarkThumbnailFinal();
@@ -3432,6 +3594,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         var generation = Interlocked.Increment(ref _navigationGeneration);
+        ResetThumbnailViewports();
         SetListLoadState(loading: true, failed: false);
         // 同一パスの再読み込み（更新）ではスクロール / 選択を維持する。
         // 選択の保持・復元自体は ReplaceEntries が全経路共通で行うため、ここでは
@@ -3831,11 +3994,11 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    private static void DisposeEntryImages(IEnumerable<FileSystemEntry> entries)
+    private void DisposeEntryImages(IEnumerable<FileSystemEntry> entries)
     {
         foreach (var entry in entries)
         {
-            entry.DisposeThumbnail();
+            DisposeRetainedThumbnail(entry);
             entry.DisposeWindowsIcon();
         }
     }
@@ -3882,7 +4045,7 @@ public partial class TabViewModel : ObservableObject
         {
             if (!reused.Contains(previous.FullPath))
             {
-                previous.DisposeThumbnail();
+                DisposeRetainedThumbnail(previous);
                 previous.DisposeWindowsIcon();
             }
         }
@@ -3895,6 +4058,7 @@ public partial class TabViewModel : ObservableObject
         // サブフォルダーを含む再帰結果ではない。NavigateToAsync の移動・再読み込み、検索語を
         // 空へ戻したときの絞り込み解除、フォルダー監視の差分反映後の再絞り込みなど、
         // 「検索結果を離れる」経路はすべてここを通るため、ここを唯一の false 復帰点にする。
+        if (IsSearchResults && UsesThumbnails) ResetThumbnailScope();
         ClearSearchEntries();
         IsSearchResults = false;
 
@@ -3925,6 +4089,13 @@ public partial class TabViewModel : ObservableObject
     private void ReplaceEntries(IEnumerable<FileSystemEntry> entries, bool forceReset = false)
     {
         var next = entries as List<FileSystemEntry> ?? entries.ToList();
+        if (_thumbnailViewportOwners.Count > 0)
+        {
+            var present = new HashSet<FileSystemEntry>(next);
+            foreach (var owner in _thumbnailViewportOwners.Where(pair => !present.Contains(pair.Value)).Select(pair => pair.Key).ToArray())
+                RemoveThumbnailViewportOwner(owner);
+            RequestThumbnailTrim();
+        }
 
         // 並びも項目も 1 つも変わっていないなら何もしない。差し替えると ListBox が
         // 全行のコンテナを作り直し、選択とスクロール位置も一度失われるため、フォルダー監視に
@@ -4250,7 +4421,14 @@ public partial class TabViewModel : ObservableObject
     /// %VAR% の環境変数展開・~ のホーム展開・ファイルパス（関連付けで起動）にも対応。
     /// </summary>
     public void NavigateToPathText()
+        => _ = NavigateToPathTextAsync();
+
+    private async Task NavigateToPathTextAsync()
     {
+        if (_isDetached) return;
+        var request = ++_addressRequestGeneration;
+        var navigation = _navigationGeneration;
+        var typedText = PathText;
         var input = PathText.Trim();
         if (input.Length == 0 || string.Equals(input, "PC", StringComparison.OrdinalIgnoreCase))
         {
@@ -4268,7 +4446,19 @@ public partial class TabViewModel : ObservableObject
 
         input = ResolveTypedPath(input, CurrentPath);
 
-        if (File.Exists(input))
+        bool isFile;
+        try
+        {
+            // UNC や切断ドライブの存在確認は、入力を処理する UI スレッドで待たない。
+            isFile = await Task.Run(() => File.Exists(input), _lifetimeCts.Token);
+        }
+        catch (OperationCanceledException) { return; }
+
+        // 待っている間の再確定・移動・編集・タブ破棄を、古い要求で上書きしない。
+        if (_isDetached || request != _addressRequestGeneration || navigation != _navigationGeneration
+            || !string.Equals(typedText, PathText, StringComparison.Ordinal)) return;
+
+        if (isFile)
         {
             try
             {
@@ -4379,6 +4569,7 @@ public partial class TabViewModel : ObservableObject
     public void SetSelection(IReadOnlyList<FileSystemEntry> selection)
     {
         _selection = selection.ToList();
+        TrimRetainedThumbnails();
         CutCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
@@ -4652,7 +4843,7 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        if (!ClipboardFileService.TryGetFiles(out var files, out var isCut))
+        if (!ClipboardFileService.TryGetFiles(out var files, out var isCut, out var clipboardSequence))
         {
             return;
         }
@@ -4709,7 +4900,7 @@ public partial class TabViewModel : ObservableObject
         {
             FileUndoService.RecordCreated(completed.Select(transfer => transfer.DestinationPath).ToArray());
         }
-        if (result.IsSuccess && isCut) ClipboardFileService.Clear();
+        if (result.IsSuccess && isCut) ClipboardFileService.ClearIfUnchanged(clipboardSequence);
         if (result.IsSuccess)
         {
             ReloadAfterOperation();
@@ -4777,9 +4968,9 @@ public partial class TabViewModel : ObservableObject
 
         if (!result.IsSuccess)
         {
+            // 完全削除はごみ箱の実績を持たない。失敗・取消でも一部が消えている可能性がある。
+            await NavigateToAsync(CurrentPath, record: false);
             if (!result.IsCancelled) SetStatus("Text.Op.DeleteFailed", new StatusOperationError(result.NativeErrorCode));
-            // 部分的に消えているなら一覧の見た目が実体と食い違うので読み直す。
-            if (recycled.Count > 0) await NavigateToAsync(CurrentPath, record: false);
             return;
         }
 
@@ -5161,6 +5352,7 @@ public partial class TabViewModel : ObservableObject
     /// </returns>
     public async Task<string?> CommitRenameAsync(FileSystemEntry entry, string newName)
     {
+        if (_isDetached) return null;
         // OK でダイアログを閉じた時点で新規作成の保留状態は終了する。
         // 入力不備で改名できなかった場合も、後の通常リネームのキャンセルで削除されないようにする。
         _pendingNewFolderPaths.Remove(entry.FullPath);
@@ -5185,10 +5377,23 @@ public partial class TabViewModel : ObservableObject
 
         var newPath = Path.Combine(dir, newName);
         var isCaseOnlyRename = string.Equals(entry.FullPath, newPath, StringComparison.OrdinalIgnoreCase);
-        if (!isCaseOnlyRename && (File.Exists(newPath) || Directory.Exists(newPath)))
+        if (!isCaseOnlyRename)
         {
-            SetStatus("Text.Rename.AlreadyExists", newName);
-            return null;
+            var originalPath = entry.FullPath;
+            var navigation = _navigationGeneration;
+            bool exists;
+            try
+            {
+                exists = await Task.Run(() => File.Exists(newPath) || Directory.Exists(newPath), _lifetimeCts.Token);
+            }
+            catch (OperationCanceledException) { return null; }
+            if (_isDetached || navigation != _navigationGeneration
+                || !string.Equals(originalPath, entry.FullPath, StringComparison.Ordinal)) return null;
+            if (exists)
+            {
+                SetStatus("Text.Rename.AlreadyExists", newName);
+                return null;
+            }
         }
 
         if (isCaseOnlyRename)
@@ -5833,9 +6038,17 @@ public partial class TabViewModel : ObservableObject
             return -1;
         }
 
-        var repeating = prefix.Length > 1 && prefix.All(c => c == prefix[0]);
-        var needle = repeating ? prefix[..1] : prefix;
-        var advance = repeating || prefix.Length == 1;
+        // サロゲートペアや結合文字も、入力された一文字として候補を巡回する。
+        var boundaries = StringInfo.ParseCombiningCharacters(prefix);
+        var first = prefix[..(boundaries.Length > 1 ? boundaries[1] : prefix.Length)];
+        var repeating = boundaries.Length > 1;
+        for (var i = 1; repeating && i < boundaries.Length; i++)
+        {
+            var end = i + 1 < boundaries.Length ? boundaries[i + 1] : prefix.Length;
+            repeating = prefix.AsSpan(boundaries[i], end - boundaries[i]).SequenceEqual(first.AsSpan());
+        }
+        var needle = repeating ? first : prefix;
+        var advance = repeating || boundaries.Length == 1;
         var start = Math.Max(0, (advance ? currentIndex + 1 : currentIndex) % entries.Count);
 
         for (var i = 0; i < entries.Count; i++)

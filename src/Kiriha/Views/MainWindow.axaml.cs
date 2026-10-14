@@ -69,6 +69,7 @@ public partial class MainWindow : Window
     private Point? _galleryVideoClickOrigin;
     private bool _dragInProgress;
     private readonly HashSet<ListBox> _bulkSelectionLists = [];
+    private readonly Dictionary<Control, (TabViewModel Tab, bool Visible)> _thumbnailViewportControls = [];
     private ListBox? _marqueeListBox;
     private Visual? _marqueeSurface;
     private IPointer? _marqueePointer;
@@ -185,6 +186,7 @@ public partial class MainWindow : Window
         DataContextChanged += (_, _) =>
         {
             WireTabs();
+            UpdateGallerySidebarWidth();
             if (ViewModel is { } vm)
             {
                 ApplyAcrylicTransparency(vm.OptUseAcrylicBackground);
@@ -202,6 +204,7 @@ public partial class MainWindow : Window
                     }
                     else if (args.PropertyName == nameof(MainWindowViewModel.SelectedTab))
                     {
+                        UpdateGallerySidebarWidth();
                         // 設定タブでアイコンセットを切り替えた後にタブへ戻った場合など、
                         // 表示済みの行へ Windows アイコンを確実に読み込む（レイアウト確定後に実行）
                         Dispatcher.UIThread.Post(() => LoadRealizedWindowsIcons(vm), DispatcherPriority.Background);
@@ -342,6 +345,11 @@ public partial class MainWindow : Window
     {
         base.OnPropertyChanged(change);
 
+        if (change.Property == BoundsProperty)
+        {
+            UpdateGallerySidebarWidth();
+        }
+
         if (change.Property == WindowStateProperty && change.NewValue is WindowState state)
         {
             // 最小化中は Win32 が Position をセンチネル値 (-32000,-32000) で返すため、
@@ -363,6 +371,17 @@ public partial class MainWindow : Window
                 // 最大化中はギャラリーの余白・角丸・輪郭を落として画面の端まで使う
                 vm.IsWindowMaximized = state is WindowState.Maximized or WindowState.FullScreen;
             }
+        }
+    }
+
+    private void UpdateGallerySidebarWidth()
+    {
+        if (this.FindControl<Grid>("VerticalTabStrip") is { } strip)
+        {
+            // 幅の設定は保ち、ギャラリー中だけ再生操作に必要な領域を確保する。
+            strip.MaxWidth = ViewModel?.SelectedTab?.IsGalleryView == true
+                ? Math.Max(MainWindowViewModel.MinVerticalTabWidth, Bounds.Width - 360)
+                : double.PositiveInfinity;
         }
     }
 
@@ -1741,9 +1760,20 @@ public partial class MainWindow : Window
             IEnumerable<(string Name, string Path)> children;
             if (segment.Path == FileSystemService.ComputerPath)
             {
-                children = DriveInfo.GetDrives()
-                    .Where(d => d.IsReady)
-                    .Select(d => (FileSystemService.GetDriveLabel(d), d.RootDirectory.FullName));
+                var drives = new List<(string Name, string Path)>();
+                foreach (var drive in FileSystemService.GetReadyDrives())
+                {
+                    try
+                    {
+                        drives.Add((FileSystemService.GetDriveLabel(drive), drive.RootDirectory.FullName));
+                    }
+                    catch (Exception ex)
+                    {
+                        Logger.LogException($"パンくずのドライブ情報を取得できませんでした: {drive.Name}", ex);
+                    }
+                }
+
+                children = drives;
             }
             else
             {
@@ -3052,7 +3082,7 @@ public partial class MainWindow : Window
         ShowGalleryOverlay(tab);
     }
 
-    /// <summary>ギャラリーのコントロールバーの全画面表示ボタン。</summary>
+    /// <summary>ギャラリーのサイドパネルの全画面表示ボタン。</summary>
     private void GalleryFullScreen_Click(object? sender, RoutedEventArgs e)
     {
         if (ViewModel is { } vm)
@@ -3087,7 +3117,7 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>コントロールバーの ✕ ボタンでギャラリー表示を終了する。</summary>
+    /// <summary>サイドパネルの終了ボタンでギャラリー表示を終了する。</summary>
     private void GalleryClose_Click(object? sender, RoutedEventArgs e)
     {
         if ((sender as Control)?.DataContext is TabViewModel tab)
@@ -5611,28 +5641,96 @@ public partial class MainWindow : Window
 
     private void FileItem_EffectiveViewportChanged(object? sender, EffectiveViewportChangedEventArgs e)
     {
-        if (e.EffectiveViewport.Width <= 0 || e.EffectiveViewport.Height <= 0
-            || sender is not Control { DataContext: FileSystemEntry entry } control
-            || control.FindAncestorOfType<ListBox>()?.DataContext is not TabViewModel tab)
+        if (sender is not Control control)
         {
             return;
         }
 
-        // このイベントはレイアウト中に1項目あたり何度も発火する。await すると継続が UI スレッドの
-        // キューに積み上がって入力が待たされるため、投げっぱなしにする（例外は各メソッド内で処理済み）。
-        _ = tab.EnsureWindowsIconAsync(entry);
-        _ = tab.EnsureThumbnailAsync(entry);
+        var visible = e.EffectiveViewport.Width > 0 && e.EffectiveViewport.Height > 0
+            && e.EffectiveViewport.Intersects(new Rect(control.Bounds.Size));
+        UpdateThumbnailViewport(control, visible);
     }
 
     private void FileItem_DataContextChanged(object? sender, EventArgs e)
     {
-        if (sender is not Control { DataContext: FileSystemEntry entry } control
-            || control.FindAncestorOfType<ListBox>()?.DataContext is not TabViewModel tab)
+        if (sender is Control control)
+        {
+            var visible = _thumbnailViewportControls.TryGetValue(control, out var previous) && previous.Visible;
+            UpdateThumbnailViewport(control, visible);
+        }
+    }
+
+    private void FileItem_DetachedFromVisualTree(object? sender, VisualTreeAttachmentEventArgs e)
+    {
+        if (sender is Control control)
+        {
+            ClearThumbnailViewport(control);
+        }
+    }
+
+    private void UpdateThumbnailViewport(Control control, bool visible)
+    {
+        if (control.DataContext is not FileSystemEntry entry
+            || control.FindAncestorOfType<ListBox>() is not { DataContext: TabViewModel tab } list
+            || TopLevel.GetTopLevel(control) is null)
+        {
+            ClearThumbnailViewport(control);
+            return;
+        }
+
+        if (_thumbnailViewportControls.TryGetValue(control, out var previous) && !ReferenceEquals(previous.Tab, tab))
+        {
+            ClearThumbnailViewport(control);
+        }
+
+        if (!_thumbnailViewportControls.Values.Any(value => ReferenceEquals(value.Tab, tab)))
+        {
+            tab.ThumbnailViewportResetRequested += ThumbnailViewport_ResetRequested;
+        }
+
+        visible &= control.IsVisible && list.IsVisible;
+        _thumbnailViewportControls[control] = (tab, visible);
+        tab.SetThumbnailViewport(control, entry, visible);
+        // レイアウト中の非同期継続を積まず、画像メソッド内で重複読込を抑える。
+        _ = tab.EnsureWindowsIconAsync(entry);
+        if (visible)
+        {
+            _ = tab.EnsureThumbnailAsync(entry);
+        }
+    }
+
+    private void ClearThumbnailViewport(Control control)
+    {
+        if (!_thumbnailViewportControls.Remove(control, out var previous))
         {
             return;
         }
 
-        _ = tab.EnsureWindowsIconAsync(entry);
+        previous.Tab.ClearThumbnailViewport(control);
+        if (!_thumbnailViewportControls.Values.Any(value => ReferenceEquals(value.Tab, previous.Tab)))
+        {
+            previous.Tab.ThumbnailViewportResetRequested -= ThumbnailViewport_ResetRequested;
+        }
+    }
+
+    private void ThumbnailViewport_ResetRequested(object? sender, EventArgs e)
+    {
+        if (sender is not TabViewModel tab)
+        {
+            return;
+        }
+
+        // 一覧の差し替え後に、再利用された行の新しい DataContext を登録し直す。
+        Dispatcher.UIThread.Post(() =>
+        {
+            foreach (var (control, state) in _thumbnailViewportControls.ToArray())
+            {
+                if (ReferenceEquals(state.Tab, tab))
+                {
+                    UpdateThumbnailViewport(control, state.Visible);
+                }
+            }
+        }, DispatcherPriority.Background);
     }
 
     /// <summary>
@@ -5833,6 +5931,8 @@ public partial class MainWindow : Window
         {
             return;
         }
+
+        UpdateGallerySidebarWidth();
 
         Dispatcher.UIThread.Post(
             () =>

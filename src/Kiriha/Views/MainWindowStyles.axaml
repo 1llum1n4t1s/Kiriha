@@ -744,6 +744,27 @@
              画像の回転・拡大縮小、動画の再生操作、全画面表示をここへ集約している。
              閉じるボタンと同じく、普段は透明でマウスを動かしている間だけ .shown が付く。
              画像の上に乗るので、背景は映像の上でも読める濃さの半透明にする。 -->
+        <Style Selector="Button.galleryaction">
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Padding" Value="10,7" />
+            <Setter Property="FontSize" Value="12.5" />
+            <Setter Property="HorizontalAlignment" Value="Stretch" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
+            <Setter Property="Background" Value="{DynamicResource HoverBg}" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="CornerRadius" Value="6" />
+        </Style>
+        <Style Selector="Button.galleryaction.galleryfullscreen">
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Gallery.FullScreenLabel}" />
+        </Style>
+        <Style Selector="Button.galleryaction.galleryfullscreen.fullscreen">
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Gallery.ExitFullScreenLabel}" />
+        </Style>
+        <Style Selector="Border.gallerybar Button.galleryaction">
+            <Setter Property="Foreground" Value="#DDDDDD" />
+            <Setter Property="Background" Value="#22FFFFFF" />
+        </Style>
         <Style Selector="Border.gallerybar">
             <Setter Property="Background" Value="#B2000000" />
             <!-- メイン画像領域は手のひらカーソルなので、バーの上では通常の矢印へ戻す -->
@@ -841,6 +862,7 @@
             <Setter Property="VerticalAlignment" Value="Center" />
         </Style>
         <Style Selector="Border.gallerybar Slider">
+            <Setter Property="Height" Value="26" />
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Padding" Value="0" />
         </Style>

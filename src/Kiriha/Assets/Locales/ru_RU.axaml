@@ -125,6 +125,9 @@
   <x:String x:Key="Text.Folder.Videos" xml:space="preserve">Видео</x:String>
   <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">Выйти из галереи (Esc)</x:String>
   <x:String x:Key="Text.Gallery.FullScreen" xml:space="preserve">Полноэкранный режим (F11, Esc — выход)</x:String>
+  <x:String x:Key="Text.Gallery.FullScreenLabel" xml:space="preserve">Полноэкранный режим</x:String>
+  <x:String x:Key="Text.Gallery.ExitFullScreenLabel" xml:space="preserve">Выйти из полноэкранного режима</x:String>
+  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">Выйти из галереи</x:String>
   <x:String x:Key="Text.Gallery.Gamma" xml:space="preserve">Гамма</x:String>
   <x:String x:Key="Text.Gallery.GammaReset" xml:space="preserve">Вернуть гамму к 1,00</x:String>
   <x:String x:Key="Text.Gallery.GammaTip" xml:space="preserve">Регулирует яркость тёмных участков (только отображение, файл не меняется)</x:String>

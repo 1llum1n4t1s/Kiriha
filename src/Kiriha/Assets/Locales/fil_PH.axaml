@@ -125,6 +125,9 @@
   <x:String x:Key="Text.Folder.Videos" xml:space="preserve">Mga video</x:String>
   <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">Lumabas sa gallery (Esc)</x:String>
   <x:String x:Key="Text.Gallery.FullScreen" xml:space="preserve">Buong screen (F11, Esc para lumabas)</x:String>
+  <x:String x:Key="Text.Gallery.FullScreenLabel" xml:space="preserve">Buong screen</x:String>
+  <x:String x:Key="Text.Gallery.ExitFullScreenLabel" xml:space="preserve">Lumabas sa buong screen</x:String>
+  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">Lumabas sa gallery</x:String>
   <x:String x:Key="Text.Gallery.Gamma" xml:space="preserve">Gamma</x:String>
   <x:String x:Key="Text.Gallery.GammaReset" xml:space="preserve">Ibalik ang gamma sa 1.00</x:String>
   <x:String x:Key="Text.Gallery.GammaTip" xml:space="preserve">Isinasaayos ang liwanag ng madidilim na bahagi (display lang; hindi nagbabago ang file)</x:String>

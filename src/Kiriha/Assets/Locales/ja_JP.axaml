@@ -125,6 +125,9 @@
   <x:String x:Key="Text.Folder.Videos" xml:space="preserve">ビデオ</x:String>
   <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">ギャラリーを終了 (Esc)</x:String>
   <x:String x:Key="Text.Gallery.FullScreen" xml:space="preserve">全画面表示 (F11 / Esc で終了)</x:String>
+  <x:String x:Key="Text.Gallery.FullScreenLabel" xml:space="preserve">全画面表示</x:String>
+  <x:String x:Key="Text.Gallery.ExitFullScreenLabel" xml:space="preserve">全画面を終了</x:String>
+  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">ギャラリーを終了</x:String>
   <x:String x:Key="Text.Gallery.Gamma" xml:space="preserve">ガンマ補正</x:String>
   <x:String x:Key="Text.Gallery.GammaReset" xml:space="preserve">ガンマを 1.00 に戻す</x:String>
   <x:String x:Key="Text.Gallery.GammaTip" xml:space="preserve">暗い部分の明るさを調整します（表示だけ。ファイルは変わりません）</x:String>

@@ -125,6 +125,9 @@
   <x:String x:Key="Text.Folder.Videos" xml:space="preserve">视频</x:String>
   <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">退出画廊 (Esc)</x:String>
   <x:String x:Key="Text.Gallery.FullScreen" xml:space="preserve">全屏显示 (F11，Esc 退出)</x:String>
+  <x:String x:Key="Text.Gallery.FullScreenLabel" xml:space="preserve">全屏显示</x:String>
+  <x:String x:Key="Text.Gallery.ExitFullScreenLabel" xml:space="preserve">退出全屏</x:String>
+  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">退出画廊</x:String>
   <x:String x:Key="Text.Gallery.Gamma" xml:space="preserve">伽马校正</x:String>
   <x:String x:Key="Text.Gallery.GammaReset" xml:space="preserve">将伽马恢复为 1.00</x:String>
   <x:String x:Key="Text.Gallery.GammaTip" xml:space="preserve">调整暗部的亮度（仅影响显示，不修改文件）</x:String>

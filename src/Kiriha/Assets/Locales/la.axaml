@@ -125,6 +125,9 @@
   <x:String x:Key="Text.Folder.Videos" xml:space="preserve">Pelliculae</x:String>
   <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">E pinacotheca exire (Esc)</x:String>
   <x:String x:Key="Text.Gallery.FullScreen" xml:space="preserve">Plena imago (F11, Esc ad exeundum)</x:String>
+  <x:String x:Key="Text.Gallery.FullScreenLabel" xml:space="preserve">Plena imago</x:String>
+  <x:String x:Key="Text.Gallery.ExitFullScreenLabel" xml:space="preserve">Ex plena imagine exire</x:String>
+  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">E pinacotheca exire</x:String>
   <x:String x:Key="Text.Gallery.Gamma" xml:space="preserve">Gamma</x:String>
   <x:String x:Key="Text.Gallery.GammaReset" xml:space="preserve">Gamma ad 1.00 restituere</x:String>
   <x:String x:Key="Text.Gallery.GammaTip" xml:space="preserve">Claritatem partium obscurarum temperat (species tantum; plica non mutatur)</x:String>

@@ -125,6 +125,9 @@
   <x:String x:Key="Text.Folder.Videos" xml:space="preserve">Vídeos</x:String>
   <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">Salir de la galería (Esc)</x:String>
   <x:String x:Key="Text.Gallery.FullScreen" xml:space="preserve">Pantalla completa (F11, Esc para salir)</x:String>
+  <x:String x:Key="Text.Gallery.FullScreenLabel" xml:space="preserve">Pantalla completa</x:String>
+  <x:String x:Key="Text.Gallery.ExitFullScreenLabel" xml:space="preserve">Salir de pantalla completa</x:String>
+  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">Salir de la galería</x:String>
   <x:String x:Key="Text.Gallery.Gamma" xml:space="preserve">Gamma</x:String>
   <x:String x:Key="Text.Gallery.GammaReset" xml:space="preserve">Restablecer gamma a 1,00</x:String>
   <x:String x:Key="Text.Gallery.GammaTip" xml:space="preserve">Ajusta el brillo de las zonas oscuras (solo visualización; el archivo no cambia)</x:String>

@@ -125,6 +125,9 @@
   <x:String x:Key="Text.Folder.Videos" xml:space="preserve">चलच्चित्राणि</x:String>
   <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">चित्रशालायाः निर्गच्छ (Esc)</x:String>
   <x:String x:Key="Text.Gallery.FullScreen" xml:space="preserve">पूर्णपटलम् (F11, Esc इति निर्गमनाय)</x:String>
+  <x:String x:Key="Text.Gallery.FullScreenLabel" xml:space="preserve">पूर्णपटलम्</x:String>
+  <x:String x:Key="Text.Gallery.ExitFullScreenLabel" xml:space="preserve">पूर्णपटलात् निर्गच्छ</x:String>
+  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">चित्रशालायाः निर्गच्छ</x:String>
   <x:String x:Key="Text.Gallery.Gamma" xml:space="preserve">गामासंस्कारः</x:String>
   <x:String x:Key="Text.Gallery.GammaReset" xml:space="preserve">गामा 1.00 इति प्रत्यानयतु</x:String>
   <x:String x:Key="Text.Gallery.GammaTip" xml:space="preserve">अन्धकारभागानां प्रकाशं समायोजयति (केवलं दर्शने; सञ्चिका न परिवर्तते)</x:String>

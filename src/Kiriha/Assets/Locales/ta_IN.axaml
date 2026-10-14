@@ -125,6 +125,9 @@
   <x:String x:Key="Text.Folder.Videos" xml:space="preserve">வீடியோக்கள்</x:String>
   <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">தொகுப்பிலிருந்து வெளியேறு (Esc)</x:String>
   <x:String x:Key="Text.Gallery.FullScreen" xml:space="preserve">முழுத்திரை (F11, வெளியேற Esc)</x:String>
+  <x:String x:Key="Text.Gallery.FullScreenLabel" xml:space="preserve">முழுத்திரை</x:String>
+  <x:String x:Key="Text.Gallery.ExitFullScreenLabel" xml:space="preserve">முழுத்திரையிலிருந்து வெளியேறு</x:String>
+  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">தொகுப்பிலிருந்து வெளியேறு</x:String>
   <x:String x:Key="Text.Gallery.Gamma" xml:space="preserve">காமா</x:String>
   <x:String x:Key="Text.Gallery.GammaReset" xml:space="preserve">காமாவை 1.00 ஆக மீட்டமை</x:String>
   <x:String x:Key="Text.Gallery.GammaTip" xml:space="preserve">இருண்ட பகுதிகளின் ஒளியை சரிசெய்யும் (காட்சிக்கு மட்டும்; கோப்பு மாறாது)</x:String>

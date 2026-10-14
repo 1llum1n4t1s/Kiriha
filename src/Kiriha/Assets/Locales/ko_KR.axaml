@@ -125,6 +125,9 @@
   <x:String x:Key="Text.Folder.Videos" xml:space="preserve">비디오</x:String>
   <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">갤러리 종료 (Esc)</x:String>
   <x:String x:Key="Text.Gallery.FullScreen" xml:space="preserve">전체 화면 (F11, Esc로 종료)</x:String>
+  <x:String x:Key="Text.Gallery.FullScreenLabel" xml:space="preserve">전체 화면</x:String>
+  <x:String x:Key="Text.Gallery.ExitFullScreenLabel" xml:space="preserve">전체 화면 종료</x:String>
+  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">갤러리 종료</x:String>
   <x:String x:Key="Text.Gallery.Gamma" xml:space="preserve">감마 보정</x:String>
   <x:String x:Key="Text.Gallery.GammaReset" xml:space="preserve">감마를 1.00으로 되돌리기</x:String>
   <x:String x:Key="Text.Gallery.GammaTip" xml:space="preserve">어두운 부분의 밝기를 조정합니다 (표시만 바뀌며 파일은 변경되지 않습니다)</x:String>
