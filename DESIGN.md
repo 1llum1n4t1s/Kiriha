@@ -114,6 +114,8 @@ Shellの昇格前と昇格後には同じ項目の完了通知が複数届くた
 3. 成果物をR2へ置き、固定URLの配信内容をローカル成果物と照合して、不一致を確認できたURLだけキャッシュをパージします。取得不能はパージの根拠にせず、後段の配信確認で失敗として扱います。その後、manifest・サイズ・SHA-256・署名を公開URLから再検証します。
 4. `../vps-web/deploy/lp-gateways/kiriha/worker.js` がlanding pageとR2成果物を同一ホストで配信します。
 
+Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使います。.NET 11の最適化経路ではAvaloniaのリソース登録より先にリソース準備が終わり、XAMLが実行ファイルから欠落するためです。署名前には中間アセンブリのAvaloniaリソースとコンパイル済みXAMLを検査し、欠落していれば配信を止めます。
+
 旧成果物の清掃は全公開チャネルの現行manifestが参照するファイルと、直近2バージョンを保持します。今回更新しなかったCPU版のmanifestも取得し、取得・解析に失敗した場合は削除前に停止します。
 
 ローカル成果物は `local-release/<version>/artifacts/` に版ごとに保持し、既存成果物がある場合は再生成を拒否します。publish時はCPUごとにVisual Studioの開発環境を読み込み、Native AOTリンカーへ環境のツールを使用させます。配信前にmanifestの版、パッケージのサイズ・SHA-256、インストーラーの存在と署名を検証し、全成果物のファイル一覧・サイズ・ハッシュと対象RIDを `verified-artifacts.json` へ記録します。配信だけの再開時にも同じ検証を行い、記録との一致を要求します。署名済み成果物の再生成や差し替えを避け、確認済みの同じファイルで配信を再開するための設計です。実行手順は [AGENTS.md](AGENTS.md#build--run) を参照してください。

@@ -82,6 +82,33 @@ function Initialize-Wrangler {
     Write-Host "R2 bucket: $Bucket"
 }
 
+function Assert-CompiledAvaloniaResources {
+    param([string]$AssemblyPath)
+    if (-not (Test-Path -LiteralPath $AssemblyPath -PathType Leaf)) {
+        throw "XAML 検証対象の中間アセンブリがありません: $AssemblyPath"
+    }
+    $stream = [IO.File]::OpenRead($AssemblyPath)
+    $pe = $null
+    try {
+        $pe = [System.Reflection.PortableExecutable.PEReader]::new($stream)
+        $reader = [System.Reflection.Metadata.PEReaderExtensions]::GetMetadataReader($pe)
+        $resources = @($reader.ManifestResources | ForEach-Object {
+            $reader.GetString($reader.GetManifestResource($_).Name)
+        })
+        $compiledTypes = @($reader.TypeDefinitions | Where-Object {
+            $reader.GetString($reader.GetTypeDefinition($_).Namespace) -eq 'CompiledAvaloniaXaml'
+        })
+        if ($resources -notcontains '!AvaloniaResources' -or $compiledTypes.Count -eq 0) {
+            throw "コンパイル済み XAML が欠落しています。署名・配信を中止します: $AssemblyPath"
+        }
+        Write-Host '  ✅ コンパイル済み XAML / Avalonia リソース'
+    }
+    finally {
+        if ($pe) { $pe.Dispose() }
+        $stream.Dispose()
+    }
+}
+
 function Invoke-Wrangler {
     param([Parameter(ValueFromRemainingArguments = $true)][string[]]$Arguments)
     & $WranglerCommand @Arguments
@@ -194,6 +221,7 @@ foreach ($plan in $publishPlans) {
             -p:PlatformTarget=$($plan.PlatformTarget) -p:IlcUseEnvironmentalTools=true -o $plan.PublishDir `
             --artifacts-path $plan.BuildArtifactsDir
     }
+    Assert-CompiledAvaloniaResources (Join-Path $plan.BuildArtifactsDir "obj/Kiriha/release_$($plan.Runtime)/Kiriha.dll")
 }
 $publishStageTimer.Stop()
 Write-Host ("  ⏱️  publish 全体: {0:N1} 秒" -f $publishStageTimer.Elapsed.TotalSeconds)

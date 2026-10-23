@@ -10,6 +10,8 @@
     <DebugType>portable</DebugType>
     <!-- ネイティブAOT -->
     <PublishAot>true</PublishAot>
+    <!-- .NET 11 の最適化 publish は Avalonia のリソース登録より先に Compile するため通常の Build 経路を使う。 -->
+    <UseOptimizedPublish>false</UseOptimizedPublish>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
     <!--
       IL3053 = "Assembly produced AOT analysis warnings"。Velopack 内部の
