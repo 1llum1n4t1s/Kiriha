@@ -25,6 +25,8 @@
     <!-- IDE コードスタイル分析をビルド時にも強制する。IDE0005 はドキュメント生成が必須なため対象外。 -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <KagayoiSupportClientProject Condition="'$(KagayoiSupportClientUsePackage)' != 'true' and '$(KagayoiSupportClientProject)' == '' and Exists('$(MSBuildThisFileDirectory)..\Kagayoi.Support\clients\dotnet\src\Kagayoi.Support.Client\Kagayoi.Support.Client.csproj')">$(MSBuildThisFileDirectory)..\Kagayoi.Support\clients\dotnet\src\Kagayoi.Support.Client\Kagayoi.Support.Client.csproj</KagayoiSupportClientProject>
+    <!-- 公開パッケージを使う CI と兄弟プロジェクトを使うローカルで依存グラフが異なるため、lock file を分ける。 -->
+    <NuGetLockFilePath Condition="'$(KagayoiSupportClientProject)' != '' and '$(NuGetLockFilePath)' == ''">$(MSBuildProjectDirectory)\packages.project.lock.json</NuGetLockFilePath>
     <RestoreAdditionalProjectSources Condition="'$(KagayoiSupportClientProject)' == '' and '$(KagayoiSupportClientPackageSource)' != ''">$(RestoreAdditionalProjectSources);$(KagayoiSupportClientPackageSource)</RestoreAdditionalProjectSources>
   </PropertyGroup>
 </Project>
