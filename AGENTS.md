@@ -4,13 +4,13 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## What this is
 
-Kiriha is a Windows desktop file manager (Avalonia UI, .NET 11 RC 1, native AOT) that intentionally combines two UI vocabularies: **Chrome-inspired vertical tabs / bookmarks / settings**, and **Windows Explorer's** navigation and file behavior (plain-text address bar with status-bar breadcrumbs, command bar, shell context menus, quick access, clipboard/DnD semantics). When implementing a feature, the default is "match what Explorer does" unless the feature is inherently tab/browser-shaped (in which case "match what Chrome does").
+Kiriha is a Windows desktop file manager (Avalonia UI, .NET 11 RC 2, native AOT) that intentionally combines two UI vocabularies: **Chrome-inspired vertical tabs / bookmarks / settings**, and **Windows Explorer's** navigation and file behavior (plain-text address bar with status-bar breadcrumbs, command bar, shell context menus, quick access, clipboard/DnD semantics). When implementing a feature, the default is "match what Explorer does" unless the feature is inherently tab/browser-shaped (in which case "match what Chrome does").
 
 `Kiriha.slnx` holds two .NET projects: the app (`src/Kiriha/Kiriha.csproj`) and its xUnit 4 test project (`tests/Kiriha.Tests/Kiriha.Tests.csproj`). There is no CI config — verification is local. The repository also contains the local signed-release pipeline in `scripts/release-local.ps1` and the VPS landing page in `../vps-web/lp/kiriha/`.
 
 ## Build & run
 
-SDK は `global.json` の `11.0.100-rc.1.26425.128` に固定する。公式の Windows x64 SDK ZIP をリポジトリ直下の `.dotnet/`（Git 対象外）へ展開するか、同じ SDK をシステムへインストールする。`.NET 10` 以降の `dotnet` ホストは `sdk.paths` に従ってローカル SDK を選択する。ローカルランタイムで直接起動するときは `.\.dotnet\dotnet.exe run --project src/Kiriha/Kiriha.csproj` を使う。別の SDK へ移す場合は SDK の固定値と lock file を一緒に更新・検証する。
+SDK は `global.json` の `11.0.100-rc.2.26504.105` に固定する。公式の Windows x64 SDK ZIP をリポジトリ直下の `.dotnet/`（Git 対象外）へ展開するか、同じ SDK をシステムへインストールする。`.NET 10` 以降の `dotnet` ホストは `sdk.paths` に従ってローカル SDK を選択する。ローカルランタイムで直接起動するときは `.\.dotnet\dotnet.exe run --project src/Kiriha/Kiriha.csproj` を使う。別の SDK へ移す場合は SDK の固定値と lock file を一緒に更新・検証する。
 
 ```bash
 dotnet build src/Kiriha/Kiriha.csproj      # or: dotnet build Kiriha.slnx
@@ -38,7 +38,7 @@ From Git Bash, AOT's link step needs vswhere on PATH or it fails:
 export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/Installer"
 ```
 
-When an explicit release is requested, use the `vava` workflow: `vava.config.json` invokes `scripts/release-local.ps1`, which publishes and signs the x64/ARM64 Velopack artifacts, uploads them to Cloudflare R2, verifies delivery, and prunes obsolete packages. The script has external effects and reads the Cloudflare credential from `C:\Users\IMT\dev\Secret\secrets.json`; do not use it as a normal build or verification command. `../vps-web/deploy/lp-gateways/kiriha/worker.js` serves both the landing page and R2-hosted update files through `kiriha.kagayoi.com`.
+When an explicit release is requested, use the `vava` workflow: `vava.config.json` invokes `scripts/release-local.ps1`, which publishes and signs the x64/ARM64 Velopack artifacts, uploads them to Cloudflare R2, verifies delivery, and prunes obsolete packages. The script has external effects and reads the Cloudflare credential from `D:\Dev\Secret\secrets.json`; do not use it as a normal build or verification command. `../vps-web/deploy/lp-gateways/kiriha/worker.js` serves both the landing page and R2-hosted update files through `kiriha.kagayoi.com`.
 
 リリース成果物は `local-release/<version>/artifacts/` に保持します。同じ版の成果物がある場合は再ビルドで上書きせず、配信再開には `pwsh -File scripts/release-local.ps1 -UploadOnly` を使ってください。初回に `-Runtimes` を指定した場合は同じ対象・順序を指定します。`-UploadOnly` と `-SkipUpload` は併用できません。再開時の検証と成果物の保持理由は [DESIGN.md](DESIGN.md#更新と配信) を参照してください。
 

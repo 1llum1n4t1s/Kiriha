@@ -6,7 +6,7 @@
 # 前提:
 #   - SimplySign Desktop が接続済み (証明書が CurrentUser\My に見えていること)
 #   - Directory.Build.props の <Version> がリリースしたいバージョンになっていること (/vava 済み)
-#   - C:\Users\IMT\dev\Secret\secrets.json に cloudflare.api_token があること
+#   - D:\Dev\Secret\secrets.json に cloudflare.api_token があること
 #
 # 使い方:
 #   pwsh scripts/release-local.ps1                # フルリリース (build + sign + upload + cleanup)
@@ -31,7 +31,7 @@ $Bucket = 'kiriha-updates'
 $BaseUrl = 'https://kiriha.kagayoi.com'
 $ZoneName = 'kagayoi.com'
 $AccountId = '10901bfadbf1005164774a7350082985'
-$SecretsPath = 'C:\Users\IMT\dev\Secret\secrets.json'
+$SecretsPath = 'D:\Dev\Secret\secrets.json'
 $CertSubjectName = 'Open Source Developer Yuichiro Shinozaki'
 $SignParams = "/n `"$CertSubjectName`" /fd SHA256 /td SHA256 /tr http://time.certum.pl"
 $WranglerVersion = '4.135.0'
@@ -42,8 +42,6 @@ $RuntimeMatrix = @{
 
 $RepoRoot = Split-Path -Parent $PSScriptRoot
 Set-Location $RepoRoot
-$WranglerToolDir = Join-Path $RepoRoot ".release-tools\wrangler-$WranglerVersion"
-$WranglerCommand = Join-Path $WranglerToolDir 'node_modules\.bin\wrangler.cmd'
 
 function Invoke-Native {
     param([string]$Description, [scriptblock]$Block)
@@ -115,6 +113,8 @@ if (-not $VerificationRoot) {
     $VerificationRoot = Join-Path ([IO.Path]::GetTempPath()) ('Codex\Kiriha\release-' + [Guid]::NewGuid().ToString('N'))
 }
 $VerificationRoot = [IO.Path]::GetFullPath($VerificationRoot)
+$WranglerToolDir = Join-Path $VerificationRoot "tools\wrangler-$WranglerVersion"
+$WranglerCommand = Join-Path $WranglerToolDir 'node_modules\.bin\wrangler.cmd'
 
 $cert = Get-ChildItem Cert:\CurrentUser\My |
     Where-Object { $_.Subject -like "CN=$CertSubjectName*" -and $_.NotAfter -gt (Get-Date) }
@@ -174,8 +174,8 @@ foreach ($runtime in $Runtimes) {
         Runtime          = $runtime
         PlatformTarget   = $config.PlatformTarget
         Channel          = $config.Channel
-        PublishDir       = Join-Path $WorkDir "publish-$runtime"
-        BuildArtifactsDir = Join-Path $WorkDir "build-$runtime"
+        PublishDir       = Join-Path $VerificationRoot "publish-$runtime"
+        BuildArtifactsDir = Join-Path $VerificationRoot "build-$runtime"
     }
 })
 
@@ -397,11 +397,11 @@ foreach ($setup in Get-ChildItem $ArtifactsDir -Filter '*-Setup.exe') {
 $verificationTimer.Stop()
 Write-Host ("  ⏱️  配信確認全体: {0:N1} 秒" -f $verificationTimer.Elapsed.TotalSeconds)
 
-# ---- 旧バージョン nupkg のクリーンアップ (Aggressive 戦略) ----
-# ローカル artifacts の manifest (= 今アップロードしたものと同一) から keep set を作り、
-# R2 上の「.nupkg かつ manifest 外」だけを削除する。固定ファイル名 (Setup.exe /
-# Portable.zip / RELEASES* / releases.*.json / assets.*.json) は対象外なので安全。
-Write-Host '== 旧 nupkg クリーンアップ ==' -ForegroundColor Cyan
+# ---- 旧バージョン成果物のクリーンアップ ----
+# ローカル artifacts と R2 上の全公開 manifest が参照するファイルを保護し、
+# R2 上のバージョン付き成果物は直近 2 版を保持する。それより古い版だけを削除し、
+# バージョン文字列を含まない固定ファイル名は保持する。
+Write-Host '== 旧バージョン成果物クリーンアップ ==' -ForegroundColor Cyan
 $cleanupTimer = [System.Diagnostics.Stopwatch]::StartNew()
 $keep = @{}
 $manifests = Get-ChildItem $ArtifactsDir -Filter 'releases.*.json'
@@ -411,7 +411,6 @@ foreach ($m in $manifests) {
         if ($asset.FileName) { $keep[$asset.FileName] = $true }
     }
 }
-Write-Host "  保持対象 nupkg: $($keep.Count) 件"
 
 $api = "https://api.cloudflare.com/client/v4/accounts/$AccountId/r2/buckets/$Bucket"
 $headers = @{ Authorization = "Bearer $($env:CLOUDFLARE_API_TOKEN)" }
@@ -431,6 +430,29 @@ while ($true) {
     $cursor = if ($cursorProp) { $cursorProp.Value } else { '' }
     if (-not $cursor) { break }
 }
+
+# 今回更新しなかった CPU / チャネルの参照も、削除候補を作る前に保護する。
+# 取得・解析に失敗した場合は throw し、参照が不明なまま削除へ進まない。
+foreach ($manifestKey in $allKeys | Where-Object { $_ -match '^releases\.[^/]+\.json$' }) {
+    $encodedManifest = [uri]::EscapeDataString($manifestKey)
+    $response = Invoke-WebRequest -Uri "$BaseUrl/$encodedManifest`?cleanup=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" `
+        -Headers @{ 'Cache-Control' = 'no-cache' } -TimeoutSec 30
+    if ($response.StatusCode -ne 200) { throw "$manifestKey の取得に失敗したため、旧成果物を削除しません" }
+    $remoteManifest = $response.Content | ConvertFrom-Json
+    $assetsProperty = $remoteManifest.PSObject.Properties['Assets']
+    if (-not $assetsProperty -or $assetsProperty.Value -isnot [array]) {
+        throw "$manifestKey の Assets が不正なため、旧成果物を削除しません"
+    }
+    foreach ($asset in $assetsProperty.Value) {
+        $fileNameProperty = if ($null -ne $asset) { $asset.PSObject.Properties['FileName'] } else { $null }
+        if (-not $fileNameProperty -or $fileNameProperty.Value -isnot [string] -or
+            [string]::IsNullOrWhiteSpace($fileNameProperty.Value)) {
+            throw "$manifestKey の FileName が不正なため、旧成果物を削除しません"
+        }
+        $keep[$fileNameProperty.Value] = $true
+    }
+}
+Write-Host "  manifest 参照による保護対象: $($keep.Count) 件"
 
 # 全プロジェクト共通の保持ポリシー: 直近 2 バージョン。
 # 旧実装は '*.nupkg' だけを削除対象にしていたため、バージョン付きの配布物
