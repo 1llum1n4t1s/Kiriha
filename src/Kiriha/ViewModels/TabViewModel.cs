@@ -37,6 +37,7 @@ public partial class TabViewModel : ObservableObject
 {
     private readonly Stack<string> _back = new();
     private readonly Stack<string> _forward = new();
+    private object? _historyNavigationOwner;
     private readonly ShellOptions _options;
     private readonly FolderViewSettingsService? _folderViewSettings;
 
@@ -155,7 +156,7 @@ public partial class TabViewModel : ObservableObject
     public event EventHandler? CloseRequested;
 
     /// <summary>固定タブから別階層へ移動しようとしたとき、新しい通常タブで開く要求。</summary>
-    public event Action<string>? PinnedNavigationRequested;
+    internal event Action<TabNavigationRequest>? PinnedNavigationRequested;
 
     /// <summary>名前の変更 UI の表示要求（View 側でダイアログを出す）。</summary>
     public event EventHandler<FileSystemEntry>? RenameRequested;
@@ -2449,6 +2450,8 @@ public partial class TabViewModel : ObservableObject
                             IsDirectory = isDir,
                             Size = isDir ? null : e.Length,
                             Modified = e.LastWriteTimeUtc.LocalDateTime,
+                            Created = e.CreationTimeUtc.LocalDateTime,
+                            IsHidden = (e.Attributes & FileAttributes.Hidden) != 0,
                             // 検索結果だけが持つ「場所」列用の親フォルダーパス。通常のフォルダー表示では
                             // FileSystemService.GetEntries 側が Location を指定しないので空文字列のまま。
                             Location = e.Directory.ToString(),
@@ -3157,20 +3160,28 @@ public partial class TabViewModel : ObservableObject
     /// <summary>「進む」履歴（先頭 = 直後）。</summary>
     public IReadOnlyList<string> ForwardHistory => _forward.ToArray();
 
+    /// <summary>同じ場所のタブへの統合、または固定タブからの移動で履歴を引き継ぐ。</summary>
+    internal void RestoreNavigationHistory(IReadOnlyList<string> back, IReadOnlyList<string> forward)
+    {
+        _back.Clear();
+        for (var i = back.Count - 1; i >= 0; i--)
+        {
+            _back.Push(back[i]);
+        }
+
+        _forward.Clear();
+        for (var i = forward.Count - 1; i >= 0; i--)
+        {
+            _forward.Push(forward[i]);
+        }
+
+        GoBackCommand.NotifyCanExecuteChanged();
+        GoForwardCommand.NotifyCanExecuteChanged();
+    }
+
     /// <summary>履歴メニューから N 段まとめて戻る / 進む。</summary>
     public void GoHistorySteps(int steps, bool back)
-    {
-        for (var i = 0; i < steps; i++)
-        {
-            var command = back ? GoBackCommand : GoForwardCommand;
-            if (!command.CanExecute(null))
-            {
-                break;
-            }
-
-            command.Execute(null);
-        }
-    }
+        => _ = NavigateHistoryAsync(steps, back);
 
     public TabViewModel(string initialPath, ShellOptions options, bool isSettingsTab = false)
         : this(initialPath, options, folderViewSettings: null, initialViewSettings: null, isSettingsTab)
@@ -3366,7 +3377,8 @@ public partial class TabViewModel : ObservableObject
         bool isSettingsTab = false,
         bool isDropPreview = false,
         Func<FolderViewSettings>? defaultViewSettings = null,
-        bool initiallyPinned = false)
+        bool initiallyPinned = false,
+        TabNavigationRequest? navigationRequest = null)
     {
         // 起動引数・ショートカット・セッション復元などから `C:/Users` のような表記が渡ることがある。
         // エクスプローラーのアドレスバーは常に `\` で表示するので、入口で正規形へ直しておく。
@@ -3426,6 +3438,11 @@ public partial class TabViewModel : ObservableObject
             // SavePinned / SaveOpenTabsAndSettings がまだ空のパスを永続化してしまう。
             // 実際のフォルダー読み込みを待たず、ここで同期的に確定させておく。
             CurrentPath = initialPath;
+            // 初回読み込みより先に引き継ぎ、固定タブへの再統合が即時に起きても履歴を失わない。
+            if (!initiallyPinned && navigationRequest is not null)
+            {
+                RestoreNavigationHistory(navigationRequest.BackHistory, navigationRequest.ForwardHistory);
+            }
             _initialNavigationTask = NavigateToAsync(initialPath, record: false);
         }
     }
@@ -3435,6 +3452,7 @@ public partial class TabViewModel : ObservableObject
     {
         if (_isDetached) return;
         _isDetached = true;
+        SetHistoryNavigationOwner(null);
         Interlocked.Increment(ref _tabIconGeneration);
         SetTabIcon(TabIcon, null, ownsImage: false);
         _lifetimeCts.Cancel();
@@ -3570,11 +3588,20 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    public async Task NavigateToAsync(
+    public Task NavigateToAsync(
         string path,
         bool record = true,
         bool allowPinnedPathUpdate = false,
         bool forceRefresh = false)
+        => NavigateToCoreAsync(path, record, allowPinnedPathUpdate, forceRefresh);
+
+    private async Task NavigateToCoreAsync(
+        string path,
+        bool record,
+        bool allowPinnedPathUpdate,
+        bool forceRefresh,
+        Action? onNavigationCommitted = null,
+        object? historyNavigationOwner = null)
     {
         if (_isDetached) return;
 
@@ -3589,11 +3616,18 @@ public partial class TabViewModel : ObservableObject
         {
             IsEditingPath = false;
             PathText = CurrentPath == FileSystemService.ComputerPath ? "PC" : CurrentPath;
-            PinnedNavigationRequested?.Invoke(path);
+            PinnedNavigationRequested?.Invoke(new TabNavigationRequest(path,
+                record ? [CurrentPath, .. _back] : _back.ToArray(),
+                record ? [] : _forward.ToArray()));
             return;
         }
 
         var generation = Interlocked.Increment(ref _navigationGeneration);
+        // 通常移動が履歴移動を置き換えたら、古い列挙の完了を待たず履歴操作を戻す。
+        if (!ReferenceEquals(_historyNavigationOwner, historyNavigationOwner))
+        {
+            SetHistoryNavigationOwner(null);
+        }
         ResetThumbnailViewports();
         SetListLoadState(loading: true, failed: false);
         // 同一パスの再読み込み（更新）ではスクロール / 選択を維持する。
@@ -3732,6 +3766,7 @@ public partial class TabViewModel : ObservableObject
             _forward.Clear();
         }
 
+        onNavigationCommitted?.Invoke();
         CurrentPath = path;
         ApplySavedFolderViewSettings(path);
         IsEditingPath = false;
@@ -4594,17 +4629,33 @@ public partial class TabViewModel : ObservableObject
             ? LocalizationService.Text("Text.Status.Modified", modified)
             : "";
 
-        var fileSize = selection.Where(e => e.Size is not null).Sum(e => e.Size!.Value);
-        var hasSize = selection.Any(e => e.Size is not null);
-        var folders = selection.Count(e => e.IsDirectory);
-        var files = selection.Count - folders;
-        var breakdown = folders > 0 && files > 0 ? " " + LocalizationService.Text("Text.Status.Breakdown", folders, files) : "";
-
+        long fileSize = 0;
+        var hasSize = false;
+        var folders = 0;
         // フォルダーは自身のサイズを持たないので、選択に含まれていれば中身を数えて合計に足す。
         // ドライブ一覧（PC）は 1 台まるごとの走査になってしまうので対象外。
-        var folderPaths = CurrentPath == FileSystemService.ComputerPath
-            ? []
-            : selection.Where(e => e.IsDirectory).Select(e => e.FullPath).ToList();
+        var includeFolderSizes = CurrentPath != FileSystemService.ComputerPath;
+        var folderPaths = new List<string>();
+        foreach (var entry in selection)
+        {
+            if (entry.Size is { } size)
+            {
+                fileSize = checked(fileSize + size);
+                hasSize = true;
+            }
+
+            if (entry.IsDirectory)
+            {
+                folders++;
+                if (includeFolderSizes)
+                {
+                    folderPaths.Add(entry.FullPath);
+                }
+            }
+        }
+
+        var files = selection.Count - folders;
+        var breakdown = folders > 0 && files > 0 ? " " + LocalizationService.Text("Text.Status.Breakdown", folders, files) : "";
 
         SelectionText = BuildSelectionText(selection.Count, fileSize, hasSize || folderPaths.Count > 0, breakdown, computing: folderPaths.Count > 0);
 
@@ -4662,6 +4713,7 @@ public partial class TabViewModel : ObservableObject
             {
                 try
                 {
+                    token.ThrowIfCancellationRequested();
                     var sizes = new System.IO.Enumeration.FileSystemEnumerable<long>(
                         folder,
                         (ref SysEntry entry) => entry.Length,
@@ -4695,9 +4747,15 @@ public partial class TabViewModel : ObservableObject
                 {
                     return;
                 }
+                catch (DirectoryNotFoundException)
+                {
+                    // 一覧の更新前に削除・移動されたフォルダーは集計対象から外す。
+                    // 選択とバックグラウンド走査の競合なので、アプリのエラーにはしない。
+                    Logger.Log($"サイズ集計の対象フォルダーが見つからなくなりました: {folder}", LogLevel.Debug);
+                }
                 catch (Exception ex)
                 {
-                    // 権限不足や途中で消えたフォルダーは、そこまでの合計で続ける
+                    // それ以外の失敗は記録し、そこまでの合計で続ける。
                     Logger.LogException($"フォルダーのサイズを集計できませんでした: {folder}", ex);
                 }
             }
@@ -4892,14 +4950,7 @@ public partial class TabViewModel : ObservableObject
             move: isCut,
             renameOnCollision: sameDir,
             completed: completed));
-        if (isCut)
-        {
-            FileUndoService.RecordMoved(completed);
-        }
-        else
-        {
-            FileUndoService.RecordCreated(completed.Select(transfer => transfer.DestinationPath).ToArray());
-        }
+        FileUndoService.RecordCompletedTransfers(completed, isCut);
         if (result.IsSuccess && isCut) ClipboardFileService.ClearIfUnchanged(clipboardSequence);
         if (result.IsSuccess)
         {
@@ -5027,81 +5078,7 @@ public partial class TabViewModel : ObservableObject
             return failure;
         }
 
-        var terminatedProcesses = new List<Process>();
-        try
-        {
-            foreach (var process in lockingProcesses)
-            {
-                Process? proc = null;
-                try
-                {
-                    proc = Process.GetProcessById(process.ProcessId);
-                    // Restart Manager の分類を通過していても、OS の重要プロセス名なら終了しない。
-                    // 分類値やシェル拡張側の報告が不正確だった場合の最後の防御。
-                    if (ProcessLockService.IsProtectedProcessName(proc.ProcessName))
-                    {
-                        continue;
-                    }
-
-                    // 確認ダイアログ表示中にロック元プロセスが終了し、同じ PID が別プロセスへ
-                    // 再利用されている可能性がある。開始時刻が一致する場合だけ終了する。
-                    if (proc.StartTime.ToUniversalTime() != process.StartTimeUtc)
-                    {
-                        continue;
-                    }
-
-                    // Restart Manager がロック元として列挙した PID だけを終了する。子孫を一括終了すると、
-                    // そのプロセスが起動した別用途のヘルパーまで巻き込みうる。子プロセス自身もロック元なら
-                    // Restart Manager が別項目として返すため、このループで個別に扱える。
-                    proc.Kill();
-                    terminatedProcesses.Add(proc);
-                    proc = null;
-                }
-                catch (ArgumentException)
-                {
-                    // 対象プロセスが既に終了している。他のプロセスの終了は続行する。
-                }
-                catch (Win32Exception)
-                {
-                    // 権限不足などで終了できなかった。他のプロセスの終了は続行する。
-                }
-                catch (InvalidOperationException)
-                {
-                    // Kill 呼び出し時点で既に終了していた場合など。他のプロセスの終了は続行する。
-                }
-                finally
-                {
-                    proc?.Dispose();
-                }
-            }
-
-            if (terminatedProcesses.Count > 0)
-            {
-                try
-                {
-                    // Kill は非同期なので、固定時間を空けるだけではハンドル解放前に再試行しうる。
-                    // 全プロセスへ終了要求を出し終えてから、件数に依存しない共通上限で終了を待つ。
-                    using var exitTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                    await Task.WhenAll(terminatedProcesses.Select(
-                        process => process.WaitForExitAsync(exitTimeout.Token)));
-                }
-                catch (OperationCanceledException)
-                {
-                    // 終了しないプロセスがあっても無限待機せず、従来どおり削除の再試行へ進む。
-                }
-                catch (InvalidOperationException)
-                {
-                    // 待機開始までにプロセス情報が無効になっても、削除の再試行は妨げない。
-                }
-            }
-        }
-        finally
-        {
-            foreach (var process in terminatedProcesses)
-            {
-                process.Dispose();
-            }
-        }
+        await ProcessLockService.TerminateLockingProcessesAsync(lockingProcesses);
 
         // 再試行は「まだ残っているパス」だけにする。FOFX_EARLYFAILURE の中断までに消えた項目を
         // そのまま渡すと、FileOperationService が IShellItem を作る時点で ERROR_FILE_NOT_FOUND を投げ、
@@ -5229,12 +5206,15 @@ public partial class TabViewModel : ObservableObject
         var restoredPaths = new List<string>();
         var remaining = new List<RecycledItem>();
         var restoredCount = 0;
+        var restoredBySource = new Dictionary<string, FileOperationTransfer>(WindowsPathIdentity.Instance);
+        foreach (var transfer in restored)
+        {
+            restoredBySource.TryAdd(transfer.SourcePath, transfer);
+        }
 
         foreach (var item in entry.RecycledItems)
         {
-            var transfer = restored.FirstOrDefault(candidate => WindowsPathIdentity.Instance.Equals(
-                candidate.SourcePath, item.RecycledParsingName));
-            if (transfer is null)
+            if (!restoredBySource.TryGetValue(item.RecycledParsingName, out var transfer))
             {
                 remaining.Add(item);
             }
@@ -5276,8 +5256,10 @@ public partial class TabViewModel : ObservableObject
             result = await RetryAfterClosingLockingProcessesAsync(this, targets, permanent: false, recycled, result);
         }
 
+        var recycledPaths = new HashSet<string>(
+            recycled.Select(item => item.OriginalPath), WindowsPathIdentity.Instance);
         var remaining = entry.CreatedPaths
-            .Where(path => !recycled.Any(item => WindowsPathIdentity.Instance.Equals(item.OriginalPath, path)))
+            .Where(path => !recycledPaths.Contains(path))
             .ToArray();
         result = RequireTrackedCompletion(result, remaining.Length, entry.ItemCount);
         return new HistoryExecutionResult(
@@ -5298,13 +5280,16 @@ public partial class TabViewModel : ObservableObject
         var result = await Task.Run(() => FileOperationService.MoveToPaths(requested, completed));
         var remaining = new List<FileOperationTransfer>();
         var counterpart = new List<FileOperationTransfer>();
+        var completedBySource = new Dictionary<string, FileOperationTransfer>(WindowsPathIdentity.Instance);
+        foreach (var transfer in completed)
+        {
+            completedBySource.TryAdd(transfer.SourcePath, transfer);
+        }
 
         foreach (var transfer in entry.Transfers)
         {
             var requestedSource = undo ? transfer.DestinationPath : transfer.SourcePath;
-            var actual = completed.FirstOrDefault(candidate => WindowsPathIdentity.Instance.Equals(
-                candidate.SourcePath, requestedSource));
-            if (actual is null)
+            if (!completedBySource.TryGetValue(requestedSource, out var actual))
             {
                 remaining.Add(transfer);
                 continue;
@@ -5499,14 +5484,7 @@ public partial class TabViewModel : ObservableObject
         var completed = new List<FileOperationTransfer>();
         var result = await Task.Run(() => FileOperationService.CopyOrMove(
             effective, destDir, move, renameOnCollision, completed));
-        if (move)
-        {
-            FileUndoService.RecordMoved(completed);
-        }
-        else
-        {
-            FileUndoService.RecordCreated(completed.Select(transfer => transfer.DestinationPath).ToArray());
-        }
+        FileUndoService.RecordCompletedTransfers(completed, move);
         if (result.IsSuccess)
         {
             if (movedCurrentPath is not null
@@ -5827,93 +5805,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>「新規作成」メニューの ShellNew テンプレートからファイルを作成する。</summary>
-    public void CreateFromTemplate(NewItemTemplate template)
-        => _ = CreateFromTemplateAsync(template);
-
-    private async Task CreateFromTemplateAsync(NewItemTemplate template)
-    {
-        if (CurrentPath == FileSystemService.ComputerPath)
-        {
-            return;
-        }
-
-        var entered = false;
-        try
-        {
-            await _newItemGate.WaitAsync(_lifetimeCts.Token);
-            entered = true;
-            var currentPath = CurrentPath;
-            var baseName = LocalizationService.Text("Text.New.ItemName", template.DisplayName);
-            var createdPath = await Task.Run(() =>
-            {
-                // GetUniquePath が空き名を返してから実際に作るまでの間に、同じ名前が外から生える
-                // ことがある（同じフォルダーを 2 タブで開いて同時に新規作成する等。_newItemGate は
-                // タブ単位の直列化なので、この競合は止められない）。File.WriteAllBytes は既存を
-                // 0 バイトへ切り詰めてから書くため、その隙に相手のファイルを潰してしまう。
-                // 「作れたときだけ書く」CreateNew に倒し、名前を取られていたら空き名を取り直す
-                // （TemplateFile の File.Copy は元から上書きしないので同じ扱いになる）。
-                const int maxAttempts = 16;
-                for (var attempt = 1; ; attempt++)
-                {
-                    var path = GetUniquePath(currentPath, baseName, template.Extension);
-                    try
-                    {
-                        switch (template.Kind)
-                        {
-                            case NewItemKind.NullFile:
-                                CreateNewFile(path, []);
-                                break;
-                            case NewItemKind.Data:
-                                CreateNewFile(path, template.Data ?? []);
-                                break;
-                            case NewItemKind.TemplateFile:
-                                File.Copy(template.TemplatePath!, path);
-                                break;
-                        }
-
-                        return path;
-                    }
-                    catch (IOException) when (attempt < maxAttempts && (File.Exists(path) || Directory.Exists(path)))
-                    {
-                        // 直前に同名を取られただけ。次の空き名で作り直す。
-                    }
-                }
-            }, _lifetimeCts.Token);
-            FileUndoService.RecordCreated([createdPath]);
-
-            if (!_isDetached && WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
-            {
-                await NavigateToAsync(currentPath, record: false);
-            }
-        }
-        catch (OperationCanceledException)
-        {
-            // タブ破棄時は正常終了。
-        }
-        catch (Exception ex)
-        {
-            SetStatus("Text.New.CreateFailed", ex.Message);
-        }
-        finally
-        {
-            if (entered)
-            {
-                _newItemGate.Release();
-            }
-        }
-    }
-
-    /// <summary>
-    /// 新規作成専用の書き込み。<see cref="File.WriteAllBytes(string, byte[])"/> と違い、
-    /// 既存ファイルがあれば切り詰めずに <see cref="IOException"/> を投げる。
-    /// </summary>
-    private static void CreateNewFile(string path, byte[] contents)
-    {
-        using var stream = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
-        stream.Write(contents, 0, contents.Length);
-    }
-
     private static string GetUniquePath(string directory, string baseName, string extension)
     {
         var candidate = Path.Combine(directory, baseName + extension);
@@ -5927,22 +5818,69 @@ public partial class TabViewModel : ObservableObject
         return candidate;
     }
 
-    private bool CanGoBack => _back.Count > 0;
-
-    private bool CanGoForward => _forward.Count > 0;
-
-    [RelayCommand(CanExecute = nameof(CanGoBack))]
-    private void GoBack()
+    private void SetHistoryNavigationOwner(object? owner)
     {
-        _forward.Push(CurrentPath);
-        NavigateTo(_back.Pop(), record: false);
+        if (ReferenceEquals(_historyNavigationOwner, owner)) return;
+        _historyNavigationOwner = owner;
+        GoBackCommand.NotifyCanExecuteChanged();
+        GoForwardCommand.NotifyCanExecuteChanged();
     }
 
+    private bool CanGoBack => !_isDetached && _historyNavigationOwner is null && _back.Count > 0;
+
+    private bool CanGoForward => !_isDetached && _historyNavigationOwner is null && _forward.Count > 0;
+
+    [RelayCommand(CanExecute = nameof(CanGoBack))]
+    private void GoBack() => _ = NavigateHistoryAsync(1, back: true);
+
     [RelayCommand(CanExecute = nameof(CanGoForward))]
-    private void GoForward()
+    private void GoForward() => _ = NavigateHistoryAsync(1, back: false);
+
+    private async Task NavigateHistoryAsync(int steps, bool back)
     {
-        _back.Push(CurrentPath);
-        NavigateTo(_forward.Pop(), record: false);
+        var history = back ? _back : _forward;
+        if (_isDetached || _historyNavigationOwner is not null || steps <= 0 || history.Count == 0)
+        {
+            return;
+        }
+
+        var destinations = history.Take(Math.Min(steps, history.Count)).ToArray();
+        var opposite = back ? _forward : _back;
+        var origin = CurrentPath;
+        var remaining = history.Skip(destinations.Length).ToArray();
+        var oppositeHistory = destinations.Take(destinations.Length - 1).Reverse()
+            .Append(origin).Concat(opposite).ToArray();
+        var request = new TabNavigationRequest(destinations[^1],
+            back ? remaining : oppositeHistory,
+            back ? oppositeHistory : remaining);
+
+        // 固定タブの場所は保ち、移動後の履歴を持つ通常タブへ委譲する。
+        // 移動先が開けなくても、この固定タブの履歴は消費しない。
+        if (IsPinned)
+        {
+            PinnedNavigationRequested?.Invoke(request);
+            return;
+        }
+
+        var owner = new object();
+        SetHistoryNavigationOwner(owner);
+        try
+        {
+            // 履歴メニューは目的地へ一度だけ移動する。列挙中は履歴を消費せず、
+            // 成功が確定した時点で途中の階層も含めて反対側の履歴へ移す。
+            await NavigateToCoreAsync(request.Path, record: false, allowPinnedPathUpdate: false,
+                forceRefresh: false, onNavigationCommitted: () =>
+                    RestoreNavigationHistory(request.BackHistory, request.ForwardHistory),
+                historyNavigationOwner: owner);
+        }
+        finally
+        {
+            // 置き換えられた要求の終了処理で、新しい履歴移動のガードを外さない。
+            if (ReferenceEquals(_historyNavigationOwner, owner))
+            {
+                SetHistoryNavigationOwner(null);
+            }
+        }
     }
 
     /// <summary>
@@ -6113,6 +6051,12 @@ public partial class TabViewModel : ObservableObject
         }
 
         // 固定時点より前の履歴から別階層へ抜けられないよう、履歴も階層と一緒に固定する。
+        if (_historyNavigationOwner is not null)
+        {
+            Interlocked.Increment(ref _navigationGeneration);
+            SetHistoryNavigationOwner(null);
+            SetListLoadState(loading: false, failed: false);
+        }
         _back.Clear();
         _forward.Clear();
         GoBackCommand.NotifyCanExecuteChanged();

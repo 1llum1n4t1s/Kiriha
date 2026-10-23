@@ -324,8 +324,8 @@ public static class SettingsService
             // 書き込みは AtomicFile に任せる（一時ファイル → 置き換え、失敗時は移動で退避）。
             // ReplaceFile を実装しないファイルシステムでも保存が黙って落ちないようにするため、
             // 自前の File.Replace 直書きはやめてこちらに寄せている。
-            var json = JsonSerializer.Serialize(settings, SettingsJsonContext.Default.AppSettings);
-            AtomicFile.WriteAllText(SettingsPath, json, BackupPath);
+            var json = JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJsonContext.Default.AppSettings);
+            AtomicFile.WriteAllBytes(SettingsPath, json, BackupPath);
         }
         catch (Exception ex)
         {

@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Eine Ebene nach oben (Rechtsklick für übergeordnete Ordner)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Erstellen nicht möglich: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Neuer Ordner</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">Neu {0}</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Das Erstellen des neuen Ordners konnte nicht rückgängig gemacht werden: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} Element(e) kopiert</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Löschen fehlgeschlagen ({0})</x:String>

@@ -1,3 +1,5 @@
+using System.ComponentModel;
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 
 namespace Kiriha.Services;
@@ -23,7 +25,7 @@ internal enum RestartManagerApplicationType
 /// <summary>
 /// Windows Restart Manager API（Rstrtmgr.dll）で、指定パスを使用中のプロセスを調べる。
 /// ファイル削除が ERROR_SHARING_VIOLATION(32) / ERROR_LOCK_VIOLATION(33) で失敗したときに、
-/// 「どのプロセスが使用中か」を利用者に見せるためだけに使う（プロセスの終了はここでは行わない）。
+/// ロック元の検出と、利用者が確認したプロセスの終了・終了待機を担当する。
 /// セッション開始や API 呼び出しに失敗しても例外は投げず、空リストを返す
 /// （呼び出し元の削除失敗フローを壊さないため）。
 /// </summary>
@@ -78,6 +80,86 @@ internal static partial class ProcessLockService
         {
             Logger.LogException("Restart Manager でロック中プロセスを検出できませんでした", ex);
             return [];
+        }
+    }
+
+    /// <summary>利用者が確認したロック元だけへ終了要求を出し、共通上限で終了を待つ。</summary>
+    internal static async Task TerminateLockingProcessesAsync(IReadOnlyList<LockingProcessInfo> lockingProcesses)
+    {
+        var terminatedProcesses = new List<Process>();
+        try
+        {
+            foreach (var process in lockingProcesses)
+            {
+                Process? proc = null;
+                try
+                {
+                    proc = Process.GetProcessById(process.ProcessId);
+                    // Restart Manager の分類を通過していても、OS の重要プロセス名なら終了しない。
+                    // 分類値やシェル拡張側の報告が不正確だった場合の最後の防御。
+                    if (ProcessLockService.IsProtectedProcessName(proc.ProcessName))
+                    {
+                        continue;
+                    }
+
+                    // 確認ダイアログ表示中にロック元プロセスが終了し、同じ PID が別プロセスへ
+                    // 再利用されている可能性がある。開始時刻が一致する場合だけ終了する。
+                    if (proc.StartTime.ToUniversalTime() != process.StartTimeUtc)
+                    {
+                        continue;
+                    }
+
+                    // Restart Manager がロック元として列挙した PID だけを終了する。子孫を一括終了すると、
+                    // そのプロセスが起動した別用途のヘルパーまで巻き込みうる。子プロセス自身もロック元なら
+                    // Restart Manager が別項目として返すため、このループで個別に扱える。
+                    proc.Kill();
+                    terminatedProcesses.Add(proc);
+                    proc = null;
+                }
+                catch (ArgumentException)
+                {
+                    // 対象プロセスが既に終了している。他のプロセスの終了は続行する。
+                }
+                catch (Win32Exception)
+                {
+                    // 権限不足などで終了できなかった。他のプロセスの終了は続行する。
+                }
+                catch (InvalidOperationException)
+                {
+                    // Kill 呼び出し時点で既に終了していた場合など。他のプロセスの終了は続行する。
+                }
+                finally
+                {
+                    proc?.Dispose();
+                }
+            }
+
+            if (terminatedProcesses.Count > 0)
+            {
+                try
+                {
+                    // Kill は非同期なので、固定時間を空けるだけではハンドル解放前に再試行しうる。
+                    // 全プロセスへ終了要求を出し終えてから、件数に依存しない共通上限で終了を待つ。
+                    using var exitTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+                    await Task.WhenAll(terminatedProcesses.Select(
+                        process => process.WaitForExitAsync(exitTimeout.Token)));
+                }
+                catch (OperationCanceledException)
+                {
+                    // 終了しないプロセスがあっても無限待機せず、従来どおり削除の再試行へ進む。
+                }
+                catch (InvalidOperationException)
+                {
+                    // 待機開始までにプロセス情報が無効になっても、削除の再試行は妨げない。
+                }
+            }
+        }
+        finally
+        {
+            foreach (var process in terminatedProcesses)
+            {
+                process.Dispose();
+            }
         }
     }
 

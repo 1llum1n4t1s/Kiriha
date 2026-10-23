@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Remonter d'un niveau (clic droit pour les dossiers parents)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Création impossible : {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Nouveau dossier</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">Nouveau {0}</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Impossible d'annuler la création du nouveau dossier : {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} élément(s) copié(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Échec de la suppression ({0})</x:String>

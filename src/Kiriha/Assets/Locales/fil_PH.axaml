@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Umakyat ng isang antas (i-right click para sa mga folder sa itaas)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Hindi magawa: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Bagong folder</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">Bagong {0}</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Hindi ma-undo ang paggawa ng bagong folder: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item ang nakopya</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Nabigo ang pagtanggal ({0})</x:String>

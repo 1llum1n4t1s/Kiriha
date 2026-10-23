@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Subir un nivel (clic derecho para las carpetas superiores)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">No se pudo crear: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Nueva carpeta</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">Nuevo {0}</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">No se pudo deshacer la creación de la carpeta nueva: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} elemento(s) copiado(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Error al eliminar ({0})</x:String>

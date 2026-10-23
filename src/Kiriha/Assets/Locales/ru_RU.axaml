@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">На уровень вверх (правый клик — родительские папки)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Не удалось создать: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Новая папка</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">Новый {0}</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Не удалось отменить создание новой папки: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">Скопировано объектов: {0}</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Не удалось удалить ({0})</x:String>

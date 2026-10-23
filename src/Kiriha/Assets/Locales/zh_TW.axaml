@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">上一層（按右鍵可看上層資料夾）</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">無法建立: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">新增資料夾</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">新增 {0}</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">無法復原新增資料夾: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">已複製 {0} 個項目</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">刪除失敗（{0}）</x:String>

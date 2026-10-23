@@ -2045,7 +2045,9 @@ public partial class MainWindow : Window
 
     private void PathBox_LostFocus(object? sender, RoutedEventArgs e)
     {
-        if (sender is TextBox { DataContext: TabViewModel tab })
+        // Enter 確定後のフォーカス移動では入力を戻さない。
+        // 存在確認を待つ移動要求は、PathText が変わると古い入力として破棄される。
+        if (sender is TextBox { DataContext: TabViewModel { IsEditingPath: true } tab })
         {
             tab.CancelPathEditing();
         }
@@ -3895,7 +3897,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        tab.IsEditingPath = false;
+        tab.CancelPathEditing();
     }
 
     private async Task CopyCurrentPathToClipboardAsync(TabViewModel tab)

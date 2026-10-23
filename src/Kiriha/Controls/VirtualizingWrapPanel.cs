@@ -283,10 +283,99 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
         IReadOnlyList<object?> items,
         NotifyCollectionChangedEventArgs e)
     {
-        RecycleAll();
+        var canUpdateIndices = e.Action switch
+        {
+            NotifyCollectionChangedAction.Add => e.NewStartingIndex >= 0,
+            NotifyCollectionChangedAction.Remove => e.OldStartingIndex >= 0,
+            NotifyCollectionChangedAction.Replace => e.OldStartingIndex >= 0
+                && e.OldStartingIndex == e.NewStartingIndex,
+            NotifyCollectionChangedAction.Move => e.OldStartingIndex >= 0 && e.NewStartingIndex >= 0,
+            _ => false,
+        };
+        if (!canUpdateIndices)
+        {
+            RecycleAll();
+        }
+        else
+        {
+            UpdateRealizedIndices(e);
+        }
+
         ResetHorizontalLayout();
         ResetVerticalLayout();
         InvalidateMeasure();
+    }
+
+    private void UpdateRealizedIndices(NotifyCollectionChangedEventArgs e)
+    {
+        var changes = _realized.Select(pair =>
+            (OldIndex: pair.Key, NewIndex: GetUpdatedIndex(pair.Key, e), Control: pair.Value)).ToArray();
+
+        foreach (var change in changes)
+        {
+            if (change.NewIndex < 0)
+            {
+                Recycle(change.OldIndex, change.Control);
+            }
+        }
+
+        // 生存する行は切り離さず、両方向の索引を揃えてから選択・キーボード操作へ通知する。
+        _realized.Clear();
+        _indices.Clear();
+        foreach (var change in changes)
+        {
+            if (change.NewIndex >= 0)
+            {
+                _realized.Add(change.NewIndex, change.Control);
+                _indices.Add(change.Control, change.NewIndex);
+            }
+        }
+
+        foreach (var change in changes)
+        {
+            if (change.NewIndex >= 0 && change.OldIndex != change.NewIndex)
+            {
+                ItemContainerGenerator!.ItemContainerIndexChanged(
+                    change.Control, change.OldIndex, change.NewIndex);
+            }
+        }
+    }
+
+    private static int GetUpdatedIndex(int index, NotifyCollectionChangedEventArgs e)
+    {
+        var oldCount = e.OldItems?.Count ?? 0;
+        var newCount = e.NewItems?.Count ?? 0;
+        switch (e.Action)
+        {
+            case NotifyCollectionChangedAction.Add:
+                return index >= e.NewStartingIndex ? index + newCount : index;
+            case NotifyCollectionChangedAction.Remove:
+            case NotifyCollectionChangedAction.Replace:
+                if (index < e.OldStartingIndex)
+                {
+                    return index;
+                }
+
+                return index < e.OldStartingIndex + oldCount ? -1 : index + newCount - oldCount;
+            case NotifyCollectionChangedAction.Move:
+                if (index >= e.OldStartingIndex && index < e.OldStartingIndex + oldCount)
+                {
+                    return e.NewStartingIndex + index - e.OldStartingIndex;
+                }
+
+                if (e.OldStartingIndex < e.NewStartingIndex
+                    && index >= e.OldStartingIndex + oldCount && index < e.NewStartingIndex + oldCount)
+                {
+                    return index - oldCount;
+                }
+
+                return e.NewStartingIndex < e.OldStartingIndex
+                    && index >= e.NewStartingIndex && index < e.OldStartingIndex
+                    ? index + oldCount
+                    : index;
+            default:
+                return index;
+        }
     }
 
     protected override Control? ScrollIntoView(int index)
@@ -514,7 +603,12 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
 
     private void BuildHorizontalRowOffsets()
     {
-        _horizontalRowOffsets = new double[_horizontalRowHeights.Length + 1];
+        if (_horizontalRowOffsets.Length != _horizontalRowHeights.Length + 1)
+        {
+            _horizontalRowOffsets = new double[_horizontalRowHeights.Length + 1];
+        }
+
+        _horizontalRowOffsets[0] = 0;
         for (var row = 0; row < _horizontalRowHeights.Length; row++)
         {
             _horizontalRowOffsets[row + 1] = _horizontalRowOffsets[row] + _horizontalRowHeights[row];

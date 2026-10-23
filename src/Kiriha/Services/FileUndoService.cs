@@ -94,6 +94,19 @@ internal static class FileUndoService
         }
     }
 
+    /// <summary>コピー・移動で完了した実項目を、その操作に対応する履歴へ追加する。</summary>
+    public static void RecordCompletedTransfers(IReadOnlyList<FileOperationTransfer> transfers, bool move)
+    {
+        if (move)
+        {
+            RecordMoved(transfers);
+        }
+        else
+        {
+            RecordCreated(transfers.Select(transfer => transfer.DestinationPath).ToArray());
+        }
+    }
+
     /// <summary>新規作成・コピーで新たに生まれた実パスを履歴へ追加する。</summary>
     public static void RecordCreated(IReadOnlyList<string> paths)
     {

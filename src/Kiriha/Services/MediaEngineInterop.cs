@@ -30,13 +30,9 @@ internal static partial class MediaEngineInterop
 
     // MF_MEDIA_ENGINE_EVENT（必要なものだけ）
     internal const uint EventError = 5;
-    internal const uint EventPlay = 8;
-    internal const uint EventPause = 9;
     internal const uint EventLoadedMetadata = 10;
-    internal const uint EventPlaying = 13;
     internal const uint EventCanPlay = 14;
     internal const uint EventSeeked = 17;
-    internal const uint EventTimeUpdate = 18;
     internal const uint EventEnded = 19;
     internal const uint EventDurationChange = 21;
     internal const uint EventFormatChange = 1000;

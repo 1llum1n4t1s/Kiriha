@@ -119,14 +119,7 @@ public partial class MainWindow
             move: isCut,
             renameOnCollision: sameDir,
             completed: completed));
-        if (isCut)
-        {
-            FileUndoService.RecordMoved(completed);
-        }
-        else
-        {
-            FileUndoService.RecordCreated(completed.Select(transfer => transfer.DestinationPath).ToArray());
-        }
+        FileUndoService.RecordCompletedTransfers(completed, isCut);
         if (!result.IsSuccess)
         {
             if (!result.IsCancelled)

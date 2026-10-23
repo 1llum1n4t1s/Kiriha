@@ -196,7 +196,7 @@ public partial class FileSystemEntry : ObservableObject
 
     /// <summary>サイズ行を出すか（ファイルとドライブは出す、通常のフォルダーは出さない）。
     /// 並べて表示のタイルが、行数の決まった中で何を並べるかの判定に使う。</summary>
-    public bool HasSizeText => SizeText.Length > 0;
+    public bool HasSizeText => SizeTextOverride is { } text ? text.Length > 0 : Size.HasValue;
 
     /// <summary>
     /// 名前順の並べ替えキー。ドライブだけは表示名ではなくルートパスを使う。

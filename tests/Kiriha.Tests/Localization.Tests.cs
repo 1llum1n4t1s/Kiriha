@@ -30,15 +30,21 @@ internal static class LocaleTestBootstrap
 }
 
 /// <summary>Assets/Locales の axaml をテストから直接読むためのヘルパー。</summary>
-internal static class LocaleResourceFiles
+internal static partial class LocaleResourceFiles
 {
-    private static readonly Regex EntryPattern =
-        new("x:Key=\"([^\"]+)\"[^>]*>(.*?)</x:String>", RegexOptions.Compiled | RegexOptions.Singleline);
+    [GeneratedRegex("x:Key=\"([^\"]+)\"[^>]*>(.*?)</x:String>", RegexOptions.Singleline)]
+    internal static partial Regex EntryPattern();
 
-    /// <summary>ビルド出力から遡ってリポジトリ内の Assets/Locales を探す。</summary>
-    public static string? Directory()
+    [GeneratedRegex("x:Key=\"([^\"]+)\"")]
+    internal static partial Regex KeyPattern();
+
+    [GeneratedRegex(@"\{(\d+)\}")]
+    internal static partial Regex PlaceholderPattern();
+
+    /// <summary>ソースから遡ってリポジトリ内の Assets/Locales を探す。</summary>
+    public static string? Directory([CallerFilePath] string sourceFile = "")
     {
-        var dir = new DirectoryInfo(AppContext.BaseDirectory);
+        var dir = new DirectoryInfo(Path.GetDirectoryName(sourceFile)!);
         while (dir is not null)
         {
             var candidate = Path.Combine(dir.FullName, "src", "Kiriha", "Assets", "Locales");
@@ -67,7 +73,7 @@ internal static class LocaleResourceFiles
 
     /// <summary>キー → 表示文字列。XML の実体参照は元の文字へ戻す。</summary>
     public static Dictionary<string, string> ReadEntries(string path)
-        => EntryPattern.Matches(File.ReadAllText(path)).ToDictionary(
+        => EntryPattern().Matches(File.ReadAllText(path)).ToDictionary(
             m => m.Groups[1].Value,
             m => m.Groups[2].Value
                 .Replace("&#10;", "\n", StringComparison.Ordinal)
@@ -220,15 +226,13 @@ public sealed class LocaleDetectionTests
 /// </summary>
 public sealed class LocaleResourceTests
 {
-    private static readonly Regex KeyPattern = new("x:Key=\"([^\"]+)\"", RegexOptions.Compiled);
-
     private static string? FindLocalesDirectory() => LocaleResourceFiles.Directory();
 
     private static Dictionary<string, string[]> LoadAllKeys(string directory)
         => Directory.GetFiles(directory, "*.axaml")
             .ToDictionary(
                 path => Path.GetFileNameWithoutExtension(path)!,
-                path => KeyPattern.Matches(File.ReadAllText(path))
+                path => LocaleResourceFiles.KeyPattern().Matches(File.ReadAllText(path))
                     .Select(m => m.Groups[1].Value)
                     .ToArray(),
                 StringComparer.Ordinal);
@@ -271,14 +275,11 @@ public sealed class LocaleResourceTests
         var directory = FindLocalesDirectory();
         Assert.NotNull(directory);
 
-        var placeholder = new Regex(@"\{(\d+)\}", RegexOptions.Compiled);
-        var entryPattern = new Regex("x:Key=\"([^\"]+)\"[^>]*>(.*?)</x:String>", RegexOptions.Compiled | RegexOptions.Singleline);
-
         Dictionary<string, int> Load(string localeKey)
-            => entryPattern.Matches(File.ReadAllText(Path.Combine(directory!, localeKey + ".axaml")))
+            => LocaleResourceFiles.EntryPattern().Matches(File.ReadAllText(Path.Combine(directory!, localeKey + ".axaml")))
                 .ToDictionary(
                     m => m.Groups[1].Value,
-                    m => placeholder.Matches(m.Groups[2].Value).Select(p => p.Value).Distinct().Count(),
+                    m => LocaleResourceFiles.PlaceholderPattern().Matches(m.Groups[2].Value).Select(p => p.Value).Distinct().Count(),
                     StringComparer.Ordinal);
 
         var baseline = Load("ja_JP");

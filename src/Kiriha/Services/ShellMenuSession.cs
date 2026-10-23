@@ -124,9 +124,6 @@ internal sealed partial class ShellMenuSession : IDisposable
     /// <summary>吸い出したメニュー項目（トップレベル）。</summary>
     public IReadOnlyList<ShellMenuItem> Items { get; private set; }
 
-    /// <summary>対象パスの件数。複数選択のプロパティ表示の分岐に使う。</summary>
-    public int PathCount => _pidls.Count;
-
     /// <summary>先読みを二重に走らせないための実行済みフラグ（0 = 未起動）。</summary>
     private static int _warmedUp;
 

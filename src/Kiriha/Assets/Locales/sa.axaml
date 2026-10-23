@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">एकं स्तरम् ऊर्ध्वम् (पितृकोष्ठेभ्यः दक्षिणनुदनम्)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">रचना न शक्यते: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">नवीनं सञ्चिकाकोष्ठम्</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">नवीनं {0}</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">नवीनकोष्ठरचनायाः निवर्तनं न शक्यते: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} वस्तूनि प्रतिलिखितानि</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">अपनयनं विफलम् ({0})</x:String>

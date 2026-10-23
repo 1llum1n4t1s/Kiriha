@@ -722,9 +722,9 @@ public static class LicenseService
             // 直書きだと書き込み中の異常終了で license.json が空・途中切れになり、次回起動の
             // 読み込み失敗（= 試用状態へフォールバック）で購入済みユーザーが再認証を強いられる。
             // 設定ファイルと同じく一時ファイル + 置き換えで、失敗しても直前の内容を残す。
-            AtomicFile.WriteAllText(
+            AtomicFile.WriteAllBytes(
                 StatePath,
-                JsonSerializer.Serialize(persisted, LicenseJsonContext.Default.PersistedLicense),
+                JsonSerializer.SerializeToUtf8Bytes(persisted, LicenseJsonContext.Default.PersistedLicense),
                 StateBackupPath);
             return true;
         }

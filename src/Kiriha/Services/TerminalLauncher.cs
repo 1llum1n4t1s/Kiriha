@@ -1,9 +1,10 @@
 using System.ComponentModel;
+using System.Text;
 
 namespace Kiriha.Services;
 
 /// <summary>
-/// 指定フォルダーをターミナルで開く。Windows Terminal を優先し、無ければコマンドプロンプトへ落とす。
+/// 指定フォルダーをターミナルで開く。Windows Terminal を優先し、無ければ標準のシェルへ落とす。
 /// </summary>
 /// <remarks>
 /// コマンドバーのボタン・「…」メニュー・右クリックメニューの 3 か所から呼ばれる唯一の入口。
@@ -53,13 +54,26 @@ internal static class TerminalLauncher
         catch (Exception ex)
         {
             // 未インストール（TrustedProcessLauncher が固定パスを見つけられず FileNotFoundException）が主。
-            // 昇格に失敗した場合もここへ来るので、どちらでもコマンドプロンプトで代替する。
-            Logger.Log($"Windows Terminal を起動できませんでした（コマンドプロンプトで開きます）: {ex.Message}", LogLevel.Debug);
+            // 昇格に失敗した場合もここへ来るので、どちらでも標準のシェルで代替する。
+            Logger.Log($"Windows Terminal を起動できませんでした（標準のシェルで開きます）: {ex.Message}", LogLevel.Debug);
         }
 
         try
         {
-            TrustedProcessLauncher.Start("cmd.exe", [], folderPath, admin);
+            if (folderPath.StartsWith(@"\\", StringComparison.Ordinal))
+            {
+                // cmd は UNC を開始位置にできない。パスを単一引用符内のリテラルにし、
+                // エンコードして渡すことで、シェルの引数や変数として解釈させない。
+                var command = "Set-Location -LiteralPath '" + folderPath.Replace("'", "''") + "'";
+                var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
+                TrustedProcessLauncher.Start("powershell.exe",
+                    ["-NoLogo", "-NoProfile", "-NoExit", "-EncodedCommand", encoded],
+                    Environment.SystemDirectory, admin);
+            }
+            else
+            {
+                TrustedProcessLauncher.Start("cmd.exe", [], folderPath, admin);
+            }
             return null;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)

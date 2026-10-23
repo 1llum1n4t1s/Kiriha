@@ -1861,13 +1861,14 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedTab = tab;
     }
 
-    private TabViewModel AddTab(string path, bool pinned)
+    private TabViewModel AddTab(string path, bool pinned, TabNavigationRequest? navigationRequest = null)
     {
         var initialViewSettings = _folderViewSettings.TryGet(path, out var savedViewSettings)
             ? savedViewSettings
             : CreateDefaultFolderViewSettings(path);
         var tab = new TabViewModel(path, Options, _folderViewSettings, initialViewSettings,
-            defaultViewSettings: () => CreateDefaultFolderViewSettings(""), initiallyPinned: pinned)
+            defaultViewSettings: () => CreateDefaultFolderViewSettings(""), initiallyPinned: pinned,
+            navigationRequest: navigationRequest)
         {
             ColNameWidth = _settings.ColNameWidth,
             ColModifiedWidth = _settings.ColModifiedWidth,
@@ -2098,6 +2099,8 @@ public partial class MainWindowViewModel : ObservableObject
         var selectPinnedTab = ReferenceEquals(SelectedTab, navigatedTab);
         if (selectPinnedTab)
         {
+            // 選択中の移動経路を固定タブへ引き継ぐ。背景タブの統合では上書きしない。
+            pinnedTab.RestoreNavigationHistory(navigatedTab.BackHistory, navigatedTab.ForwardHistory);
             SelectedTab = pinnedTab;
         }
 
@@ -2793,7 +2796,11 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>固定タブの階層を維持したまま、移動先を選択状態の通常タブとして開く。</summary>
-    private void OpenPinnedNavigationInNewTab(string path) => OpenInNewTab(path);
+    private void OpenPinnedNavigationInNewTab(TabNavigationRequest request)
+    {
+        var tab = AddTab(request.Path, pinned: false, navigationRequest: request);
+        SelectedTab = tab;
+    }
 
     /// <summary>バックグラウンドの新しいタブで開く（Chrome の中クリックと同じく選択を移さない）。</summary>
     public void OpenInNewTabBackground(string path) => AddTab(path, pinned: false);
@@ -3344,8 +3351,30 @@ public partial class MainWindowViewModel : ObservableObject
         IReadOnlyList<(string Name, string Path)> folders,
         IReadOnlyList<string> paths,
         bool expectedPresent)
-        => paths.All(path => folders.Any(folder =>
-            WindowsPathIdentity.Instance.Equals(folder.Path, path)) == expectedPresent);
+    {
+        if (paths.Count == 0) return true;
+        if (folders.Count == 0) return !expectedPresent;
+
+        // 単一対象は索引を作らず短絡走査し、複数対象だけ一度の索引化で照合する。
+        if (paths.Count == 1)
+        {
+            foreach (var folder in folders)
+            {
+                if (WindowsPathIdentity.Instance.Equals(folder.Path, paths[0])) return expectedPresent;
+            }
+
+            return !expectedPresent;
+        }
+
+        var folderPaths = new HashSet<string>(WindowsPathIdentity.Instance);
+        foreach (var folder in folders) folderPaths.Add(folder.Path);
+        foreach (var path in paths)
+        {
+            if (folderPaths.Contains(path) != expectedPresent) return false;
+        }
+
+        return true;
+    }
 
     internal static void ApplyQuickAccessExpectation(
         List<(string Name, string Path)> folders,

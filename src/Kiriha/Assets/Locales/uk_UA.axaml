@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">На рівень вище (правий клік — батьківські папки)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Не вдалося створити: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Нова папка</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">Новий {0}</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Не вдалося скасувати створення нової папки: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">Скопійовано об'єктів: {0}</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Не вдалося видалити ({0})</x:String>

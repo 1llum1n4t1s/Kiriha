@@ -339,10 +339,10 @@ internal sealed class FolderViewSettingsService : IDisposable
         {
             // 書き込みは AtomicFile に任せる（設定 JSON と同じ契約。置き換えできない
             // ファイルシステムでは移動で退避するので、保存が黙って落ちない）
-            var json = JsonSerializer.Serialize(
+            var json = JsonSerializer.SerializeToUtf8Bytes(
                 store,
                 FolderViewSettingsJsonContext.Default.FolderViewSettingsStore);
-            AtomicFile.WriteAllText(SettingsPath, json, BackupPath);
+            AtomicFile.WriteAllBytes(SettingsPath, json, BackupPath);
             return true;
         }
         catch (Exception ex)

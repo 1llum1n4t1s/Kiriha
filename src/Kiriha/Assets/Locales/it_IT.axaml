@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Livello superiore (clic destro per le cartelle padre)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Creazione non riuscita: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Nuova cartella</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">Nuovo {0}</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Impossibile annullare la creazione della nuova cartella: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} elemento/i copiato/i</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Eliminazione non riuscita ({0})</x:String>

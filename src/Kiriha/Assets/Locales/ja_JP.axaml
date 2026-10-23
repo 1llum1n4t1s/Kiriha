@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">1 つ上へ (右クリックで祖先一覧)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">作成できませんでした: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">新しいフォルダー</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">新規 {0}</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">新規フォルダーの作成を取り消せませんでした: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} 個の項目をコピーしました</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">削除に失敗しました（{0}）</x:String>

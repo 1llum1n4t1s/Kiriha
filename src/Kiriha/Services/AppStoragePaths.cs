@@ -20,9 +20,6 @@ internal static class AppStoragePaths
     /// <summary>アプリの診断ログを置くディレクトリ。</summary>
     public static string LogsDirectory => Path.Combine(Directory, "logs");
 
-    /// <summary>HKCU 配下のキーパスへ付ける接頭辞。既定は空文字（＝実キーを直接指す）。</summary>
-    public static string RegistryPrefix => _registryPrefix;
-
     /// <summary>HKCU 配下のキーパスを接頭辞付きで解決する。</summary>
     public static string RegistryPath(string relativePath)
         => _registryPrefix.Length == 0 ? relativePath : _registryPrefix + relativePath;

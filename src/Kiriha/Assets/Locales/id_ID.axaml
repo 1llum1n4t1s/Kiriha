@@ -206,7 +206,6 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Naik satu tingkat (klik kanan untuk folder induk)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Tidak dapat membuat: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Folder baru</x:String>
-  <x:String x:Key="Text.New.ItemName" xml:space="preserve">{0} baru</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Tidak dapat membatalkan pembuatan folder baru: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item disalin</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Gagal menghapus ({0})</x:String>
