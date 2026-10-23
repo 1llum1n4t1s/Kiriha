@@ -33,8 +33,7 @@ internal static class DirectoryObservationService
                 }
             }
 
-            // FileSystemWatcher の用意は同期 I/O になる（コンストラクタがフォルダーの存在を確かめ、
-            // EnableRaisingEvents が監視ハンドルを開く）。切断中のネットワークパスでは SMB の
+            // 実体パスの解決と共有ルート監視の用意は同期 I/O になる。切断中のネットワークパスでは SMB の
             // タイムアウトまで返らないため、Gate を握ったまま待つと、無関係なフォルダーを見ている
             // 他タブの Record / Unsubscribe まで巻き添えで止まる。生成は必ずロックの外で行う。
             var created = new Observation(path);
@@ -100,9 +99,10 @@ internal static class DirectoryObservationService
     private sealed class Observation : IDisposable
     {
         private readonly string _path;
-        private FileSystemWatcher _watcher;
+        private IDisposable _watcher;
         private CancellationTokenSource? _debounce;
         private CancellationTokenSource? _restartCts;
+        private long _watcherErrorGeneration;
 
         /// <summary>配信待ちの変更（パス→種類）。同じパスの重複は合流させる。</summary>
         private readonly Dictionary<string, DirectoryChangeKind> _pending = new(WindowsPathIdentity.Instance);
@@ -117,37 +117,8 @@ internal static class DirectoryObservationService
             _watcher = CreateWatcher();
         }
 
-        private FileSystemWatcher CreateWatcher()
-        {
-            var watcher = new FileSystemWatcher(_path)
-            {
-                NotifyFilter = NotifyFilters.FileName | NotifyFilters.DirectoryName | NotifyFilters.LastWrite | NotifyFilters.Size,
-            };
-            watcher.Created += (_, e) => Record(DirectoryChangeKind.Created, e.FullPath);
-            watcher.Deleted += (_, e) => Record(DirectoryChangeKind.Deleted, e.FullPath);
-            watcher.Changed += (_, e) => Record(DirectoryChangeKind.Updated, e.FullPath);
-            watcher.Renamed += OnRenamed;
-            watcher.Error += OnWatcherError;
-            try
-            {
-                // ハンドルを開く前に通知先を接続する。開始失敗時も生成済みの資源を残さない。
-                watcher.EnableRaisingEvents = true;
-                return watcher;
-            }
-            catch
-            {
-                watcher.Dispose();
-                throw;
-            }
-        }
-
-        private void OnRenamed(object sender, RenamedEventArgs e)
-        {
-            // 名前変更は「古い名前が消えて新しい名前が生えた」と等価に扱う。行の作り直しになるが、
-            // 表示名・拡張子・並び順がまとめて変わるため、その方が取りこぼしがない。
-            Record(DirectoryChangeKind.Deleted, e.OldFullPath);
-            Record(DirectoryChangeKind.Created, e.FullPath);
-        }
+        private IDisposable CreateWatcher()
+            => DirectoryChangeSource.Subscribe(_path, Record, error => OnWatcherError(this, new ErrorEventArgs(error)));
 
         private void OnWatcherError(object sender, ErrorEventArgs e)
         {
@@ -156,10 +127,14 @@ internal static class DirectoryObservationService
             CancellationTokenSource restartCts;
             lock (Gate)
             {
-                if (_disposed || _restartCts is not null)
+                if (_disposed)
                 {
                     return;
                 }
+
+                // 再開中のエラーも世代へ残す。停止済みの新しい購読を採用しないために使う。
+                _watcherErrorGeneration++;
+                if (_restartCts is not null) return;
 
                 restartCts = new CancellationTokenSource();
                 _restartCts = restartCts;
@@ -182,14 +157,16 @@ internal static class DirectoryObservationService
                     // 破棄も生成も同期 I/O になるため、Gate を握ったままでは行わない
                     // （握ると、無関係なフォルダーを見ている他タブの通知まで巻き添えで止まる）。
                     // ロックの外で作り直し、差し替えだけロック内で確定する。
-                    FileSystemWatcher previous;
+                    IDisposable previous;
+                    long errorGeneration;
                     lock (Gate)
                     {
                         if (_disposed) return;
                         previous = _watcher;
+                        errorGeneration = _watcherErrorGeneration;
                     }
 
-                    FileSystemWatcher? fresh = null;
+                    IDisposable? fresh = null;
                     try
                     {
                         previous.Dispose();
@@ -215,13 +192,17 @@ internal static class DirectoryObservationService
                     }
 
                     var restarted = false;
+                    var disposed = false;
                     if (fresh is not null)
                     {
                         lock (Gate)
                         {
-                            if (!_disposed)
+                            disposed = _disposed;
+                            if (!disposed && errorGeneration == _watcherErrorGeneration)
                             {
                                 _watcher = fresh;
+                                // 採用後のエラーは新しい再開処理を起動できるよう、同じロックで解除する。
+                                _restartCts = null;
                                 restarted = true;
                             }
                         }
@@ -230,7 +211,9 @@ internal static class DirectoryObservationService
                         {
                             // 作り直している間に購読が全部消えていた。掴んだ分はここで閉じる。
                             fresh.Dispose();
-                            return;
+                            if (disposed) return;
+                            // 作成中に監視が止まった場合は、この再開処理で次の試行へ進む。
+                            continue;
                         }
                     }
 
@@ -253,10 +236,10 @@ internal static class DirectoryObservationService
                 {
                     if (ReferenceEquals(_restartCts, restartCts))
                     {
-                        _restartCts.Dispose();
                         _restartCts = null;
                     }
                 }
+                restartCts.Dispose();
             }
         }
 
