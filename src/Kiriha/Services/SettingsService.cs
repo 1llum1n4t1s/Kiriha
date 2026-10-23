@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Kiriha.Services;
 
-/// <summary>アプリ設定（%LocalAppData%\Kiriha\settings.json に永続化）。</summary>
+/// <summary>アプリ設定（%LocalAppData%\Kagayoi\Kiriha\settings.json に永続化）。</summary>
 public sealed class AppSettings
 {
     /// <summary>固定タブのパス（並び順どおり）。次回起動時に復元する。</summary>

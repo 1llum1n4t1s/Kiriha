@@ -1,4 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="Text.Setup.LaunchArgumentsUnsupported">Penyiapan ini tidak mendukung argumen peluncuran aplikasi. Berikan argumen ke Kiriha setelah penginstalan selesai.</x:String>
+  <x:String x:Key="Text.StorageMigration.Failed">Kiriha tidak dapat memindahkan data Anda ke lokasi yang aman dan tidak dimulai. Data asli Anda masih tersedia.</x:String>
+  <x:String x:Key="Text.Setup.Failed">Penyiapan Kiriha tidak dapat dilanjutkan. Periksa detail di bawah, lalu coba lagi.</x:String>
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">Salin</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">Potong</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">Tempel</x:String>

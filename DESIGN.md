@@ -13,7 +13,7 @@ Kirihaは、Windows Explorer互換のファイル操作と、Chrome型の垂直�
 | 起動・プロセス | `Program.cs`, `App.axaml.cs` | Velopack初期化、単一プロセス化、Avalonia起動、未処理例外記録。既存プロセスへの起動引数転送はユーザーSIDで保護したNamed Pipeを使う |
 | UI・状態調停 | `MainWindow.axaml*`, `MainWindowViewModel`, `TabViewModel` | 選択タブ、ナビゲーション、表示モード、入力、DnD、ギャラリーを調停する。動的Shellメニューや座標依存操作はViewのコードビハインドが担当する |
 | ファイル・Shell | `FileSystemService`, `DirectoryObservationService`, `FileOperationService`, `FileUndoService`, `Shell*Service`, `ClipboardFileService` | 列挙、監視、コピー・移動・削除、Undo/Redo履歴、Shellメニュー、ショートカット、クリップボードをWindows APIへ接続する。Shellメニューの表示はUIスレッドのSTA、ファイル操作やQuick Access取得は専用STA、Shell画像取得はワーカースレッドでCOMを初期化して実行する |
-| 永続化・診断ログ | `SettingsService`, `FolderViewSettingsService`, `Logger`, `AppStoragePaths` | アプリ全体設定、フォルダー別の表示・並べ替え・列幅、診断ログの保存先を `AppStoragePaths` に集約する。通常は `%LocalAppData%\Kiriha` 配下を使い、テスト時は上書き先へ隔離する |
+| 永続化・診断ログ | `SettingsService`, `FolderViewSettingsService`, `Logger`, `AppStoragePaths`, `UserDataMigration`, `SetupUserDataBackup` | アプリ全体設定、フォルダー別の表示・並べ替え・列幅、診断ログの保存先を `AppStoragePaths` に集約する。通常は `%LocalAppData%\Kagayoi\Kiriha` 配下を使い、テスト時は上書き先へ隔離する。`SetupUserDataBackup` が保全・確定保存を管理し、コピーと照合は `UserDataMigration` が担当する |
 | 表示資産・メディア | `ImageDecodeService`, `ThumbnailService`, `MediaFoundationFrameServer`, `MaterialIconService` | 画像・PDF・動画・Shellアイコンを遅延取得し、UIスレッドを塞がずに表示可能な形式へ変換する |
 | ローカライズ | `LocalizationService`, `Assets/Locales/*.axaml` | 17言語の同一キー集合を実行時に切り替え、Avalonia組み込みUIを含む利用者向け文言を解決する |
 | 問い合わせ | `SupportDialog`, `Kagayoi.Support.Client` | Kiriha側はUIとローカライズを持ち、認証・検証・送信契約は共有クライアントを正本とする |
@@ -110,11 +110,17 @@ Shellの昇格前と昇格後には同じ項目の完了通知が複数届くた
 ### 更新と配信
 
 1. `UpdateService` が `kiriha.kagayoi.com` のVelopack manifestを確認します。
-2. ローカルリリースはx64／ARM64をNative AOT publishし、Velopackで署名・パッケージ化します。
+2. ローカルリリースはx64／ARM64をNative AOT publishし、Velopackで署名・パッケージ化します。署名済みのVelopack SetupをNative AOTの `Kiriha.Setup` に埋め込み、データ保全を先に行うSetupとして再署名します。
 3. 成果物をR2へ置き、固定URLの配信内容をローカル成果物と照合して、不一致を確認できたURLだけキャッシュをパージします。取得不能はパージの根拠にせず、後段の配信確認で失敗として扱います。その後、manifest・サイズ・SHA-256・署名を公開URLから再検証します。
 4. `../vps-web/deploy/lp-gateways/kiriha/worker.js` がlanding pageとR2成果物を同一ホストで配信します。
 
 Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使います。.NET 11の最適化経路ではAvaloniaのリソース登録より先にリソース準備が終わり、XAMLが実行ファイルから欠落するためです。署名前には中間アセンブリのAvaloniaリソースとコンパイル済みXAMLを検査し、欠落していれば配信を止めます。
+
+ユーザーデータはインストール先の既定値 `%LocalAppData%\Kiriha` から分離し、`%LocalAppData%\Kagayoi\Kiriha` に保存します。`HKCU\Software\Kiriha` は変更しません。`UserDataMigration` は設定・フォルダー別表示・ライセンスのJSONと各 `.bak`、`trial.dat`、破損退避ファイル、`logs` ツリーを旧保存先からコピーし、ハッシュで照合します。旧データは変更せず、新保存先の既存ファイルを優先します。リンク、読取り失敗、コピー中の構成変更などで安全に保全できない場合は、アプリ起動・セットアップを中止します。
+
+`Kiriha.Setup` はセットアップとアプリ単一起動の名前付きmutexで排他し、対象のインストール済みアプリを通常終了させてから、`SetupUserDataBackup.Prepare` で `%LocalAppData%\Kagayoi\Kiriha.SetupData\<GUID>` に旧データをコピーしてハッシュを照合します。保全先を `pending.txt` に記録してから埋め込みのVelopack Setupを実行し、成功後だけ `Commit` で新保存先へ補完します。新保存先の既存ファイルを優先し、失敗後の再試行では最新の旧データを優先して保全し直します。
+
+アプリは更新後を含む通常起動時に、ログ・設定を開く前に `SetupUserDataBackup.Initialize` を呼びます。旧データ移行の完了記録がなければ旧保存先から移行し、未確定の保全データも救済します。AfterInstall／AfterUpdateのfast callbackでは移行しません。`Kiriha.SetupData\legacy-migration-complete.txt` を記録した後は旧保存先を再移行せず、設定・ライセンスファイルの削除や新保存先の退避によるリセットを保ちます。`pending.txt` が残る場合は確定保存を再開しますが、`last-success.txt` が指す成功済みスナップショットは手動復旧用として保持し、自動では再導入しません。リリースの成果物ハッシュはSetupの置換・再署名後に記録し、`-UploadOnly` は保持済みの同一成果物を使います。
 
 旧成果物の清掃は全公開チャネルの現行manifestが参照するファイルと、直近2バージョンを保持します。今回更新しなかったCPU版のmanifestも取得し、取得・解析に失敗した場合は削除前に停止します。
 
@@ -130,7 +136,7 @@ Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使�
 - フォルダー別設定の適用中は保存を抑止し、未記録フォルダーへ直前の状態を持ち越しません。
 - 詳細表示の名前列は実ビューポートの余剰を埋め、タブ切替でも表示領域を再同期します。
 - 利用者向け文字列は全ロケールに同じ `Text.*` キーと同じプレースホルダー数を持たせます。
-- テストは実際の `%LocalAppData%\Kiriha` と `HKCU\Software\Kiriha` を読み書きしません。
+- テストは実際の `%LocalAppData%\Kagayoi\Kiriha`、旧保存先 `%LocalAppData%\Kiriha`、`HKCU\Software\Kiriha` を読み書きしません。
 - Undo/Redo はShellの完了通知で確認できた項目だけを対象にし、操作前から存在した出力先・他プロセスによる競合生成物・復元時に置換された既存項目を後続の削除対象に含めません。新しいファイル操作は古いRedo履歴を無効化します。
 - ファイル書き換えは `AtomicFile` の置換手順を使い、失敗時に元ファイルを保持します。
 - 出荷済みアプリを支える旧 `nephilim.jp` の更新・ライセンス経路は移行期限まで維持します。

@@ -1,4 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="Text.Setup.LaunchArgumentsUnsupported">此安装程序不支持应用启动参数。请在安装完成后将参数传递给 Kiriha。</x:String>
+  <x:String x:Key="Text.StorageMigration.Failed">Kiriha 无法将数据迁移到安全位置，因此未启动。原始数据仍然保留。</x:String>
+  <x:String x:Key="Text.Setup.Failed">Kiriha 安装程序无法继续。请检查以下详细信息后重试。</x:String>
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">复制</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">剪切</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">粘贴</x:String>

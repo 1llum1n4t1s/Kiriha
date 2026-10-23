@@ -1,4 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="Text.Setup.LaunchArgumentsUnsupported">Haec installatio argumenta ad applicationem incipiendam non sustinet. Ea ad Kiriha post institutionem absolutam mitte.</x:String>
+  <x:String x:Key="Text.StorageMigration.Failed">Kiriha notitias tuas in locum tutum transferre non potuit nec incepit. Notitiae pristinae adhuc adsunt.</x:String>
+  <x:String x:Key="Text.Setup.Failed">Installatio Kiriha pergere non potuit. Singula infra inspice, deinde iterum tenta.</x:String>
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">Exscribere</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">Exsecare</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">Agglutinare</x:String>

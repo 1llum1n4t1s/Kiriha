@@ -3,7 +3,7 @@ namespace Kiriha.Services;
 /// <summary>
 /// アプリの永続データ置き場（ファイル / HKCU レジストリ）の唯一の正本。
 ///
-/// 既定は実ユーザーの %LocalAppData%\Kiriha と HKCU 直下で、製品コードからは差し替えない。
+/// 既定は実ユーザーの %LocalAppData%\Kagayoi\Kiriha と HKCU 直下で、製品コードからは差し替えない。
 /// 自動テストが実ユーザーの設定・ライセンス状態・スタートアップ登録を壊さずに検証できるよう、
 /// テストからだけ置き場を退避先へ差し替えられるようにしてある。
 /// </summary>
@@ -14,8 +14,17 @@ internal static class AppStoragePaths
 
     /// <summary>設定・ライセンス等の永続ファイルを置くディレクトリ。</summary>
     public static string Directory
-        => _directoryOverride ?? Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kiriha");
+        => _directoryOverride ?? UserDataMigration.GetDataDirectory(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+
+    /// <summary>設定やログを開く前に旧インストール先からデータを保全する。</summary>
+    internal static void Initialize()
+    {
+        // テストの隔離先を使っている間は実ユーザーの旧・新データを一切読まない。
+        if (_directoryOverride is not null) return;
+        var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        SetupUserDataBackup.Initialize(localAppData);
+    }
 
     /// <summary>アプリの診断ログを置くディレクトリ。</summary>
     public static string LogsDirectory => Path.Combine(Directory, "logs");

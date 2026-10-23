@@ -55,6 +55,43 @@ function Invoke-Native {
     }
 }
 
+function Initialize-NativeCompiler {
+    param([string]$Runtime)
+    $vsPath = & (Join-Path $vsInstallerDir 'vswhere.exe') -latest -prerelease -products '*' -property installationPath
+    if (-not $vsPath) { throw 'Visual Studio のインストール先が見つかりません' }
+    Import-Module (Join-Path $vsPath 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
+    $targetArch = if ($Runtime -eq 'win-arm64') { 'arm64' } else { 'amd64' }
+    Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=$targetArch -host_arch=amd64"
+}
+
+function Protect-SetupUserData {
+    param($Plan)
+    $installer = Join-Path $ArtifactsDir "Kiriha-$($Plan.Channel)-Setup.exe"
+    $innerSignature = Get-AuthenticodeSignature -LiteralPath $installer
+    if ($innerSignature.Status -ne 'Valid' -or $innerSignature.SignerCertificate.Subject -notlike "CN=$CertSubjectName*") {
+        throw "埋め込む Setup の署名が不正です: $installer"
+    }
+    Initialize-NativeCompiler $Plan.Runtime
+    $setupPublish = Join-Path $VerificationRoot "setup-$($Plan.Runtime)"
+    $setupBuild = Join-Path $VerificationRoot "setup-build-$($Plan.Runtime)"
+    Invoke-Native "設定保全 Setup の publish ($($Plan.Runtime))" {
+        dotnet publish src/Kiriha.Setup/Kiriha.Setup.csproj -c Release -r $Plan.Runtime `
+            -p:PlatformTarget=$($Plan.PlatformTarget) -p:IlcUseEnvironmentalTools=true `
+            -p:SetupPayloadPath=$installer -o $setupPublish --artifacts-path $setupBuild
+    }
+    $protectedSetup = Join-Path $setupPublish 'Kiriha.Setup.exe'
+    $signTool = (Get-Command signtool.exe -ErrorAction Stop).Source
+    Invoke-Native "設定保全 Setup の署名 ($($Plan.Runtime))" {
+        & $signTool sign /n $CertSubjectName /fd SHA256 /td SHA256 /tr http://time.certum.pl $protectedSetup
+    }
+    $signature = Get-AuthenticodeSignature -LiteralPath $protectedSetup
+    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike "CN=$CertSubjectName*") {
+        throw "設定保全 Setup の署名検証に失敗しました: $protectedSetup"
+    }
+    # vpk の assets manifest は名前・種別だけを持つ。最終ハッシュはこの置換後に確定する。
+    Copy-Item -LiteralPath $protectedSetup -Destination $installer -Force
+}
+
 function Initialize-Wrangler {
     New-Item -ItemType Directory -Path $WranglerToolDir -Force | Out-Null
     Invoke-Native 'Wrangler の準備' {
@@ -210,11 +247,7 @@ if (-not $UploadOnly) {
 $publishStageTimer = [System.Diagnostics.Stopwatch]::StartNew()
 foreach ($plan in $publishPlans) {
     # component ID に依存せず、インストール済みの開発環境を対象 CPU ごとに読み込む。
-    $vsPath = & (Join-Path $vsInstallerDir 'vswhere.exe') -latest -prerelease -products '*' -property installationPath
-    if (-not $vsPath) { throw 'Visual Studio のインストール先が見つかりません' }
-    Import-Module (Join-Path $vsPath 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
-    $targetArch = if ($plan.Runtime -eq 'win-arm64') { 'arm64' } else { 'amd64' }
-    Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=$targetArch -host_arch=amd64"
+    Initialize-NativeCompiler $plan.Runtime
     Write-Host "== publish: $($plan.Runtime) ==" -ForegroundColor Cyan
     Invoke-Native "dotnet publish ($($plan.Runtime))" {
         dotnet publish src/Kiriha/Kiriha.csproj -c Release -r $plan.Runtime `
@@ -260,6 +293,7 @@ foreach ($plan in $publishPlans) {
             --shortcuts 'StartMenuRoot,Desktop' `
             --signParams $SignParams
     }
+    Protect-SetupUserData $plan
 }
 
 }

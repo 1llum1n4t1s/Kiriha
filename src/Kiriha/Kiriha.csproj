@@ -40,6 +40,8 @@
 
   <ItemGroup>
     <!-- ウィンドウタイトルバー / タスクバー用アイコン (exe アイコンとは別系統) -->
+    <!-- 設定移行に失敗した場合は Avalonia の初期化前に OS の言語で通知する。 -->
+    <EmbeddedResource Include="Assets\Locales\*.axaml" LogicalName="Kiriha.Startup.Locales.%(Filename).axaml" />
     <AvaloniaResource Include="icon\app_icon.png" />
     <!-- Material Icon Theme (MIT) から取得したファイル種別アイコン一式 (resvg でビルド時に PNG 化済み)。Assets/MaterialIcons/NOTICE.md 参照 -->
     <AvaloniaResource Include="Assets\MaterialIcons\icons\*.png" />

@@ -64,8 +64,6 @@ internal static partial class Program
     {
         TrySetCurrentProcessAppUserModelId();
 
-        Logger.Initialize();
-
         // グローバルな未処理例外をログに残す（多重防御）。async void ハンドラや fire-and-forget な
         // Task で発生した例外は Main の try/catch には届かないため、ここで捕捉しないとユーザーの手元での
         // クラッシュがログに残らず原因追跡が不能になる（Lhamiel と同方針）。
@@ -82,8 +80,14 @@ internal static partial class Program
         // Velopack のブートストラップ（インストール / 更新 / アンインストール時のフック処理）。
         // 更新適用直後の再起動などはここで処理され、通常起動時はそのまま通過する。
         VelopackApp.Build()
-            .OnAfterInstallFastCallback(_ => MigrateLegacyStartMenuShortcut())
-            .OnAfterUpdateFastCallback(_ => MigrateLegacyStartMenuShortcut())
+            .OnAfterInstallFastCallback(_ =>
+            {
+                MigrateLegacyStartMenuShortcut();
+            })
+            .OnAfterUpdateFastCallback(_ =>
+            {
+                MigrateLegacyStartMenuShortcut();
+            })
             .OnBeforeUninstallFastCallback(_ =>
             {
                 // アンインストール後に削除済み EXE への参照を残さないよう、
@@ -99,17 +103,42 @@ internal static partial class Program
         StartupArgs = args;
         MoveCurrentDirectoryOutsideInstallTree();
 
+        try
+        {
+            WaitForSetup();
+        }
+        catch (Exception ex)
+        {
+            StartupErrorReporter.Show("Text.Setup.Failed", ex);
+            Environment.ExitCode = 1;
+            return;
+        }
+
         // v1.0.10以前のStartMenu指定で作られたショートカットを、現在のStartMenuRootへ移す。
         // 通常起動時にも補正し、旧版からの更新経路や既に更新済みの環境を取りこぼさない。
         MigrateLegacyStartMenuShortcut();
 
-        using var instanceMutex = new Mutex(initiallyOwned: true, InstanceMutexName, out var isFirstInstance);
+        using var instanceMutex = new Mutex(initiallyOwned: false, InstanceMutexName);
+        var isFirstInstance = TryAcquireInstanceMutex(instanceMutex);
         if (!isFirstInstance)
         {
             AllowExistingInstanceForeground();
             SignalExistingInstance(args);
             return;
         }
+
+        // 旧版が生存している間に不完全な状態を移さない。失敗時は設定読込みやログ作成へ進まない。
+        try
+        {
+            AppStoragePaths.Initialize();
+        }
+        catch (Exception ex)
+        {
+            StartupErrorReporter.Show("Text.StorageMigration.Failed", ex);
+            Environment.ExitCode = 1;
+            return;
+        }
+        Logger.Initialize();
 
         _ = Task.Run(ListenForActivationAsync);
 
@@ -127,6 +156,23 @@ internal static partial class Program
         {
             LicenseService.StopStateMonitoring();
         }
+    }
+
+    private static void WaitForSetup()
+    {
+        using var setup = new Mutex(initiallyOwned: false, "Local\\Kiriha.Setup");
+        bool acquired;
+        try { acquired = setup.WaitOne(TimeSpan.FromMinutes(3)); }
+        catch (AbandonedMutexException) { acquired = true; }
+        if (!acquired) throw new TimeoutException("実行中の Kiriha Setup の完了を確認できませんでした。");
+        setup.ReleaseMutex();
+    }
+
+    internal static bool TryAcquireInstanceMutex(Mutex mutex)
+    {
+        // Setup 終了後にも転送中の旧プロセスがハンドルを持ち得るため、作成有無ではなく所有権で判定する。
+        try { return mutex.WaitOne(0); }
+        catch (AbandonedMutexException) { return true; }
     }
 
     /// <summary>

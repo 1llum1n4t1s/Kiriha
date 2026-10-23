@@ -1,4 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="Text.Setup.LaunchArgumentsUnsupported">இந்த நிறுவி பயன்பாட்டைத் தொடங்குவதற்கான அளவுருக்களை ஆதரிக்காது. நிறுவல் முடிந்த பிறகு அவற்றை Kiriha-க்கு அனுப்பவும்.</x:String>
+  <x:String x:Key="Text.StorageMigration.Failed">உங்கள் தரவைப் பாதுகாப்பான இடத்திற்கு நகர்த்த முடியாததால் Kiriha தொடங்கவில்லை. உங்கள் அசல் தரவு இன்னும் உள்ளது.</x:String>
+  <x:String x:Key="Text.Setup.Failed">Kiriha நிறுவலைத் தொடர முடியவில்லை. கீழே உள்ள விவரங்களைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.</x:String>
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">நகலெடு</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">வெட்டு</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">ஒட்டு</x:String>

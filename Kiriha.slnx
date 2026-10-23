@@ -8,4 +8,7 @@
   <Project Path="tests/Kiriha.Tests/Kiriha.Tests.csproj">
     <Platform Project="x64" />
   </Project>
+  <Project Path="src/Kiriha.Setup/Kiriha.Setup.csproj">
+    <Platform Project="x64" />
+  </Project>
 </Solution>

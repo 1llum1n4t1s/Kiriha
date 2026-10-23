@@ -1,4 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="Text.Setup.LaunchArgumentsUnsupported">この Setup ではアプリの起動引数を指定できません。インストール完了後に Kiriha へ引数を渡してください。</x:String>
+  <x:String x:Key="Text.StorageMigration.Failed">設定を安全な保存先へ移行できなかったため、起動を中止しました。元の設定は残っています。</x:String>
+  <x:String x:Key="Text.Setup.Failed">Kiriha のセットアップを続行できませんでした。次の内容を確認してから、もう一度実行してください。</x:String>
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">コピー</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">切り取り</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">貼り付け</x:String>

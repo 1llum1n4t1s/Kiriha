@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>Kiriha.Setup</AssemblyName>
+    <ApplicationIcon>..\Kiriha\icon\app.ico</ApplicationIcon>
+    <PublishAot>true</PublishAot>
+    <UseOptimizedPublish>false</UseOptimizedPublish>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
+    <PlatformTarget Condition="'$(RuntimeIdentifier)' == 'win-arm64'">ARM64</PlatformTarget>
+    <NuGetLockFilePath>$(MSBuildProjectDirectory)\packages.lock.json</NuGetLockFilePath>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="..\Kiriha\Assets\Locales\*.axaml" LogicalName="Kiriha.Startup.Locales.%(Filename).axaml" />
+    <Compile Include="..\Kiriha\Services\UserDataMigration.cs" Link="Services\UserDataMigration.cs" />
+    <Compile Include="..\Kiriha\Services\SetupUserDataBackup.cs" Link="Services\SetupUserDataBackup.cs" />
+    <Compile Include="..\Kiriha\Services\StartupErrorReporter.cs" Link="Services\StartupErrorReporter.cs" />
+    <EmbeddedResource Include="$(SetupPayloadPath)" LogicalName="Kiriha.Setup.Payload.exe" Condition="Exists('$(SetupPayloadPath)')" />
+  </ItemGroup>
+  <Target Name="RequireSetupPayload" BeforeTargets="PrepareForPublish">
+    <Error Condition="'$(SetupPayloadPath)' == '' or !Exists('$(SetupPayloadPath)')" Text="公開には保全対象の Velopack Setup を SetupPayloadPath で指定してください。" />
+  </Target>
+</Project>

@@ -1,4 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="Text.Setup.LaunchArgumentsUnsupported">이 설치 프로그램은 앱 실행 인수를 지원하지 않습니다. 설치가 끝난 후 Kiriha에 인수를 전달하세요.</x:String>
+  <x:String x:Key="Text.StorageMigration.Failed">데이터를 안전한 위치로 옮길 수 없어 Kiriha를 시작하지 않았습니다. 원래 데이터는 그대로 남아 있습니다.</x:String>
+  <x:String x:Key="Text.Setup.Failed">Kiriha 설치를 계속할 수 없습니다. 아래 내용을 확인한 후 다시 시도하세요.</x:String>
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">복사</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">잘라내기</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">붙여넣기</x:String>

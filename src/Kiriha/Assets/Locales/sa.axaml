@@ -1,4 +1,7 @@
 <ResourceDictionary xmlns="https://github.com/avaloniaui" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <x:String x:Key="Text.Setup.LaunchArgumentsUnsupported">अस्मिन् स्थापके अनुप्रयोगस्य आरम्भतर्काः न समर्थिताः। स्थापनसमाप्तेः अनन्तरं तान् Kiriha प्रति प्रेषयतु।</x:String>
+  <x:String x:Key="Text.StorageMigration.Failed">Kiriha भवतः दत्तांशान् सुरक्षितस्थाने स्थानान्तरयितुं न अशक्नोत्, अतः न आरब्धम्। मूलदत्तांशाः सुरक्षिताः सन्ति।</x:String>
+  <x:String x:Key="Text.Setup.Failed">Kiriha स्थापनं अग्रे नेतुं न शक्यते। अधोलिखितं विवरणं परीक्ष्य पुनः प्रयतताम्।</x:String>
   <x:String x:Key="StringTextFlyoutCopyText" xml:space="preserve">प्रतिलिख</x:String>
   <x:String x:Key="StringTextFlyoutCutText" xml:space="preserve">छिन्धि</x:String>
   <x:String x:Key="StringTextFlyoutPasteText" xml:space="preserve">लेपय</x:String>
