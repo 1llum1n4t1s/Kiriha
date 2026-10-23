@@ -33,6 +33,8 @@ dotnet publish src/Kiriha/Kiriha.csproj -c Release
 # output: src/Kiriha/bin/Release/win-x64/publish/Kiriha.exe
 ```
 
+`Kiriha.csproj` の `UseOptimizedPublish=false` を維持し、リリーススクリプトの `Assert-CompiledAvaloniaResources` による署名前検証を省略しない。理由と検証対象は [DESIGN.md](DESIGN.md#更新と配信) を参照する。SDK・Avalonia・publish設定の変更時は、Debug起動とテストに加え、publish済み実行ファイルをテスト用の保存先へ隔離して起動し、画面表示と操作を署名・アップロード前に確認する。
+
 From Git Bash, AOT's link step needs vswhere on PATH or it fails:
 ```bash
 export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/Installer"
