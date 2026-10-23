@@ -13,12 +13,14 @@
 #   pwsh scripts/release-local.ps1 -SkipUpload    # ビルド + 署名のみ (アップロードしない動作確認用)
 #   pwsh scripts/release-local.ps1 -PreflightOnly # 外部ツール・認証・R2 の事前確認のみ
 #   pwsh scripts/release-local.ps1 -Runtimes win-x64   # 対象 RID を絞る (テスト用)
+#   ./scripts/release-local.ps1 -UploadOnly -UploadFiles @('Kiriha-win-Setup.exe') # 配信先を照合済みの未完了分だけ再送
 
 [CmdletBinding()]
 param(
     [switch]$SkipUpload,
     [switch]$PreflightOnly,
     [switch]$UploadOnly,
+    [AllowEmptyCollection()][string[]]$UploadFiles,
     [string[]]$Runtimes = @('win-x64', 'win-arm64'),
     [string]$VerificationRoot
 )
@@ -26,6 +28,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 $ReleaseStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
+$selectiveUpload = $PSBoundParameters.ContainsKey('UploadFiles')
+if ($selectiveUpload -and -not $UploadOnly) { throw 'UploadFiles は UploadOnly と組み合わせて指定してください' }
 
 $Bucket = 'kiriha-updates'
 $BaseUrl = 'https://kiriha.kagayoi.com'
@@ -354,8 +358,18 @@ $uploadTimer = [System.Diagnostics.Stopwatch]::StartNew()
 $files = Get-ChildItem $ArtifactsDir -File
 $orderedFiles = @($files | Where-Object { $_.Name -notlike 'releases.*.json' }) +
     @($files | Where-Object { $_.Name -like 'releases.*.json' })
+if ($selectiveUpload) {
+    foreach ($name in $UploadFiles) {
+        if ($name -notin $orderedFiles.Name) { throw "保存済み成果物にないアップロード対象です: $name" }
+    }
+}
 $uploaded = 0
 foreach ($file in $orderedFiles) {
+    # 外部から再取得して一致した受理済み成果物は、再開時の送信対象から外す。
+    if ($selectiveUpload -and $file.Name -notin $UploadFiles) {
+        Write-Host "  = 照合済みのため再送しません: $($file.Name)"
+        continue
+    }
     Write-Host "  ↑ $($file.Name)"
     Invoke-Native "R2 put ($($file.Name))" {
         Invoke-Wrangler r2 object put "$Bucket/$($file.Name)" `
