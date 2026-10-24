@@ -58,6 +58,8 @@ Windows 標準アイコンを変更するときは `ShellThumbnailServiceTests` 
 
 DnD の自動スクロールを変更するときは、端の判定ロジックのテストに加え、実際のドラッグでポインターを端へ静止させた継続スクロールと、一覧外への移動・ドロップ・キャンセル後の停止を確認する。責務と選択解除の設計は [DESIGN.md](DESIGN.md#ファイル操作) と [お気に入りの選択と起動](DESIGN.md#お気に入りの選択と起動) を参照する。
 
+管理者実行を変更するときは、Debug exeで右クリックメニューの3方式（Modern／Shell／System）を確認する。exeのShell項目と単一ps1の専用項目の表示・重複排除、複数選択や背景でps1項目が出ないこと、起動先だけの昇格、UAC取消後に再試行しないことを実操作で確認する。ホスト選択と権限境界は [DESIGN.md](DESIGN.md#管理者としての起動) を参照する。
+
 Steam連携を変更するときは `SteamScreenshotExplorerBridgeTests` に加え、Debug exeで既定フォルダーアプリ設定のON/OFF、トレイ格納中、既存Explorerウィンドウの再利用と新規ウィンドウの両方を確認する。通常の「エクスプローラーで開く」とSteam以外からの起動が影響を受けないことも確認する。責務と監視のライフタイムは [DESIGN.md](DESIGN.md#windows連携とsteamからのフォルダー表示) を参照する。
 
 **Tests must never touch the real `%LocalAppData%\Kagayoi\Kiriha`, legacy `%LocalAppData%\Kiriha`, or `HKCU\Software\Kiriha`.** `AppStoragePaths.OverrideForTests` redirects file and registry storage and skips real-data migration; `AppStorageScope` (tests/Kiriha.Tests/TestSupport.cs) is the `using`-scoped wrapper that sets and restores them. Migration and Setup verification must explicitly use isolated source, destination, and install paths. Because that override is static, every test that touches persistence must join the `AppStorageCollection` xUnit collection so they run serially — parallel runs race on the override and can write to the developer's real settings. `FileUndoService` also stores global mutable history, so tests that exercise it directly must join `FileHistoryCollection` and run serially. `TempDirectory` builds throwaway trees (and strips Hidden/System/ReadOnly on cleanup), and `CultureScope.With` pins a culture on a dedicated thread so it can't leak into other tests through async flow.
