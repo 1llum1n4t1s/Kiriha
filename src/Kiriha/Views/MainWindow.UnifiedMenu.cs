@@ -289,6 +289,17 @@ public partial class MainWindow
             });
         }
 
+        if (BuildRunPowerShellAsAdminItem(paths) is { } powerShell)
+        {
+            excludedVerbs.UnionWith(powerShell.ReplacesShellVerbs);
+            entries.Add(new ExplorerMenuEntry
+            {
+                Text = powerShell.Text,
+                Glyph = GlyphAdmin,
+                Invoke = powerShell.Invoke,
+            });
+        }
+
         if (allDirectories)
         {
             // シェルの「お気に入りに追加」(pintohomefile) はエクスプローラーの Home 用で、
@@ -368,6 +379,24 @@ public partial class MainWindow
         }
 
         return entries;
+    }
+
+    /// <summary>3 方式で同じ判定・起動処理を使う。単一の実在 ps1 以外には表示しない。</summary>
+    private ShellMenuExtraItem? BuildRunPowerShellAsAdminItem(IReadOnlyList<string> paths)
+    {
+        if (!PowerShellScriptLauncher.CanRunAsAdmin(paths)) return null;
+
+        var scriptPath = paths[0];
+        return new ShellMenuExtraItem(LocalizationService.Text("Text.Menu.RunPowerShellAsAdmin"), () =>
+        {
+            if (PowerShellScriptLauncher.TryRunAsAdmin(scriptPath) is { } error)
+            {
+                ViewModel?.SelectedTab?.SetStatus("Text.Launch.PowerShellFailed", error);
+            }
+        }, 77) // SIID_SHIELD: UAC の昇格操作。
+        {
+            ReplacesShellVerbs = ["runas"],
+        };
     }
 
     /// <summary>末尾の「その他のオプションを確認」。Windows 標準の Win32 メニューへ逃がす。</summary>

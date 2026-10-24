@@ -147,6 +147,7 @@
   <x:String x:Key="Text.Integration.OpenWithKiriha" xml:space="preserve">Kiriha で開く</x:String>
   <x:String x:Key="Text.Launch.ExplorerFailed" xml:space="preserve">エクスプローラーを起動できませんでした: {0}</x:String>
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">起動できませんでした: {0}</x:String>
+  <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">PowerShellを起動できませんでした: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">ターミナルを起動できませんでした: {0}</x:String>
   <x:String x:Key="Text.License.Activate" xml:space="preserve">認証する</x:String>
   <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6 桁の確認コード</x:String>
@@ -191,6 +192,7 @@
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(空)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(サブフォルダーなし)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(なし)</x:String>
+  <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">管理者としてPowerShellで実行</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">その他のオプションを確認</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">戻る</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">戻る (右クリックで履歴)</x:String>

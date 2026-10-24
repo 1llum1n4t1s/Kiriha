@@ -147,6 +147,7 @@
   <x:String x:Key="Text.Integration.OpenWithKiriha" xml:space="preserve">Kiriha द्वारा उद्घाटय</x:String>
   <x:String x:Key="Text.Launch.ExplorerFailed" xml:space="preserve">सञ्चिकादर्शकः न आरब्धः: {0}</x:String>
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">आरम्भः न शक्यते: {0}</x:String>
+  <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">PowerShell आरम्भयितुं न शक्यते: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">आदेशपटलं न आरब्धम्: {0}</x:String>
   <x:String x:Key="Text.License.Activate" xml:space="preserve">सक्रियं कुरु</x:String>
   <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">षड्अङ्कसङ्केतः</x:String>
@@ -191,6 +192,7 @@
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(रिक्तम्)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(उपसञ्चिकाकोष्ठानि न सन्ति)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(किमपि नास्ति)</x:String>
+  <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">प्रशासकरूपेण PowerShell द्वारा चालयतु</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">अधिकविकल्पान् दर्शय</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">पश्चात्</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">पश्चात् (इतिहासाय दक्षिणनुदनम्)</x:String>

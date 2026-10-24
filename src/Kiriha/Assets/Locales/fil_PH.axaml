@@ -147,6 +147,7 @@
   <x:String x:Key="Text.Integration.OpenWithKiriha" xml:space="preserve">Buksan gamit ang Kiriha</x:String>
   <x:String x:Key="Text.Launch.ExplorerFailed" xml:space="preserve">Hindi masimulan ang File Explorer: {0}</x:String>
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">Hindi masimulan: {0}</x:String>
+  <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">Hindi masimulan ang PowerShell: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">Hindi masimulan ang Terminal: {0}</x:String>
   <x:String x:Key="Text.License.Activate" xml:space="preserve">I-activate</x:String>
   <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6-digit na code</x:String>
@@ -191,6 +192,7 @@
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Walang laman)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Walang subfolder)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Wala)</x:String>
+  <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Patakbuhin sa PowerShell bilang administrator</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Ipakita ang iba pang mga opsyon</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Bumalik</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Bumalik (i-right click para sa history)</x:String>

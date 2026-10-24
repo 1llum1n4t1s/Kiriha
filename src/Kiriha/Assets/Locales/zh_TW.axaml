@@ -147,6 +147,7 @@
   <x:String x:Key="Text.Integration.OpenWithKiriha" xml:space="preserve">以 Kiriha 開啟</x:String>
   <x:String x:Key="Text.Launch.ExplorerFailed" xml:space="preserve">無法啟動檔案總管: {0}</x:String>
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">無法啟動: {0}</x:String>
+  <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">無法啟動 PowerShell：{0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">無法啟動終端機: {0}</x:String>
   <x:String x:Key="Text.License.Activate" xml:space="preserve">啟用</x:String>
   <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6 位數驗證碼</x:String>
@@ -191,6 +192,7 @@
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(空的)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(沒有子資料夾)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(無)</x:String>
+  <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">以系統管理員身分使用 PowerShell 執行</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">顯示其他選項</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">上一頁</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">上一頁（按右鍵可看歷程記錄）</x:String>

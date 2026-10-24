@@ -6188,7 +6188,7 @@ public partial class MainWindow : Window
         }
 
         string? invokedVerb = null;
-        // 4 個の追加項目は同じ「全件が実在フォルダーか」を条件にする。Directory.Exists は
+        // フォルダー向けの 4 項目は同じ「全件が実在フォルダーか」を条件にする。Directory.Exists は
         // UNC / クラウド先で同期的に待つことがあるため、対象のコピーと判定をメニューごとに
         // 繰り返さず、この表示につき 1 回だけ行う。
         var directoryTargets = CollectDirectoryTargets(paths);
@@ -6200,7 +6200,8 @@ public partial class MainWindow : Window
             BuildOpenInTabsItem(directoryTargets),
             BuildPinInTabsItem(directoryTargets),
             BuildOpenInTerminalItem(tab, directoryTargets),
-            BuildOpenInExplorerItem(tab, directoryTargets));
+            BuildOpenInExplorerItem(tab, directoryTargets),
+            isBackground ? null : BuildRunPowerShellAsAdminItem(paths));
         if (invoked)
         {
             RefreshAfterShellOperation(tab);

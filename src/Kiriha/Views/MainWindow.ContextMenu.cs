@@ -50,6 +50,7 @@ public partial class MainWindow
     private const string GlyphSort = "\uE8CB";
     private const string GlyphView = "\uE890";
     private const string GlyphTerminal = "\uE756";
+    private const string GlyphAdmin = "\uE83D";
     // \u30BF\u30D6\u306E\u9589\u3058\u308B\u30DC\u30BF\u30F3\uFF08MainWindow.axaml \u306E tabclose\uFF09\u3068\u540C\u3058\u5B57\u306B\u305D\u308D\u3048\u308B
     private const string GlyphClose = "\uE8BB";
 
@@ -90,7 +91,7 @@ public partial class MainWindow
     /// <summary>Windows 11 のメニューにも並ぶので Modern でも残す Windows 標準 verb。</summary>
     private static readonly HashSet<string> KeptWindowsVerbs = new(StringComparer.OrdinalIgnoreCase)
     {
-        "openas", "pintohome", "pintostartscreen", "pintohomefile",
+        "openas", "runas", "pintohome", "pintostartscreen", "pintohomefile",
     };
 
     /// <summary>
@@ -156,12 +157,12 @@ public partial class MainWindow
     {
         // このモードはシェルの項目をそのまま並べるのが約束なので、原則 excludedVerbs は使わない。
         // 「開く」「貼り付け」は先に入れておくことで共通ビルダー側が自前項目を出さず、シェルの項目が残る。
-        // 例外は Windows Terminal だけ —— Kiriha 側の「ターミナルで開く」と同じ表示名が 2 行並び、
-        // どちらを押したかで昇格するかが変わってしまう。表示名の違う重複（お気に入りに追加など）は従来どおり残す。
+        // Windows Terminal と ps1 の管理者実行は、自前項目を出したときだけ置き換える。
+        // 表示名の違う重複（お気に入りに追加など）は従来どおり残す。
         var kirihaVerbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "open", "paste" };
         var extras = BuildCommonPathEntries(
             CreateFileListTarget(tab, paths, !isBackground && SelectionMatches(tab, paths), screen), kirihaVerbs);
-        kirihaVerbs.IntersectWith(WindowsTerminalVerbs);
+        kirihaVerbs.IntersectWith(WindowsTerminalVerbs.Append("runas"));
 
         var items = ConvertShellItems(
             session,

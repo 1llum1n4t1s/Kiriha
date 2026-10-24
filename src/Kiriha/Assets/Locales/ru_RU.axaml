@@ -147,6 +147,7 @@
   <x:String x:Key="Text.Integration.OpenWithKiriha" xml:space="preserve">Открыть с помощью Kiriha</x:String>
   <x:String x:Key="Text.Launch.ExplorerFailed" xml:space="preserve">Не удалось запустить Проводник: {0}</x:String>
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">Не удалось запустить: {0}</x:String>
+  <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">Не удалось запустить PowerShell: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">Не удалось запустить Терминал: {0}</x:String>
   <x:String x:Key="Text.License.Activate" xml:space="preserve">Активировать</x:String>
   <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6-значный код</x:String>
@@ -191,6 +192,7 @@
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Пусто)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Нет вложенных папок)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Нет)</x:String>
+  <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Запустить с помощью PowerShell от имени администратора</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Показать дополнительные параметры</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Назад</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Назад (правый клик — журнал)</x:String>

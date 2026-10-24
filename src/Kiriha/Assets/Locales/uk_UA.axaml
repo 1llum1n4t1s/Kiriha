@@ -147,6 +147,7 @@
   <x:String x:Key="Text.Integration.OpenWithKiriha" xml:space="preserve">Відкрити за допомогою Kiriha</x:String>
   <x:String x:Key="Text.Launch.ExplorerFailed" xml:space="preserve">Не вдалося запустити Провідник: {0}</x:String>
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">Не вдалося запустити: {0}</x:String>
+  <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">Не вдалося запустити PowerShell: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">Не вдалося запустити Термінал: {0}</x:String>
   <x:String x:Key="Text.License.Activate" xml:space="preserve">Активувати</x:String>
   <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6-значний код</x:String>
@@ -191,6 +192,7 @@
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Порожньо)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Немає підпапок)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Немає)</x:String>
+  <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Запустити за допомогою PowerShell від імені адміністратора</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Показати додаткові параметри</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Назад</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Назад (правий клік — журнал)</x:String>

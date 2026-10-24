@@ -147,6 +147,7 @@
   <x:String x:Key="Text.Integration.OpenWithKiriha" xml:space="preserve">Buka dengan Kiriha</x:String>
   <x:String x:Key="Text.Launch.ExplorerFailed" xml:space="preserve">Tidak dapat menjalankan File Explorer: {0}</x:String>
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">Tidak dapat menjalankan: {0}</x:String>
+  <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">Tidak dapat memulai PowerShell: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">Tidak dapat menjalankan Terminal: {0}</x:String>
   <x:String x:Key="Text.License.Activate" xml:space="preserve">Aktifkan</x:String>
   <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">Kode 6 digit</x:String>
@@ -191,6 +192,7 @@
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Kosong)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Tidak ada subfolder)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Tidak ada)</x:String>
+  <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Jalankan dengan PowerShell sebagai administrator</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Tampilkan opsi lainnya</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Kembali</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Kembali (klik kanan untuk riwayat)</x:String>

@@ -147,6 +147,7 @@
   <x:String x:Key="Text.Integration.OpenWithKiriha" xml:space="preserve">Kiriha로 열기</x:String>
   <x:String x:Key="Text.Launch.ExplorerFailed" xml:space="preserve">파일 탐색기를 시작하지 못했습니다: {0}</x:String>
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">시작하지 못했습니다: {0}</x:String>
+  <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">PowerShell을 시작할 수 없습니다: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">터미널을 시작하지 못했습니다: {0}</x:String>
   <x:String x:Key="Text.License.Activate" xml:space="preserve">인증</x:String>
   <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6자리 확인 코드</x:String>
@@ -191,6 +192,7 @@
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(비어 있음)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(하위 폴더 없음)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(없음)</x:String>
+  <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">관리자 권한으로 PowerShell에서 실행</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">추가 옵션 표시</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">뒤로</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">뒤로(마우스 오른쪽 클릭으로 기록)</x:String>

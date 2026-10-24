@@ -147,6 +147,7 @@
   <x:String x:Key="Text.Integration.OpenWithKiriha" xml:space="preserve">Kiriha மூலம் திற</x:String>
   <x:String x:Key="Text.Launch.ExplorerFailed" xml:space="preserve">கோப்பு எக்ஸ்ப்ளோரரைத் தொடங்க முடியவில்லை: {0}</x:String>
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">தொடங்க முடியவில்லை: {0}</x:String>
+  <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">PowerShell ஐத் தொடங்க முடியவில்லை: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">டெர்மினலைத் தொடங்க முடியவில்லை: {0}</x:String>
   <x:String x:Key="Text.License.Activate" xml:space="preserve">செயல்படுத்து</x:String>
   <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6 இலக்க குறியீடு</x:String>
@@ -191,6 +192,7 @@
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(காலி)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(துணைக் கோப்புறைகள் இல்லை)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(எதுவும் இல்லை)</x:String>
+  <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">நிர்வாகியாக PowerShell மூலம் இயக்கவும்</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">மேலும் விருப்பங்களைக் காட்டு</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">பின்</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">பின் (வரலாற்றுக்கு வலது கிளிக்)</x:String>

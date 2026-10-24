@@ -147,6 +147,7 @@
   <x:String x:Key="Text.Integration.OpenWithKiriha" xml:space="preserve">Mit Kiriha öffnen</x:String>
   <x:String x:Key="Text.Launch.ExplorerFailed" xml:space="preserve">Der Explorer konnte nicht gestartet werden: {0}</x:String>
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">Start nicht möglich: {0}</x:String>
+  <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">PowerShell konnte nicht gestartet werden: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">Das Terminal konnte nicht gestartet werden: {0}</x:String>
   <x:String x:Key="Text.License.Activate" xml:space="preserve">Aktivieren</x:String>
   <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6-stelliger Code</x:String>
@@ -191,6 +192,7 @@
   <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Leer)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Keine Unterordner)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Keine)</x:String>
+  <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Mit PowerShell als Administrator ausführen</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Weitere Optionen anzeigen</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Zurück</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Zurück (Rechtsklick für Verlauf)</x:String>
