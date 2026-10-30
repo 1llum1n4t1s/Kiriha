@@ -169,9 +169,9 @@ public partial class MainWindow : Window
         // トンネル段階で先に拾う。テキスト入力中（検索・パス編集）は各自の Esc 処理を優先する。
         AddHandler(KeyDownEvent, GalleryEscape_KeyDown, RoutingStrategies.Tunnel);
 
-        // ギャラリー中の ↑ / ↓（ガンマ）と Ctrl+← / Ctrl+→（ファイル送り）も同じくトンネル段階で拾う。
-        // コントロールバーのシークスライダーや音量スライダーにフォーカスがあると、
-        // Slider が矢印キーを自前で処理してしまい（＝再生位置が飛ぶ）、
+        // ギャラリー中の矢印キーもトンネル段階で拾い、スライダー操作後も画像送りを使えるようにする。
+        // コントロールバーの倍率・ガンマ・シーク・音量スライダーにフォーカスがあると、
+        // Slider が矢印キーを値の増減として消費してしまい、
         // バブル段階の GalleryImage_KeyDown / FileList_KeyDown まで届かないため。
         AddHandler(KeyDownEvent, GalleryArrows_KeyDown, RoutingStrategies.Tunnel);
 
@@ -3026,7 +3026,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// ギャラリー中の ↑ / ↓ と Ctrl+← / Ctrl+→ を、どこにフォーカスがあっても同じ動作にする。
+    /// ギャラリー中の矢印キーを、スライダーなどにフォーカスがあっても同じ動作にする。
     ///
     /// バブル段階（GalleryImage_KeyDown / FileList_KeyDown）だけでは、コントロールバーの
     /// スライダーやボタンにフォーカスがあるときに Slider の既定動作（値の増減＝シーク）が先に
@@ -3055,6 +3055,10 @@ public partial class MainWindow : Window
                 break;
             case Key.Right when ctrl:
                 tab.MoveGallerySelection(1);
+                break;
+            case Key.Left or Key.Right when !e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                var direction = e.Key == Key.Left ? -1 : 1;
+                if (!TryHandleGalleryVideoArrow(tab, direction)) tab.MoveGallerySelection(direction);
                 break;
             default:
                 return;
@@ -3346,7 +3350,7 @@ public partial class MainWindow : Window
             case Key.Right when tab.IsVideoPreview && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
                 tab.SeekVideoBy(5);
                 break;
-            // ギャラリー中の ↑ / ↓（ガンマ）と Ctrl+← / Ctrl+→（ファイル送り）は
+            // ギャラリー中の通常の矢印キーと Ctrl+← / Ctrl+→（ファイル送り）は
             // GalleryArrows_KeyDown がトンネル段階で確定させるので、ここには置かない。
             case Key.Left when !alt && TryHandleGalleryVideoArrow(tab, -1):
                 break;
@@ -3442,7 +3446,7 @@ public partial class MainWindow : Window
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         switch (e.Key)
         {
-            // ギャラリー中の ↑ / ↓（ガンマ）と Ctrl+← / Ctrl+→（ファイル送り）は
+            // ギャラリー中の通常の矢印キーと Ctrl+← / Ctrl+→（ファイル送り）は
             // GalleryArrows_KeyDown がトンネル段階で確定させるので、ここには置かない。
             // フィルムストリップにフォーカスがあると ListBox 標準のキーナビが選択を動かしてしまう。
             // 動画を大きく見ている間の ← / → はシーク・コマ送りなので、ここで先に消費する。
