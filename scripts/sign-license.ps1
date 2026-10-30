@@ -4,7 +4,7 @@
 #   pwsh scripts/sign-license.ps1 -Email user@example.com -PurchaseId pi_xxxx
 #
 # 通常の購入では Worker（/license/issue）が自動発行するため、このスクリプトは
-# キー紛失時の再発行や手動発行にだけ使う。秘密鍵は dev\Secret\kiriha-license から読む。
+# キー紛失時の再発行や手動発行にだけ使う。秘密鍵は D:\Dev\Secret\kiriha-license から読む。
 param(
     [Parameter(Mandatory = $true)][string]$Email,
     [Parameter(Mandatory = $true)][string]$PurchaseId
@@ -12,7 +12,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$keyFile = 'C:\Users\IMT\dev\Secret\kiriha-license\signing-key.json'
+$keyFile = 'D:\Dev\Secret\kiriha-license\signing-key.json'
 $signing = Get-Content $keyFile -Raw | ConvertFrom-Json
 
 $payload = [ordered]@{

@@ -46,13 +46,6 @@ jobs:
         run: |
           dotnet build Kiriha.slnx -c Release --no-restore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Initialize Windows PowerShell for process-lock fixtures
-        run: |
-          $windowsPowerShell = Join-Path ([Environment]::GetFolderPath('System')) 'WindowsPowerShell/v1.0/powershell.exe'
-          $startup = [Diagnostics.Stopwatch]::StartNew()
-          & $windowsPowerShell -NoProfile -NonInteractive -Command 'exit 0'
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          Write-Output "Windows PowerShell initialization: $($startup.ElapsedMilliseconds) ms"
       - name: Run existing regression tests
         run: |
           dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj -c Release --no-restore
