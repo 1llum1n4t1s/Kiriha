@@ -53,9 +53,9 @@
       },
       "Kagayoi.Support.Client": {
         "type": "Direct",
-        "requested": "[1.0.8, )",
-        "resolved": "1.0.8",
-        "contentHash": "3e/jqLByOtAEOZC43E/qVK9CtXrm/vqnsVEb+l2ICz+Xj9tAD6dE8UQmIvB56KU0vw4OOkkb6yyMVzXxkdTJCw=="
+        "requested": "[1.0.9, )",
+        "resolved": "1.0.9",
+        "contentHash": "ZvEZSiyWoCwc5//epRGZNf5bB35liaf3Lh7KbcExunUkbKzKRcPXl9Spd/R0uy5NfgJUH/T74bo7iRbXcNzlQQ=="
       },
       "Microsoft.DotNet.ILCompiler": {
         "type": "Direct",

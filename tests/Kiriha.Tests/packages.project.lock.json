@@ -434,7 +434,7 @@
           "Avalonia.Fonts.Inter": "[12.1.4, )",
           "Avalonia.Themes.Fluent": "[12.1.4, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
-          "Kagayoi.Support.Client": "[1.0.8, )",
+          "Kagayoi.Support.Client": "[1.0.9, )",
           "PDFtoImage": "[5.4.0, )",
           "SuperLightLogger": "[1.0.18, )",
           "VelopackUpdateDialog.Avalonia": "[1.0.20, )"
