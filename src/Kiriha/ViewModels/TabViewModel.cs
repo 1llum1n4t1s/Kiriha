@@ -1212,7 +1212,7 @@ public partial class TabViewModel : ObservableObject
     /// <summary>プレビューペインのデコード幅（ギャラリーと違い、脇に小さく出すだけ）。</summary>
     private const int PreviewPaneDecodeWidth = 480;
 
-    /// <summary>プレビューでデコードを試みるファイルサイズの上限。</summary>
+    /// <summary>ファイル全体をメモリへ読む通常画像のプレビュー上限。大容量PNGは別経路。</summary>
     private const long PreviewSizeLimit = 64 * 1024 * 1024;
 
     /// <summary>Skia が扱えないため、シェルのコーデックに現像してもらう拡張子か（RAW・新世代フォーマット）。</summary>
@@ -1231,7 +1231,8 @@ public partial class TabViewModel : ObservableObject
 
         var ext = Path.GetExtension(entry.Name).ToLowerInvariant();
         return IsShellDecodedImage(ext)
-               || (ImageExtensions.Contains(ext) && entry.Size is < PreviewSizeLimit);
+               || (ImageExtensions.Contains(ext) && (entry.Size is < PreviewSizeLimit
+                   || (ext == ".png" && entry.Size is <= ImageDecodeService.MaxLargePngBytes)));
     }
 
     /// <summary>先読み済みのビットマップ（キーは絶対パス）。取り出した時点で所有権も渡す。
@@ -1961,7 +1962,7 @@ public partial class TabViewModel : ObservableObject
             // 経路が違うのはデコード元（Skia かシェルのコーデックか）だけで、解像度・鮮鋭化・
             // ガンマ・先読みは共通に効かせる。
             var isShellImage = IsShellDecodedImage(ext);
-            if (isShellImage || (ImageExtensions.Contains(ext) && entry.Size is < PreviewSizeLimit))
+            if (IsPreviewableImage(entry))
             {
                 // 先読み済みならデコードを待たずにそのまま出す（ホイール送りの待ち時間が消える）。
                 var image = TakePrefetched(entry.FullPath);

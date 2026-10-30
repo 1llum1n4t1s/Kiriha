@@ -53,6 +53,38 @@ public sealed class DecodeSizeLimitTests
         Assert.Null(ImageDecodeService.TryDecodeToWidth(path, 32));
     }
 
+    [Theory]
+    [InlineData(64L * 1024 * 1024, false)]
+    [InlineData(64L * 1024 * 1024 + 1, true)]
+    [InlineData(512L * 1024 * 1024, true)]
+    [InlineData(512L * 1024 * 1024 + 1, false)]
+    public void 大容量Pngはファイルサイズ上限内だけ受け付けること(long length, bool expected)
+    {
+        byte[] header = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13,
+            73, 72, 68, 82, 0, 0, 16, 0, 0, 0, 16, 0];
+        Assert.Equal(expected, ImageDecodeService.TryGetLargePngSourceSize(length, header, out _));
+    }
+
+    [Theory]
+    [InlineData(4)] // PNG 署名の後半
+    [InlineData(11)] // IHDR の長さ
+    [InlineData(12)] // IHDR の種別
+    public void 大容量Pngは正しい署名とIhdrを要求すること(int index)
+    {
+        byte[] header = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13,
+            73, 72, 68, 82, 0, 0, 16, 0, 0, 0, 16, 0];
+        header[index] ^= 1;
+        Assert.False(ImageDecodeService.TryGetLargePngSourceSize(ImageDecodeService.MaxFileBytes + 1, header, out _));
+    }
+
+    [Fact]
+    public void 大容量Pngも元画像の画素数上限を守ること()
+    {
+        byte[] header = [137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13,
+            73, 72, 68, 82, 0, 0, 0, 1, 8, 0, 0, 1];
+        Assert.False(ImageDecodeService.TryGetLargePngSourceSize(ImageDecodeService.MaxFileBytes + 1, header, out _));
+    }
+
     [Fact]
     public void 縦長の寸法爆弾はデコード前に拒否すること()
     {

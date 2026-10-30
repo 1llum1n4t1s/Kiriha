@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">超解像を中止しました</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">別の画像を超解像中です</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">この画像は超解像の上限サイズを超えています。</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">出力PNGが64MiBの保存上限を超えたため保存できませんでした。</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">超解像する画像を準備中…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI機能</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">機械学習を使う機能を設定します</x:String>

@@ -73,6 +73,29 @@ public sealed class GalleryMlTests
     }
 
     [Fact]
+    public void 出力PNGが64MiBを超えても元画像を保って保存する()
+    {
+        using var directory = new TempDirectory("gallery-ml-large-save");
+        var source = directory.Combine("source.png");
+        byte[] original = [1, 2, 3];
+        File.WriteAllBytes(source, original);
+        const int width = 4096, height = 4100;
+        var pixels = new byte[width * height * 4];
+        new Random(20261030).NextBytes(pixels);
+
+        var output = GalleryMlService.SaveResult(source, "RealHatGan",
+            new SuperResolutionImage(width, height, pixels), CancellationToken.None);
+
+        Assert.True(new FileInfo(output).Length > ImageDecodeService.MaxFileBytes);
+        Assert.Equal(original, File.ReadAllBytes(source));
+        using var codec = SKCodec.Create(output);
+        Assert.NotNull(codec);
+        Assert.Equal(width, codec.Info.Width);
+        Assert.Equal(height, codec.Info.Height);
+        Assert.Empty(Directory.GetFiles(directory.Root, "*.tmp"));
+    }
+
+    [Fact]
     public void キャンセル済みの出力には途中ファイルを残さない()
     {
         using var directory = new TempDirectory("gallery-ml-cancel");

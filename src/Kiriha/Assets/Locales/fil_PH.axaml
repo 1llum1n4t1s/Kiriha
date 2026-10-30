@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Kinansela ang pagpapalaki</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">May ibang larawang pinapalaki</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Lampas ang larawang ito sa maximum na laki para sa pagpapalaki.</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">Lumampas sa limitasyong 64 MiB ang output na PNG kaya hindi ito na-save.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Inihahanda ang larawan para palakihin…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Mga feature ng AI</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">I-configure ang mga feature na gumagamit ng machine learning.</x:String>

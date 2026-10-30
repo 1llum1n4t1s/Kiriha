@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Ingrandimento annullato</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">È già in corso l’ingrandimento di un’altra immagine</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Questa immagine supera le dimensioni massime per l’ingrandimento.</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">Il PNG generato supera il limite di salvataggio di 64 MiB e non è stato salvato.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparazione dell’immagine per l’ingrandimento…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Funzioni IA</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configura le funzioni che usano l’apprendimento automatico.</x:String>

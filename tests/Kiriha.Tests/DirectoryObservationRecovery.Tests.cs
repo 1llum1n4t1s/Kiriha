@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
+using System.Reflection;
 using Kiriha.Services;
 using Xunit;
 
@@ -8,6 +9,124 @@ namespace Kiriha.Tests;
 [Collection(AppStorageCollection.Name)]
 public sealed class DirectoryObservationRecoveryTests
 {
+    [Fact]
+    public void 名前変更の片側が欠けたら既知側を配信し共有先を再列挙すること()
+    {
+        using var scope = new AppStorageScope();
+        var firstPath = Path.Combine(scope.Directory, "first");
+        var secondPath = Path.Combine(scope.Directory, "second");
+        Directory.CreateDirectory(firstPath);
+        Directory.CreateDirectory(secondPath);
+        var changes = new List<(DirectoryChangeKind Kind, string Path)>();
+        var errors = new List<Exception>();
+        var firstReloads = 0;
+        var secondReloads = 0;
+        using var first = DirectoryChangeSource.Subscribe(firstPath, (kind, path) => changes.Add((kind, path)), errors.Add, () => firstReloads++);
+        using var second = DirectoryChangeSource.Subscribe(secondPath, (_, _) => { }, errors.Add, () => secondReloads++);
+        var watcher = GetWatcher(first);
+        Assert.Same(watcher, GetWatcher(second));
+        var canonical = ((ValueTuple<string, string>)typeof(DirectoryChangeSource)
+            .GetMethod("ResolveDirectory", BindingFlags.Static | BindingFlags.NonPublic)!
+            .Invoke(null, [firstPath])!).Item1;
+        var relative = Path.Combine(Path.GetRelativePath(watcher.Path, canonical), "known.txt");
+
+        var missingOld = new RenamedEventArgs(WatcherChangeTypes.Renamed, watcher.Path, relative, null);
+        Assert.Equal(watcher.Path, missingOld.OldFullPath);
+        RaiseWatcherEvent(watcher, "OnRenamed", missingOld);
+        var missingNew = new RenamedEventArgs(WatcherChangeTypes.Renamed, watcher.Path, null, relative);
+        Assert.Equal(watcher.Path, missingNew.FullPath);
+        RaiseWatcherEvent(watcher, "OnRenamed", missingNew);
+
+        Assert.Equal([(DirectoryChangeKind.Created, Path.Combine(firstPath, "known.txt")),
+            (DirectoryChangeKind.Deleted, Path.Combine(firstPath, "known.txt"))], changes);
+        Assert.Equal(2, firstReloads);
+        Assert.Equal(2, secondReloads);
+        Assert.Empty(errors);
+    }
+
+    [Fact]
+    public async Task バッファ溢れ後は共有監視を維持し全購読先を再列挙して変更を受け取ること()
+    {
+        using var scope = new AppStorageScope();
+        var firstPath = Path.Combine(scope.Directory, "first");
+        var secondPath = Path.Combine(scope.Directory, "second");
+        Directory.CreateDirectory(firstPath);
+        Directory.CreateDirectory(secondPath);
+        var firstReload = new TaskCompletionSource<DirectoryChangeBatch>(TaskCreationOptions.RunContinuationsAsynchronously);
+        var secondReload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var createdFile = Path.Combine(firstPath, "after-overflow.txt");
+        using var first = DirectoryObservationService.Subscribe(firstPath, batch =>
+        {
+            if (batch.NeedsFullReload) firstReload.TrySetResult(batch);
+            if (batch.Changes.Any(change => change.FullPath == createdFile)) changed.TrySetResult();
+        });
+        using var second = DirectoryObservationService.Subscribe(secondPath, batch =>
+        {
+            if (batch.NeedsFullReload) secondReload.TrySetResult();
+        });
+        Assert.NotNull(first);
+        Assert.NotNull(second);
+        var firstSource = GetObservationSource(firstPath);
+        var secondSource = GetObservationSource(secondPath);
+        var watcher = GetWatcher(firstSource);
+        Assert.Same(watcher, GetWatcher(secondSource));
+
+        var beforeOverflow = DateTime.UtcNow;
+        RaiseWatcherEvent(watcher, "OnError", new ErrorEventArgs(new InternalBufferOverflowException()));
+        await Task.WhenAll(firstReload.Task, secondReload.Task).WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.InRange((await firstReload.Task).LastEventUtc, beforeOverflow, DateTime.UtcNow);
+        Assert.Same(firstSource, GetObservationSource(firstPath));
+        Assert.Same(secondSource, GetObservationSource(secondPath));
+        Assert.True(watcher.EnableRaisingEvents);
+        await File.WriteAllTextAsync(createdFile, "溢れ後の変更");
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+    }
+
+    private static object GetObservationSource(string path)
+    {
+        var observation = ObservationProbe.Find(path)!;
+        return observation.GetType().GetField("_watcher", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(observation)!;
+    }
+
+    private static FileSystemWatcher GetWatcher(object source)
+    {
+        var owner = source.GetType().GetProperty("Owner")!.GetValue(source)!;
+        return (FileSystemWatcher)owner.GetType().GetField("_watcher", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(owner)!;
+    }
+
+    private static void RaiseWatcherEvent(FileSystemWatcher watcher, string method, EventArgs args)
+        => typeof(FileSystemWatcher).GetMethod(method, BindingFlags.Instance | BindingFlags.NonPublic)!.Invoke(watcher, [args]);
+
+    [Fact]
+    public async Task 削除通知を失っても監視先の再作成で再列挙すること()
+    {
+        using var scope = new AppStorageScope();
+        var watched = Path.Combine(scope.Directory, "parent", "watched");
+        Directory.CreateDirectory(watched);
+        var missingReload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var restoredReload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = DirectoryObservationService.Subscribe(watched, batch =>
+        {
+            if (!batch.NeedsFullReload) return;
+            if (Directory.Exists(watched)) restoredReload.TrySetResult();
+            else missingReload.TrySetResult();
+        });
+        Assert.NotNull(subscription);
+        var source = GetObservationSource(watched);
+        var watcher = GetWatcher(source);
+
+        // 親の削除通知だけを失った状態を作り、復帰後の実際の作成通知を受け取る。
+        watcher.EnableRaisingEvents = false;
+        Directory.Delete(Path.GetDirectoryName(watched)!, recursive: true);
+        watcher.EnableRaisingEvents = true;
+        RaiseWatcherEvent(watcher, "OnError", new ErrorEventArgs(new InternalBufferOverflowException()));
+        await missingReload.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Directory.CreateDirectory(watched);
+        await restoredReload.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Same(source, GetObservationSource(watched));
+    }
+
     [Fact]
     public async Task 復帰待ちの最後の購読を解除したら監視を再開しないこと()
     {

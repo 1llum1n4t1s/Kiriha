@@ -227,11 +227,14 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
         if (_rows != rows)
         {
             _rows = rows;
-            _verticalColumnWidths.Clear();
+            ResetVerticalLayout();
         }
 
         var columnCount = (itemCount + _rows - 1) / _rows;
-        BuildVerticalColumnOffsets(columnCount);
+        if (_verticalColumnCount != columnCount)
+        {
+            BuildVerticalColumnOffsets(columnCount);
+        }
 
         var viewportLeft = Math.Max(0, _viewport.Left);
         var viewportWidth = ResolveViewportWidth(availableSize.Width);
@@ -260,12 +263,18 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
             measuredWidths[column] = Math.Max(measuredWidths.GetValueOrDefault(column, ItemWidth), width);
         }
 
+        var columnWidthChanged = false;
         foreach (var column in Enumerable.Range(firstColumn, lastColumn - firstColumn + 1))
         {
-            _verticalColumnWidths[column] = measuredWidths.GetValueOrDefault(column, ItemWidth);
+            var width = measuredWidths.GetValueOrDefault(column, ItemWidth);
+            columnWidthChanged |= _verticalColumnWidths.GetValueOrDefault(column, ItemWidth) != width;
+            _verticalColumnWidths[column] = width;
         }
 
-        BuildVerticalColumnOffsets(columnCount);
+        if (columnWidthChanged)
+        {
+            BuildVerticalColumnOffsets(columnCount);
+        }
         return new Size(_verticalColumnOffsets[^1], availableHeight);
     }
 
@@ -397,10 +406,14 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
                 desiredWidth,
                 ItemWidth,
                 Math.Max(ItemWidth, MaximumItemWidth));
-            _verticalColumnWidths[column] = Math.Max(
-                _verticalColumnWidths.GetValueOrDefault(column, ItemWidth),
-                width);
-            BuildVerticalColumnOffsets(Math.Max(1, (Items.Count + _rows - 1) / _rows));
+            var previousWidth = _verticalColumnWidths.GetValueOrDefault(column, ItemWidth);
+            var columnWidth = Math.Max(previousWidth, width);
+            _verticalColumnWidths[column] = columnWidth;
+            var columnCount = Math.Max(1, (Items.Count + _rows - 1) / _rows);
+            if (_verticalColumnCount != columnCount || previousWidth != columnWidth)
+            {
+                BuildVerticalColumnOffsets(columnCount);
+            }
         }
         else
         {
@@ -631,7 +644,7 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
     {
         _verticalColumnCount = columnCount;
 
-        // 1 回の Measure で 2 回呼ばれる（列幅を測る前と後）。列数が変わらない限り配列は使い回す。
+        // 列数が変わらない限り配列は使い回す。
         if (_verticalColumnOffsets.Length != columnCount + 1)
         {
             _verticalColumnOffsets = new double[columnCount + 1];

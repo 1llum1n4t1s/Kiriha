@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Hochskalierung abgebrochen</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Ein anderes Bild wird bereits hochskaliert</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Dieses Bild überschreitet die maximale Größe für die Hochskalierung.</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">Die ausgegebene PNG-Datei überschreitet das Speicherlimit von 64 MiB und konnte nicht gespeichert werden.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Bild für die Hochskalierung wird vorbereitet…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">KI-Funktionen</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Funktionen mit maschinellem Lernen konfigurieren.</x:String>

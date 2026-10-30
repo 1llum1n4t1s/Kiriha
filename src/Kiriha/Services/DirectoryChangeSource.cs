@@ -10,11 +10,11 @@ internal static partial class DirectoryChangeSource
     private static readonly Lock Gate = new();
     private static readonly Dictionary<string, RootWatcher> Roots = new(WindowsPathIdentity.Instance);
 
-    public static IDisposable Subscribe(string path, Action<DirectoryChangeKind, string> changed, Action<Exception> error)
+    public static IDisposable Subscribe(string path, Action<DirectoryChangeKind, string> changed, Action<Exception> error, Action invalidated)
     {
         try
         {
-            return SubscribeCore(path, changed, error);
+            return SubscribeCore(path, changed, error, invalidated);
         }
         catch (Exception exception) when (exception is UnauthorizedAccessException
             || exception is Win32Exception { NativeErrorCode: 5 }
@@ -27,11 +27,11 @@ internal static partial class DirectoryChangeSource
         }
     }
 
-    private static IDisposable SubscribeCore(string path, Action<DirectoryChangeKind, string> changed, Action<Exception> error)
+    private static IDisposable SubscribeCore(string path, Action<DirectoryChangeKind, string> changed, Action<Exception> error, Action invalidated)
     {
         // 再解析ポイントを辿るハンドルはこの処理内で閉じ、監視対象には保持しない。
         var (directory, root) = ResolveDirectory(path);
-        var subscription = new Subscription(path, directory, changed, error);
+        var subscription = new Subscription(path, directory, changed, error, invalidated);
         lock (Gate)
         {
             if (Roots.TryGetValue(root, out var existing))
@@ -91,10 +91,18 @@ internal static partial class DirectoryChangeSource
             _watcher.Renamed += (_, e) =>
             {
                 // 名前変更は旧名の削除と新名の作成として従来の差分合流へ渡す。
-                Dispatch(DirectoryChangeKind.Deleted, e.OldFullPath);
-                Dispatch(DirectoryChangeKind.Created, e.FullPath);
+                if (!string.IsNullOrEmpty(e.OldName)) Dispatch(DirectoryChangeKind.Deleted, e.OldFullPath);
+                if (!string.IsNullOrEmpty(e.Name)) Dispatch(DirectoryChangeKind.Created, e.FullPath);
+                // 欠けた側の FullPath はルートになるため、差分として扱わず全購読を再列挙する。
+                if (string.IsNullOrEmpty(e.OldName) || string.IsNullOrEmpty(e.Name)) Invalidate();
             };
-            _watcher.Error += (_, e) => Fail(e.GetException());
+            _watcher.Error += (_, e) =>
+            {
+                var exception = e.GetException();
+                // Windows のバッファ溢れ後も監視は継続するが、失った通知は再列挙で補う。
+                if (exception is InternalBufferOverflowException) Invalidate();
+                else Fail(exception);
+            };
             try
             {
                 _watcher.EnableRaisingEvents = true;
@@ -161,6 +169,17 @@ internal static partial class DirectoryChangeSource
             foreach (var subscription in subscriptions) subscription.Deliver(kind, path);
         }
 
+        private void Invalidate()
+        {
+            Subscription[] subscriptions;
+            lock (Gate)
+            {
+                if (Stopped) return;
+                subscriptions = _subscriptions.ToArray();
+            }
+            foreach (var subscription in subscriptions) subscription.Invalidate();
+        }
+
         public void DisposeWatcher()
         {
             if (Interlocked.Exchange(ref _watcherDisposed, 1) == 0) _watcher.Dispose();
@@ -168,7 +187,7 @@ internal static partial class DirectoryChangeSource
     }
 
     private sealed class Subscription(
-        string requestedPath, string directory, Action<DirectoryChangeKind, string> changed, Action<Exception> error) : IDisposable
+        string requestedPath, string directory, Action<DirectoryChangeKind, string> changed, Action<Exception> error, Action invalidated) : IDisposable
     {
         private int _stopped;
         public RootWatcher? Owner { get; set; }
@@ -182,6 +201,12 @@ internal static partial class DirectoryChangeSource
                 Fail(new DirectoryNotFoundException($"監視中のフォルダーが移動または削除されました: {requestedPath}"));
                 return;
             }
+            if (kind == DirectoryChangeKind.Created && IsSameOrAncestor(path, directory))
+            {
+                // 削除通知を失った場合も、対象や祖先の再作成時に空のフォルダーを含めて復旧する。
+                invalidated();
+                return;
+            }
             if (WindowsPathIdentity.Instance.Equals(Path.GetDirectoryName(path), directory))
                 changed(kind, Path.Combine(requestedPath, Path.GetFileName(path)));
         }
@@ -191,6 +216,11 @@ internal static partial class DirectoryChangeSource
             if (Interlocked.Exchange(ref _stopped, 1) != 0) return;
             Owner?.Remove(this);
             error(exception);
+        }
+
+        public void Invalidate()
+        {
+            if (Volatile.Read(ref _stopped) == 0) invalidated();
         }
 
         public void Dispose()

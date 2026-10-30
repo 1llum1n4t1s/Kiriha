@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Pembesaran dibatalkan</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Gambar lain sedang diperbesar</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Gambar ini melebihi ukuran maksimum untuk pembesaran.</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">PNG keluaran melebihi batas penyimpanan 64 MiB dan tidak dapat disimpan.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Menyiapkan gambar untuk diperbesar…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Fitur AI</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Atur fitur yang menggunakan pembelajaran mesin.</x:String>

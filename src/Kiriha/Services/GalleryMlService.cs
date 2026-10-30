@@ -255,8 +255,6 @@ internal static class GalleryMlService
                     SKAlphaType.Unpremul), (nint)buffer, checked(image.Width * 4));
                 using var encoded = pixmap.Encode(SKEncodedImageFormat.Png, 100)
                     ?? throw new IOException("超解像画像を PNG に変換できませんでした。");
-                // 自分で生成した画像をギャラリーで開けるよう、既存の読み取り上限へそろえる。
-                if (encoded.Size >= ImageDecodeService.MaxFileBytes) throw new GalleryMlOutputTooLargeException();
                 using var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None);
                 encoded.SaveTo(stream);
                 stream.Flush(flushToDisk: true);
@@ -290,4 +288,3 @@ internal static class GalleryMlService
 
 internal sealed class GalleryMlBusyException : InvalidOperationException;
 internal sealed class GalleryMlImageTooLargeException : InvalidOperationException;
-internal sealed class GalleryMlOutputTooLargeException : InvalidOperationException;

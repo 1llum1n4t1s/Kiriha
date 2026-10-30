@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">चित्रवर्धनं निरस्तम्</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">अन्यत् चित्रं वर्ध्यते</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">इदं चित्रं वर्धनस्य अधिकतमपरिमाणम् अतिक्रामति।</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">निर्गतं PNG 64 MiB परिमाणसीमाम् अतिक्रान्तम् अतः रक्षितुं न शक्यते।</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">चित्रवर्धनाय चित्रं सज्जीक्रियते…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI सुविधाः</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">यन्त्राधिगमयुक्ताः सुविधाः विन्यस्यन्ताम्।</x:String>

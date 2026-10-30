@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Upscaling canceled</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Another image is being upscaled</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">This image exceeds the maximum size for upscaling.</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">The output PNG exceeds the 64 MiB save limit and could not be saved.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparing the image for upscaling…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI features</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configure features that use machine learning.</x:String>

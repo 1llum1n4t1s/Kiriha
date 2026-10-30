@@ -36,13 +36,6 @@ internal static partial class QuickAccessService
         File,
     }
 
-    /// <summary>
-    /// クイックアクセスのフォルダー一覧（表示名, パス）を返す。
-    /// COM 取得に失敗した場合は標準ユーザーフォルダーへフォールバックする。
-    /// </summary>
-    public static List<(string Name, string Path)> GetFolders()
-        => GetSnapshot().Folders;
-
     /// <summary>フォルダーと最近使ったファイルを1回のShell列挙で取得する。</summary>
     public static Snapshot GetSnapshot()
     {
@@ -78,10 +71,6 @@ internal static partial class QuickAccessService
         AddFallbackFolders(folders);
         return new Snapshot(folders, [], IsLive: false);
     }
-
-    /// <summary>クイックアクセスの「最近使用したファイル」一覧（最大 10 件）。</summary>
-    public static List<(string Name, string Path)> GetRecentFiles()
-        => GetSnapshot().RecentFiles;
 
     /// <summary>
     /// クイックアクセス名前空間にある項目の Shell verb を実行する。

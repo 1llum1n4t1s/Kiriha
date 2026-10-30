@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">已取消超解析度處理</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">正在處理另一張影像</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">此影像超過超解析度處理的大小上限。</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">輸出的 PNG 超過 64 MiB 儲存上限，無法儲存。</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">正在準備要進行超解析度處理的影像…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI 功能</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">設定使用機器學習的功能。</x:String>

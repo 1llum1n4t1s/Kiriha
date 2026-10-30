@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Увеличение отменено</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Уже выполняется увеличение другого изображения</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Размер изображения превышает допустимый для увеличения.</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">Полученный PNG превышает ограничение сохранения в 64 МиБ и не может быть сохранён.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Подготовка изображения к увеличению…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Функции ИИ</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Настройка функций машинного обучения.</x:String>

@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Ampliação cancelada</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Outra imagem está sendo ampliada</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Esta imagem excede o tamanho máximo para ampliação.</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">O PNG gerado excede o limite de 64 MiB e não pôde ser salvo.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparando a imagem para ampliação…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Recursos de IA</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configure recursos que usam aprendizado de máquina.</x:String>

@@ -1,11 +1,12 @@
 using Avalonia;
 using Avalonia.Media.Imaging;
 using Avalonia.Platform;
+using SkiaSharp;
 
 namespace Kiriha.Services;
 
 /// <summary>
-/// 画像・PDF をデコードライブラリへ渡す前に、必ずメモリへ読み切るための窓口。
+/// 画像の読み込みと、安全なデコードのための窓口。
 ///
 /// Bitmap.DecodeToWidth(FileStream) のようにファイルストリームを直接渡すと、Skia の
 /// ネイティブコードから managed ストリームの Read がコールバックされる（SKManagedStream）。
@@ -17,11 +18,16 @@ namespace Kiriha.Services;
 ///
 /// 先に読み切っておけば I/O 失敗は通常の managed 例外として捕捉でき、デコードは読み取りが
 /// 失敗しない MemoryStream 上で行われるため、この経路でプロセスが落ちることはなくなる。
+/// 64 MiB を超える PNG は例外として Skia のネイティブファイルストリームを使う。
+/// managed I/O のコールバックを伴わず、別の読み取りハンドルでサイズと変更禁止を保つ。
 /// </summary>
 internal static class ImageDecodeService
 {
     /// <summary>ギャラリー・プレビューでメモリへ読み切る画像の上限。</summary>
     internal const long MaxFileBytes = 64 * 1024 * 1024;
+
+    /// <summary>ネイティブストリームで読む大容量 PNG のファイルサイズ上限。</summary>
+    internal const long MaxLargePngBytes = 512L * 1024 * 1024;
 
     /// <summary>
     /// ヘッダー上の元画像として許容する最大画素数。32bpp 換算で 512 MiB までにそろえ、
@@ -38,7 +44,8 @@ internal static class ImageDecodeService
     /// <summary>クラウド同期ドライブの瞬断向けに 1 回だけ置く待ち時間。</summary>
     private const int RetryDelayMilliseconds = 150;
 
-    /// <summary>ファイルをメモリへ読み切ってから指定幅でデコードする。読み取りに失敗したら null。
+    /// <summary>指定幅でデコードする。通常はメモリへ読み切り、大容量 PNG はネイティブ I/O を使う。
+    /// 読み取りに失敗したら null。
     /// Skia は Exif の Orientation を見ないため、ここで向きを適用してエクスプローラーの
     /// サムネイル（シェル経由なので向きが効いている）と表示を揃える。
     /// <paramref name="sharpen"/> はギャラリーの大画面表示だけで立てる（一覧のサムネイルに
@@ -52,7 +59,7 @@ internal static class ImageDecodeService
         // ギャラリー / プレビュー経路でも、巨大な managed 配列を作らない。
         if (TryReadAllBytes(path, MaxFileBytes + 1, token) is not { } bytes)
         {
-            return null;
+            return TryDecodeLargePng(path, width, token, sharpen, fitToPixelLimit);
         }
 
         try
@@ -106,6 +113,98 @@ internal static class ImageDecodeService
             // メソッド名が Try* である以上、呼び出し側は「失敗時は null」という契約を前提に
             // catch を省略しうる（PdfThumbnailService.TryGetThumbnail と同じ形に揃える）。
             Logger.Log($"画像をデコードできませんでした: {path} ({ex.GetType().Name}: {ex.Message})", LogLevel.Debug);
+            return null;
+        }
+    }
+
+    /// <summary>大容量 PNG の署名・IHDR・ファイル長を、コーデックの確保前に検証する。</summary>
+    internal static bool TryGetLargePngSourceSize(long length, ReadOnlySpan<byte> header, out PixelSize source)
+    {
+        source = default;
+        if (length <= MaxFileBytes || length > MaxLargePngBytes || header.Length < 24
+            || !IsPng(header) || !header[4..8].SequenceEqual("\r\n\x1a\n"u8)
+            || ReadBigEndian32(header[8..12]) != 13
+            || !header[12..16].SequenceEqual("IHDR"u8)
+            || TryReadPixelSize(header) is not { } size || !IsSourceSizeAllowed(size))
+        {
+            return false;
+        }
+
+        source = size;
+        return true;
+    }
+
+    private static Bitmap? TryDecodeLargePng(string path, int width, CancellationToken token, bool sharpen,
+        bool fitToPixelLimit)
+    {
+        if (token.IsCancellationRequested) return null;
+
+        try
+        {
+            // このハンドルは Skia に渡さない。FileShare.Read で読み取り中の書換・置換を防ぎ、
+            // ネイティブストリームがヘッダー検証と同じファイルを読むことを保証する。
+            using var guard = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
+            Span<byte> header = stackalloc byte[24];
+            if (guard.Length <= MaxFileBytes || guard.Length > MaxLargePngBytes) return null;
+            guard.ReadExactly(header);
+            if (!TryGetLargePngSourceSize(guard.Length, header, out var source)
+                || !TryGetDecodeTargetSize(source, width, out var target, fitToPixelLimit))
+            {
+                return null;
+            }
+
+            using var stream = new SKFileStream(path);
+            if (!stream.IsValid || token.IsCancellationRequested) return null;
+            using var codec = SKCodec.Create(stream);
+            if (codec is null || codec.EncodedFormat != SKEncodedImageFormat.Png
+                || codec.Info.Width != source.Width || codec.Info.Height != source.Height)
+            {
+                return null;
+            }
+
+            // PNG は縮小デコードをサポートしない場合がある。その場合も元画素数は上で制限済み。
+            var scale = Math.Max((float)target.Width / source.Width, (float)target.Height / source.Height);
+            var scaled = codec.GetScaledDimensions(scale);
+            if (scaled.Width < target.Width || scaled.Height < target.Height
+                || scaled.Width > source.Width || scaled.Height > source.Height)
+            {
+                scaled = new SKSizeI(source.Width, source.Height);
+            }
+            var decodeInfo = new SKImageInfo(scaled.Width, scaled.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+            using var decoded = new SKBitmap(decodeInfo);
+            if (decoded.GetPixels() == IntPtr.Zero || token.IsCancellationRequested
+                || codec.GetPixels(decodeInfo, decoded.GetPixels()) != SKCodecResult.Success)
+            {
+                return null;
+            }
+
+            var result = new WriteableBitmap(target, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+            try
+            {
+                bool success;
+                using (var buffer = result.Lock())
+                using (var destination = new SKPixmap(
+                    new SKImageInfo(target.Width, target.Height, SKColorType.Bgra8888, SKAlphaType.Premul),
+                    buffer.Address, buffer.RowBytes))
+                {
+                    success = !token.IsCancellationRequested
+                        && decoded.ScalePixels(destination, new SKSamplingOptions(SKFilterMode.Linear));
+                }
+
+                if (!success) { result.Dispose(); return null; }
+
+                var oriented = (int)codec.EncodedOrigin <= 1 ? result : ApplyOrientation(result, (int)codec.EncodedOrigin);
+                return sharpen ? ContrastAdaptiveSharpenService.Apply(oriented) : oriented;
+            }
+            catch
+            {
+                result.Dispose();
+                throw;
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.Log($"大容量 PNG をデコードできませんでした: {path} ({ex.GetType().Name}: {ex.Message})", LogLevel.Debug);
             return null;
         }
     }

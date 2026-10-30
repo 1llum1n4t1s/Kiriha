@@ -63,6 +63,9 @@ public class WindowsPathIdentityBoundaryTests
     [Theory]
     [InlineData(@"C:\Users\", @"C:\Users")]
     [InlineData(@"C:\Users", @"C:\Users")]
+    [InlineData(@"C:\Users\IMT\", @"C:\Users\IMT")]
+    [InlineData(@"C:\Users\IMT", @"C:\Users\IMT")]
+    [InlineData(@"C:\Users\IMT\Pictures\", @"C:\Users\IMT\Pictures")]
     [InlineData("C:/Users/", @"C:\Users")]
     [InlineData(@"C:\", @"C:\")]
     [InlineData("C:", "C:")]
@@ -116,6 +119,7 @@ public class WindowsPathIdentityBoundaryTests
         Assert.True(comparer.Equals(null, ""));
         Assert.True(comparer.Equals(null, null));
         Assert.True(comparer.Equals("", FileSystemService.ComputerPath));
+        Assert.True(comparer.Equals(null, FileSystemService.ComputerPath));
         Assert.False(comparer.Equals(null, @"C:\"));
     }
 
@@ -130,6 +134,8 @@ public class WindowsPathIdentityBoundaryTests
     [InlineData(@"C:\Users\Public", @"c:\users\public")]
     [InlineData(@"C:\Users\", @"C:\USERS")]
     [InlineData(@"D:\Photo\", @"d:\photo\")]
+    [InlineData(@"C:\Temp\Work", @"c:\temp\work\")]
+    [InlineData(@"D:\A\B\", @"D:\A\B")]
     public void 大小文字と末尾区切りの差を無視して同一視されること(string left, string right)
     {
         var comparer = WindowsPathIdentity.Instance;
@@ -168,6 +174,7 @@ public class DescribeErrorBoundaryTests
     /// @severity=med
     [Theory]
     [InlineData(0)]
+    [InlineData(1234)]
     [InlineData(1)]
     [InlineData(4)]
     [InlineData(-1)]
@@ -176,17 +183,6 @@ public class DescribeErrorBoundaryTests
     [InlineData(int.MaxValue)]
     public void 未知のエラーコードは空文字を返すこと(int code)
         => Assert.Equal(string.Empty, FileOperationService.DescribeError(code));
-
-    /// @severity=med
-    /// @description エラーコードはすべて Win32 エラー番号として解釈される（0x70 = 112 = ERROR_DISK_FULL）。
-    /// 旧コピーエンジン固有コードを載せていた頃は 0x71 / 0x7C が Win32 の 113 / 124 と衝突していた
-    [Fact]
-    public void エラーコードはWin32エラー番号として解釈されること()
-    {
-        Assert.Equal("ディスクの空き領域が不足しています", FileOperationService.DescribeError(0x70));
-        Assert.Equal(string.Empty, FileOperationService.DescribeError(0x71));
-        Assert.Equal(string.Empty, FileOperationService.DescribeError(0x7C));
-    }
 }
 
 /// <summary>種類表示の拡張子まわりの極端入力。@category=boundary</summary>
@@ -584,37 +580,21 @@ public class FolderViewSettingsServiceChaosTests
     /// @severity=high
     /// @description 区切り文字統一の強化以前に C:/work と C:\work の両方が記録されていた場合、
     /// 読み込み時に同じキーへ畳まれる。保存は新しい順に並ぶため素朴に代入すると古い方が勝ってしまう。
-    /// 更新日時が新しいエントリが残ること。
-    [Fact]
-    public void 正規化で同じキーへ畳まれた古い設定が新しい設定を上書きしないこと()
+    /// 並び順に関わらず更新日時が新しいエントリが残ること。
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void 正規化で畳まれるとき並び順に関わらず最新の設定が残ること(bool newestFirst)
     {
         using var scope = new AppStorageScope();
-        // 保存時と同じ「更新日時の降順」で並べる。畳んだあとは新しい方（Icons/160）が残るべき。
         File.WriteAllText(
             scope.FolderViewsPath,
-            """
+            newestFirst ? """
             {"SchemaVersion":1,"Folders":[
               {"Path":"C:/work","ViewMode":"Icons","IconSize":160,"SortKey":"Size","SortAscending":false,"UpdatedUtcTicks":200},
               {"Path":"C:\\work","ViewMode":"List","IconSize":24,"SortKey":"Name","SortAscending":true,"UpdatedUtcTicks":100}
             ]}
-            """);
-
-        using var service = new FolderViewSettingsService();
-
-        Assert.True(service.TryGet(@"C:\work", out var stored));
-        Assert.Equal("Icons", stored.ViewMode);
-        Assert.Equal(160, stored.IconSize);
-    }
-
-    /// @severity=med
-    /// @description 並び順が逆（古い方が先）でも新しい方が残ること
-    [Fact]
-    public void 正規化で畳まれるとき並び順に関わらず最新の設定が残ること()
-    {
-        using var scope = new AppStorageScope();
-        File.WriteAllText(
-            scope.FolderViewsPath,
-            """
+            """ : """
             {"SchemaVersion":1,"Folders":[
               {"Path":"C:\\work","ViewMode":"List","IconSize":24,"SortKey":"Name","SortAscending":true,"UpdatedUtcTicks":100},
               {"Path":"C:/work","ViewMode":"Icons","IconSize":160,"SortKey":"Size","SortAscending":false,"UpdatedUtcTicks":200}

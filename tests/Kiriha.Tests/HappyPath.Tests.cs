@@ -10,36 +10,10 @@ namespace Kiriha.Tests;
 
 /// <summary>
 /// パス同一性の正本。タブ重複判定・選択復元・フォルダー監視キーがすべてここに依存するため、
-/// 正規形と、Equals・GetHashCode を使う辞書コンパレーターとしての集約を確認する。
+/// 別のパスの判定と、辞書コンパレーターとしての集約を確認する。
 /// </summary>
 public class WindowsPathIdentityHappyTests
 {
-    [Theory]
-    [InlineData(@"C:\Users\IMT\", @"C:\Users\IMT")]
-    [InlineData(@"C:\Users\IMT", @"C:\Users\IMT")]
-    [InlineData(@"C:\Users\IMT\Pictures\", @"C:\Users\IMT\Pictures")]
-    public void 末尾に区切り文字があるとき区切りを除いた正規形になること(string input, string expected)
-        => Assert.Equal(expected, WindowsPathIdentity.Normalize(input));
-
-    [Fact]
-    public void ドライブルートのとき区切り文字を保ったままになること()
-        => Assert.Equal(@"C:\", WindowsPathIdentity.Normalize(@"C:\"));
-
-    [Fact]
-    public void 入力がnullまたはComputerPathのとき空文字の正規形になること()
-    {
-        Assert.Equal("", WindowsPathIdentity.Normalize(null));
-        Assert.Equal("", WindowsPathIdentity.Normalize(FileSystemService.ComputerPath));
-        Assert.True(WindowsPathIdentity.Instance.Equals(null, FileSystemService.ComputerPath));
-    }
-
-    [Fact]
-    public void 大小文字と末尾区切りだけが違うとき同じパスと判定すること()
-    {
-        Assert.True(WindowsPathIdentity.Instance.Equals(@"C:\Temp\Work", @"c:\temp\work\"));
-        Assert.True(WindowsPathIdentity.Instance.Equals(@"D:\A\B\", @"D:\A\B"));
-    }
-
     [Fact]
     public void 異なるフォルダーのとき別のパスと判定すること()
     {
@@ -343,13 +317,6 @@ public class FileOperationServiceHappyTests
     [InlineData(124)]
     public void コピーエンジン固有コードと衝突するWin32番号は説明を返さないこと(int code)
         => Assert.Equal(string.Empty, FileOperationService.DescribeError(code));
-
-    [Fact]
-    public void 未知のエラーコードのとき空文字を返すこと()
-    {
-        Assert.Equal(string.Empty, FileOperationService.DescribeError(0));
-        Assert.Equal(string.Empty, FileOperationService.DescribeError(1234));
-    }
 }
 
 /// <summary>フォルダー列挙。実際に一時ディレクトリを作って検証する（実ユーザーのデータには触れない）。</summary>

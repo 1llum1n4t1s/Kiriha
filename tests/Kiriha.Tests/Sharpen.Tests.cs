@@ -50,11 +50,13 @@ public sealed class ContrastAdaptiveSharpenTests
         Assert.True(low < 80, $"弱でも締まっていない: {low}");
     }
 
-    [Fact]
-    public void 最強でも平坦な面は変化しない()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 平坦な面は変化しない(bool max)
     {
         // CAS も RCAS と同じく、凹凸の無い場所には何もしない（ノイズを持ち上げない）。
-        ContrastAdaptiveSharpenService.Strength = SharpenStrength.Max;
+        ContrastAdaptiveSharpenService.Strength = max ? SharpenStrength.Max : SharpenStrength.Normal;
         const int size = 8;
         var source = new uint[size * size];
         Array.Fill(source, 0xFF808080u);
@@ -64,10 +66,13 @@ public sealed class ContrastAdaptiveSharpenTests
         Assert.All(result, pixel => Assert.Equal(0xFF808080u, pixel));
     }
 
-    [Fact]
-    public void 最強でも黒地の白い点は変化しない()
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 黒地の白い点は変化しない(bool max)
     {
-        ContrastAdaptiveSharpenService.Strength = SharpenStrength.Max;
+        // 黒と白は値域の限界なので、鮮鋭化しても全画素が変化しない。
+        ContrastAdaptiveSharpenService.Strength = max ? SharpenStrength.Max : SharpenStrength.Normal;
         const int size = 5;
         var source = new uint[size * size];
         Array.Fill(source, Gray(0));
@@ -76,18 +81,6 @@ public sealed class ContrastAdaptiveSharpenTests
         var result = Run(source, size, size);
 
         Assert.Equal(source, result);
-    }
-
-    [Fact]
-    public void 平坦な面は変化しない()
-    {
-        const int size = 8;
-        var source = new uint[size * size];
-        Array.Fill(source, 0xFF808080u);
-
-        var result = Run(source, size, size);
-
-        Assert.All(result, pixel => Assert.Equal(0xFF808080u, pixel));
     }
 
     [Fact]
@@ -112,20 +105,6 @@ public sealed class ContrastAdaptiveSharpenTests
         var brightSide = Channel(result[row + (size / 2)]);
         Assert.True(darkSide < 80, $"暗い側が締まっていない: {darkSide}");
         Assert.True(brightSide > 180, $"明るい側が締まっていない: {brightSide}");
-    }
-
-    [Fact]
-    public void 黒地の白い点は変化しない()
-    {
-        // 黒と白は値域の限界なので、鮮鋭化しても全画素が変化しない。
-        const int size = 5;
-        var source = new uint[size * size];
-        Array.Fill(source, Gray(0));
-        source[(2 * size) + 2] = Gray(255);
-
-        var result = Run(source, size, size);
-
-        Assert.Equal(source, result);
     }
 
     [Fact]

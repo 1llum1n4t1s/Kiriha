@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Збільшення скасовано</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Уже збільшується інше зображення</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Розмір цього зображення перевищує допустимий для збільшення.</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">Отриманий PNG перевищує обмеження збереження у 64 МіБ і не може бути збережений.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Підготовка зображення до збільшення…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Функції ШІ</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Налаштуйте функції машинного навчання.</x:String>

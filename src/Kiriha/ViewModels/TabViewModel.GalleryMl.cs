@@ -49,10 +49,6 @@ public partial class TabViewModel
         {
             if (!_isDetached) SetStatus("Text.Status.MlTooLarge");
         }
-        catch (GalleryMlOutputTooLargeException)
-        {
-            if (!_isDetached) SetStatus("Text.Status.MlOutputTooLarge");
-        }
         catch (Exception ex)
         {
             Logger.Log($"画像の超解像に失敗しました: {ex}");

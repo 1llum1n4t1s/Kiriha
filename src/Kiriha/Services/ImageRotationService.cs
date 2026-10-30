@@ -13,7 +13,7 @@ namespace Kiriha.Services;
 internal static class ImageRotationService
 {
     /// <summary>
-    /// 回転のためにファイル全体を読み込む上限。プレビューと同じ 64 MiB 未満に揃え、
+    /// 回転のためにファイル全体を読み込む上限を 64 MiB 未満とし、
     /// 巨大な JPEG / TIFF / PNG で managed 配列を確保しない。
     /// </summary>
     public const long FileSizeLimit = 64 * 1024 * 1024;

@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">உயர் தெளிவாக்கம் ரத்து செய்யப்பட்டது</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">வேறொரு படம் உயர் தெளிவாக்கப்படுகிறது</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">இந்தப் படம் உயர் தெளிவாக்கத்திற்கான அதிகபட்ச அளவை மீறுகிறது.</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">வெளியீட்டு PNG 64 MiB சேமிப்பு வரம்பை மீறியதால் சேமிக்க முடியவில்லை.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">உயர் தெளிவாக்கத்திற்குப் படம் தயாராகிறது…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI அம்சங்கள்</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">இயந்திரக் கற்றலைப் பயன்படுத்தும் அம்சங்களை அமைக்கவும்.</x:String>

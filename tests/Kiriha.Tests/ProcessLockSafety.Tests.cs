@@ -116,10 +116,7 @@ public sealed class ProcessLockSafetyTests
         using var temp = new TempDirectory("locked-delete");
         var lockedPath = temp.CreateFile("locked.txt");
         var readyPath = temp.Combine("ready.txt");
-        var windowsPowerShell = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.System),
-            "WindowsPowerShell", "v1.0", "powershell.exe");
-        var startInfo = new ProcessStartInfo(windowsPowerShell)
+        var startInfo = new ProcessStartInfo("pwsh.exe")
         {
             UseShellExecute = false,
             CreateNoWindow = true,
@@ -129,7 +126,7 @@ public sealed class ProcessLockSafetyTests
         startInfo.ArgumentList.Add("-NoProfile");
         startInfo.ArgumentList.Add("-NonInteractive");
         startInfo.ArgumentList.Add("-Command");
-        // 対応OSに標準搭載された Windows PowerShell を、ファイルを保持する独立プロセスとして使う。
+        // PowerShell を、ファイルを保持する独立プロセスとして使う。
         startInfo.ArgumentList.Add(
             "$s=[IO.File]::Open($env:KIRIHA_LOCK_PATH,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None);" +
             "try{[IO.File]::WriteAllText($env:KIRIHA_LOCK_READY,'ready');Start-Sleep -Seconds 30}finally{$s.Dispose()}");

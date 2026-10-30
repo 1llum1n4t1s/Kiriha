@@ -139,7 +139,7 @@ public static partial class FileSystemService
         return drives;
     }
 
-    /// <summary>指定パスのエントリ一覧を返す（フォルダー優先・名前順）。ComputerPath はドライブ一覧。</summary>
+    /// <summary>指定パスのエントリ一覧をフォルダー優先で返す。ComputerPath はドライブ一覧。</summary>
     public static List<FileSystemEntry> GetEntries(string path, ShellOptions options)
     {
         if (path == ComputerPath)

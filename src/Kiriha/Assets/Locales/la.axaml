@@ -493,7 +493,6 @@
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Auctio imaginis abolita est</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Alia imago iam augetur</x:String>
   <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Haec imago maximam magnitudinem ad augendum excedit.</x:String>
-  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">PNG effectum limitem servandi 64 MiB excedit et servari non potuit.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Imago ad augendum paratur…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Munera IA</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Munera quae disciplinam machinalem adhibent configura.</x:String>

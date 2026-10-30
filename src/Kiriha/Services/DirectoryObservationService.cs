@@ -118,12 +118,11 @@ internal static class DirectoryObservationService
         }
 
         private IDisposable CreateWatcher()
-            => DirectoryChangeSource.Subscribe(_path, Record, error => OnWatcherError(this, new ErrorEventArgs(error)));
+            => DirectoryChangeSource.Subscribe(_path, Record, error => OnWatcherError(this, new ErrorEventArgs(error)), RequestFullReload);
 
         private void OnWatcherError(object sender, ErrorEventArgs e)
         {
-            // FileSystemWatcher は Error 後にイベントを出さなくなることがある（ネットワーク瞬断・
-            // バッファ溢れ等）。共有中の全タブが監視を失ったままにならないよう作り直して復旧する。
+            // 監視停止につながるエラー（ネットワーク瞬断等）では、作り直して復旧する。
             CancellationTokenSource restartCts;
             lock (Gate)
             {
@@ -246,6 +245,7 @@ internal static class DirectoryObservationService
         /// <summary>差分では追随できないことが分かったので、次の配信で全体の読み直しを依頼する。</summary>
         private void RequestFullReload()
         {
+            Interlocked.Exchange(ref _lastEventTicksUtc, DateTime.UtcNow.Ticks);
             lock (Gate)
             {
                 if (_disposed) return;

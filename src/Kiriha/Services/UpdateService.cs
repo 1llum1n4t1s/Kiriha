@@ -56,8 +56,8 @@ public static class UpdateService
                 if (!mgr.IsInstalled)
                 {
                     Logger.Log(
-                        $"Velopack の IsInstalled=false のため更新チェックをスキップ (開発実行 or manifest 破損の可能性): ProcessPath={Environment.ProcessPath ?? "(unknown)"}",
-                        LogLevel.Warning);
+                        $"Velopack 管理下のインストールではないため更新チェックをスキップしました: ProcessPath={Environment.ProcessPath ?? "(unknown)"}",
+                        LogLevel.Info);
                     if (manually && owner is not null)
                     {
                         await ShowInfoAsync(
