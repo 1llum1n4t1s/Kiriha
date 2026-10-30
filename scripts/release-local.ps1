@@ -65,7 +65,13 @@ function Initialize-NativeCompiler {
     if (-not $vsPath) { throw 'Visual Studio のインストール先が見つかりません' }
     Import-Module (Join-Path $vsPath 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
     $targetArch = if ($Runtime -eq 'win-arm64') { 'arm64' } else { 'amd64' }
-    Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -DevCmdArguments "-arch=$targetArch -host_arch=amd64"
+    # 繰り返し初期化するとPATHが伸び、VsDevCmdの上限で切替に失敗する。呼出前のPATHへ戻す。
+    $env:PATH = $NativeCompilerBasePath
+    Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -Arch $targetArch -HostArch amd64
+    $expectedArch = if ($Runtime -eq 'win-arm64') { 'arm64' } else { 'x64' }
+    if ($env:VSCMD_ARG_TGT_ARCH -ne $expectedArch) {
+        throw "ネイティブコンパイラーの対象CPUを切り替えられませんでした: $Runtime"
+    }
 }
 
 function Protect-SetupUserData {
@@ -206,6 +212,7 @@ if ($env:PATH -notlike "*$vsInstallerDir*") {
     $env:PATH = "$env:PATH;$vsInstallerDir"
 }
 $env:DOTNET_ROLL_FORWARD = 'Major'
+$NativeCompilerBasePath = $env:PATH
 
 $versionNode = ([xml](Get-Content 'Directory.Build.props' -Raw)).SelectSingleNode('/Project/PropertyGroup/Version')
 $version = if ($versionNode) { $versionNode.InnerText.Trim() } else { $null }
