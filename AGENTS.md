@@ -19,6 +19,8 @@ dotnet run --project src/Kiriha/Kiriha.csproj
 
 Tests (xUnit 4 + Microsoft Testing Platform; `global.json` selects the runner):
 
+テスト実行環境には PowerShell 7 の `pwsh.exe` をPATH上に用意する。`ProcessLockSafetyTests` がファイルをロックする独立プロセスとして起動するため、Windows PowerShellだけでは不足する。アプリ利用者の必須環境には含めない。
+
 ```bash
 dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj
 dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj --filter "FullyQualifiedName~LocaleDetectionTests"
