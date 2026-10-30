@@ -122,7 +122,9 @@ internal static partial class FileOperationService
             {
                 foreach (var source in sources)
                 {
-                    var hr = operation.DeleteItem(CreateShellItem(source), 0);
+                    var item = ResolvePhysicalShellItem(source);
+                    (t_shellItems ??= []).Add(item);
+                    var hr = operation.DeleteItem(item, 0);
                     if (hr < 0)
                     {
                         return hr;
@@ -544,20 +546,120 @@ internal static partial class FileOperationService
     private static IShellItem CreateShellItem(string path)
     {
         var hr = SHCreateItemFromParsingName(path, 0, IidIShellItem, out var pointer);
+        var item = WrapShellItem(hr, pointer);
+        (t_shellItems ??= []).Add(item);
+        return item;
+    }
+
+    private static IShellItem WrapShellItem(int hr, nint pointer, CreateObjectFlags flags = CreateObjectFlags.None)
+    {
         if (hr < 0 || pointer == 0)
         {
-            Marshal.ThrowExceptionForHR(hr);
+            if (pointer != 0)
+            {
+                Marshal.Release(pointer);
+            }
+
+            Marshal.ThrowExceptionForHR(hr < 0 ? hr : unchecked((int)0x80004005));
         }
 
         try
         {
-            var item = (IShellItem)ComWrappers.GetOrCreateObjectForComInstance(pointer, CreateObjectFlags.None);
-            (t_shellItems ??= []).Add(item);
-            return item;
+            return (IShellItem)ComWrappers.GetOrCreateObjectForComInstance(pointer, flags);
         }
         finally
         {
             Marshal.Release(pointer);
+        }
+    }
+
+    /// <summary>削除対象の実パスに一致する Shell 項目を返す。呼び出し側が COM 参照を解放する。</summary>
+    internal static unsafe IShellItem ResolvePhysicalShellItem(string path)
+    {
+        var fullPath = Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
+        var children = new Stack<(string Name, string Path)>();
+        var candidate = fullPath;
+        IShellItem? current = null;
+        try
+        {
+            while (true)
+            {
+                var hr = SHCreateItemFromParsingName(candidate, 0, IidIShellItem, out var pointer);
+                if (hr >= 0 && pointer != 0)
+                {
+                    current = WrapShellItem(hr, pointer, CreateObjectFlags.UniqueInstance);
+                    if (ShellItemMatchesPath(current, candidate))
+                    {
+                        break;
+                    }
+
+                    ComRelease.Release(current);
+                    current = null;
+                }
+                else if (pointer != 0)
+                {
+                    Marshal.Release(pointer);
+                }
+
+                var parent = Path.GetDirectoryName(candidate);
+                if (string.IsNullOrEmpty(parent) || WindowsPathIdentity.Instance.Equals(parent, candidate))
+                {
+                    throw new IOException($"削除対象の実パスを解決できません: {fullPath}");
+                }
+
+                children.Push((Path.GetFileName(candidate), candidate));
+                candidate = parent;
+            }
+
+            while (children.TryPop(out var child))
+            {
+                var parentPointer = ComInterfaceMarshaller<IShellItem>.ConvertToUnmanaged(current!);
+                IShellItem next;
+                try
+                {
+                    var hr = SHCreateItemFromRelativeName((nint)parentPointer, child.Name, 0, IidIShellItem, out var pointer);
+                    next = WrapShellItem(hr, pointer, CreateObjectFlags.UniqueInstance);
+                }
+                finally
+                {
+                    ComInterfaceMarshaller<IShellItem>.Free(parentPointer);
+                }
+
+                ComRelease.Release(current);
+                current = next;
+                if (!ShellItemMatchesPath(current, child.Path))
+                {
+                    throw new IOException($"削除対象の実パスを解決できません: {fullPath}");
+                }
+            }
+
+            var result = current;
+            current = null;
+            return result!;
+        }
+        finally
+        {
+            ComRelease.Release(current);
+        }
+    }
+
+    private static bool ShellItemMatchesPath(IShellItem item, string expected)
+    {
+        const int sigdnFileSystemPath = unchecked((int)0x80058000);
+        var hr = item.GetDisplayName(sigdnFileSystemPath, out var name);
+        try
+        {
+            if (hr < 0 || name == 0)
+            {
+                return false;
+            }
+
+            var actual = Marshal.PtrToStringUni(name);
+            return actual is not null && WindowsPathIdentity.Instance.Equals(Path.GetFullPath(actual), expected);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(name);
         }
     }
 
@@ -597,6 +699,14 @@ internal static partial class FileOperationService
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SHCreateItemFromParsingName(
         string path,
+        nint bindContext,
+        in Guid interfaceId,
+        out nint shellItem);
+
+    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int SHCreateItemFromRelativeName(
+        nint parent,
+        string name,
         nint bindContext,
         in Guid interfaceId,
         out nint shellItem);
