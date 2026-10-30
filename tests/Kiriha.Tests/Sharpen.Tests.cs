@@ -65,7 +65,7 @@ public sealed class ContrastAdaptiveSharpenTests
     }
 
     [Fact]
-    public void 最強でも値は0から255に収まる()
+    public void 最強でも黒地の白い点は変化しない()
     {
         ContrastAdaptiveSharpenService.Strength = SharpenStrength.Max;
         const int size = 5;
@@ -75,11 +75,7 @@ public sealed class ContrastAdaptiveSharpenTests
 
         var result = Run(source, size, size);
 
-        Assert.All(result, pixel =>
-        {
-            Assert.InRange(Channel(pixel), 0, 255);
-            Assert.Equal(0xFFu, pixel >> 24);
-        });
+        Assert.Equal(source, result);
     }
 
     [Fact]
@@ -119,9 +115,9 @@ public sealed class ContrastAdaptiveSharpenTests
     }
 
     [Fact]
-    public void 値は0から255に収まる()
+    public void 黒地の白い点は変化しない()
     {
-        // 1 画素だけ真っ白な点。過剰に掛かると負値や 255 超えが出て巻き戻る。
+        // 黒と白は値域の限界なので、鮮鋭化しても全画素が変化しない。
         const int size = 5;
         var source = new uint[size * size];
         Array.Fill(source, Gray(0));
@@ -129,11 +125,7 @@ public sealed class ContrastAdaptiveSharpenTests
 
         var result = Run(source, size, size);
 
-        Assert.All(result, pixel =>
-        {
-            Assert.InRange(Channel(pixel), 0, 255);
-            Assert.Equal(0xFFu, pixel >> 24);
-        });
+        Assert.Equal(source, result);
     }
 
     [Fact]

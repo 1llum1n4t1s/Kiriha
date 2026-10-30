@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Заповніть обов’язкові поля та перевірте їхній вміст.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Введіть дійсну електронну адресу.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Запити надсилаються надто часто. Трохи зачекайте й повторіть спробу.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Збільшити вибране зображення в 4 рази та зберегти окремий PNG у тій самій папці</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Модель ML для збільшення роздільності</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Оригінал зберігається, результат записується в окремий PNG. Завантажені моделі зберігаються після вимкнення.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Завантаження моделі {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Збільшення за допомогою {0}… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">Збільшене зображення збережено: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Не вдалося збільшити зображення: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Збільшення скасовано</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Уже збільшується інше зображення</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Розмір цього зображення перевищує допустимий для збільшення.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">Отриманий PNG перевищує обмеження збереження у 64 МіБ і не може бути збережений.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Підготовка зображення до збільшення…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Функції ШІ</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Налаштуйте функції машинного навчання.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Збільшення зображень</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Використовувати збільшення з ML</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Зображення обробляються на цьому пристрої. Після ввімкнення вибрана модель завантажується.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Розмір завантаження</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Вимкнено</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Увімкнено</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">Готово</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">Підготовка моделі…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">Завантаження моделі… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Не вдалося підготувати модель: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Сила ML</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Змішує звичайно збільшений оригінал із результатом ML, щоб зменшити надмірну обробку. 0% — звичайне збільшення, 100% — повний результат ML.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Використання пам’яті GPU</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Змінює розмір частин обробки. Використання пам’яті залежить від зображення та моделі.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Менше</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Звичайно</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Більше</x:String>
 </ResourceDictionary>

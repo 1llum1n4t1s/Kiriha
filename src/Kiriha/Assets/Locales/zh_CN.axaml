@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">请填写必填项并检查内容。</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">请输入有效的电子邮件地址。</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">请求过于频繁，请稍后重试。</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">将所选图像超分辨率放大 4 倍，并在同一文件夹中另存为 PNG</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML 超分辨率模型</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">保留原图并另存为 PNG。关闭后已下载的模型仍会保留。</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">正在下载 {0} 模型… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">正在使用 {0} 超分辨率放大… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">已保存超分辨率图像：{0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">超分辨率处理失败：{0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">已取消超分辨率处理</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">正在处理另一张图像</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">此图像超过超分辨率处理的最大尺寸。</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">输出的 PNG 超过 64 MiB 保存上限，无法保存。</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">正在准备要超分辨率放大的图像…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI 功能</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">设置使用机器学习的功能。</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">图像超分辨率</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">使用 ML 超分辨率</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">图像在本机处理。开启后会下载所选模型。</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">下载大小</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">关闭</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">开启</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">可用</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">正在准备模型…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">正在下载模型… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">无法准备模型：{0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML 应用量</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">将正常放大的原图与 ML 结果混合，以减少过度处理。0% 为正常放大，100% 为完整的 ML 结果。</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPU 显存使用量</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">调整分块处理的大小。显存用量因图像和模型而异。</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">较少</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">标准</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">较多</x:String>
 </ResourceDictionary>

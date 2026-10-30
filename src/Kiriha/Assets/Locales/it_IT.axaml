@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Compila i campi obbligatori e controlla il contenuto.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Inserisci un indirizzo e-mail valido.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Le richieste sono troppo ravvicinate. Attendi e riprova.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Ingrandisci l’immagine selezionata di 4 volte e salvala come PNG separato nella stessa cartella</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Modello ML per la super risoluzione</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Conserva l’immagine originale e salva un PNG separato. I modelli scaricati vengono conservati anche dopo la disattivazione.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Download del modello {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Ingrandimento con {0}… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">Immagine ingrandita salvata: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Ingrandimento non riuscito: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Ingrandimento annullato</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">È già in corso l’ingrandimento di un’altra immagine</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Questa immagine supera le dimensioni massime per l’ingrandimento.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">Il PNG generato supera il limite di salvataggio di 64 MiB e non è stato salvato.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparazione dell’immagine per l’ingrandimento…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Funzioni IA</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configura le funzioni che usano l’apprendimento automatico.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Ingrandimento immagini</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Usa ingrandimento ML</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Le immagini vengono elaborate su questo dispositivo. Attivando la funzione viene scaricato il modello selezionato.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Dimensioni del download</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Disattivato</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Attivato</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">Disponibile</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">Preparazione del modello…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">Download del modello… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Impossibile preparare il modello: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Intensità ML</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Mescola l’originale ingrandito normalmente con il risultato ML per ridurre l’elaborazione eccessiva. 0% indica l’ingrandimento normale; 100% il risultato ML completo.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Uso memoria GPU</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Regola la dimensione dei blocchi di elaborazione. L’uso della memoria varia in base all’immagine e al modello.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Basso</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Normale</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Alto</x:String>
 </ResourceDictionary>

@@ -42,8 +42,11 @@ internal static class ImageDecodeService
     /// Skia は Exif の Orientation を見ないため、ここで向きを適用してエクスプローラーの
     /// サムネイル（シェル経由なので向きが効いている）と表示を揃える。
     /// <paramref name="sharpen"/> はギャラリーの大画面表示だけで立てる（一覧のサムネイルに
-    /// 掛けても効果が見えないうえ、枚数分の処理時間がそのままスクロールの重さになる）。</summary>
-    public static Bitmap? TryDecodeToWidth(string path, int width, CancellationToken token = default, bool sharpen = false)
+    /// 掛けても効果が見えないうえ、枚数分の処理時間がそのままスクロールの重さになる）。
+    /// <paramref name="fitToPixelLimit"/> は高解像度のギャラリー用。画素数上限を超える要求を
+    /// 拒否する代わりに、上限内に収まる解像度へ縮小する。</summary>
+    public static Bitmap? TryDecodeToWidth(string path, int width, CancellationToken token = default, bool sharpen = false,
+        bool fitToPixelLimit = false)
     {
         // 一覧時の事前サイズ確認後にファイルが伸びた場合や、サイズ確認を通らない
         // ギャラリー / プレビュー経路でも、巨大な managed 配列を作らない。
@@ -62,11 +65,12 @@ internal static class ImageDecodeService
                 return null;
             }
 
-            var target = width;
+            // 寸法ヘッダーを読めない形式には無制限の幅を渡さない。
+            var target = fitToPixelLimit ? Math.Min(width, 2560) : width;
             if (source is { } sourceSize)
             {
                 if (!IsSourceSizeAllowed(sourceSize)
-                    || !TryGetDecodeTargetSize(sourceSize, width, out var targetSize))
+                    || !TryGetDecodeTargetSize(sourceSize, width, out var targetSize, fitToPixelLimit))
                 {
                     Logger.Log($"画像の寸法が上限を超えるためデコードしません: {path} ({sourceSize.Width}x{sourceSize.Height})", LogLevel.Debug);
                     return null;
@@ -163,7 +167,8 @@ internal static class ImageDecodeService
         => IsPixelCountAllowed(size, MaxSourcePixels);
 
     /// <summary>指定幅へ縮小した結果が安全な画素数に収まるとき、その寸法を返す。</summary>
-    internal static bool TryGetDecodeTargetSize(PixelSize source, int requestedWidth, out PixelSize target)
+    internal static bool TryGetDecodeTargetSize(PixelSize source, int requestedWidth, out PixelSize target,
+        bool fitToPixelLimit = false)
     {
         target = default;
         if (source.Width <= 0 || source.Height <= 0 || requestedWidth <= 0)
@@ -172,6 +177,27 @@ internal static class ImageDecodeService
         }
 
         var targetWidth = Math.Min(requestedWidth, source.Width);
+        if (fitToPixelLimit)
+        {
+            // 高解像度要求は、縦横比を保ったまま既存の画素数上限へ収める。
+            // 高さの切り上げも含めて、上限を越えない最大幅を探す。
+            var lower = 0;
+            var upper = targetWidth;
+            while (lower < upper)
+            {
+                var candidate = lower + (int)(((long)upper - lower + 1) / 2);
+                var height = (((long)source.Height * candidate) + source.Width - 1) / source.Width;
+                if ((long)candidate * height <= MaxDecodedPixels)
+                {
+                    lower = candidate;
+                }
+                else
+                {
+                    upper = candidate - 1;
+                }
+            }
+            targetWidth = lower;
+        }
         var targetHeight = (((long)source.Height * targetWidth) + source.Width - 1) / source.Width;
         if (targetHeight <= 0 || targetHeight > int.MaxValue)
         {

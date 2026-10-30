@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">必須項目を入力し、内容を確認してください。</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">正しいメールアドレスを入力してください。</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">送信間隔が短すぎます。しばらく待ってからもう一度お試しください。</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">選択画像を4倍に超解像し、同じフォルダーへ別のPNGとして保存</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML超解像モデル</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">元画像を残して別のPNGへ保存します。OFFにしても取得済みモデルは保持します。</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">{0} のモデルを取得中… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">{0} で超解像中… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">超解像画像を保存しました: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">超解像に失敗しました: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">超解像を中止しました</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">別の画像を超解像中です</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">この画像は超解像の上限サイズを超えています。</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">出力PNGが64MiBの保存上限を超えたため保存できませんでした。</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">超解像する画像を準備中…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI機能</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">機械学習を使う機能を設定します</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">画像の超解像</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML超解像を使う</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">画像は端末内で処理します。ONにすると選択モデルをダウンロードします。</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">ダウンロードサイズ</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">オフ</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">オン</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">利用可能</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">モデルを準備中…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">モデルをダウンロード中… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">モデルを準備できませんでした: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML適用量</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">通常拡大した元画像とMLの結果を混ぜて、過度な加工を抑えます。0%は通常拡大、100%はMLの結果のみです。</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPUメモリ使用量</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">分割して処理するサイズを調整します。メモリ使用量は画像やモデルによって変わります。</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">少なめ</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">標準</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">多め</x:String>
 </ResourceDictionary>

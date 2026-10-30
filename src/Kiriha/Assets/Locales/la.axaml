@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Locos necessarios exple et scripta recognosce.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Inscriptionem electronicam validam inscribe.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Petitiones nimis celeriter mittuntur. Paulum exspecta et rursus conare.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Imaginem electam quadrupla et ut PNG separatum in eodem fasciculo serva</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Exemplar ML ad resolutionem augendam</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Imago originalis retinetur et PNG separatum servatur. Exemplaria deposita etiam post deactivationem retinentur.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Exemplar {0} deponitur… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Imago per {0} augetur… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">Imago aucta servata est: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Imago augeri non potuit: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Auctio imaginis abolita est</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Alia imago iam augetur</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Haec imago maximam magnitudinem ad augendum excedit.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">PNG effectum limitem servandi 64 MiB excedit et servari non potuit.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Imago ad augendum paratur…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Munera IA</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Munera quae disciplinam machinalem adhibent configura.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Amplificatio imaginum</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Amplificatione ML utere</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Imagines in hoc instrumento elaborantur. Cum activetur, exemplar electum deponitur.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Magnitudo deponenda</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Inactivum</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Activum</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">Paratum</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">Exemplar paratur…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">Exemplar deponitur… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Exemplar parari non potuit: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Vis ML</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Originale more solito amplificatum cum effectu ML miscet, ne imago nimis mutetur. 0% est amplificatio ordinaria; 100% est effectus ML integer.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Usus memoriae GPU</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Magnitudinem partium tractandarum aptat. Usus memoriae ab imagine et exemplari pendet.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Minor</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Normalis</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Maior</x:String>
 </ResourceDictionary>

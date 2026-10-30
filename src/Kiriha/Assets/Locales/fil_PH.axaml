@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Kumpletuhin ang mga kailangang field at suriin ang nilalaman.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Maglagay ng wastong email address.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Masyadong magkasunod ang mga request. Maghintay sandali at subukan muli.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Palakihin nang 4 na beses ang napiling larawan at i-save bilang hiwalay na PNG sa parehong folder</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML super-resolution na modelo</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Mananatili ang orihinal at ise-save ang hiwalay na PNG. Mananatili ang mga na-download na modelo kapag naka-off.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Dina-download ang modelong {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Pinapalaki gamit ang {0}… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">Na-save ang pinalaking larawan: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Hindi napalaki ang larawan: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Kinansela ang pagpapalaki</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">May ibang larawang pinapalaki</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Lampas ang larawang ito sa maximum na laki para sa pagpapalaki.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">Lumampas sa limitasyong 64 MiB ang output na PNG kaya hindi ito na-save.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Inihahanda ang larawan para palakihin…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Mga feature ng AI</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">I-configure ang mga feature na gumagamit ng machine learning.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Pagpapalaki ng larawan</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Gamitin ang ML na pagpapalaki</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Sa device na ito pinoproseso ang mga larawan. Kapag binuksan, ida-download ang napiling modelo.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Laki ng download</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Naka-off</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Naka-on</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">Handa</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">Inihahanda ang modelo…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">Dina-download ang modelo… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Hindi maihanda ang modelo: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Lakas ng ML</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Hinahalo ang karaniwang pinalaking orihinal sa resulta ng ML upang mabawasan ang sobrang pagproseso. Ang 0% ay karaniwang pagpapalaki; ang 100% ay buong resulta ng ML.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Paggamit ng memory ng GPU</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Inaayos ang laki ng mga bahaging pinoproseso. Nag-iiba ang paggamit ng memory ayon sa larawan at modelo.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Mababa</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Karaniwan</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Mataas</x:String>
 </ResourceDictionary>

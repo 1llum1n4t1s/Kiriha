@@ -71,7 +71,7 @@ internal static partial class ShellContextMenuService
     /// </summary>
     /// <param name="verbName">verb 名。メニュー項目をコマンド ID で実行するときは null。</param>
     /// <param name="commandId">MAKEINTRESOURCE 相当のコマンド ID（verbName が null のときに使う）。</param>
-    private static unsafe int InvokeCommandInDirectory(
+    internal static unsafe int InvokeCommandInDirectory(
         IContextMenu menu,
         nint hwnd,
         string? verbName,

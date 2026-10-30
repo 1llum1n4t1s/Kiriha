@@ -951,6 +951,22 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>設定タブ: ギャラリーの超解像モデル。</summary>
+    public string OptGalleryMlModel
+    {
+        get => _settings.GalleryMlModel == "RealHatGan" ? "RealHatGan" : "RealEsrgan";
+        set
+        {
+            var normalized = value == "RealHatGan" ? "RealHatGan" : "RealEsrgan";
+            if (OptGalleryMlModel == normalized) return;
+            _settings.GalleryMlModel = normalized;
+            SettingsService.Save(_settings);
+            Services.GalleryMlService.Model = _settings.GalleryMlModel;
+            OnPropertyChanged();
+            OnGalleryMlModelChanged();
+        }
+    }
+
     /// <summary>設定タブ: 動画の早送り・巻き戻し 1 回あたりの秒数（コントロールバーのボタンと ← / →）。</summary>
     public double OptVideoSeekSeconds
     {
@@ -1560,6 +1576,7 @@ public partial class MainWindowViewModel : ObservableObject
         // 鮮鋭化も全タブ・動画で共通の状態なので、設定の値をサービス側へ反映しておく。
         Services.ContrastAdaptiveSharpenService.Enabled = _settings.SharpenGallery;
         Services.ContrastAdaptiveSharpenService.Strength = ParseSharpenStrength(_settings.SharpenStrength);
+        InitializeGalleryMl();
         TabViewModel.SeekStepSeconds = _settings.VideoSeekSeconds is >= 0.1 and <= 60 ? _settings.VideoSeekSeconds : 1.0;
 
         // ギャラリー動画の音量・ミュート・速度は全タブ共通かつ次回起動へ持ち越す。
@@ -2736,6 +2753,8 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>プロセス終了時に呼ぶ。保留中の記憶を書き切って遅延保存タイマーを止める。</summary>
     public void Shutdown()
     {
+        StopMlPreparation();
+        GalleryMlService.Enabled = false;
         LocalizationService.Changed -= OnLocalizationChanged;
         try
         {
@@ -3004,6 +3023,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     private void OnLocalizationChanged(object? sender, EventArgs e)
     {
+        OnPropertyChanged(nameof(MlModelStatusText));
         // SidebarItem の見出し・名称・ツールチップは C# で生成済みの文字列なので、
         // DynamicResource と違って辞書交換だけでは変わらない。現在の言語で再構築する。
         RefreshSidebar();

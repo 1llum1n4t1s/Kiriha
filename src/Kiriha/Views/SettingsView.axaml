@@ -14,6 +14,7 @@
            ファイル一覧 … 一覧とツリーの中身（表示項目・既定表示・ツリー・右クリック）
            操作        … 入力の割り当て（マウス・キーボード）
            ギャラリー   … 画像と動画を見るとき
+           AI 機能      … 機械学習を使う機能
            Windows 連携 … Kiriha の外（エクスプローラー・スタートアップ・ターミナル）
            アプリ情報   … 版と権利とデータ（バージョン・ライセンス・サポート・保守）
          本文幅は TabControl.settingsnav のテンプレート（MaxWidth 960）で頭打ちにしているので、
@@ -387,6 +388,78 @@
                                 <TextBlock Classes="settingscaption" Margin="0,6,0,0"
                                            TextWrapping="Wrap"
                                            Text="{DynamicResource Text.Settings.OpenInGallery.Note}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+                    </StackPanel>
+                </ScrollViewer>
+            </TabItem>
+
+            <!-- ===== AI 機能 ===== -->
+            <TabItem>
+                <TabItem.Header>
+                    <StackPanel Orientation="Horizontal" Spacing="10">
+                        <TextBlock Classes="fico" Text="&#xE713;" FontSize="15" VerticalAlignment="Center" />
+                        <TextBlock Text="{DynamicResource Text.Settings.Tab.Ai}" VerticalAlignment="Center" />
+                    </StackPanel>
+                </TabItem.Header>
+                <ScrollViewer VerticalScrollBarVisibility="Auto">
+                    <StackPanel Margin="0,0,12,16">
+                        <TextBlock Classes="settingsh1" Text="{DynamicResource Text.Settings.Tab.Ai}" />
+                        <TextBlock Classes="settingssubtitle" TextWrapping="Wrap"
+                                   Text="{DynamicResource Text.Settings.Tab.Ai.Subtitle}" />
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.MlFeature}">
+                            <StackPanel>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{DynamicResource Text.Settings.MlEnable}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <ToggleSwitch Grid.Column="1" Margin="12,0,0,0"
+                                                  AutomationProperties.Name="{DynamicResource Text.Settings.MlEnable}"
+                                                  OnContent="{DynamicResource Text.Settings.MlOn}"
+                                                  OffContent="{DynamicResource Text.Settings.MlOff}"
+                                                  IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlEnabled, Mode=TwoWay}" />
+                                </Grid>
+                                <TextBlock Classes="settingscaption" Margin="0,14,0,0"
+                                           Text="{DynamicResource Text.Settings.MlModel}" />
+                                <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                          IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsMlModelDownloading}"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlModel}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="RealEsrgan" Content="Real-ESRGAN" />
+                                    <ComboBoxItem Tag="RealHatGan" Content="Real-HAT-GAN" />
+                                </ComboBox>
+                                <TextBlock Classes="settingscaption" Margin="0,14,0,0" Text="{DynamicResource Text.Settings.MlStrength}" />
+                                <Grid ColumnDefinitions="*,Auto" Width="240" HorizontalAlignment="Left" Margin="0,4,0,0">
+                                    <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
+                                            AutomationProperties.Name="{DynamicResource Text.Settings.MlStrength}"
+                                            Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlStrengthPercent, Mode=TwoWay}" />
+                                    <TextBlock Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center"
+                                               Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlStrengthPercent, StringFormat='{}{0:0}%'}" />
+                                </Grid>
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap" Text="{DynamicResource Text.Settings.MlStrengthHint}" />
+                                <TextBlock Classes="settingscaption" Margin="0,14,0,0" Text="{DynamicResource Text.Settings.MlMemory}" />
+                                <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                          AutomationProperties.Name="{DynamicResource Text.Settings.MlMemory}"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlMemoryMode, Mode=TwoWay}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="Low" Content="{DynamicResource Text.Settings.MlMemoryLow}" />
+                                    <ComboBoxItem Tag="Normal" Content="{DynamicResource Text.Settings.MlMemoryNormal}" />
+                                    <ComboBoxItem Tag="High" Content="{DynamicResource Text.Settings.MlMemoryHigh}" />
+                                </ComboBox>
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap" Text="{DynamicResource Text.Settings.MlMemoryHint}" />
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.MlPrivacy}" />
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.MlNote}" />
+                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="0,12,0,0">
+                                    <TextBlock Classes="settingscaption" Margin="0" Text="{DynamicResource Text.Settings.MlDownloadSize}" />
+                                    <TextBlock Classes="settingscaption" Margin="0"
+                                               Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MlModelDownloadSizeText}" />
+                                </StackPanel>
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MlModelStatusText}" />
+                                <ProgressBar Margin="0,6,0,0" Minimum="0" Maximum="1"
+                                             IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsMlModelDownloading}"
+                                             IsIndeterminate="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsMlModelDownloadIndeterminate}"
+                                             Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MlModelDownloadFraction}" />
                             </StackPanel>
                         </HeaderedContentControl>
                     </StackPanel>

@@ -1502,6 +1502,18 @@
                                                         <TextBlock Text="{Binding GalleryGammaText}" FontSize="12" />
                                                     </Button>
                                                     </StackPanel>
+                                                    <Button Classes="videobtn" Margin="0,3,12,3"
+                                                            Command="{Binding RunGalleryMlCommand}"
+                                                            Content="{DynamicResource Text.Gallery.Ml}"
+                                                            AutomationProperties.Name="{DynamicResource Text.Gallery.MlTip}"
+                                                            ToolTip.Tip="{DynamicResource Text.Gallery.MlTip}">
+                                                        <Button.IsVisible>
+                                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                                <Binding Path="!IsVideoPreview" />
+                                                                <Binding Path="$parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryMlReady" />
+                                                            </MultiBinding>
+                                                        </Button.IsVisible>
+                                                    </Button>
                                                 </WrapPanel>
 
                                                 <Grid Margin="0,4,0,0"

@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Заполните обязательные поля и проверьте их содержимое.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Введите действительный адрес электронной почты.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Запросы отправляются слишком часто. Подождите немного и повторите попытку.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Увеличить выбранное изображение в 4 раза и сохранить отдельный PNG в той же папке</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Модель ML для увеличения разрешения</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Оригинал сохраняется, результат записывается в отдельный PNG. Загруженные модели сохраняются после отключения.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Загрузка модели {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Увеличение с помощью {0}… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">Увеличенное изображение сохранено: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Не удалось увеличить изображение: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Увеличение отменено</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Уже выполняется увеличение другого изображения</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Размер изображения превышает допустимый для увеличения.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">Полученный PNG превышает ограничение сохранения в 64 МиБ и не может быть сохранён.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Подготовка изображения к увеличению…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Функции ИИ</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Настройка функций машинного обучения.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Увеличение изображений</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Использовать увеличение с ML</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Изображения обрабатываются на этом устройстве. При включении выбранная модель будет загружена.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Размер загрузки</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Выкл.</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Вкл.</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">Готово</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">Подготовка модели…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">Загрузка модели… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Не удалось подготовить модель: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Сила ML</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Смешивает обычное увеличение оригинала с результатом ML, чтобы уменьшить чрезмерную обработку. 0% — обычное увеличение, 100% — полный результат ML.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Использование памяти GPU</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Изменяет размер обрабатываемых частей. Расход памяти зависит от изображения и модели.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Меньше</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Обычно</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Больше</x:String>
 </ResourceDictionary>

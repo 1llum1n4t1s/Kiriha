@@ -19,18 +19,6 @@ namespace Kiriha.Tests;
 public class FormatSizeBoundaryTests
 {
     /// @severity=high
-    [Theory]
-    [InlineData(0L, "0 B")]
-    [InlineData(1L, "1 B")]
-    [InlineData(1023L, "1,023 B")]
-    [InlineData(1024L, "1 KB")]
-    [InlineData(1536L, "1.5 KB")]
-    [InlineData(1048576L, "1 MB")]
-    [InlineData(1073741824L, "1 GB")]
-    public void サイズ書式は単位の境界値で切り替わること(long size, string expected)
-        => CultureScope.With("", () => Assert.Equal(expected, FileSystemEntry.FormatSize(size)));
-
-    /// @severity=high
     /// @description 端数は切り捨て。四捨五入すると 1048575 B（1023.999… KB）が「1,024 KB」になり
     /// 次の単位の 1 MB と区別できなくなるため、上位単位の値に見えてはいけない
     [Theory]

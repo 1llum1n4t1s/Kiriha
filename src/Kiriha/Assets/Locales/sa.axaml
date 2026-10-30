@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">आवश्यकस्थानानि पूरयित्वा विवरणं परीक्षताम्।</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">मान्यं विद्युत्पत्रसङ्केतं लिखतु।</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">प्रार्थनाः अतिशीघ्रं प्रेषिताः। क्षणं प्रतीक्ष्य पुनः प्रयतताम्।</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">चितं चित्रं चतुर्गुणं वर्धयित्वा तस्मिन्नेव सञ्चये पृथक् PNG रूपेण रक्षतु</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML उच्चविभेदनप्रतिमानम्</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">मूलचित्रं रक्ष्य पृथक् PNG स्थाप्यते। निष्क्रियकरणे अपि अवतारितप्रतिमानानि रक्ष्यन्ते।</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">{0} प्रतिमानम् अवतार्यते… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">{0} द्वारा चित्रं वर्ध्यते… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">वर्धितचित्रं रक्षितम्: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">चित्रवर्धनं विफलम्: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">चित्रवर्धनं निरस्तम्</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">अन्यत् चित्रं वर्ध्यते</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">इदं चित्रं वर्धनस्य अधिकतमपरिमाणम् अतिक्रामति।</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">निर्गतं PNG 64 MiB परिमाणसीमाम् अतिक्रान्तम् अतः रक्षितुं न शक्यते।</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">चित्रवर्धनाय चित्रं सज्जीक्रियते…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI सुविधाः</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">यन्त्राधिगमयुक्ताः सुविधाः विन्यस्यन्ताम्।</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">चित्रस्य उच्चविभेदनम्</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML चित्रवर्धनं प्रयोजयतु</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">चित्राणि अस्मिन्नेव उपकरणे संसाध्यन्ते। सक्रियकरणे चितं प्रतिमानम् अवतार्यते।</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">अवतरणपरिमाणम्</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">निष्क्रियम्</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">सक्रियम्</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">सज्जम्</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">प्रतिमानं सज्जीक्रियते…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">प्रतिमानम् अवतार्यते… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">प्रतिमानं सज्जीकर्तुं न शक्यते: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML प्रभावः</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">अतिप्रक्रियां न्यूनीकर्तुं सामान्यतया विस्तारितं मूलचित्रं ML परिणामेन सह मिश्रयति। 0% सामान्यविस्तारः; 100% पूर्णः ML परिणामः।</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPU स्मृतिप्रयोगः</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">प्रक्रियायाः खण्डानां आकारं समायोजयति। स्मृतिप्रयोगः चित्रानुसारं प्रतिमानानुसारं च भिद्यते।</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">अल्पः</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">सामान्यः</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">अधिकः</x:String>
 </ResourceDictionary>

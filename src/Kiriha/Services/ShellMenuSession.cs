@@ -81,7 +81,6 @@ internal sealed partial class ShellMenuSession : IDisposable
     private const uint WmInitMenuPopup = 0x0117;
 
     private const uint GcsVerbW = 4;
-    private const uint CmicMaskUnicode = 0x0000_4000;
 
     /// <summary>シェル拡張が暴走したときに無限ループしないための保険。</summary>
     private const int MaxDepth = 8;
@@ -725,7 +724,7 @@ internal sealed partial class ShellMenuSession : IDisposable
 
         Logger.Log($"シェルメニュー項目を実行: cmd={commandId}", LogLevel.Debug);
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var hr = InvokeCommandCore(_menu, _hwnd, verbName: null, commandId - 1, _workingDirectory);
+        var hr = ShellContextMenuService.InvokeCommandInDirectory(_menu, _hwnd, verbName: null, commandId - 1, _workingDirectory);
         if (sw.ElapsedMilliseconds > 1000 || hr < 0)
         {
             Logger.Log(
@@ -745,7 +744,7 @@ internal sealed partial class ShellMenuSession : IDisposable
             return false;
         }
 
-        var hr = InvokeCommandCore(_menu, _hwnd, verb, commandId: 0, _workingDirectory);
+        var hr = ShellContextMenuService.InvokeCommandInDirectory(_menu, _hwnd, verb, commandId: 0, _workingDirectory);
         if (hr < 0)
         {
             Logger.Log($"Shell verb \"{verb}\" の実行失敗: HRESULT=0x{hr:X8}", LogLevel.Warning);
@@ -821,63 +820,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
 
         _pidls.Clear();
-    }
-
-    /// <summary>lpDirectory 付きで InvokeCommand する（理由は ShellContextMenuService 側のコメント参照）。</summary>
-    private static unsafe int InvokeCommandCore(
-        IContextMenu menu,
-        nint hwnd,
-        string? verbName,
-        int commandId,
-        string? workingDirectory)
-    {
-        var verbAnsi = verbName is null ? 0 : Marshal.StringToHGlobalAnsi(verbName);
-        var verbUnicode = verbName is null ? 0 : Marshal.StringToHGlobalUni(verbName);
-        var directoryAnsi = workingDirectory is null ? 0 : Marshal.StringToHGlobalAnsi(workingDirectory);
-        var directoryUnicode = workingDirectory is null ? 0 : Marshal.StringToHGlobalUni(workingDirectory);
-        try
-        {
-            var info = new CmInvokeCommandInfoEx
-            {
-                Size = (uint)sizeof(CmInvokeCommandInfoEx),
-                Mask = CmicMaskUnicode,
-                Hwnd = hwnd,
-                Verb = verbName is null ? commandId : verbAnsi,
-                VerbW = verbName is null ? commandId : verbUnicode,
-                Directory = directoryAnsi,
-                DirectoryW = directoryUnicode,
-                Show = 1, // SW_SHOWNORMAL
-            };
-            return menu.InvokeCommand((nint)(&info));
-        }
-        finally
-        {
-            if (verbAnsi != 0) Marshal.FreeHGlobal(verbAnsi);
-            if (verbUnicode != 0) Marshal.FreeHGlobal(verbUnicode);
-            if (directoryAnsi != 0) Marshal.FreeHGlobal(directoryAnsi);
-            if (directoryUnicode != 0) Marshal.FreeHGlobal(directoryUnicode);
-        }
-    }
-
-    [StructLayout(LayoutKind.Sequential)]
-    private struct CmInvokeCommandInfoEx
-    {
-        public uint Size;
-        public uint Mask;
-        public nint Hwnd;
-        public nint Verb;
-        public nint Parameters;
-        public nint Directory;
-        public int Show;
-        public uint HotKey;
-        public nint Icon;
-        public nint Title;
-        public nint VerbW;
-        public nint ParametersW;
-        public nint DirectoryW;
-        public nint TitleW;
-        public int InvokeX;
-        public int InvokeY;
     }
 
     [StructLayout(LayoutKind.Sequential)]

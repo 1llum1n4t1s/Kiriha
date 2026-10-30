@@ -608,7 +608,7 @@ public partial class MainWindow : Window
             case Key.Home when alt:
                 tab?.NavigateTo(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
                 break;
-            case Key.F4:
+            case Key.F4 when !alt:
                 FocusPathBox(tab);
                 break;
             case Key.F3:

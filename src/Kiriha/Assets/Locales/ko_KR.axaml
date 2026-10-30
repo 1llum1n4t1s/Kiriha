@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">필수 항목을 입력하고 내용을 확인해 주세요.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">올바른 이메일 주소를 입력해 주세요.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">요청 간격이 너무 짧습니다. 잠시 후 다시 시도해 주세요.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">선택한 이미지를 4배 초해상도로 확대하고 같은 폴더에 별도의 PNG로 저장</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML 초해상도 모델</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">원본 이미지를 유지하고 별도의 PNG로 저장합니다. 꺼도 다운로드한 모델은 유지됩니다.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">{0} 모델 다운로드 중… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">{0}로 초해상도 처리 중… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">초해상도 이미지를 저장했습니다: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">초해상도 처리에 실패했습니다: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">초해상도 처리를 취소했습니다</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">다른 이미지를 초해상도로 처리하고 있습니다</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">이 이미지는 초해상도 처리 크기 제한을 초과합니다.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">출력 PNG가 64 MiB 저장 한도를 초과하여 저장할 수 없습니다.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">초해상도 처리할 이미지를 준비하는 중…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI 기능</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">머신러닝을 사용하는 기능을 설정합니다.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">이미지 초해상도</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML 초해상도 사용</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">이미지는 이 장치에서 처리됩니다. 켜면 선택한 모델을 다운로드합니다.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">다운로드 크기</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">끔</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">켬</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">사용 가능</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">모델 준비 중…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">모델 다운로드 중… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">모델을 준비할 수 없습니다: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML 적용량</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">일반적으로 확대한 원본과 ML 결과를 혼합하여 과도한 처리를 줄입니다. 0%는 일반 확대, 100%는 전체 ML 결과입니다.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPU 메모리 사용량</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">분할 처리 크기를 조정합니다. 메모리 사용량은 이미지와 모델에 따라 다릅니다.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">적게</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">표준</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">많이</x:String>
 </ResourceDictionary>

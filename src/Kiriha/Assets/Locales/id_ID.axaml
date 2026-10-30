@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Lengkapi kolom wajib dan periksa isinya.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Masukkan alamat email yang valid.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Permintaan terlalu berdekatan. Tunggu sebentar lalu coba lagi.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Perbesar gambar yang dipilih 4 kali dan simpan sebagai PNG terpisah di folder yang sama</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Model super-resolusi ML</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Gambar asli dipertahankan dan hasil disimpan sebagai PNG terpisah. Model yang diunduh tetap disimpan saat fitur dimatikan.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Mengunduh model {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Memperbesar dengan {0}… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">Gambar yang diperbesar disimpan: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Gagal memperbesar gambar: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Pembesaran dibatalkan</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Gambar lain sedang diperbesar</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Gambar ini melebihi ukuran maksimum untuk pembesaran.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">PNG keluaran melebihi batas penyimpanan 64 MiB dan tidak dapat disimpan.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Menyiapkan gambar untuk diperbesar…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Fitur AI</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Atur fitur yang menggunakan pembelajaran mesin.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Pembesaran gambar</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Gunakan pembesaran ML</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Gambar diproses di perangkat ini. Mengaktifkannya akan mengunduh model yang dipilih.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Ukuran unduhan</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Mati</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Aktif</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">Siap</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">Menyiapkan model…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">Mengunduh model… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Tidak dapat menyiapkan model: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Kekuatan ML</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Mencampur gambar asli yang diperbesar secara normal dengan hasil ML untuk mengurangi pemrosesan berlebihan. 0% adalah pembesaran normal; 100% adalah hasil ML sepenuhnya.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Penggunaan memori GPU</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Menyesuaikan ukuran bagian pemrosesan. Penggunaan memori bergantung pada gambar dan model.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Rendah</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Standar</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Tinggi</x:String>
 </ResourceDictionary>

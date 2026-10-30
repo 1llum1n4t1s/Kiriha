@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Füllen Sie die Pflichtfelder aus und prüfen Sie die Eingaben.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Geben Sie eine gültige E-Mail-Adresse ein.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Die Anfragen folgen zu schnell aufeinander. Warten Sie kurz und versuchen Sie es erneut.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Das ausgewählte Bild vierfach hochskalieren und als separate PNG-Datei im selben Ordner speichern</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML-Modell zur Hochskalierung</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Das Original bleibt erhalten und das Ergebnis wird als separate PNG-Datei gespeichert. Heruntergeladene Modelle bleiben beim Ausschalten erhalten.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Modell {0} wird heruntergeladen… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Hochskalierung mit {0}… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">Hochskaliertes Bild gespeichert: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Hochskalierung fehlgeschlagen: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Hochskalierung abgebrochen</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Ein anderes Bild wird bereits hochskaliert</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Dieses Bild überschreitet die maximale Größe für die Hochskalierung.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">Die ausgegebene PNG-Datei überschreitet das Speicherlimit von 64 MiB und konnte nicht gespeichert werden.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Bild für die Hochskalierung wird vorbereitet…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">KI-Funktionen</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Funktionen mit maschinellem Lernen konfigurieren.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Bildhochskalierung</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML-Hochskalierung verwenden</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Bilder werden auf diesem Gerät verarbeitet. Beim Einschalten wird das gewählte Modell heruntergeladen.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Downloadgröße</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Aus</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Ein</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">Bereit</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">Modell wird vorbereitet…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">Modell wird heruntergeladen… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Modell konnte nicht vorbereitet werden: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML-Stärke</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Mischt das normal vergrößerte Original mit dem ML-Ergebnis, um eine Überbearbeitung zu reduzieren. 0 % entspricht normaler Vergrößerung, 100 % dem vollständigen ML-Ergebnis.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPU-Speichernutzung</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Passt die Größe der Verarbeitungsblöcke an. Der Speicherbedarf hängt von Bild und Modell ab.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Gering</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Standard</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Hoch</x:String>
 </ResourceDictionary>

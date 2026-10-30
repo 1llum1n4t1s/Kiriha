@@ -1,0 +1,207 @@
+using Kiriha.Services;
+using LlmChamber.SuperResolution;
+using SkiaSharp;
+using Xunit;
+
+namespace Kiriha.Tests;
+
+public sealed class GalleryMlTests
+{
+    [Theory]
+    [InlineData(0, 0, 100, 200)]
+    [InlineData(50, 100, 60, 100)]
+    [InlineData(100, 200, 20, 0)]
+    public void 適用量の両端と中間で原画像とML結果を混合し透明度を保つ(int strength, byte red, byte green, byte blue)
+    {
+        byte[] source = [0, 100, 200, 128];
+        var pixels = Enumerable.Range(0, 16).SelectMany(_ => new byte[] { 200, 20, 0, 128 }).ToArray();
+        var result = new SuperResolutionImage(4, 4, pixels);
+
+        GalleryMlService.ApplyStrength(source, 1, 1, result, strength, CancellationToken.None);
+
+        Assert.Equal(Enumerable.Range(0, 16).SelectMany(_ => new byte[] { red, green, blue, 128 }), pixels);
+        Assert.Equal(new byte[] { 0, 100, 200, 128 }, source);
+    }
+
+    [Fact]
+    public void 通常拡大では透明画素の隠れた色を半透明の境界へ混ぜない()
+    {
+        byte[] source = [255, 0, 0, 0, 0, 0, 255, 255];
+        var result = new SuperResolutionImage(8, 4, new byte[8 * 4 * 4]);
+        GalleryMlService.ApplyStrength(source, 2, 1, result, 0, CancellationToken.None);
+        Assert.Equal(new byte[] { 0, 0, 0, 0 }, result.Rgba32[..4]);
+        Assert.Equal(new byte[] { 0, 0, 255, 96 }, result.Rgba32[12..16]);
+        Assert.Equal(new byte[] { 0, 0, 255, 255 }, result.Rgba32[28..32]);
+    }
+
+    [Fact]
+    public void 適用量の反映もキャンセルに応答する()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var result = new SuperResolutionImage(4, 4, new byte[64]);
+        Assert.Throws<OperationCanceledException>(() => GalleryMlService.ApplyStrength([0, 0, 0, 255],
+            1, 1, result, 50, cancellation.Token));
+    }
+
+    [Fact]
+    public void 既存の元画像と同名出力を上書きせず連番PNGへ保存する()
+    {
+        using var directory = new TempDirectory("gallery-ml-save");
+        var source = directory.Combine("原画.png");
+        var original = new byte[] { 1, 2, 3 };
+        File.WriteAllBytes(source, original);
+        var pixels = Enumerable.Range(0, 16).SelectMany(i => new byte[] { (byte)(i * 16), 80, 120, (byte)(i * 17) }).ToArray();
+        var result = new SuperResolutionImage(4, 4, pixels);
+
+        var first = GalleryMlService.SaveResult(source, "RealEsrgan", result, CancellationToken.None);
+        var firstBytes = File.ReadAllBytes(first);
+        var second = GalleryMlService.SaveResult(source, "RealEsrgan", result, CancellationToken.None);
+
+        Assert.NotEqual(source, first);
+        Assert.NotEqual(first, second);
+        Assert.EndsWith(".ML-RealESRGAN-x4 (1).png", second);
+        Assert.Equal(original, File.ReadAllBytes(source));
+        Assert.Equal(firstBytes, File.ReadAllBytes(first));
+        using var codec = SKCodec.Create(second);
+        Assert.NotNull(codec);
+        Assert.Equal(4, codec.Info.Width);
+        Assert.Equal(4, codec.Info.Height);
+        var decoded = GalleryMlService.ReadSource(second, 1024, CancellationToken.None);
+        Assert.Equal(pixels, decoded.Pixels);
+        Assert.Empty(Directory.GetFiles(directory.Root, "*.tmp"));
+    }
+
+    [Fact]
+    public void キャンセル済みの出力には途中ファイルを残さない()
+    {
+        using var directory = new TempDirectory("gallery-ml-cancel");
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+        var result = new SuperResolutionImage(1, 1, [1, 2, 3, 255]);
+
+        Assert.Throws<OperationCanceledException>(() => GalleryMlService.SaveResult(directory.Combine("source.png"),
+            "RealHatGan", result, cancellation.Token));
+        Assert.Empty(Directory.GetFiles(directory.Root));
+    }
+
+    [Theory]
+    [InlineData(2, new byte[] { 2, 1, 4, 3, 6, 5 })]
+    [InlineData(3, new byte[] { 6, 5, 4, 3, 2, 1 })]
+    [InlineData(4, new byte[] { 5, 6, 3, 4, 1, 2 })]
+    [InlineData(5, new byte[] { 1, 3, 5, 2, 4, 6 })]
+    [InlineData(6, new byte[] { 5, 3, 1, 6, 4, 2 })]
+    [InlineData(7, new byte[] { 6, 4, 2, 5, 3, 1 })]
+    [InlineData(8, new byte[] { 2, 4, 6, 1, 3, 5 })]
+    public void 元画像のExifの向きをRGBAと透明度に適用する(int orientation, byte[] expected)
+    {
+        var pixels = Enumerable.Range(1, 6).SelectMany(i => new byte[] { (byte)i, 10, 20, (byte)(i * 30) }).ToArray();
+        var result = GalleryMlService.Orient(pixels, 2, 3, orientation, CancellationToken.None);
+        Assert.Equal(orientation >= 5 ? 3 : 2, result.Width);
+        Assert.Equal(orientation >= 5 ? 2 : 3, result.Height);
+        Assert.Equal(expected, result.Pixels.Where((_, i) => i % 4 == 0).ToArray());
+        Assert.Equal(expected.Select(i => (byte)(i * 30)), result.Pixels.Where((_, i) => i % 4 == 3));
+    }
+}
+
+[Collection(AppStorageCollection.Name)]
+public sealed class GalleryMlOptInTests
+{
+    [Fact]
+    public void 以前のモデル選択だけの設定ではAI機能を有効にしない()
+    {
+        using var storage = new AppStorageScope();
+        File.WriteAllText(storage.SettingsPath, """{"GalleryMlModel":"RealHatGan"}""");
+        var settings = SettingsService.Load();
+        Assert.False(settings.GalleryMlEnabled);
+        Assert.Equal("RealHatGan", settings.GalleryMlModel);
+        Assert.Equal(100, settings.GalleryMlStrengthPercent);
+        Assert.Equal("Normal", settings.GalleryMlMemoryMode);
+    }
+
+    [Fact]
+    public void 適用量とメモリ設定を保存し推論オプションへ反映できる()
+    {
+        using var storage = new AppStorageScope();
+        SettingsService.Save(new AppSettings { GalleryMlStrengthPercent = 35, GalleryMlMemoryMode = "High" });
+        var settings = SettingsService.Load();
+        Assert.Equal(35, settings.GalleryMlStrengthPercent);
+        Assert.Equal("High", settings.GalleryMlMemoryMode);
+        var low = GalleryMlService.Options("RealEsrgan", "Low");
+        var normal = GalleryMlService.Options("RealEsrgan", "Normal");
+        var high = GalleryMlService.Options("RealHatGan", settings.GalleryMlMemoryMode);
+        Assert.True(low.TileSize < normal.TileSize && normal.TileSize < high.TileSize);
+        Assert.Equal(new SuperResolutionOptions().TileSize, normal.TileSize);
+        Assert.Equal(normal.TileSize, GalleryMlService.Options("RealEsrgan", "unknown").TileSize);
+        Assert.Equal(SuperResolutionModel.RealHatGan, high.Model);
+        Assert.Equal(normal.TilePadding, high.TilePadding);
+        Assert.False(Directory.Exists(low.CacheDirectory));
+    }
+
+    [Fact]
+    public async Task 適用量ゼロはモデルを取得せず通常拡大した別ファイルを保存する()
+    {
+        using var storage = new AppStorageScope();
+        using var directory = new TempDirectory("gallery-ml-zero");
+        var sourcePath = directory.Combine("source.png");
+        using (var bitmap = new SKBitmap(2, 2))
+        {
+            bitmap.Erase(new SKColor(10, 60, 120));
+            using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(sourcePath, data.ToArray());
+        }
+        var sourceBytes = File.ReadAllBytes(sourcePath);
+        var previousEnabled = GalleryMlService.Enabled;
+        var previousStrength = GalleryMlService.StrengthPercent;
+        var previousMemory = GalleryMlService.MemoryMode;
+        try
+        {
+            GalleryMlService.Enabled = true;
+            GalleryMlService.StrengthPercent = 0;
+            GalleryMlService.MemoryMode = "Low";
+            var output = await GalleryMlService.RunAsync(sourcePath, "RealHatGan", null, CancellationToken.None);
+            var decoded = GalleryMlService.ReadSource(output, 1024, CancellationToken.None);
+            Assert.Equal(8, decoded.Width);
+            Assert.Equal(8, decoded.Height);
+            Assert.Equal(Enumerable.Range(0, 64).SelectMany(_ => new byte[] { 10, 60, 120, 255 }), decoded.Pixels);
+            Assert.Equal(sourceBytes, File.ReadAllBytes(sourcePath));
+            Assert.NotEqual(sourcePath, output);
+            Assert.False(Directory.Exists(Path.Combine(storage.Directory, "ml-super-resolution")));
+        }
+        finally
+        {
+            GalleryMlService.Enabled = previousEnabled;
+            GalleryMlService.StrengthPercent = previousStrength;
+            GalleryMlService.MemoryMode = previousMemory;
+        }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void AI機能の利用設定を保存できる(bool enabled)
+    {
+        using var storage = new AppStorageScope();
+        SettingsService.Save(new AppSettings { GalleryMlEnabled = enabled });
+        Assert.Equal(enabled, SettingsService.Load().GalleryMlEnabled);
+    }
+
+    [Fact]
+    public async Task OFFでは画像を読まずモデルも取得しない()
+    {
+        using var storage = new AppStorageScope();
+        var previous = GalleryMlService.Enabled;
+        try
+        {
+            GalleryMlService.Enabled = false;
+            Assert.True(GalleryMlService.ModelDownloadSizeBytes("RealHatGan") > 0);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => GalleryMlService.RunAsync(
+                Path.Combine(storage.Directory, "missing.png"), "RealHatGan", null, CancellationToken.None));
+            Assert.False(Directory.Exists(Path.Combine(storage.Directory, "ml-super-resolution")));
+        }
+        finally
+        {
+            GalleryMlService.Enabled = previous;
+        }
+    }
+}

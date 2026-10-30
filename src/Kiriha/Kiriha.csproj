@@ -28,7 +28,18 @@
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <KagayoiSupportClientVersion>1.0.9</KagayoiSupportClientVersion>
     <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
+    <!-- 超解像は兄弟リポジトリの任意モジュールを参照する。未公開パッケージへの代替参照は作らない。 -->
+    <LlmChamberSuperResolutionProject Condition="'$(LlmChamberSuperResolutionProject)' == ''">$(MSBuildThisFileDirectory)..\..\..\LlmChamber\src\LlmChamber.SuperResolution\LlmChamber.SuperResolution.csproj</LlmChamberSuperResolutionProject>
   </PropertyGroup>
+
+  <ItemGroup Condition="Exists('$(LlmChamberSuperResolutionProject)')">
+    <ProjectReference Include="$(LlmChamberSuperResolutionProject)" />
+  </ItemGroup>
+
+  <Target Name="RequireLlmChamberSuperResolution" BeforeTargets="CollectPackageReferences;PrepareForBuild"
+          Condition="!Exists('$(LlmChamberSuperResolutionProject)')">
+    <Error Text="LlmChamber の超解像モジュールが必要です。兄弟リポジトリ LlmChamber を配置するか、LlmChamberSuperResolutionProject にプロジェクトの絶対パスを指定してください。" />
+  </Target>
 
   <ItemGroup Condition="'$(KagayoiSupportClientProject)' != ''">
     <ProjectReference Include="$(KagayoiSupportClientProject)" />
@@ -49,6 +60,8 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- ProjectReference 先の build 資産は親へ伝播しないため、DirectML の再配布 DLL を明示する。 -->
+    <PackageReference Include="Microsoft.AI.DirectML" Version="1.15.4" />
     <PackageReference Include="Avalonia" Version="12.1.4" />
     <PackageReference Include="Avalonia.Desktop" Version="12.1.4" />
     <PackageReference Include="Avalonia.Themes.Fluent" Version="12.1.4" />

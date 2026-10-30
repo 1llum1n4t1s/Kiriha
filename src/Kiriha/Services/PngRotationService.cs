@@ -238,6 +238,7 @@ internal static class PngRotationService
         var stride = width * pixelBytes;
         var output = new byte[(stride + 1) * height];
         var candidate = new byte[stride];
+        var bestBytes = new byte[stride];
 
         for (var y = 0; y < height; y++)
         {
@@ -245,7 +246,6 @@ internal static class PngRotationService
             var previous = line - stride;
             var best = 0;
             var bestScore = long.MaxValue;
-            var bestBytes = new byte[stride];
 
             for (var filter = 0; filter <= 4; filter++)
             {

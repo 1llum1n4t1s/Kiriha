@@ -623,6 +623,7 @@ public partial class TabViewModel : ObservableObject
 
     partial void OnSelectedEntryChanged(FileSystemEntry? value)
     {
+        RunGalleryMlCommand.NotifyCanExecuteChanged();
         TrimRetainedThumbnails();
         var extension = value is { IsDirectory: false }
             ? Path.GetExtension(value.Name).ToLowerInvariant()
@@ -924,18 +925,24 @@ public partial class TabViewModel : ObservableObject
     /// </summary>
     /// <summary>
     /// ギャラリーへ出す 1 枚の元画像を作る。RAW と新世代フォーマットはシェルのコーデックに
-    /// 現像してもらい、それ以外は Skia でデコードする。どちらの経路も同じ幅を要求するので、
+    /// 現像してもらい、それ以外は表示領域とズームに応じて Skia でデコードする。
     /// 後段の鮮鋭化・ガンマ・表示サイズ調整は形式を問わず共通に掛かる。
     ///
     /// シェルは要求サイズを外接矩形として扱い、埋め込みプレビューの実寸を超えて拡大はしない。
     /// 実測（30MB の CR2）では要求 1024 と 2560 で所要時間が変わらない（どちらも現像 1 回で
     /// 620〜740ms）ため、ギャラリーでは常に GalleryDecodeWidth を要求してよい。
     /// </summary>
-    private static Bitmap? DecodeGallerySource(string path, CancellationToken token)
+    private Bitmap? DecodeGallerySource(string path, CancellationToken token)
     {
         if (!IsShellDecodedImage(Path.GetExtension(path).ToLowerInvariant()))
         {
-            return ImageDecodeService.TryDecodeToWidth(path, GalleryDecodeWidth, token);
+            // ズーム時は元の細部を残す。通常表示でも高 DPI / 4K の表示幅を下回らない。
+            // 大きい画像はデコーダー側で既存の画素数上限へ収める。
+            var width = !IsDisplaySizedPreview
+                ? int.MaxValue
+                : (int)Math.Min(int.MaxValue, Math.Max(GalleryDecodeWidth,
+                    Math.Ceiling(Math.Max(_galleryViewport.Width, _galleryViewport.Height) * _galleryScaling)));
+            return ImageDecodeService.TryDecodeToWidth(path, width, token, fitToPixelLimit: true);
         }
 
         // シェル呼び出しはキャンセルを受け付けないので、戻ってから世代を確認して捨てる。
@@ -1191,10 +1198,10 @@ public partial class TabViewModel : ObservableObject
     // 待たずに差し替える。先にデコードを始めてしまうと「今出したい 1 枚」と枠を取り合うので、
     // 仕込むのは必ず表示が済んだ後にする。
     //
-    // 保持するのは前後 1 枚ずつだけ。ギャラリー解像度のビットマップは 1 枚で 10MB 前後あり、
+    // 保持するのは前後 1 枚ずつだけ。ズーム時のビットマップは 1 枚で最大 64MiB あり、
     // 半径を広げるとメモリの伸びが体感の改善に見合わない。
 
-    /// <summary>ギャラリー表示のデコード幅。先読みと本表示で必ず同じ値を使う。
+    /// <summary>ギャラリー通常表示のデコード幅の下限。シェル経路ではこの幅を要求する。
     ///
     /// 高 DPI（例: 2560x1440 を 125% 表示）では画面幅そのものが 2560 物理画素あり、
     /// 1920 でデコードすると等倍で出せる素材まで 1.33 倍に引き伸ばされてぼける。
@@ -2538,7 +2545,8 @@ public partial class TabViewModel : ObservableObject
     private readonly LinkedList<FileSystemEntry> _thumbnailRecency = new();
     private readonly Dictionary<FileSystemEntry, (long Bytes, LinkedListNode<FileSystemEntry> Node)> _thumbnailRetention = new();
     private readonly Dictionary<object, FileSystemEntry> _thumbnailViewportOwners = new(ReferenceEqualityComparer.Instance);
-    private readonly ConcurrentDictionary<FileSystemEntry, byte> _thumbnailVisibleEntries = new();
+    // 所有者数の更新は UI スレッドのみ。読み込みワーカーは可視集合の有無だけを参照する。
+    private readonly ConcurrentDictionary<FileSystemEntry, int> _thumbnailVisibleEntries = new();
     private bool _thumbnailTrimPending;
 
     /// <summary>表示世代の切替後、残っている行のビューポート通知を View から再登録する。</summary>
@@ -2561,7 +2569,7 @@ public partial class TabViewModel : ObservableObject
 
         RemoveThumbnailViewportOwner(owner);
         _thumbnailViewportOwners[owner] = entry;
-        _thumbnailVisibleEntries[entry] = 0;
+        _thumbnailVisibleEntries[entry] = _thumbnailVisibleEntries.TryGetValue(entry, out var count) ? count + 1 : 1;
         TouchRetainedThumbnail(entry);
         RequestThumbnailTrim();
     }
@@ -2574,11 +2582,13 @@ public partial class TabViewModel : ObservableObject
 
     private void RemoveThumbnailViewportOwner(object owner)
     {
-        if (_thumbnailViewportOwners.Remove(owner, out var previous)
-            && !_thumbnailViewportOwners.Values.Any(entry => ReferenceEquals(entry, previous)))
-        {
+        if (!_thumbnailViewportOwners.Remove(owner, out var previous)) return;
+
+        var count = _thumbnailVisibleEntries[previous];
+        if (count == 1)
             _thumbnailVisibleEntries.TryRemove(previous, out _);
-        }
+        else
+            _thumbnailVisibleEntries[previous] = count - 1;
     }
 
     private void ResetThumbnailViewports()
@@ -2700,6 +2710,7 @@ public partial class TabViewModel : ObservableObject
 
     partial void OnViewModeChanged(ViewMode value)
     {
+        RunGalleryMlCommand.NotifyCanExecuteChanged();
         // 表示モードごとに別の ListBox が選択の実体を持つため、切り替え前の集合を
         // 新しく表示される一覧へ渡す。SelectedItem バインディングだけでは複数選択を復元できない。
         if (_selection.Count > 1)

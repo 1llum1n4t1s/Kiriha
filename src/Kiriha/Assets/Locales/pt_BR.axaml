@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Preencha os campos obrigatórios e confira o conteúdo.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Digite um endereço de e-mail válido.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">As solicitações estão muito próximas. Aguarde um pouco e tente novamente.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Amplie a imagem selecionada em 4 vezes e salve outro PNG na mesma pasta</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Modelo de super-resolução ML</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Mantém a imagem original e salva outro PNG. Os modelos baixados são mantidos ao desativar.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Baixando o modelo {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Ampliando com {0}… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">Imagem ampliada salva: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Falha ao ampliar: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Ampliação cancelada</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Outra imagem está sendo ampliada</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Esta imagem excede o tamanho máximo para ampliação.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">O PNG gerado excede o limite de 64 MiB e não pôde ser salvo.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparando a imagem para ampliação…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Recursos de IA</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configure recursos que usam aprendizado de máquina.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Ampliação de imagens</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Usar ampliação por ML</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">As imagens são processadas neste dispositivo. Ao ativar, o modelo selecionado é baixado.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Tamanho do download</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Desativado</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Ativado</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">Disponível</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">Preparando o modelo…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">Baixando o modelo… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Não foi possível preparar o modelo: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Intensidade de ML</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Mistura o original ampliado normalmente com o resultado de ML para reduzir o processamento excessivo. 0% é ampliação normal; 100% é o resultado completo de ML.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Uso de memória da GPU</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Ajusta o tamanho dos blocos de processamento. O uso de memória varia conforme a imagem e o modelo.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Baixo</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Normal</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Alto</x:String>
 </ResourceDictionary>

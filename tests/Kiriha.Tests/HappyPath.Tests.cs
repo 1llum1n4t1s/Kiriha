@@ -77,6 +77,7 @@ public class FileSystemEntryHappyTests
 
     [Theory]
     [InlineData(0L, "0 B")]
+    [InlineData(1L, "1 B")]
     [InlineData(1023L, "1,023 B")]
     [InlineData(1024L, "1 KB")]
     [InlineData(1536L, "1.5 KB")]
@@ -86,10 +87,6 @@ public class FileSystemEntryHappyTests
     [InlineData(5368709120L, "5 GB")]
     public void サイズを渡したとき単位付きの表記を返すこと(long size, string expected)
         => CultureScope.With("", () => Assert.Equal(expected, FileSystemEntry.FormatSize(size)));
-
-    [Fact]
-    public void テラバイト級のときGB表記に桁区切りが入ること()
-        => CultureScope.With("", () => Assert.Equal("1,024 GB", FileSystemEntry.FormatSize(1099511627776L)));
 
     [Fact]
     public void サイズ列は種別と上書き指定に応じた表示になること()

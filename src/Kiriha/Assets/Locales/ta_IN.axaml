@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">தேவையான புலங்களை நிரப்பி உள்ளடக்கத்தைச் சரிபார்க்கவும்.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">கோரிக்கைகள் மிக அருகில் உள்ளன. சிறிது காத்திருந்து மீண்டும் முயலவும்.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">தேர்ந்தெடுத்த படத்தை 4 மடங்கு உயர் தெளிவாக்கி, அதே கோப்புறையில் தனி PNG ஆகச் சேமிக்கவும்</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML உயர் தெளிவாக்க மாதிரி</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">அசல் படத்தை வைத்துக்கொண்டு தனி PNG ஆகச் சேமிக்கும். முடக்கினாலும் பதிவிறக்கிய மாதிரிகள் வைக்கப்படும்.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">{0} மாதிரி பதிவிறக்கப்படுகிறது… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">{0} மூலம் உயர் தெளிவாக்கப்படுகிறது… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">உயர் தெளிவுப் படம் சேமிக்கப்பட்டது: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">உயர் தெளிவாக்கம் தோல்வியடைந்தது: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">உயர் தெளிவாக்கம் ரத்து செய்யப்பட்டது</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">வேறொரு படம் உயர் தெளிவாக்கப்படுகிறது</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">இந்தப் படம் உயர் தெளிவாக்கத்திற்கான அதிகபட்ச அளவை மீறுகிறது.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">வெளியீட்டு PNG 64 MiB சேமிப்பு வரம்பை மீறியதால் சேமிக்க முடியவில்லை.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">உயர் தெளிவாக்கத்திற்குப் படம் தயாராகிறது…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI அம்சங்கள்</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">இயந்திரக் கற்றலைப் பயன்படுத்தும் அம்சங்களை அமைக்கவும்.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">பட உயர் தெளிவாக்கம்</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML உயர் தெளிவாக்கத்தைப் பயன்படுத்து</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">படங்கள் இந்தச் சாதனத்திலேயே செயலாக்கப்படும். இயக்கும்போது தேர்ந்தெடுத்த மாதிரி பதிவிறக்கப்படும்.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">பதிவிறக்க அளவு</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">முடக்கு</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">இயக்கு</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">தயார்</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">மாதிரி தயாராகிறது…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">மாதிரி பதிவிறக்கப்படுகிறது… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">மாதிரியைத் தயாரிக்க முடியவில்லை: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML அளவு</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">அதிகப்படியான செயலாக்கத்தைக் குறைக்க, வழக்கமாகப் பெரிதாக்கிய மூலப் படத்தை ML முடிவுடன் கலக்கிறது. 0% வழக்கமான பெரிதாக்கம்; 100% முழு ML முடிவு.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPU நினைவகப் பயன்பாடு</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">செயலாக்கப் பகுதிகளின் அளவைச் சரிசெய்கிறது. நினைவகப் பயன்பாடு படம் மற்றும் மாதிரியைப் பொறுத்து மாறும்.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">குறைவு</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">இயல்பு</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">அதிகம்</x:String>
 </ResourceDictionary>

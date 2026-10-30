@@ -179,6 +179,7 @@ public static partial class FileSystemService
 
         var info = new DirectoryInfo(path);
         var entries = new List<FileSystemEntry>();
+        var files = new List<FileSystemEntry>();
 
         // ここは既定の列挙（EnumerationOptions.Compatible）のままにする。
         // EnumerationOptions を自前で渡すと、既定の AttributesToSkip が Hidden|System のため
@@ -187,22 +188,17 @@ public static partial class FileSystemService
         // （実測: System Volume Information を含む C:\ は正常に列挙できる）、効くのは
         // 「対象フォルダー自体が拒否」のときで、そこは例外のまま NavigateToAsync に
         // 「開けませんでした」を出させるのが正しい（true にすると空フォルダーに見えてしまう）。
-        foreach (var dir in info.EnumerateDirectories())
+        foreach (var item in info.EnumerateFileSystemInfos())
         {
-            if (CreateEntry(dir, options, useMaterialIcons, preferLight) is { } entry)
+            if (item is DirectoryInfo dir && CreateEntry(dir, options, useMaterialIcons, preferLight) is { } directoryEntry)
             {
-                entries.Add(entry);
+                entries.Add(directoryEntry);
             }
+            else if (item is FileInfo file && CreateEntry(file, options, useMaterialIcons, preferLight) is { } fileEntry)
+                files.Add(fileEntry);
         }
 
-        foreach (var file in info.EnumerateFiles())
-        {
-            if (CreateEntry(file, options, useMaterialIcons, preferLight) is { } entry)
-            {
-                entries.Add(entry);
-            }
-        }
-
+        entries.AddRange(files);
         return entries;
     }
 

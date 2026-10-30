@@ -482,4 +482,36 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Complete the required fields and check their contents.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Enter a valid email address.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Requests are too close together. Wait a moment and try again.</x:String>
+  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Upscale the selected image 4× and save it as a separate PNG in the same folder</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML upscaling model</x:String>
+  <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Saves a separate PNG and keeps the original image. Downloaded models are retained when turned off.</x:String>
+  <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Downloading the {0} model… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Upscaling with {0}… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlSaved" xml:space="preserve">Upscaled image saved: {0}</x:String>
+  <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Upscaling failed: {0}</x:String>
+  <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Upscaling canceled</x:String>
+  <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Another image is being upscaled</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">This image exceeds the maximum size for upscaling.</x:String>
+  <x:String x:Key="Text.Status.MlOutputTooLarge" xml:space="preserve">The output PNG exceeds the 64 MiB save limit and could not be saved.</x:String>
+  <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparing the image for upscaling…</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI features</x:String>
+  <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configure features that use machine learning.</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Image upscaling</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Use ML upscaling</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Images are processed on this device. Turning this on downloads the selected model.</x:String>
+  <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Download size</x:String>
+  <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Off</x:String>
+  <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">On</x:String>
+  <x:String x:Key="Text.Settings.MlReady" xml:space="preserve">Ready</x:String>
+  <x:String x:Key="Text.Settings.MlPreparing" xml:space="preserve">Preparing model…</x:String>
+  <x:String x:Key="Text.Settings.MlDownloading" xml:space="preserve">Downloading model… {0:P0}</x:String>
+  <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Could not prepare the model: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML strength</x:String>
+  <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Mixes the normally enlarged original with the ML result to reduce overprocessing. 0% is normal enlargement; 100% is the full ML result.</x:String>
+  <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPU memory usage</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Adjusts the size of processing chunks. Memory usage varies by image and model.</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Low</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Normal</x:String>
+  <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">High</x:String>
 </ResourceDictionary>

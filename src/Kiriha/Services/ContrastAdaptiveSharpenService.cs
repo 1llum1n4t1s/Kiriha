@@ -13,10 +13,10 @@ internal enum SharpenStrength
     /// <summary>弱め。輪郭が立ちすぎるのが苦手なとき向け。</summary>
     Low,
 
-    /// <summary>標準。FSR の推奨値あたり。</summary>
+    /// <summary>標準。RCAS の最大強度で細部を締める。</summary>
     Normal,
 
-    /// <summary>強め。sharpness を最大にし、ノイズ検出による手加減も切る。</summary>
+    /// <summary>強め。CAS へ切り替えて細部のコントラストを強める。</summary>
     High,
 
     /// <summary>最強。RCAS ではなく元祖 CAS（3x3 参照）を使う。上限が緩いぶんはっきり効くが、
@@ -50,6 +50,7 @@ internal static class ContrastAdaptiveSharpenService
     ///
     /// 上限そのもの（FSR_RCAS_LIMIT）は動かさない。あれを超えるとリンギング（白フチ）が出て、
     /// 「くっきり」ではなく「汚い」方向へ行くため。
+    /// 強・最強は CAS へ切り替え、sharpness をそれぞれ 0.85 / 1.0 にする。
     /// </summary>
     public static SharpenStrength Strength
     {
@@ -60,19 +61,18 @@ internal static class ContrastAdaptiveSharpenService
             _con = value switch
             {
                 SharpenStrength.Low => MathF.Pow(2f, -0.7f),
-                SharpenStrength.High => 1f,      // sharpness 0 = FSR の最強
-                _ => MathF.Pow(2f, -0.25f),      // 標準
+                _ => 1f,                       // sharpness 0 = FSR の最強
             };
-            // 強のときだけノイズ検出を切る（効きは体感でおよそ倍になる）
-            _denoise = value != SharpenStrength.High;
-            // 最強は RCAS ではなく CAS（元祖）へ切り替える。RCAS の上限を超えて掛けたい場合の受け皿。
-            _useCas = value == SharpenStrength.Max;
+            // 弱だけノイズ抑制を残し、標準以上は細部への効きを優先する。
+            _denoise = value == SharpenStrength.Low;
+            _useCas = value is SharpenStrength.High or SharpenStrength.Max;
+            _casPeak = -1f / (8f - 3f * (value == SharpenStrength.Max ? 1f : 0.85f));
         }
     }
 
     private static SharpenStrength _strength = SharpenStrength.Normal;
-    private static float _con = MathF.Pow(2f, -0.25f);
-    private static bool _denoise = true;
+    private static float _con = 1f;
+    private static bool _denoise;
     private static bool _useCas;
 
     // ここから下は GPU シェーダー版（GalleryShaderService）へ同じ設定を渡すための読み出し口。
@@ -90,11 +90,8 @@ internal static class ContrastAdaptiveSharpenService
     /// <summary>CAS の掛かり方を決める係数（負の値）。</summary>
     public static float ShaderCasPeak => _casPeak;
 
-    /// <summary>CAS の sharpness（0〜1）。FSR のサンプルの既定は 0.8 前後。</summary>
-    private const float CasSharpness = 0.85f;
-
     /// <summary>CAS の掛かり方を決める係数。FSR と同じく -1 / lerp(8, 5, sharpness)。</summary>
-    private static readonly float _casPeak = -1f / (8f + (5f - 8f) * CasSharpness);
+    private static float _casPeak = -1f / (8f - 3f * 0.85f);
 
     /// <summary>FSR_RCAS_LIMIT。掛ける量の上限（0.25 - 1/16）。これ以上はリンギングになる。</summary>
     private const float Limit = 0.25f - 1f / 16f;
@@ -386,8 +383,7 @@ internal static class ContrastAdaptiveSharpenService
     /// CAS（FidelityFX Contrast Adaptive Sharpening）の 1 画素。
     ///
     /// 3x3 の最小・最大から「その場所で白飛び・黒潰れさせずに掛けられる量」を出し、
-    /// 上下左右の 4 画素で中心を引く。RCAS と違って掛ける量の上限が低くないので、
-    /// <see cref="_casSharpness"/> を上げるほど素直に強くなる（上げすぎるとハロー）。
+    /// 上下左右の 4 画素で中心を引く。RCAS より強く掛かり、強・最強で係数を変える。
     /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint SharpenCas(in Column left, in Column mid, in Column right, uint center)

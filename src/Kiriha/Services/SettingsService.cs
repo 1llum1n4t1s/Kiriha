@@ -211,6 +211,18 @@ public sealed class AppSettings
     /// <summary>鮮鋭化の強さ（SharpenStrength の名前。Low / Normal / High / Max）。</summary>
     public string SharpenStrength { get; set; } = "Normal";
 
+    /// <summary>ギャラリーの超解像に使うモデル。</summary>
+    public string GalleryMlModel { get; set; } = "RealEsrgan";
+
+    /// <summary>AI超解像の利用を明示的に有効にしたか。モデル準備成功後にだけ保存する。</summary>
+    public bool GalleryMlEnabled { get; set; }
+
+    /// <summary>通常拡大した原画像に対するML結果の適用率（0～100）。</summary>
+    public int GalleryMlStrengthPercent { get; set; } = 100;
+
+    /// <summary>ML推論の分割サイズ（Low / Normal / High）。</summary>
+    public string GalleryMlMemoryMode { get; set; } = "Normal";
+
     /// <summary>動画の早送り・巻き戻し 1 回あたりの秒数（既定 1 秒）。</summary>
     public double VideoSeekSeconds { get; set; } = 1.0;
 
