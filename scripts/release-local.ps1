@@ -96,6 +96,43 @@ function Protect-SetupUserData {
     Copy-Item -LiteralPath $protectedSetup -Destination $installer -Force
 }
 
+function Assert-PackagePayload {
+    param([string]$ArchivePath, [string]$Runtime, [string]$PayloadPrefix)
+    $expectedMachine = if ($Runtime -eq 'win-arm64') { 0xAA64 } else { 0x8664 }
+    $inspection = Join-Path $VerificationRoot ("payload-" + [IO.Path]::GetFileName($ArchivePath))
+    New-Item -ItemType Directory -Path $inspection -Force | Out-Null
+    $archive = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
+    try {
+        # AOT本体に加え、ML推論に必須のネイティブDLLが実際の配布物へ入っていることを確認する。
+        foreach ($name in @('Kiriha.exe', 'DirectML.dll', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll')) {
+            $entry = $archive.GetEntry($PayloadPrefix + $name)
+            if (-not $entry -or $entry.Length -eq 0) { throw "配布物に必須ファイルがありません: $ArchivePath / $name" }
+            $extracted = Join-Path $inspection $name
+            [IO.Compression.ZipFileExtensions]::ExtractToFile($entry, $extracted, $true)
+            $reader = [IO.BinaryReader]::new([IO.File]::OpenRead($extracted))
+            try {
+                if ($reader.ReadUInt16() -ne 0x5A4D) { throw "PE形式ではありません: $name" }
+                $reader.BaseStream.Position = 0x3C
+                $reader.BaseStream.Position = $reader.ReadInt32()
+                if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne $expectedMachine) {
+                    throw "配布物の対象CPUが一致しません: $ArchivePath / $name / $Runtime"
+                }
+            } finally { $reader.Dispose() }
+            if ($name -eq 'Kiriha.exe') {
+                $info = [Diagnostics.FileVersionInfo]::GetVersionInfo($extracted)
+                if ("$($info.FileMajorPart).$($info.FileMinorPart).$($info.FileBuildPart)" -ne $version) {
+                    throw "配布物内のアプリの版が一致しません: $ArchivePath"
+                }
+                $signature = Get-AuthenticodeSignature -LiteralPath $extracted
+                if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike "CN=$CertSubjectName*") {
+                    throw "配布物内のアプリの署名が不正です: $ArchivePath"
+                }
+            }
+        }
+    } finally { $archive.Dispose() }
+    Write-Host "  ✅ 配布物の本体・MLランタイム・CPU・版・署名: $([IO.Path]::GetFileName($ArchivePath))"
+}
+
 function Initialize-Wrangler {
     New-Item -ItemType Directory -Path $WranglerToolDir -Force | Out-Null
     Invoke-Native 'Wrangler の準備' {
@@ -184,25 +221,27 @@ $VerificationRoot = [IO.Path]::GetFullPath($VerificationRoot)
 $WranglerToolDir = Join-Path $VerificationRoot "tools\wrangler-$WranglerVersion"
 $WranglerCommand = Join-Path $WranglerToolDir 'node_modules\.bin\wrangler.cmd'
 
-$cert = Get-ChildItem Cert:\CurrentUser\My |
-    Where-Object { $_.Subject -like "CN=$CertSubjectName*" -and $_.NotAfter -gt (Get-Date) }
-if (-not $cert) {
-    throw '署名証明書が見つかりません。SimplySign Desktop へログインしてください。'
-}
-Write-Host "署名証明書: $($cert.Subject) (期限 $($cert.NotAfter.ToString('yyyy-MM-dd')))"
+if (-not $UploadOnly -or $PreflightOnly) {
+    $cert = Get-ChildItem Cert:\CurrentUser\My |
+        Where-Object { $_.Subject -like "CN=$CertSubjectName*" -and $_.NotAfter -gt (Get-Date) }
+    if (-not $cert) {
+        throw '署名証明書が見つかりません。SimplySign Desktop へログインしてください。'
+    }
+    Write-Host "署名証明書: $($cert.Subject) (期限 $($cert.NotAfter.ToString('yyyy-MM-dd')))"
 
-# Velopack (vpk) は常に最新安定版を使う (ゆろ君ルール): NuGet から実行時に最新を解決して pin する
-$VpkVersion = (Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/vpk/index.json' -TimeoutSec 30).versions |
-    Where-Object { $_ -notmatch '-' } | Select-Object -Last 1
-if (-not $VpkVersion) { throw 'vpk の最新安定版バージョンの取得に失敗しました (NuGet API)' }
-Write-Host "vpk 最新安定版: $VpkVersion"
+    # Velopack (vpk) は常に最新安定版を使う (ゆろ君ルール): NuGet から実行時に最新を解決して pin する
+    $VpkVersion = (Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/vpk/index.json' -TimeoutSec 30).versions |
+        Where-Object { $_ -notmatch '-' } | Select-Object -Last 1
+    if (-not $VpkVersion) { throw 'vpk の最新安定版バージョンの取得に失敗しました (NuGet API)' }
+    Write-Host "vpk 最新安定版: $VpkVersion"
 
-$vpkInstalled = (dotnet tool list --global | Select-String -SimpleMatch 'vpk') -match [regex]::Escape($VpkVersion)
-if (-not $vpkInstalled) {
-    dotnet tool uninstall --global vpk 2>$null | Out-Null
-    Invoke-Native 'vpk のインストール' { dotnet tool install --global vpk --version $VpkVersion }
+    $vpkInstalled = (dotnet tool list --global | Select-String -SimpleMatch 'vpk') -match [regex]::Escape($VpkVersion)
+    if (-not $vpkInstalled) {
+        dotnet tool uninstall --global vpk 2>$null | Out-Null
+        Invoke-Native 'vpk のインストール' { dotnet tool install --global vpk --version $VpkVersion }
+    }
+    Write-Host "vpk: $VpkVersion"
 }
-Write-Host "vpk: $VpkVersion"
 
 # Cloudflare トークン (アップロード時のみ必要)
 # zone 解決もここで行う: トークンに zone:read / cache purge 権限が無い場合に
@@ -315,7 +354,10 @@ foreach ($plan in $publishPlans) {
             (Get-FileHash $packagePath -Algorithm SHA256).Hash -ne $asset.SHA256) {
             throw "パッケージのサイズまたはハッシュが一致しません: $packagePath"
         }
+        Assert-PackagePayload $packagePath $plan.Runtime 'lib/app/'
     }
+    $portablePath = Join-Path $ArtifactsDir "Kiriha-$($plan.Channel)-Portable.zip"
+    Assert-PackagePayload $portablePath $plan.Runtime 'current/'
     if (-not (Test-Path (Join-Path $ArtifactsDir "Kiriha-$($plan.Channel)-Setup.exe"))) {
         throw "インストーラーがありません: $($plan.Channel)"
     }
