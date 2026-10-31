@@ -59,6 +59,8 @@ internal static class GalleryMlService
         CacheDirectory = Path.Combine(AppStoragePaths.Directory, "ml-super-resolution"),
         Model = model == "RealHatGan" ? SuperResolutionModel.RealHatGan : SuperResolutionModel.RealEsrgan,
         TileSize = NormalizeMemoryMode(memoryMode) switch { "Low" => 64, "High" => 256, _ => 128 },
+        // 固定の画素数上限を設けず、配列長や利用可能なメモリの範囲で処理する。
+        MaximumOutputPixels = long.MaxValue,
     };
 
     public static long ModelDownloadSizeBytes(string model)
@@ -98,7 +100,7 @@ internal static class GalleryMlService
             cancellationToken = job.Token;
             var fullPath = Path.GetFullPath(path);
             var options = Options(model, memoryMode);
-            var input = await Task.Run(() => ReadSource(fullPath, options.MaximumOutputPixels, cancellationToken), cancellationToken);
+            var input = await Task.Run(() => ReadSource(fullPath, cancellationToken), cancellationToken);
             SuperResolutionImage? result = null;
             if (strength != 0)
             {
@@ -181,8 +183,7 @@ internal static class GalleryMlService
     }
 
     /// <summary>表示用の鮮鋭化・ガンマを通さず、元画像の寸法と向きを使う。</summary>
-    internal static (byte[] Pixels, int Width, int Height) ReadSource(string path, long maximumOutputPixels,
-        CancellationToken cancellationToken)
+    internal static (byte[] Pixels, int Width, int Height) ReadSource(string path, CancellationToken cancellationToken)
     {
         if (!SupportsPath(path)) throw new NotSupportedException("この画像形式は超解像に対応していません。");
         cancellationToken.ThrowIfCancellationRequested();
@@ -191,9 +192,9 @@ internal static class GalleryMlService
         using var data = SKData.CreateCopy(bytes);
         using var codec = SKCodec.Create(data) ?? throw new IOException("元画像をデコードできませんでした。");
         var info = codec.Info;
-        if (info.Width < 1 || info.Height < 1 || (long)info.Width * info.Height > maximumOutputPixels / 16)
+        if (info.Width < 1 || info.Height < 1)
         {
-            throw new GalleryMlImageTooLargeException();
+            throw new IOException("元画像の寸法が不正です。");
         }
 
         // コーデックには非乗算 RGBA を要求し、モデル入力と透明度の契約をそろえる。
@@ -287,4 +288,3 @@ internal static class GalleryMlService
 }
 
 internal sealed class GalleryMlBusyException : InvalidOperationException;
-internal sealed class GalleryMlImageTooLargeException : InvalidOperationException;

@@ -67,7 +67,7 @@ public sealed class GalleryMlTests
         Assert.NotNull(codec);
         Assert.Equal(4, codec.Info.Width);
         Assert.Equal(4, codec.Info.Height);
-        var decoded = GalleryMlService.ReadSource(second, 1024, CancellationToken.None);
+        var decoded = GalleryMlService.ReadSource(second, CancellationToken.None);
         Assert.Equal(pixels, decoded.Pixels);
         Assert.Empty(Directory.GetFiles(directory.Root, "*.tmp"));
     }
@@ -131,6 +131,37 @@ public sealed class GalleryMlTests
 public sealed class GalleryMlOptInTests
 {
     [Fact]
+    public async Task 旧上限を超える画像も読み込み推論へ渡せる()
+    {
+        using var storage = new AppStorageScope();
+        using var directory = new TempDirectory("gallery-ml-unlimited");
+        var path = directory.Combine("large.png");
+        const int width = 2049, height = 2048;
+        using (var bitmap = new SKBitmap(width, height))
+        {
+            bitmap.Erase(SKColors.CornflowerBlue);
+            using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            using var file = File.Create(path);
+            data.SaveTo(file);
+        }
+
+        var input = GalleryMlService.ReadSource(path, CancellationToken.None);
+        Assert.Equal(width, input.Width);
+        Assert.Equal(height, input.Height);
+        Assert.Equal(width * height * 4, input.Pixels.Length);
+        foreach (var model in new[] { "RealEsrgan", "RealHatGan" })
+        {
+            // モデル取得・推論は開始せず、サイズ検証を通過してキャンセルに到達することを確認する。
+            using var session = new SuperResolutionSession(GalleryMlService.Options(model));
+            using var cancellation = new CancellationTokenSource();
+            cancellation.Cancel();
+            await Assert.ThrowsAsync<OperationCanceledException>(() => session.UpscaleAsync(
+                input.Pixels, input.Width, input.Height, cancellationToken: cancellation.Token));
+        }
+        Assert.False(Directory.Exists(Path.Combine(storage.Directory, "ml-super-resolution")));
+    }
+
+    [Fact]
     public void 以前のモデル選択だけの設定ではAI機能を有効にしない()
     {
         using var storage = new AppStorageScope();
@@ -183,7 +214,7 @@ public sealed class GalleryMlOptInTests
             GalleryMlService.StrengthPercent = 0;
             GalleryMlService.MemoryMode = "Low";
             var output = await GalleryMlService.RunAsync(sourcePath, "RealHatGan", null, CancellationToken.None);
-            var decoded = GalleryMlService.ReadSource(output, 1024, CancellationToken.None);
+            var decoded = GalleryMlService.ReadSource(output, CancellationToken.None);
             Assert.Equal(8, decoded.Width);
             Assert.Equal(8, decoded.Height);
             Assert.Equal(Enumerable.Range(0, 64).SelectMany(_ => new byte[] { 10, 60, 120, 255 }), decoded.Pixels);
