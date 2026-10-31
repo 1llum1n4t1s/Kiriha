@@ -6,7 +6,7 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 Kiriha is a Windows desktop file manager (Avalonia UI, .NET 11 RC 2, native AOT) that intentionally combines two UI vocabularies: **Chrome-inspired vertical tabs / bookmarks / settings**, and **Windows Explorer's** navigation and file behavior (plain-text address bar with status-bar breadcrumbs, command bar, shell context menus, quick access, clipboard/DnD semantics). When implementing a feature, the default is "match what Explorer does" unless the feature is inherently tab/browser-shaped (in which case "match what Chrome does").
 
-`Kiriha.slnx` holds three .NET projects: the app (`src/Kiriha/Kiriha.csproj`), its xUnit 4 test project (`tests/Kiriha.Tests/Kiriha.Tests.csproj`), and the Native AOT Setup wrapper (`src/Kiriha.Setup/Kiriha.Setup.csproj`). The wrapper embeds the signed Velopack Setup during release packaging and preserves legacy user data before running it. `.github/workflows/dependency-validation.yml` runs locked restore, Release build and tests on Windows for Dependabot PRs or manual dispatch; `dependabot-auto-merge.yml` checks the required validation before merging eligible dependency updates. Other changes require local verification. The repository also contains the local signed-release pipeline in `scripts/release-local.ps1` and the VPS landing page in `../vps-web/lp/kiriha/`.
+`Kiriha.slnx` holds three .NET projects: the app (`src/Kiriha/Kiriha.csproj`), its xUnit 4 test project (`tests/Kiriha.Tests/Kiriha.Tests.csproj`), and the Native AOT Setup wrapper (`src/Kiriha.Setup/Kiriha.Setup.csproj`). The wrapper embeds the signed Velopack Setup during release packaging and preserves legacy user data before running it. `.github/workflows/dependency-validation.yml` runs locked solution restore, a Release build of the Setup wrapper, and Release tests (which build the app and test project) on Windows for Dependabot PRs or manual dispatch; `dependabot-auto-merge.yml` checks the required validation before merging eligible dependency updates. Other changes require local verification. The repository also contains the local signed-release pipeline in `scripts/release-local.ps1` and the VPS landing page in `../vps-web/lp/kiriha/`.
 
 ## Build & run
 
@@ -44,6 +44,14 @@ export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/Installer"
 
 When an explicit release is requested, use the `vava` workflow: run `scripts/release-local.ps1`, which publishes and signs the x64/ARM64 Velopack artifacts, uploads them to Cloudflare R2, verifies delivery, and prunes obsolete packages. The script has external effects and reads the Cloudflare credential from `D:\Dev\Secret\secrets.json`; do not use it as a normal build or verification command. `../vps-web/deploy/lp-gateways/kiriha/worker.js` serves both the landing page and R2-hosted update files through `kiriha.kagayoi.com`.
 
+公開依頼時はリポジトリルートで次の事前確認を行い、成功した場合だけリリースを実行する。
+
+```powershell
+pwsh -NoProfile -File scripts/release-local.ps1 -PreflightOnly
+if ($LASTEXITCODE -ne 0) { throw 'リリースの事前確認に失敗したよ。SimplySign Desktop、ネットワーク、Cloudflare 認証、Wrangler の状態を確認してから /vava を再実行してね' }
+pwsh -NoProfile -File scripts/release-local.ps1
+```
+
 リリース成果物は `local-release/<version>/artifacts/` に保持します。同じ版の成果物がある場合は再ビルドで上書きせず、配信再開には `pwsh -File scripts/release-local.ps1 -UploadOnly` を使ってください。初回に `-Runtimes` を指定した場合は同じ対象・順序を指定します。`-UploadOnly` と `-SkipUpload` は併用できません。再開時の検証と成果物の保持理由は [DESIGN.md](DESIGN.md#更新と配信) を参照してください。
 
 未完了の成果物だけを再送するときは、送信対象から外す成果物を公開URLから取得して保存済み成果物と照合してから、PowerShell内で `./scripts/release-local.ps1 -UploadOnly -UploadFiles @('Kiriha-win-Setup.exe')` のように保存済みファイル名を指定します。`-UploadFiles` は `-UploadOnly` 専用で、空配列なら送信せず配信確認へ進みます。指定を省略すると全成果物を再送します。
@@ -71,6 +79,8 @@ Steam連携を変更するときは `SteamScreenshotExplorerBridgeTests` に加�
 **Tests must never touch the real `%LocalAppData%\Kiriha.UserData`, `%LocalAppData%\Kiriha.SetupData`, legacy `%LocalAppData%\Kagayoi\Kiriha` / `Kiriha.SetupData`, `%LocalAppData%\Kiriha`, or `HKCU\Software\Kiriha`.** `AppStoragePaths.OverrideForTests` redirects file and registry storage and skips real-data migration; `AppStorageScope` (tests/Kiriha.Tests/TestSupport.cs) is the `using`-scoped wrapper that sets and restores them. Migration and Setup verification must explicitly use isolated source, destination, and install paths. Because that override is static, every test that touches persistence must join the `AppStorageCollection` xUnit collection so they run serially — parallel runs race on the override and can write to the developer's real settings. `FileUndoService` also stores global mutable history, so tests that exercise it directly must join `FileHistoryCollection` and run serially. `TempDirectory` builds throwaway trees (and strips Hidden/System/ReadOnly on cleanup), and `CultureScope.With` pins a culture on a dedicated thread so it can't leak into other tests through async flow.
 
 診断ログの保存先も `AppStoragePaths.LogsDirectory` を使い、`LocalApplicationData` から独自に組み立てない。保存先の変更時は `AppStoragePathsTests` でテスト用ディレクトリへの隔離を確認する。
+
+データ移行・Setup保全を変更するときは `UserDataRelocationTests` などの隔離テストで、新旧保存先の移行、衝突時の保全、中断後の再開、リセット後に旧データを再導入しないこと、リンクの拒否を確認する。保存先と移行の設計は [DESIGN.md](DESIGN.md#更新と配信) を参照する。
 
 `xUnit1051` is suppressed in the test csproj on purpose: the concurrency tests coordinate with `Barrier`/`CountdownEvent`, so honoring a cancellation token would turn a failure into a hang instead of a deterministic assert.
 
@@ -121,12 +131,3 @@ UIの操作検証は、Avaloniaのautomation peerを通じてPowerShellの `Syst
 ## 製品ページの配信先
 
 製品ページの構成と配置先は [DESIGN.md](DESIGN.md#製品ページの配信先) を参照する。製品ページの配信を依頼されたときは `../vps-web/deploy/deploy-lp.ps1` を使い、公開URLと既存のR2・ライセンス通信を維持する。
-
-### ローカルリリースの実行
-
-リポジトリルートで事前確認を行い、失敗時は「リリースの事前確認に失敗したよ。SimplySign Desktop、ネットワーク、Cloudflare 認証、Wrangler の状態を確認してから /vava を再実行してね」。公開依頼時に成功を確認してから実行する。
-
-```powershell
-pwsh -NoProfile -File scripts/release-local.ps1 -PreflightOnly
-if ($LASTEXITCODE -eq 0) { pwsh -NoProfile -File scripts/release-local.ps1 } else { throw 'リリースの事前確認に失敗したよ。SimplySign Desktop、ネットワーク、Cloudflare 認証、Wrangler の状態を確認してから /vava を再実行してね' }
-```

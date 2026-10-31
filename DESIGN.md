@@ -133,7 +133,7 @@ Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使�
 
 ユーザーデータはインストール先の既定値 `%LocalAppData%\Kiriha` から分離し、`%LocalAppData%\Kiriha.UserData` に保存します。`HKCU\Software\Kiriha` は変更しません。`UserDataMigration` は設定・フォルダー別表示・ライセンスのJSONと各 `.bak`、`trial.dat`、破損退避ファイル、`logs` ツリーを旧保存先からコピーし、ハッシュで照合します。旧データは変更せず、新保存先の既存ファイルを優先します。リンク、読取り失敗、コピー中の構成変更などで安全に保全できない場合は、アプリ起動・セットアップを中止します。
 
-従来の `%LocalAppData%\Kagayoi\Kiriha` と `Kiriha.SetupData` はそれぞれ新しい保存先へ移します。移行先にデータがある場合は旧データ全体を `Kiriha.SetupData\relocated-user-data` に保全し、不足ファイルを照合して補います。衝突したファイルは移行先を優先し、保全した旧ファイルは手動復旧用に残します。移行完了記録はリセット後の再導入を防ぎます。新旧両方のSetup保全先が存在する場合は統合を推測せず停止します。空になった `Kagayoi` フォルダーは可能なら削除し、他のデータがある場合は残します。
+従来の `%LocalAppData%\Kagayoi\Kiriha` と `%LocalAppData%\Kagayoi\Kiriha.SetupData` は、それぞれ `%LocalAppData%\Kiriha.UserData` と `%LocalAppData%\Kiriha.SetupData` へ移します。この処理は旧・新のSetup保全先のロックを取得して、起動時・Setupの保全や確定保存より先に行います。ユーザーデータの移行先がなければフォルダー全体を移動し、既にある場合は旧データ全体を `Kiriha.SetupData\relocated-user-data` に保全し、不足ファイルを照合して補います。インストール先からの選別コピーと異なり、モデルなどを含む全ファイルを対象にします。衝突したファイルは移行先を優先し、保全した旧ファイルは手動復旧用に残します。`kagayoi-data-relocated.txt` の完了記録はリセット後の再導入を防ぎます。新旧両方のSetup保全先が存在する場合は統合を推測せず停止します。空になった `Kagayoi` フォルダーは可能なら削除し、他のデータがある場合は残します。
 
 `Kiriha.Setup` はセットアップとアプリ単一起動の名前付きmutexで排他し、対象のインストール済みアプリを通常終了させてから、`SetupUserDataBackup.Prepare` で `%LocalAppData%\Kiriha.SetupData\<GUID>` に旧データをコピーしてハッシュを照合します。保全先を `pending.txt` に記録してから埋め込みのVelopack Setupを実行し、成功後だけ `Commit` で新保存先へ補完します。新保存先の既存ファイルを優先し、失敗後の再試行では最新の旧データを優先して保全し直します。
 
@@ -155,7 +155,7 @@ Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使�
 - フォルダー別設定の適用中は保存を抑止し、未記録フォルダーへ直前の状態を持ち越しません。
 - 詳細表示の名前列は実ビューポートの余剰を埋め、タブ切替でも表示領域を再同期します。
 - 利用者向け文字列は全ロケールに同じ `Text.*` キーと同じプレースホルダー数を持たせます。
-- テストは実際の `%LocalAppData%\Kiriha.UserData`、旧保存先 `%LocalAppData%\Kiriha`、`HKCU\Software\Kiriha` を読み書きしません。
+- テストの永続化境界は実ユーザーから隔離します。旧保存先・Setup保全先も含む対象と必須の隔離手順は [AGENTS.md](AGENTS.md#build--run) を参照してください。
 - Undo/Redo はShellの完了通知で確認できた項目だけを対象にし、操作前から存在した出力先・他プロセスによる競合生成物・復元時に置換された既存項目を後続の削除対象に含めません。新しいファイル操作は古いRedo履歴を無効化します。
 - ファイル書き換えは `AtomicFile` の置換手順を使い、失敗時に元ファイルを保持します。
 - 出荷済みアプリを支える旧 `nephilim.jp` の更新・ライセンス経路は移行期限まで維持します。
