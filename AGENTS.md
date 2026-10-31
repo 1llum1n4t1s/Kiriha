@@ -42,7 +42,7 @@ From Git Bash, AOT's link step needs vswhere on PATH or it fails:
 export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/Installer"
 ```
 
-When an explicit release is requested, use the `vava` workflow: `vava.config.json` invokes `scripts/release-local.ps1`, which publishes and signs the x64/ARM64 Velopack artifacts, uploads them to Cloudflare R2, verifies delivery, and prunes obsolete packages. The script has external effects and reads the Cloudflare credential from `D:\Dev\Secret\secrets.json`; do not use it as a normal build or verification command. `../vps-web/deploy/lp-gateways/kiriha/worker.js` serves both the landing page and R2-hosted update files through `kiriha.kagayoi.com`.
+When an explicit release is requested, use the `vava` workflow: run `scripts/release-local.ps1`, which publishes and signs the x64/ARM64 Velopack artifacts, uploads them to Cloudflare R2, verifies delivery, and prunes obsolete packages. The script has external effects and reads the Cloudflare credential from `D:\Dev\Secret\secrets.json`; do not use it as a normal build or verification command. `../vps-web/deploy/lp-gateways/kiriha/worker.js` serves both the landing page and R2-hosted update files through `kiriha.kagayoi.com`.
 
 リリース成果物は `local-release/<version>/artifacts/` に保持します。同じ版の成果物がある場合は再ビルドで上書きせず、配信再開には `pwsh -File scripts/release-local.ps1 -UploadOnly` を使ってください。初回に `-Runtimes` を指定した場合は同じ対象・順序を指定します。`-UploadOnly` と `-SkipUpload` は併用できません。再開時の検証と成果物の保持理由は [DESIGN.md](DESIGN.md#更新と配信) を参照してください。
 
@@ -68,7 +68,7 @@ DnD の自動スクロールを変更するときは、端の判定ロジック�
 
 Steam連携を変更するときは `SteamScreenshotExplorerBridgeTests` に加え、Debug exeで既定フォルダーアプリ設定のON/OFF、トレイ格納中、既存Explorerウィンドウの再利用と新規ウィンドウの両方を確認する。通常の「エクスプローラーで開く」とSteam以外からの起動が影響を受けないことも確認する。責務と監視のライフタイムは [DESIGN.md](DESIGN.md#windows連携とsteamからのフォルダー表示) を参照する。
 
-**Tests must never touch the real `%LocalAppData%\Kagayoi\Kiriha`, legacy `%LocalAppData%\Kiriha`, or `HKCU\Software\Kiriha`.** `AppStoragePaths.OverrideForTests` redirects file and registry storage and skips real-data migration; `AppStorageScope` (tests/Kiriha.Tests/TestSupport.cs) is the `using`-scoped wrapper that sets and restores them. Migration and Setup verification must explicitly use isolated source, destination, and install paths. Because that override is static, every test that touches persistence must join the `AppStorageCollection` xUnit collection so they run serially — parallel runs race on the override and can write to the developer's real settings. `FileUndoService` also stores global mutable history, so tests that exercise it directly must join `FileHistoryCollection` and run serially. `TempDirectory` builds throwaway trees (and strips Hidden/System/ReadOnly on cleanup), and `CultureScope.With` pins a culture on a dedicated thread so it can't leak into other tests through async flow.
+**Tests must never touch the real `%LocalAppData%\Kiriha.UserData`, `%LocalAppData%\Kiriha.SetupData`, legacy `%LocalAppData%\Kagayoi\Kiriha` / `Kiriha.SetupData`, `%LocalAppData%\Kiriha`, or `HKCU\Software\Kiriha`.** `AppStoragePaths.OverrideForTests` redirects file and registry storage and skips real-data migration; `AppStorageScope` (tests/Kiriha.Tests/TestSupport.cs) is the `using`-scoped wrapper that sets and restores them. Migration and Setup verification must explicitly use isolated source, destination, and install paths. Because that override is static, every test that touches persistence must join the `AppStorageCollection` xUnit collection so they run serially — parallel runs race on the override and can write to the developer's real settings. `FileUndoService` also stores global mutable history, so tests that exercise it directly must join `FileHistoryCollection` and run serially. `TempDirectory` builds throwaway trees (and strips Hidden/System/ReadOnly on cleanup), and `CultureScope.With` pins a culture on a dedicated thread so it can't leak into other tests through async flow.
 
 診断ログの保存先も `AppStoragePaths.LogsDirectory` を使い、`LocalApplicationData` から独自に組み立てない。保存先の変更時は `AppStoragePathsTests` でテスト用ディレクトリへの隔離を確認する。
 
@@ -121,3 +121,12 @@ UIの操作検証は、Avaloniaのautomation peerを通じてPowerShellの `Syst
 ## 製品ページの配信先
 
 製品ページの構成と配置先は [DESIGN.md](DESIGN.md#製品ページの配信先) を参照する。製品ページの配信を依頼されたときは `../vps-web/deploy/deploy-lp.ps1` を使い、公開URLと既存のR2・ライセンス通信を維持する。
+
+### ローカルリリースの実行
+
+リポジトリルートで事前確認を行い、失敗時は「リリースの事前確認に失敗したよ。SimplySign Desktop、ネットワーク、Cloudflare 認証、Wrangler の状態を確認してから /vava を再実行してね」。公開依頼時に成功を確認してから実行する。
+
+```powershell
+pwsh -NoProfile -File scripts/release-local.ps1 -PreflightOnly
+if ($LASTEXITCODE -eq 0) { pwsh -NoProfile -File scripts/release-local.ps1 } else { throw 'リリースの事前確認に失敗したよ。SimplySign Desktop、ネットワーク、Cloudflare 認証、Wrangler の状態を確認してから /vava を再実行してね' }
+```

@@ -145,9 +145,14 @@ internal static partial class Program
         var data = UserDataMigration.GetDataDirectory(localAppData);
         if (IsWithin(data, root) || IsWithin(root, data))
             throw new IOException("インストール先がユーザーデータの保存先と重なっています。");
-        var backups = Path.GetFullPath(Path.Combine(localAppData, "Kagayoi", "Kiriha.SetupData"));
+        var backups = Path.GetFullPath(Path.Combine(localAppData, "Kiriha.SetupData"));
         if (IsWithin(backups, root) || IsWithin(root, backups))
             throw new IOException("インストール先がセットアップ保全の保存先と重なっています。");
+        var oldData = Path.GetFullPath(Path.Combine(localAppData, "Kagayoi", "Kiriha"));
+        var oldBackups = Path.GetFullPath(Path.Combine(localAppData, "Kagayoi", "Kiriha.SetupData"));
+        if (IsWithin(oldData, root) || IsWithin(root, oldData)
+            || IsWithin(oldBackups, root) || IsWithin(root, oldBackups))
+            throw new IOException("インストール先が移行前のユーザーデータや保全先と重なっています。");
         EnsureSafePath(root);
         return root;
     }

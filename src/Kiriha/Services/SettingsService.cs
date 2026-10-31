@@ -3,9 +3,16 @@ using System.Text.Json.Serialization;
 
 namespace Kiriha.Services;
 
-/// <summary>アプリ設定（%LocalAppData%\Kagayoi\Kiriha\settings.json に永続化）。</summary>
+/// <summary>アプリ設定（%LocalAppData%\Kiriha.UserData\settings.json に永続化）。</summary>
 public sealed class AppSettings
 {
+    internal const double DefaultColNameWidth = 300;
+    internal const double DefaultColModifiedWidth = 160;
+    internal const double DefaultColCreatedWidth = 170;
+    internal const double DefaultColTypeWidth = 140;
+    internal const double DefaultColSizeWidth = 60;
+    internal const double DefaultColLocationWidth = 200;
+
     /// <summary>固定タブのパス（並び順どおり）。次回起動時に復元する。</summary>
     public List<string> PinnedPaths { get; set; } = new();
 
@@ -164,21 +171,21 @@ public sealed class AppSettings
     public string LastSelectedTabPath { get; set; } = "";
 
     /// <summary>詳細表示の列幅（ヘッダーの Thumb ドラッグで変更、次回起動時に復元）。</summary>
-    public double ColNameWidth { get; set; } = 300;
+    public double ColNameWidth { get; set; } = DefaultColNameWidth;
 
-    public double ColModifiedWidth { get; set; } = 160;
+    public double ColModifiedWidth { get; set; } = DefaultColModifiedWidth;
 
-    public double ColCreatedWidth { get; set; } = 170;
+    public double ColCreatedWidth { get; set; } = DefaultColCreatedWidth;
 
-    public double ColTypeWidth { get; set; } = 140;
+    public double ColTypeWidth { get; set; } = DefaultColTypeWidth;
 
-    public double ColSizeWidth { get; set; } = 60;
+    public double ColSizeWidth { get; set; } = DefaultColSizeWidth;
 
     /// <summary>詳細表示の列幅既定値を移行した世代。0 は v1.0.71 以前の既定値。</summary>
     public int DetailColumnDefaultsVersion { get; set; }
 
     /// <summary>「場所」列（再帰検索結果でだけ表示）の幅。次回起動時に復元。</summary>
-    public double ColLocationWidth { get; set; } = 200;
+    public double ColLocationWidth { get; set; } = DefaultColLocationWidth;
 
     /// <summary>詳細表示の列の表示 / 非表示（ヘッダー右クリックで切替、次回起動時に復元）。</summary>
     public bool ShowColModified { get; set; } = true;

@@ -1240,12 +1240,12 @@ public partial class MainWindowViewModel : ObservableObject
 
         // 詳細表示の列幅・列の表示/非表示・既定の表示モード/アイコンサイズ/並べ替えも既定へ戻す
         // （AppSettings の初期値と一致させる。新規タブに反映され、Save は末尾でまとめて行う）。
-        _settings.ColNameWidth = 300;
-        _settings.ColModifiedWidth = 160;
-        _settings.ColCreatedWidth = 170;
-        _settings.ColTypeWidth = 140;
-        _settings.ColSizeWidth = 60;
-        _settings.ColLocationWidth = 200;
+        _settings.ColNameWidth = AppSettings.DefaultColNameWidth;
+        _settings.ColModifiedWidth = AppSettings.DefaultColModifiedWidth;
+        _settings.ColCreatedWidth = AppSettings.DefaultColCreatedWidth;
+        _settings.ColTypeWidth = AppSettings.DefaultColTypeWidth;
+        _settings.ColSizeWidth = AppSettings.DefaultColSizeWidth;
+        _settings.ColLocationWidth = AppSettings.DefaultColLocationWidth;
         _settings.ShowColModified = true;
         _settings.ShowColCreated = false;
         _settings.ShowColType = true;

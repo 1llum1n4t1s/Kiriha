@@ -1,4 +1,6 @@
+using Avalonia;
 using Avalonia.Media.Imaging;
+using Avalonia.Platform;
 using PDFtoImage;
 using SkiaSharp;
 
@@ -73,9 +75,27 @@ internal static class PdfThumbnailService
                     WithAspectRatio = true,
                 });
             using var image = SKImage.FromBitmap(rendered);
-            using var encoded = image.Encode(SKEncodedImageFormat.Png, 90);
-            using var imageStream = encoded.AsStream();
-            return new Bitmap(imageStream);
+            var size = new PixelSize(image.Width, image.Height);
+            var result = new WriteableBitmap(size, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+            try
+            {
+                bool success;
+                using (var buffer = result.Lock())
+                using (var destination = new SKPixmap(
+                    new SKImageInfo(size.Width, size.Height, SKColorType.Bgra8888, SKAlphaType.Premul),
+                    buffer.Address, buffer.RowBytes))
+                {
+                    success = image.ReadPixels(destination);
+                }
+
+                if (!success) { result.Dispose(); return null; }
+                return result;
+            }
+            catch
+            {
+                result.Dispose();
+                throw;
+            }
         }
         catch
         {

@@ -10,7 +10,7 @@ public enum LogLevel
     Error,
 }
 
-/// <summary>SuperLightLogger を使用したログ出力（%LocalAppData%\Kagayoi\Kiriha\logs、Lhamiel と同方式の簡易版）。</summary>
+/// <summary>SuperLightLogger を使用したログ出力（%LocalAppData%\Kiriha.UserData\logs、Lhamiel と同方式の簡易版）。</summary>
 public static class Logger
 {
     private static ILog? _logger;

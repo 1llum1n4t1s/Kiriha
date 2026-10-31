@@ -495,28 +495,28 @@ public partial class TabViewModel : ObservableObject
     /// <summary>詳細表示のカラム幅（ヘッダーの Thumb ドラッグで変更）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
-    private double _colNameWidth = 300;
+    private double _colNameWidth = AppSettings.DefaultColNameWidth;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
-    private double _colModifiedWidth = 160;
+    private double _colModifiedWidth = AppSettings.DefaultColModifiedWidth;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
-    private double _colTypeWidth = 140;
+    private double _colTypeWidth = AppSettings.DefaultColTypeWidth;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
-    private double _colSizeWidth = 60;
+    private double _colSizeWidth = AppSettings.DefaultColSizeWidth;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
-    private double _colCreatedWidth = 170;
+    private double _colCreatedWidth = AppSettings.DefaultColCreatedWidth;
 
     /// <summary>「場所」列（再帰検索結果でだけ表示）の幅。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
-    private double _colLocationWidth = 200;
+    private double _colLocationWidth = AppSettings.DefaultColLocationWidth;
 
     /// <summary>列の表示 / 非表示（ヘッダー右クリックで切替、エクスプローラー互換）。</summary>
     [ObservableProperty]

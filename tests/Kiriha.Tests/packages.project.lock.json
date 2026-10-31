@@ -221,15 +221,15 @@
       },
       "Microsoft.Extensions.DependencyInjection": {
         "type": "Transitive",
-        "resolved": "10.0.13",
-        "contentHash": "4tnWU9vrU/A8NwYe9Z6wvieZ0EBb/uM82LAT+edNhdepOBWREZ7M7mzb941EIDPJaeOFdbVrDd5+7s9e89U6bQ=="
+        "resolved": "10.0.14",
+        "contentHash": "2LzcuVjemeXR+WdY9wGIr8iGb7fYsDAit+IScxXX2XJnX0b++mWcE/WO6fEGIqhdMfSQM2ZS5JGMHYZix7YXZg=="
       },
       "Microsoft.Extensions.Logging": {
         "type": "Transitive",
-        "resolved": "10.0.13",
-        "contentHash": "fqbiPy4nUp4H2XHKAVQXKN2y3T2h4cFIx1DAAgE6iY9OHkN/OA1cKFi+geJKRWGuX6pS5SFbsjIPWHJqrxE0eg==",
+        "resolved": "10.0.14",
+        "contentHash": "O2fXL6JmtkFwkigxS8fPTQpLXxGDjgZco5D+h88s++Cl0bDCs023PVkpNoifciJ+f30I82jnp8tpwF0wCLdFtA==",
         "dependencies": {
-          "Microsoft.Extensions.DependencyInjection": "10.0.13"
+          "Microsoft.Extensions.DependencyInjection": "10.0.14"
         }
       },
       "Microsoft.ML.OnnxRuntime.DirectML": {
@@ -346,10 +346,10 @@
       },
       "SuperLightLogger": {
         "type": "Transitive",
-        "resolved": "1.0.18",
-        "contentHash": "Es3Ugbt0Ywa2/NnhEREL/ZqgJTHLBGKItc+CpRyRqwagPJjHHQ8Vs/OlnElzbtNPnKLQUjtA/4ZTDP1yLGzysA==",
+        "resolved": "1.0.19",
+        "contentHash": "UB9clmqDttn0Fe4zlUUI5Py4snss5CzMDN0v1OjFR28MOgJq9liXY6Fkna0W6GY3muAXEkufgiPvIpvjU7eW/g==",
         "dependencies": {
-          "Microsoft.Extensions.Logging": "10.0.13"
+          "Microsoft.Extensions.Logging": "10.0.14"
         }
       },
       "System.Numerics.Tensors": {
@@ -374,8 +374,8 @@
       },
       "VelopackUpdateDialog.Avalonia": {
         "type": "Transitive",
-        "resolved": "1.0.20",
-        "contentHash": "JwUdg47IowAll1TaD8L8e9aBGGGgwjXT4fXBmxyHMYCPrhFrTKF+eV9sim9ETsgPgvAkyfB9S2ta93/OIE6Pwg==",
+        "resolved": "1.0.21",
+        "contentHash": "/uN8WhaiEAc2l7MQzNDowNyY8KvvAm2Rc+94RomYdsKV3YzUmpwXKcjJfMLvqljPoUg3CTuCDAPULw/fOJka4A==",
         "dependencies": {
           "Avalonia": "12.1.4",
           "CommunityToolkit.Mvvm": "8.4.2",
@@ -462,11 +462,11 @@
           "Avalonia.Themes.Fluent": "[12.1.4, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Kagayoi.Support.Client": "[1.0.9, )",
-          "LlmChamber.SuperResolution": "[1.0.5, )",
+          "LlmChamber.SuperResolution": "[1.0.6, )",
           "Microsoft.AI.DirectML": "[1.15.4, )",
           "PDFtoImage": "[5.4.0, )",
-          "SuperLightLogger": "[1.0.18, )",
-          "VelopackUpdateDialog.Avalonia": "[1.0.20, )"
+          "SuperLightLogger": "[1.0.19, )",
+          "VelopackUpdateDialog.Avalonia": "[1.0.21, )"
         }
       },
       "llmchamber.superresolution": {

@@ -17,11 +17,17 @@ internal static class UserDataMigration
         ArgumentException.ThrowIfNullOrWhiteSpace(localAppData);
         if (!Path.IsPathFullyQualified(localAppData))
             throw new ArgumentException("ユーザーデータの基点が絶対パスではありません。", nameof(localAppData));
-        return Path.GetFullPath(Path.Combine(localAppData, "Kagayoi", "Kiriha"));
+        return Path.GetFullPath(Path.Combine(localAppData, "Kiriha.UserData"));
     }
 
     /// <summary>原本と移行先の既存ファイルは変更しない。失敗時は起動せず、次回同じ処理を再開する。</summary>
     internal static void Migrate(string legacyDirectory, string dataDirectory)
+        => Migrate(legacyDirectory, dataDirectory, allFiles: false);
+
+    internal static void MigrateAll(string legacyDirectory, string dataDirectory)
+        => Migrate(legacyDirectory, dataDirectory, allFiles: true);
+
+    private static void Migrate(string legacyDirectory, string dataDirectory, bool allFiles)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(legacyDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
@@ -50,7 +56,7 @@ internal static class UserDataMigration
             if ((sourceAttributes.Value & FileAttributes.Directory) == 0)
                 throw new IOException("旧データの保存先がフォルダーではありません。");
 
-            MigrateFiles(source, destination);
+            MigrateFiles(source, destination, allFiles);
         }
         finally
         {
@@ -58,9 +64,9 @@ internal static class UserDataMigration
         }
     }
 
-    private static void MigrateFiles(string source, string destination)
+    private static void MigrateFiles(string source, string destination, bool allFiles)
     {
-        var files = EnumerateDataFiles(source);
+        var files = EnumerateFiles(source, allFiles);
         var opened = new List<(string RelativePath, FileStream Stream)>();
         var staged = new List<(string TemporaryPath, string TargetPath)>();
         try
@@ -101,7 +107,7 @@ internal static class UserDataMigration
             }
 
             // 列挙中にファイルが増減した場合も、不完全なスナップショットを確定しない。
-            if (!files.SequenceEqual(EnumerateDataFiles(source), StringComparer.OrdinalIgnoreCase))
+            if (!files.SequenceEqual(EnumerateFiles(source, allFiles), StringComparer.OrdinalIgnoreCase))
                 throw new IOException("移行中に旧データのファイル構成が変更されました。");
 
             foreach (var (temporary, target) in staged)
@@ -113,7 +119,7 @@ internal static class UserDataMigration
                 else if ((attributes.Value & FileAttributes.Directory) != 0)
                     throw new IOException($"データファイルの移行先にフォルダーがあります: {target}");
             }
-            if (!files.SequenceEqual(EnumerateDataFiles(source), StringComparer.OrdinalIgnoreCase))
+            if (!files.SequenceEqual(EnumerateFiles(source, allFiles), StringComparer.OrdinalIgnoreCase))
                 throw new IOException("移行中に旧データのファイル構成が変更されました。");
         }
         finally
@@ -148,6 +154,16 @@ internal static class UserDataMigration
                 EnumerateLogs(source, entry, files);
             }
         }
+        files.Sort(StringComparer.OrdinalIgnoreCase);
+        return files.ToArray();
+    }
+
+    private static string[] EnumerateFiles(string source, bool allFiles)
+    {
+        if (!allFiles) return EnumerateDataFiles(source);
+        EnsureSafePath(source);
+        var files = new List<string>();
+        EnumerateLogs(source, source, files);
         files.Sort(StringComparer.OrdinalIgnoreCase);
         return files.ToArray();
     }

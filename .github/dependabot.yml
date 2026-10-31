@@ -39,6 +39,7 @@ updates:
 - package-ecosystem: nuget
   directories:
   - /src/Kiriha
+  - /src/Kiriha.Setup
   - /tests/Kiriha.Tests
   schedule:
     interval: weekly

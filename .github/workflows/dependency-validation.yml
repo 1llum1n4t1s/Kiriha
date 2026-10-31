@@ -42,9 +42,9 @@ jobs:
         run: |
           dotnet restore Kiriha.slnx --locked-mode
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-      - name: Build
+      - name: Build setup wrapper
         run: |
-          dotnet build Kiriha.slnx -c Release --no-restore
+          dotnet build src/Kiriha.Setup/Kiriha.Setup.csproj -c Release --no-restore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run existing regression tests
         run: |

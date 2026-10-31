@@ -1,7 +1,0 @@
-{
-  "localRelease": {
-    "run": "pwsh -NoProfile -File scripts/release-local.ps1",
-    "precheck": "pwsh -NoProfile -File scripts/release-local.ps1 -PreflightOnly",
-    "precheckFailMessage": "リリースの事前確認に失敗したよ。SimplySign Desktop、ネットワーク、Cloudflare 認証、Wrangler の状態を確認してから /vava を再実行してね"
-  }
-}
