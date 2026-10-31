@@ -58,6 +58,10 @@ Verification is: build clean (0 warnings), `dotnet test` green, and — for anyt
 
 Windows 標準アイコンを変更するときは `ShellThumbnailServiceTests` に加え、Debug exe で通常ファイル・フォルダー・実行ファイル・ショートカットの表示を確認する。テストホストとアプリでは manifest の適用条件が異なるため、テストの成功だけでアプリのシステムアイコン一覧を検証済みとしない。`ApplicationManifest` と実行権限の制約は [references/architecture.md](references/architecture.md) を参照する。
 
+Shellの削除対象解決を変更するときは `ShellFileSystemItemTests` で実パスの一致、存在しない対象の拒否、隔離した対象だけが削除され隣接ファイルが残ることを確認する。OneDriveの仮想項目への誤解決が起きる環境の不具合は、通常の一時フォルダーでの成功だけで解消済みとしない。解決経路とCOM所有権は [references/architecture.md](references/architecture.md) の「Win32/Shell COM 相互運用」を参照する。
+
+ギャラリーのキー処理を変更するときは、Debug exeで倍率・ガンマのスライダーをマウス操作した後も ← / → と Ctrl+← / Ctrl+→ でファイルを送れること、↑ / ↓ でガンマを調整できることを確認する。動画の全画面・最大化時のシーク、Shift付きのシーク、テキスト入力中の矢印とAltの履歴移動も確認する。フォーカスとイベント経路は [references/architecture.md](references/architecture.md) の「入力とDnD」を参照する。
+
 DnD の自動スクロールを変更するときは、端の判定ロジックのテストに加え、実際のドラッグでポインターを端へ静止させた継続スクロールと、一覧外への移動・ドロップ・キャンセル後の停止を確認する。責務と選択解除の設計は [DESIGN.md](DESIGN.md#ファイル操作) と [お気に入りの選択と起動](DESIGN.md#お気に入りの選択と起動) を参照する。
 
 管理者実行を変更するときは、Debug exeで右クリックメニューの3方式（Modern／Shell／System）を確認する。exeのShell項目と単一ps1の専用項目の表示・重複排除、複数選択や背景でps1項目が出ないこと、起動先だけの昇格、UAC取消後に再試行しないことを実操作で確認する。ホスト選択と権限境界は [DESIGN.md](DESIGN.md#管理者としての起動) を参照する。
