@@ -412,6 +412,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">परिवर्तनदिनाङ्कः: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">परिमाणम्: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">प्रकारः: {0}</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">अतिसूक्ष्मविभेदनप्रक्रिया प्रचलति। निर्गमने सा स्थगिता भविष्यति। निर्गच्छामः किम्?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">निर्गमः</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Kiriha उद्घाटय</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>

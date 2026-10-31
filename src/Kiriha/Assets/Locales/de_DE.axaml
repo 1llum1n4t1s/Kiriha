@@ -412,6 +412,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Änderungsdatum: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Größe: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Typ: {0}</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Die Superauflösung wird ausgeführt. Beim Beenden wird sie unterbrochen. Beenden?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">Beenden</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Kiriha öffnen</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>

@@ -88,9 +88,8 @@ public partial class App : Application
             viewModel.PropertyChanged += onViewModelPropertyChanged;
 
             // プロセス終了時にフォルダー別表示設定の遅延保存タイマーを止め、保留分を書き切る。
-            // ウィンドウの Closing ではなく Shutdown に繋ぐ: トレイ格納運用ではウィンドウが閉じても
-            // アプリは生き続けるため、Closing で破棄すると以降の記憶が保存されなくなる。
-            desktop.ShutdownRequested += (_, _) =>
+            // 終了確認でキャンセルされた場合には破棄しない。実際のプロセス終了時に保存する。
+            desktop.Exit += (_, _) =>
             {
                 viewModel.PropertyChanged -= onViewModelPropertyChanged;
                 _steamScreenshotExplorerBridge?.Dispose();
@@ -172,7 +171,11 @@ public partial class App : Application
         var openItem = new NativeMenuItem(Services.LocalizationService.Text("Text.Tray.Open"));
         openItem.Click += (_, _) => mainWindow.RestoreFromTray();
         var exitItem = new NativeMenuItem(Services.LocalizationService.Text("Text.Tray.Exit"));
-        exitItem.Click += (_, _) => desktop.Shutdown();
+        exitItem.Click += (_, _) =>
+        {
+            if (Services.GalleryMlService.IsProcessing && !mainWindow.IsVisible) mainWindow.RestoreFromTray();
+            mainWindow.Close();
+        };
 
         var menu = new NativeMenu();
         menu.Items.Add(openItem);
@@ -192,7 +195,7 @@ public partial class App : Application
 
         UpdateVisibility();
         Services.LocalizationService.Changed += UpdateLocale;
-        desktop.ShutdownRequested += (_, _) => Services.LocalizationService.Changed -= UpdateLocale;
+        desktop.Exit += (_, _) => Services.LocalizationService.Changed -= UpdateLocale;
         viewModel.PropertyChanged += (_, args) =>
         {
             if (args.PropertyName is nameof(MainWindowViewModel.OptMinimizeToTray)

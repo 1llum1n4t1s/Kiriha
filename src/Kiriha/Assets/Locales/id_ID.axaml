@@ -412,6 +412,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Tanggal diubah: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Ukuran: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Jenis: {0}</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Super-resolusi sedang berjalan. Keluar akan menghentikan proses. Keluar?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">Keluar</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Buka Kiriha</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>

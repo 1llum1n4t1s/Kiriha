@@ -304,8 +304,7 @@ internal sealed class FolderViewSettingsService : IDisposable
                 }
 
                 // 破棄済みなら Change は ObjectDisposedException を投げる。
-                // 終了処理は ShutdownRequested で Dispose → その後 MainWindow.OnClosing 経由で Flush が
-                // 走る順序になり得るため（保存が失敗して _dirty が戻った場合はここへ到達する）、
+                // Dispose 後でも保存失敗により _dirty が戻る場合があるため、
                 // 破棄済みではタイマー操作を飛ばして書き出しだけ行う。
                 if (!_disposed)
                 {

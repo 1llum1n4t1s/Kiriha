@@ -412,6 +412,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Дата изменения: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Размер: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Тип: {0}</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Выполняется повышение разрешения. Выход прервёт обработку. Выйти?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">Выход</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Открыть Kiriha</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>

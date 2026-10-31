@@ -412,6 +412,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">மாற்றிய தேதி: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">அளவு: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">வகை: {0}</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">சூப்பர் ரெசல்யூஷன் நடைபெறுகிறது. வெளியேறினால் செயலாக்கம் தடைப்படும். வெளியேறவா?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">வெளியேறு</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Kiriha ஐத் திற</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>

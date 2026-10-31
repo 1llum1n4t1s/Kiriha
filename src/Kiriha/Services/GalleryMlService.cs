@@ -15,6 +15,11 @@ internal static class GalleryMlService
     private static string _memoryMode = "Normal";
     private static CancellationTokenSource? _activeJob;
 
+    public static bool IsProcessing
+    {
+        get { lock (StateLock) return _activeJob is not null; }
+    }
+
     public static bool Enabled
     {
         get { lock (StateLock) return _enabled; }

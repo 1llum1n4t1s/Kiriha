@@ -412,6 +412,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Petsa ng pagbabago: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Laki: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Uri: {0}</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Kasalukuyang tumatakbo ang super-resolution. Maaantala ito kapag lumabas. Lumabas?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">Lumabas</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Buksan ang Kiriha</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>

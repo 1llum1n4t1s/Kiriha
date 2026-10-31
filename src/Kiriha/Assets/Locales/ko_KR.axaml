@@ -412,6 +412,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">수정한 날짜: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">크기: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">유형: {0}</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">초해상도 처리가 진행 중입니다. 종료하면 처리가 중단됩니다. 종료하시겠습니까?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">종료</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Kiriha 열기</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>

@@ -412,6 +412,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Ultima modifica: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Dimensione: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Tipo: {0}</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">La super-risoluzione è in corso. Uscendo, il processo verrà interrotto. Uscire?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">Esci</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Apri Kiriha</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>

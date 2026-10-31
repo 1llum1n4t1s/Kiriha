@@ -404,8 +404,19 @@ public partial class MainWindow : Window
     internal static string GetMaximizeRestoreGlyph(WindowState state)
         => state == WindowState.Maximized ? RestoreGlyph : MaximizeGlyph;
 
+    private bool _confirmingMlExit;
+    private bool _mlExitConfirmed;
+
     protected override void OnClosing(WindowClosingEventArgs e)
     {
+        if (!_mlExitConfirmed && GalleryMlService.IsProcessing)
+        {
+            e.Cancel = true;
+            if (!_confirmingMlExit) _ = ConfirmMlExitAsync();
+            base.OnClosing(e);
+            return;
+        }
+
         var monitor = Screens.ScreenFromWindow(this)?.WorkingArea;
         var monitorWorkingArea = monitor is { } wa
             ? (wa.X, wa.Y, wa.Width, wa.Height)
@@ -422,6 +433,23 @@ public partial class MainWindow : Window
         }
 
         base.OnClosing(e);
+    }
+
+    private async Task ConfirmMlExitAsync()
+    {
+        _confirmingMlExit = true;
+        try
+        {
+            if (await ConfirmAsync(LocalizationService.Text("Text.Tray.Exit"),
+                LocalizationService.Text("Text.Gallery.MlExitConfirmation"),
+                LocalizationService.Text("Text.Tray.Exit"), cancelByDefault: true))
+            {
+                _mlExitConfirmed = true;
+                try { Close(); }
+                finally { _mlExitConfirmed = false; }
+            }
+        }
+        finally { _confirmingMlExit = false; }
     }
 
     protected override void OnClosed(EventArgs e)
@@ -2401,13 +2429,13 @@ public partial class MainWindow : Window
     }
 
     /// <summary>OK / キャンセルの確認ダイアログ。OK を押したときだけ true。</summary>
-    private async Task<bool> ConfirmAsync(string title, string message)
+    private async Task<bool> ConfirmAsync(string title, string message, string? confirmText = null, bool cancelByDefault = false)
     {
         var confirmed = false;
         var ok = new Button
         {
-            Content = "OK",
-            IsDefault = true,
+            Content = confirmText ?? "OK",
+            IsDefault = !cancelByDefault,
             MinWidth = 100,
             Padding = new Thickness(16, 8),
             CornerRadius = new CornerRadius(10),
@@ -2417,6 +2445,7 @@ public partial class MainWindow : Window
         {
             Content = LocalizationService.Text("Text.Common.Cancel"),
             IsCancel = true,
+            IsDefault = cancelByDefault,
             MinWidth = 100,
             Padding = new Thickness(16, 8),
             CornerRadius = new CornerRadius(10),
