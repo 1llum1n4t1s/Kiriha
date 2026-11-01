@@ -17,7 +17,7 @@ internal static class UserDataMigration
         ArgumentException.ThrowIfNullOrWhiteSpace(localAppData);
         if (!Path.IsPathFullyQualified(localAppData))
             throw new ArgumentException("ユーザーデータの基点が絶対パスではありません。", nameof(localAppData));
-        return Path.GetFullPath(Path.Combine(localAppData, "Kiriha.UserData"));
+        return StorageLayout.Data(localAppData);
     }
 
     /// <summary>原本と移行先の既存ファイルは変更しない。失敗時は起動せず、次回同じ処理を再開する。</summary>
@@ -27,7 +27,11 @@ internal static class UserDataMigration
     internal static void MigrateAll(string legacyDirectory, string dataDirectory)
         => Migrate(legacyDirectory, dataDirectory, allFiles: true);
 
-    private static void Migrate(string legacyDirectory, string dataDirectory, bool allFiles)
+    // 旧インストール直下から既知の状態ファイルだけを取り出す。全ファイル移行の入れ子は禁止のまま。
+    internal static void MigrateInstallState(string legacyDirectory, string dataDirectory)
+        => Migrate(legacyDirectory, dataDirectory, allFiles: false, allowChild: true);
+
+    private static void Migrate(string legacyDirectory, string dataDirectory, bool allFiles, bool allowChild = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(legacyDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
@@ -35,7 +39,7 @@ internal static class UserDataMigration
             throw new ArgumentException("ユーザーデータの移行には絶対パスが必要です。");
         var source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(legacyDirectory));
         var destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDirectory));
-        if (IsWithin(source, destination) || IsWithin(destination, source))
+        if (IsWithin(source, destination) || (IsWithin(destination, source) && !allowChild))
             throw new IOException("旧データと新データの保存先が同じ、または入れ子になっています。");
 
         var identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(destination.ToUpperInvariant())));

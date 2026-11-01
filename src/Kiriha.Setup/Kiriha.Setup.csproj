@@ -13,6 +13,9 @@
   <ItemGroup>
     <EmbeddedResource Include="..\Kiriha\Assets\Locales\*.axaml" LogicalName="Kiriha.Startup.Locales.%(Filename).axaml" />
     <Compile Include="..\Kiriha\Services\UserDataMigration.cs" Link="Services\UserDataMigration.cs" />
+    <Compile Include="..\Kiriha\Services\StorageLayout.cs" Link="Services\StorageLayout.cs" />
+    <Compile Include="..\Kiriha\Services\InstallRegistrationMigration.cs" Link="Services\InstallRegistrationMigration.cs" />
+    <Compile Include="..\Kiriha\Services\InstallArguments.cs" Link="Services\InstallArguments.cs" />
     <Compile Include="..\Kiriha\Services\SetupUserDataBackup.cs" Link="Services\SetupUserDataBackup.cs" />
     <Compile Include="..\Kiriha\Services\StartupErrorReporter.cs" Link="Services\StartupErrorReporter.cs" />
     <EmbeddedResource Include="$(SetupPayloadPath)" LogicalName="Kiriha.Setup.Payload.exe" Condition="Exists('$(SetupPayloadPath)')" />

@@ -3,7 +3,7 @@ using System.Text.Json.Serialization;
 
 namespace Kiriha.Services;
 
-/// <summary>アプリ設定（%LocalAppData%\Kiriha.UserData\settings.json に永続化）。</summary>
+/// <summary>アプリ設定（AppStoragePaths.Directory 配下の settings.json に永続化）。</summary>
 public sealed class AppSettings
 {
     internal const double DefaultColNameWidth = 300;

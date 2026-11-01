@@ -22,33 +22,48 @@ internal static partial class Program
 
     // 検証側はこの入口へ隔離済みの保存先を渡す。製品には環境変数等の迂回経路を設けない。
     internal static int Run(string[] args, string localAppData)
+        => Run(args, localAppData, Microsoft.Win32.Registry.CurrentUser);
+
+    internal static int Run(string[] args, string localAppData, Microsoft.Win32.RegistryKey currentUser)
     {
         var silent = args.TakeWhile(arg => arg != "--").Any(arg => arg is "-s" or "--silent");
         try
         {
             var help = IsHelpRequested(args);
-            var installRoot = help ? null : ParseInstallRoot(args, localAppData);
+            var installRoot = help ? null : InstallArguments.ParseInstallRoot(args, localAppData);
             // 埋込不備はアプリを終了させる前にも検出する。
             using var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadName)
                 ?? throw new IOException("埋め込みのインストーラーがありません。");
             using var setupGuard = installRoot is null ? null : MutexLease.Acquire(@"Local\Kiriha.Setup");
-            using var applicationGuard = installRoot is null ? null : StopAndLockApplication(installRoot);
+            var roots = installRoot is null ? [] : InstallRoots(installRoot, localAppData);
+            using var applicationGuard = installRoot is null ? null : StopAndLockApplication(roots);
             if (installRoot is not null)
             {
                 Console.Error.WriteLine($"セットアップの対象: {installRoot}、保全開始: {DateTimeOffset.Now:O}");
                 SetupUserDataBackup.Prepare(localAppData);
-                using var restarted = FindInstalledApplications(installRoot);
+                using var restarted = FindInstalledApplications(roots);
                 if (restarted.Items.Count != 0)
                     throw new IOException("データ保全中に Kiriha が再起動しました。終了してから再実行してください。");
+                if (installRoot.Equals(StorageLayout.App(localAppData), StringComparison.OrdinalIgnoreCase))
+                    StorageLayout.RelocateInstall(localAppData);
+                else if (StorageLayout.UsesLegacyStorage(localAppData))
+                    throw new IOException("旧インストールが残っています。先に既定の保存先へセットアップしてください。");
             }
-            var exitCode = RunPayload(payload, args);
-            if (!help && exitCode == 0) SetupUserDataBackup.Commit(localAppData);
+            var exitCode = RunPayload(payload, installRoot is null ? args : InstallArguments.PayloadArguments(args, installRoot));
+            if (!help && exitCode != 0)
+                throw new IOException($"インストーラーが終了コード {exitCode} で終了しました。同じ Setup を再実行してください。移動済みのアプリは Kiriha\\App\\current に保持しています。");
+            if (!help && exitCode == 0)
+            {
+                InstallRegistrationMigration.VerifyAndRepair(installRoot!, StorageLayout.Root(localAppData), currentUser);
+                StorageLayout.ConfirmInstall(localAppData);
+                SetupUserDataBackup.Commit(localAppData);
+            }
             if (help) Console.WriteLine(StartupErrorReporter.ReadText("Text.Setup.LaunchArgumentsUnsupported"));
             return exitCode;
         }
         catch (Exception ex)
         {
-            Console.Error.WriteLine($"セットアップを安全に開始できませんでした: {ex}");
+            Console.Error.WriteLine($"セットアップを安全に開始できませんでした。同じ Setup を再実行してください。移動済みのアプリは Kiriha\\App\\current に保持しています: {ex}");
             if (!silent) StartupErrorReporter.Show("Text.Setup.Failed", ex);
             return 1;
         }
@@ -81,9 +96,13 @@ internal static partial class Program
         }
     }
 
-    private static MutexLease StopAndLockApplication(string installRoot)
+    private static string[] InstallRoots(string root, string local)
+        => root.Equals(StorageLayout.App(local), StringComparison.OrdinalIgnoreCase)
+            ? [root, StorageLayout.Root(local), StorageLayout.Staging(local)] : [root];
+
+    private static MutexLease StopAndLockApplication(string[] installRoots)
     {
-        StopInstalledApplication(installRoot);
+        foreach (var installRoot in installRoots) StopInstalledApplication(installRoot);
         // 新版は Setup のゲートで待ち、旧版は既存の単一起動判定で終了する。
         return MutexLease.Acquire(@"Local\Kiriha.SingleInstance");
     }
@@ -99,69 +118,6 @@ internal static partial class Program
         return false;
     }
 
-    private static string ParseInstallRoot(string[] args, string localAppData)
-    {
-        if (!Path.IsPathFullyQualified(localAppData))
-            throw new IOException("ユーザーデータの基点が絶対パスではありません。");
-        var root = Path.Combine(localAppData, "Kiriha");
-        var hasTarget = false;
-        for (var i = 0; i < args.Length; i++)
-        {
-            var arg = args[i];
-            if (arg == "--")
-            {
-                // Velopack 1.2.161 は EXE_ARGS の型不一致で停止するため、保全前に安全に中止する。
-                if (i + 1 < args.Length)
-                    throw new ArgumentException(StartupErrorReporter.ReadText("Text.Setup.LaunchArgumentsUnsupported"));
-                break;
-            }
-            if (arg is "-s" or "--silent" or "-v" or "--verbose") continue;
-            if (arg is "-l" or "--log")
-            {
-                if (++i >= args.Length || string.IsNullOrWhiteSpace(args[i]) || args[i].StartsWith('-'))
-                    throw new ArgumentException("セットアップログの保存先がありません。");
-                continue;
-            }
-            if (arg.StartsWith("--log=", StringComparison.Ordinal))
-            {
-                if (string.IsNullOrWhiteSpace(arg[6..])) throw new ArgumentException("セットアップログの保存先がありません。");
-                continue;
-            }
-            string value;
-            if (arg is "-t" or "--installto")
-            {
-                if (++i >= args.Length || args[i].StartsWith('-'))
-                    throw new ArgumentException("インストール先の指定がありません。");
-                value = args[i];
-            }
-            else if (arg.StartsWith("--installto=", StringComparison.Ordinal)) value = arg[12..];
-            else throw new ArgumentException($"保全手順が判断できないセットアップ引数です: {arg}");
-            if (hasTarget || string.IsNullOrWhiteSpace(value))
-                throw new ArgumentException("インストール先の指定が重複、または空です。");
-            root = Path.GetFullPath(value);
-            hasTarget = true;
-        }
-        root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
-        var data = UserDataMigration.GetDataDirectory(localAppData);
-        if (IsWithin(data, root) || IsWithin(root, data))
-            throw new IOException("インストール先がユーザーデータの保存先と重なっています。");
-        var backups = Path.GetFullPath(Path.Combine(localAppData, "Kiriha.SetupData"));
-        if (IsWithin(backups, root) || IsWithin(root, backups))
-            throw new IOException("インストール先がセットアップ保全の保存先と重なっています。");
-        var oldData = Path.GetFullPath(Path.Combine(localAppData, "Kagayoi", "Kiriha"));
-        var oldBackups = Path.GetFullPath(Path.Combine(localAppData, "Kagayoi", "Kiriha.SetupData"));
-        if (IsWithin(oldData, root) || IsWithin(root, oldData)
-            || IsWithin(oldBackups, root) || IsWithin(root, oldBackups))
-            throw new IOException("インストール先が移行前のユーザーデータや保全先と重なっています。");
-        EnsureSafePath(root);
-        return root;
-    }
-
-    private static bool IsWithin(string path, string root)
-        => path.Equals(root, StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase);
-
     private sealed record InstalledProcess(SafeProcessHandle Handle, int Id, long Created);
 
     private sealed class InstalledProcesses : IDisposable
@@ -173,12 +129,14 @@ internal static partial class Program
         }
     }
 
-    private static unsafe InstalledProcesses FindInstalledApplications(string installRoot)
+    private static InstalledProcesses FindInstalledApplications(string installRoot) => FindInstalledApplications([installRoot]);
+
+    private static unsafe InstalledProcesses FindInstalledApplications(string[] installRoots)
     {
         var result = new InstalledProcesses();
         try
         {
-            var executable = Path.GetFullPath(Path.Combine(installRoot, "current", "Kiriha.exe"));
+            var executables = installRoots.Select(root => Path.GetFullPath(Path.Combine(root, "current", "Kiriha.exe"))).ToArray();
             foreach (var process in Process.GetProcessesByName("Kiriha"))
             {
                 using (process)
@@ -203,7 +161,7 @@ internal static partial class Program
                             if (QueryFullProcessImageNameW(handle, 0, path, ref length) == 0)
                                 throw new Win32Exception(Marshal.GetLastPInvokeError(), "Kiriha の実行パスを確認できません。");
                         }
-                        if (!Path.GetFullPath(new string(buffer, 0, (int)length)).Equals(executable, StringComparison.OrdinalIgnoreCase))
+                        if (!executables.Contains(Path.GetFullPath(new string(buffer, 0, (int)length)), StringComparer.OrdinalIgnoreCase))
                             continue;
                         if (GetProcessTimes(handle, out var created, out _, out _, out _) == 0)
                             throw new Win32Exception(Marshal.GetLastPInvokeError(), "Kiriha の開始時刻を確認できません。");

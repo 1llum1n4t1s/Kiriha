@@ -50,7 +50,7 @@ public sealed class UserDataRelocationTests
 
         SetupUserDataBackup.Initialize(local);
 
-        var snapshot = Path.Combine(local, "Kiriha.SetupData", "relocated-user-data");
+        var snapshot = Path.Combine(StorageLayout.Backup(local), "relocated-user-data");
         Assert.Equal("new", File.ReadAllText(Path.Combine(data, "settings.json")));
         Assert.Equal("old", File.ReadAllText(Path.Combine(snapshot, "settings.json")));
         Assert.Equal("extra", File.ReadAllText(Path.Combine(data, "extra.bin")));
@@ -75,7 +75,7 @@ public sealed class UserDataRelocationTests
         SetupUserDataBackup.Initialize(local);
 
         Assert.Equal("license", File.ReadAllText(Path.Combine(UserDataMigration.GetDataDirectory(local), "license.json")));
-        var newBackup = Path.Combine(local, "Kiriha.SetupData");
+        var newBackup = StorageLayout.Backup(local);
         Assert.Equal(identity, File.ReadAllText(Path.Combine(newBackup, "last-success.txt")));
         Assert.True(File.Exists(Path.Combine(newBackup, identity, "license.json")));
         Assert.False(File.Exists(Path.Combine(newBackup, "pending.txt")));
@@ -86,7 +86,7 @@ public sealed class UserDataRelocationTests
     {
         using var temporary = new TempDirectory();
         var oldBackup = Path.Combine(temporary.Root, "Kagayoi", "Kiriha.SetupData");
-        var newBackup = Path.Combine(temporary.Root, "Kiriha.SetupData");
+        var newBackup = StorageLayout.Backup(temporary.Root);
         Directory.CreateDirectory(oldBackup);
         Directory.CreateDirectory(newBackup);
         File.WriteAllText(Path.Combine(oldBackup, "old.txt"), "old");

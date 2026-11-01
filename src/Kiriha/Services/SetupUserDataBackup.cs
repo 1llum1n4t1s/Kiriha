@@ -19,7 +19,7 @@ internal static class SetupUserDataBackup
             var complete = IsLegacyMigrationComplete(root);
             var pending = ReadMarker(root, "pending.txt");
             if (!complete)
-                UserDataMigration.Migrate(Path.Combine(localAppData, "Kiriha"), UserDataMigration.GetDataDirectory(localAppData));
+                MigrateInstallState(localAppData, UserDataMigration.GetDataDirectory(localAppData));
             CommitPending(localAppData, root, pending);
             if (!complete && pending is null) WriteMarker(root, CompleteMarker, "1");
         });
@@ -41,7 +41,7 @@ internal static class SetupUserDataBackup
 
             // 再試行では現在の旧データを優先し、前回の保全分は不足したファイルだけを補う。
             // 全コピーのハッシュ照合が済むまで、前回の pending は変更しない。
-            if (!complete) UserDataMigration.Migrate(Path.Combine(localAppData, "Kiriha"), snapshot);
+            if (!complete) MigrateInstallState(localAppData, snapshot);
             else
             {
                 EnsureSafePath(snapshot);
@@ -90,6 +90,15 @@ internal static class SetupUserDataBackup
 
     private static bool IsLegacyMigrationComplete(string root) => IsComplete(root, CompleteMarker);
 
+    private static void MigrateInstallState(string local, string destination)
+    {
+        UserDataMigration.MigrateInstallState(StorageLayout.Root(local), destination);
+        if (Directory.Exists(StorageLayout.App(local)))
+            UserDataMigration.MigrateInstallState(StorageLayout.App(local), destination);
+        if (Directory.Exists(StorageLayout.Staging(local)))
+            UserDataMigration.MigrateInstallState(StorageLayout.Staging(local), destination);
+    }
+
     private static bool IsComplete(string root, string name)
     {
         var marker = Path.Combine(root, name);
@@ -110,20 +119,50 @@ internal static class SetupUserDataBackup
         ArgumentException.ThrowIfNullOrWhiteSpace(localAppData);
         if (!Path.IsPathFullyQualified(localAppData))
             throw new ArgumentException("ユーザーデータの基点が絶対パスではありません。", nameof(localAppData));
-        return Path.GetFullPath(Path.Combine(localAppData, "Kiriha.SetupData"));
+        return StorageLayout.Backup(localAppData);
     }
 
     private static void WithStorageLock(string localAppData, string root, Action action)
     {
         var oldRoot = Path.GetFullPath(Path.Combine(localAppData, "Kagayoi", "Kiriha.SetupData"));
-        WithLock(oldRoot, () => WithLock(root, () =>
+        var flatRoot = Path.GetFullPath(Path.Combine(localAppData, "Kiriha.SetupData"));
+        WithLock(oldRoot, () => WithLock(flatRoot, () => WithLock(root, () =>
         {
-            RelocateStorage(localAppData, oldRoot, root);
+            if (!root.Equals(flatRoot, StringComparison.OrdinalIgnoreCase))
+            {
+                // データ処理が完了記録を作る前に、既存の保全先を一つだけ採用する。
+                // 複数ある場合はどの原本も移動せず停止する。
+                AdoptBackupRoot(oldRoot, flatRoot, root);
+                RelocateStorage(Path.Combine(localAppData, "Kiriha.UserData"), flatRoot, root,
+                    UserDataMigration.GetDataDirectory(localAppData), "flat-data-relocated.txt", "relocated-flat-user-data", removeParent: false);
+            }
+            RelocateStorage(Path.Combine(localAppData, "Kagayoi", "Kiriha"), oldRoot, root,
+                UserDataMigration.GetDataDirectory(localAppData), RelocationMarker, RelocatedData, removeParent: true);
             action();
-        }));
+        })));
     }
 
-    private static void RelocateStorage(string localAppData, string oldRoot, string root)
+    private static void AdoptBackupRoot(string oldRoot, string flatRoot, string root)
+    {
+        var existing = new List<string>();
+        foreach (var candidate in new[] { oldRoot, flatRoot, root })
+        {
+            EnsureSafePath(candidate);
+            if (File.Exists(candidate)) throw new IOException("セットアップ保全先がフォルダーではありません。");
+            if (!Directory.Exists(candidate)) continue;
+            EnsureSafeTree(candidate);
+            existing.Add(candidate);
+        }
+        if (existing.Count > 1)
+            throw new IOException("旧・新の複数のセットアップ保全先があります。両方のデータを確認してください。");
+        if (existing.Count == 0 || existing[0].Equals(root, StringComparison.OrdinalIgnoreCase)) return;
+        Directory.CreateDirectory(Path.GetDirectoryName(root)!);
+        EnsureSafePath(root);
+        Directory.Move(existing[0], root);
+    }
+
+    private static void RelocateStorage(string oldData, string oldRoot, string root, string data,
+        string relocationMarker, string relocatedData, bool removeParent)
     {
         EnsureSafePath(oldRoot);
         EnsureSafePath(root);
@@ -133,19 +172,18 @@ internal static class SetupUserDataBackup
             if (Directory.Exists(root) || File.Exists(root))
                 throw new IOException("旧・新両方にセットアップ保全先があります。両方のデータを確認してください。");
             EnsureSafeTree(oldRoot);
+            Directory.CreateDirectory(Path.GetDirectoryName(root)!);
             Directory.Move(oldRoot, root);
         }
         else if (File.Exists(oldRoot)) throw new IOException("旧セットアップ保全先がフォルダーではありません。");
 
-        var oldData = Path.GetFullPath(Path.Combine(localAppData, "Kagayoi", "Kiriha"));
-        var data = UserDataMigration.GetDataDirectory(localAppData);
-        var snapshot = Path.Combine(root, RelocatedData);
+        var snapshot = Path.Combine(root, relocatedData);
         EnsureSafePath(oldData);
         EnsureSafePath(data);
         EnsureSafePath(snapshot);
-        if (IsComplete(root, RelocationMarker))
+        if (IsComplete(root, relocationMarker))
         {
-            RemoveEmptyOldParent(oldRoot);
+            if (removeParent) RemoveEmptyOldParent(oldRoot);
             return;
         }
 
@@ -154,9 +192,10 @@ internal static class SetupUserDataBackup
             EnsureSafeTree(oldData);
             if (!Directory.Exists(data) && !File.Exists(data) && !Directory.Exists(snapshot) && !File.Exists(snapshot))
             {
+                Directory.CreateDirectory(Path.GetDirectoryName(data)!);
                 Directory.Move(oldData, data);
-                WriteMarker(root, RelocationMarker, "1");
-                RemoveEmptyOldParent(oldRoot);
+                WriteMarker(root, relocationMarker, "1");
+                if (removeParent) RemoveEmptyOldParent(oldRoot);
                 return;
             }
 
@@ -172,10 +211,10 @@ internal static class SetupUserDataBackup
         {
             // 衝突する既存ファイルを優先し、移行元全体は手動復旧用に保持する。
             UserDataMigration.MigrateAll(snapshot, data);
-            WriteMarker(root, RelocationMarker, "1");
+            WriteMarker(root, relocationMarker, "1");
         }
         else if (File.Exists(snapshot)) throw new IOException("移行中の保全データがフォルダーではありません。");
-        RemoveEmptyOldParent(oldRoot);
+        if (removeParent) RemoveEmptyOldParent(oldRoot);
     }
 
     private static void RemoveEmptyOldParent(string oldRoot)
