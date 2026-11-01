@@ -46,6 +46,11 @@ internal static partial class Program
     /// <summary>起動引数（フォルダーパスを渡すとそのフォルダーをタブで開く）。</summary>
     public static string[] StartupArgs { get; private set; } = [];
 
+    internal static string[] MigrationRestartArguments()
+    {
+        lock (ActivationGate) return [.. StartupArgs, .. PendingActivationArgs.SelectMany(args => args)];
+    }
+
     /// <summary>
     /// Local\ の Mutex と同じく、起動通知も Windows セッション単位に隔離する。
     /// 名前付きパイプ自体には Local\ 名前空間がないため、セッション ID を名前へ含める。
@@ -141,6 +146,10 @@ internal static partial class Program
         Logger.Initialize();
 
         _ = Task.Run(ListenForActivationAsync);
+
+        // ファイル操作やML処理を開始できる画面を作る前に引き継ぎ、移行中の強制終了を避ける。
+        // Setupはこのプロセスの終了と単一起動mutexの解放を待ってから移動する。
+        if (AutomaticStorageMigration.TryStartAsync(CancellationToken.None).GetAwaiter().GetResult()) return;
 
         try
         {

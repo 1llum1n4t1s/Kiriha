@@ -24,8 +24,17 @@ internal static partial class Program
     internal static int Run(string[] args, string localAppData)
         => Run(args, localAppData, Microsoft.Win32.Registry.CurrentUser);
 
-    internal static int Run(string[] args, string localAppData, Microsoft.Win32.RegistryKey currentUser)
+    internal static int Run(string[] args, string localAppData, Microsoft.Win32.RegistryKey currentUser,
+        Action<string, string[]>? restart = null)
     {
+        // 専用モードの後ろはアプリへ戻す引数であり、内側Setupの引数には渡さない。
+        var automaticMigration = args.FirstOrDefault() == "--migrate-storage";
+        var restartArgs = automaticMigration ? args.Skip(1).ToArray() : [];
+        if (automaticMigration) args = ["--silent"];
+        // 隔離検証の入口では、実ユーザーのSetup・単一起動mutexにも触れない。
+        var mutexPrefix = @"Local\Kiriha";
+        if (!Path.GetFullPath(localAppData).Equals(Path.GetFullPath(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)), StringComparison.OrdinalIgnoreCase))
+            mutexPrefix += ".Isolated." + Convert.ToHexString(SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(Path.GetFullPath(localAppData).ToUpperInvariant())));
         var silent = args.TakeWhile(arg => arg != "--").Any(arg => arg is "-s" or "--silent");
         try
         {
@@ -34,9 +43,9 @@ internal static partial class Program
             // 埋込不備はアプリを終了させる前にも検出する。
             using var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadName)
                 ?? throw new IOException("埋め込みのインストーラーがありません。");
-            using var setupGuard = installRoot is null ? null : MutexLease.Acquire(@"Local\Kiriha.Setup");
+            using var setupGuard = installRoot is null ? null : MutexLease.Acquire(mutexPrefix + ".Setup");
             var roots = installRoot is null ? [] : InstallRoots(installRoot, localAppData);
-            using var applicationGuard = installRoot is null ? null : StopAndLockApplication(roots);
+            using var applicationGuard = installRoot is null ? null : StopAndLockApplication(roots, mutexPrefix + ".SingleInstance");
             if (installRoot is not null)
             {
                 Console.Error.WriteLine($"セットアップの対象: {installRoot}、保全開始: {DateTimeOffset.Now:O}");
@@ -57,6 +66,18 @@ internal static partial class Program
                 InstallRegistrationMigration.VerifyAndRepair(installRoot!, StorageLayout.Root(localAppData), currentUser);
                 StorageLayout.ConfirmInstall(localAppData);
                 SetupUserDataBackup.Commit(localAppData);
+                if (automaticMigration)
+                {
+                    var executable = Path.Combine(installRoot!, "current", "Kiriha.exe");
+                    if (restart is not null) restart(executable, restartArgs);
+                    else
+                    {
+                        var start = new ProcessStartInfo(executable) { UseShellExecute = false,
+                            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
+                        foreach (var argument in restartArgs) start.ArgumentList.Add(argument);
+                        using var process = Process.Start(start) ?? throw new IOException("保存先移行後のKirihaを起動できません。");
+                    }
+                }
             }
             if (help) Console.WriteLine(StartupErrorReporter.ReadText("Text.Setup.LaunchArgumentsUnsupported"));
             return exitCode;
@@ -64,7 +85,8 @@ internal static partial class Program
         catch (Exception ex)
         {
             Console.Error.WriteLine($"セットアップを安全に開始できませんでした。同じ Setup を再実行してください。移動済みのアプリは Kiriha\\App\\current に保持しています: {ex}");
-            if (!silent) StartupErrorReporter.Show("Text.Setup.Failed", ex);
+            // 自動移行では元アプリが既に終了している場合がある。失敗を無表示にしない。
+            if ((!silent || automaticMigration) && mutexPrefix == @"Local\Kiriha") StartupErrorReporter.Show("Text.Setup.Failed", ex);
             return 1;
         }
     }
@@ -100,11 +122,22 @@ internal static partial class Program
         => root.Equals(StorageLayout.App(local), StringComparison.OrdinalIgnoreCase)
             ? [root, StorageLayout.Root(local), StorageLayout.Staging(local)] : [root];
 
-    private static MutexLease StopAndLockApplication(string[] installRoots)
+    private static MutexLease StopAndLockApplication(string[] installRoots, string instanceMutex)
     {
         foreach (var installRoot in installRoots) StopInstalledApplication(installRoot);
+        // 更新後アプリの起動時点では、旧rootを作業ディレクトリにしたUpdate.exeが残る場合がある。
+        using (var updaters = FindInstalledApplications(installRoots, updaters: true))
+        {
+            var timer = Stopwatch.StartNew();
+            foreach (var updater in updaters.Items)
+            {
+                var result = WaitForSingleObject(updater.Handle, (uint)Math.Max(0, 30000 - (int)timer.ElapsedMilliseconds));
+                if (result == WaitTimeout) throw new IOException("更新処理が終了していないため、保存先を移動しませんでした。");
+                if (result != WaitObject0) throw new Win32Exception(Marshal.GetLastPInvokeError(), "更新処理の終了を確認できません。");
+            }
+        }
         // 新版は Setup のゲートで待ち、旧版は既存の単一起動判定で終了する。
-        return MutexLease.Acquire(@"Local\Kiriha.SingleInstance");
+        return MutexLease.Acquire(instanceMutex);
     }
 
     private static bool IsHelpRequested(string[] args)
@@ -131,45 +164,47 @@ internal static partial class Program
 
     private static InstalledProcesses FindInstalledApplications(string installRoot) => FindInstalledApplications([installRoot]);
 
-    private static unsafe InstalledProcesses FindInstalledApplications(string[] installRoots)
+    private static unsafe InstalledProcesses FindInstalledApplications(string[] installRoots, bool updaters = false)
     {
         var result = new InstalledProcesses();
         try
         {
-            var executables = installRoots.Select(root => Path.GetFullPath(Path.Combine(root, "current", "Kiriha.exe"))).ToArray();
-            foreach (var process in Process.GetProcessesByName("Kiriha"))
+            var executables = installRoots.Select(root => Path.GetFullPath(updaters
+                ? Path.Combine(root, "Update.exe") : Path.Combine(root, "current", "Kiriha.exe"))).ToArray();
+            foreach (var executable in executables) StorageLayout.EnsureSafePath(executable);
+            // 同名の他製品を全列挙すると、無関係な保護プロセスの照会拒否でも停止してしまう。
+            // 実際の対象ファイルを使用中のPIDだけを取得し、保持したハンドルで識別情報を再確認する。
+            foreach (var process in RestartManagerProcesses.Find(executables))
             {
-                using (process)
+                // ハンドルを閉じるまで PID の再利用と別プロセスへの終了要求を防ぐ。
+                var handle = OpenProcess(0x00100000 | 0x1000, 0, process.ProcessId);
+                if (handle.IsInvalid)
                 {
-                    // ハンドルを閉じるまで PID の再利用と別プロセスへの終了要求を防ぐ。
-                    var handle = OpenProcess(0x00100000 | 0x1000, 0, process.Id);
-                    if (handle.IsInvalid)
-                    {
-                        var error = Marshal.GetLastPInvokeError();
-                        handle.Dispose();
-                        if (error == 87) continue; // 列挙後に終了済み。
-                        throw new Win32Exception(error, "Kiriha の実行元を確認できません。");
-                    }
-                    var retained = false;
-                    try
-                    {
-                        if (WaitForSingleObject(handle, 0) == WaitObject0) continue;
-                        var length = 32768u;
-                        var buffer = new char[length];
-                        fixed (char* path = buffer)
-                        {
-                            if (QueryFullProcessImageNameW(handle, 0, path, ref length) == 0)
-                                throw new Win32Exception(Marshal.GetLastPInvokeError(), "Kiriha の実行パスを確認できません。");
-                        }
-                        if (!executables.Contains(Path.GetFullPath(new string(buffer, 0, (int)length)), StringComparer.OrdinalIgnoreCase))
-                            continue;
-                        if (GetProcessTimes(handle, out var created, out _, out _, out _) == 0)
-                            throw new Win32Exception(Marshal.GetLastPInvokeError(), "Kiriha の開始時刻を確認できません。");
-                        result.Items.Add(new(handle, process.Id, created));
-                        retained = true;
-                    }
-                    finally { if (!retained) handle.Dispose(); }
+                    var error = Marshal.GetLastPInvokeError();
+                    handle.Dispose();
+                    if (error == 87) continue; // 列挙後に終了済み。
+                    throw new Win32Exception(error, "Kiriha の実行元を確認できません。");
                 }
+                var retained = false;
+                try
+                {
+                    if (WaitForSingleObject(handle, 0) == WaitObject0) continue;
+                    if (GetProcessTimes(handle, out var created, out _, out _, out _) == 0)
+                        throw new Win32Exception(Marshal.GetLastPInvokeError(), "Kiriha の開始時刻を確認できません。");
+                    if (created != process.CreationTime) continue; // 終了後に PID が再利用された。
+                    var length = 32768u;
+                    var buffer = new char[length];
+                    fixed (char* path = buffer)
+                    {
+                        if (QueryFullProcessImageNameW(handle, 0, path, ref length) == 0)
+                            throw new Win32Exception(Marshal.GetLastPInvokeError(), "Kiriha の実行パスを確認できません。");
+                    }
+                    if (!executables.Contains(Path.GetFullPath(new string(buffer, 0, (int)length)), StringComparer.OrdinalIgnoreCase))
+                        continue;
+                    result.Items.Add(new(handle, process.ProcessId, created));
+                    retained = true;
+                }
+                finally { if (!retained) handle.Dispose(); }
             }
             return result;
         }
@@ -214,8 +249,8 @@ internal static partial class Program
                     throw search.Error ?? new Win32Exception(Marshal.GetLastPInvokeError(), "Kiriha のウィンドウを確認できません。");
             }
             finally { context.Free(); }
-            if (search.Windows.Count == 0 && WaitForSingleObject(process.Handle, 0) != WaitObject0)
-                throw new IOException($"終了できる Kiriha ウィンドウがありません。PID={process.Id}, 開始時刻={process.Created}");
+            // 自動移行の元アプリは画面を作らず、Setup起動直後に自然終了する。
+            // ウィンドウがない場合も下のハンドル待機で同じ上限時間だけ終了を待つ。
             foreach (var window in search.Windows)
             {
                 if (WaitForSingleObject(process.Handle, 0) == WaitObject0) break;

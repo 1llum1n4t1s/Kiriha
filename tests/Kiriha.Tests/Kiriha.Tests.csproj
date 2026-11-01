@@ -27,6 +27,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Kiriha\Kiriha.csproj" />
+    <Compile Include="..\..\src\Kiriha.Setup\RestartManagerProcesses.cs" Link="Setup\RestartManagerProcesses.cs" />
   </ItemGroup>
 
 </Project>

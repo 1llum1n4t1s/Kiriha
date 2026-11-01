@@ -1,0 +1,116 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace Kiriha.Services;
+
+/// <summary>旧配置から起動した更新済みアプリを、検証済みの既存Setupへ引き継ぐ。</summary>
+internal static class AutomaticStorageMigration
+{
+    private static int _running;
+
+    internal static bool IsRequired(string local, string? executable)
+    {
+        if (executable is null || !StorageLayout.UsesLegacyStorage(local)) return false;
+        var path = Path.GetFullPath(executable);
+        return (path.Equals(Path.Combine(StorageLayout.Root(local), "current", "Kiriha.exe"), StringComparison.OrdinalIgnoreCase)
+                && File.Exists(Path.Combine(StorageLayout.Root(local), "Update.exe")))
+            || (path.Equals(Path.Combine(StorageLayout.App(local), "current", "Kiriha.exe"), StringComparison.OrdinalIgnoreCase)
+                && File.Exists(Path.Combine(StorageLayout.App(local), "Update.exe")));
+    }
+
+    internal static Uri SetupUri(Architecture architecture) => architecture switch
+    {
+        Architecture.X64 => new("https://kiriha.kagayoi.com/Kiriha-win-Setup.exe"),
+        Architecture.Arm64 => new("https://kiriha.kagayoi.com/Kiriha-win-arm64-Setup.exe"),
+        _ => throw new PlatformNotSupportedException("保存先移行に対応しないCPUです。"),
+    };
+
+    internal static async Task<bool> TryStartAsync(CancellationToken cancellationToken)
+    {
+        if (AppStoragePaths.IsOverriddenForTests) return false;
+        var local = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+        string? directory = null;
+        var started = false;
+        if (Interlocked.CompareExchange(ref _running, 1, 0) != 0) return false;
+        try
+        {
+            var cache = Path.Combine(Path.GetTempPath(), "Kiriha.StorageMigration");
+            StorageLayout.EnsureSafePath(cache);
+            if (Directory.Exists(cache)) Cleanup(cache);
+            if (!IsRequired(local, Environment.ProcessPath)) return false;
+            Directory.CreateDirectory(cache);
+            directory = Path.Combine(cache, Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(directory);
+            var setup = Path.Combine(directory, "Setup.exe");
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+            timeout.CancelAfter(TimeSpan.FromMinutes(2));
+            using var handler = new HttpClientHandler { AllowAutoRedirect = false };
+            using var client = new HttpClient(handler);
+            using var response = await client.GetAsync(SetupUri(RuntimeInformation.ProcessArchitecture),
+                HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
+            response.EnsureSuccessStatusCode();
+            await SaveDownloadAsync(response.Content, setup, timeout.Token).ConfigureAwait(false);
+            // 検査から起動まで書込み・置換を許さず、検査した実物をそのまま起動する。
+            using var protection = new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.Read);
+            SignedMigrationSetup.Verify(setup, typeof(AutomaticStorageMigration).Assembly.GetName().Version!, RuntimeInformation.ProcessArchitecture);
+            timeout.Token.ThrowIfCancellationRequested();
+            TrustedProcessLauncher.Start(setup, ["--migrate-storage", .. Program.MigrationRestartArguments()],
+                Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+            started = true;
+            Logger.Log("保存先の自動移行をSetupへ引き継ぎました。");
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException("保存先の自動移行を開始できませんでした。次回起動時に再試行します", ex);
+            return false;
+        }
+        finally
+        {
+            // 起動済みSetupは実行中のため、次回起動時に既知の一時ファイルだけを清掃する。
+            if (!started && directory is not null) CleanupDirectory(directory);
+            Interlocked.Exchange(ref _running, 0);
+        }
+    }
+
+    internal static async Task SaveDownloadAsync(HttpContent content, string path, CancellationToken cancellationToken)
+    {
+        const long maximum = 256L * 1024 * 1024;
+        if (content.Headers.ContentLength is > maximum or 0) throw new IOException("移行用Setupのサイズが不正です。");
+        await using var input = await content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using var output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None, 81920, true);
+        var buffer = new byte[81920];
+        long total = 0;
+        int count;
+        while ((count = await input.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) != 0)
+        {
+            total += count;
+            if (total > maximum) throw new IOException("移行用Setupがサイズ上限を超えました。");
+            await output.WriteAsync(buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+        }
+        if (total == 0 || (content.Headers.ContentLength is long expected && total != expected))
+            throw new IOException("移行用Setupの取得が完了していません。");
+    }
+
+    private static void Cleanup(string root)
+    {
+        foreach (var directory in Directory.EnumerateDirectories(root))
+            if (Guid.TryParseExact(Path.GetFileName(directory), "N", out _)) CleanupDirectory(directory);
+    }
+
+    private static void CleanupDirectory(string directory)
+    {
+        try
+        {
+            StorageLayout.EnsureSafePath(directory);
+            var setup = Path.Combine(directory, "Setup.exe");
+            StorageLayout.EnsureSafePath(setup);
+            File.Delete(setup);
+            Directory.Delete(directory, recursive: false);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Log($"移行用Setupの一時ファイルを清掃できませんでした: {ex.Message}");
+        }
+    }
+}

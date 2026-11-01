@@ -11,6 +11,7 @@ internal static class AppStoragePaths
 {
     private static string? _directoryOverride;
     private static string _registryPrefix = "";
+    internal static bool IsOverriddenForTests => _directoryOverride is not null;
 
     /// <summary>設定・ライセンス等の永続ファイルを置くディレクトリ。</summary>
     public static string Directory
