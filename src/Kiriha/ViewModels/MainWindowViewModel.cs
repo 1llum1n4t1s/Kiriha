@@ -954,10 +954,10 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>設定タブ: ギャラリーの超解像モデル。</summary>
     public string OptGalleryMlModel
     {
-        get => _settings.GalleryMlModel == "RealHatGan" ? "RealHatGan" : "RealEsrgan";
+        get => Services.GalleryMlService.NormalizeModel(_settings.GalleryMlModel);
         set
         {
-            var normalized = value == "RealHatGan" ? "RealHatGan" : "RealEsrgan";
+            var normalized = Services.GalleryMlService.NormalizeModel(value);
             if (OptGalleryMlModel == normalized) return;
             _settings.GalleryMlModel = normalized;
             SettingsService.Save(_settings);

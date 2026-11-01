@@ -44,8 +44,11 @@ public sealed class GalleryMlTests
             1, 1, result, 50, cancellation.Token));
     }
 
-    [Fact]
-    public void 既存の元画像と同名出力を上書きせず連番PNGへ保存する()
+    [Theory]
+    [InlineData("RealEsrgan", "RealESRGAN")]
+    [InlineData("RealHatGan", "RealHATGAN")]
+    [InlineData("RealHatGanSharper", "RealHATGAN-Sharper")]
+    public void 既存の元画像と同名出力を上書きせず連番PNGへ保存する(string model, string label)
     {
         using var directory = new TempDirectory("gallery-ml-save");
         var source = directory.Combine("原画.png");
@@ -54,13 +57,13 @@ public sealed class GalleryMlTests
         var pixels = Enumerable.Range(0, 16).SelectMany(i => new byte[] { (byte)(i * 16), 80, 120, (byte)(i * 17) }).ToArray();
         var result = new SuperResolutionImage(4, 4, pixels);
 
-        var first = GalleryMlService.SaveResult(source, "RealEsrgan", result, CancellationToken.None);
+        var first = GalleryMlService.SaveResult(source, model, result, CancellationToken.None);
         var firstBytes = File.ReadAllBytes(first);
-        var second = GalleryMlService.SaveResult(source, "RealEsrgan", result, CancellationToken.None);
+        var second = GalleryMlService.SaveResult(source, model, result, CancellationToken.None);
 
         Assert.NotEqual(source, first);
         Assert.NotEqual(first, second);
-        Assert.EndsWith(".ML-RealESRGAN-x4 (1).png", second);
+        Assert.EndsWith($".ML-{label}-x4 (1).png", second);
         Assert.Equal(original, File.ReadAllBytes(source));
         Assert.Equal(firstBytes, File.ReadAllBytes(first));
         using var codec = SKCodec.Create(second);
@@ -149,7 +152,7 @@ public sealed class GalleryMlOptInTests
         Assert.Equal(width, input.Width);
         Assert.Equal(height, input.Height);
         Assert.Equal(width * height * 4, input.Pixels.Length);
-        foreach (var model in new[] { "RealEsrgan", "RealHatGan" })
+        foreach (var model in new[] { "RealEsrgan", "RealHatGan", "RealHatGanSharper" })
         {
             // モデル取得・推論は開始せず、サイズ検証を通過してキャンセルに到達することを確認する。
             using var session = new SuperResolutionSession(GalleryMlService.Options(model));
@@ -161,14 +164,22 @@ public sealed class GalleryMlOptInTests
         Assert.False(Directory.Exists(Path.Combine(storage.Directory, "ml-super-resolution")));
     }
 
-    [Fact]
-    public void 以前のモデル選択だけの設定ではAI機能を有効にしない()
+    [Theory]
+    [InlineData("RealEsrgan", SuperResolutionModel.RealEsrgan)]
+    [InlineData("RealHatGan", SuperResolutionModel.RealHatGan)]
+    [InlineData("RealHatGanSharper", SuperResolutionModel.RealHatGanSharper)]
+    public void 以前のモデル選択だけの設定ではAI機能を有効にしない(string model, SuperResolutionModel expectedModel)
     {
         using var storage = new AppStorageScope();
-        File.WriteAllText(storage.SettingsPath, """{"GalleryMlModel":"RealHatGan"}""");
+        File.WriteAllText(storage.SettingsPath, $$"""{"GalleryMlModel":"{{model}}"}""");
         var settings = SettingsService.Load();
         Assert.False(settings.GalleryMlEnabled);
-        Assert.Equal("RealHatGan", settings.GalleryMlModel);
+        Assert.Equal(model, settings.GalleryMlModel);
+        Assert.Equal(model, GalleryMlService.NormalizeModel(settings.GalleryMlModel));
+        Assert.Equal(expectedModel, GalleryMlService.Options(settings.GalleryMlModel).Model);
+        Assert.True(GalleryMlService.ModelDownloadSizeBytes(settings.GalleryMlModel) > 0);
+        SettingsService.Save(settings);
+        Assert.Equal(model, SettingsService.Load().GalleryMlModel);
         Assert.Equal(100, settings.GalleryMlStrengthPercent);
         Assert.Equal("Normal", settings.GalleryMlMemoryMode);
     }

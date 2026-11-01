@@ -37,10 +37,17 @@ internal static class GalleryMlService
     public static string Model
     {
         get => _model;
-        set => _model = value == "RealHatGan" ? value : "RealEsrgan";
+        set => _model = NormalizeModel(value);
     }
 
-    public static string ModelDisplayName(string model) => model == "RealHatGan" ? "Real-HAT-GAN" : "Real-ESRGAN";
+    internal static string NormalizeModel(string? model) => model is "RealHatGan" or "RealHatGanSharper" ? model : "RealEsrgan";
+
+    public static string ModelDisplayName(string model) => model switch
+    {
+        "RealHatGan" => "Real-HAT-GAN",
+        "RealHatGanSharper" => "Real-HAT-GAN Sharper",
+        _ => "Real-ESRGAN",
+    };
 
     public static int StrengthPercent
     {
@@ -62,7 +69,12 @@ internal static class GalleryMlService
     internal static SuperResolutionOptions Options(string model, string? memoryMode = null) => new()
     {
         CacheDirectory = Path.Combine(AppStoragePaths.Directory, "ml-super-resolution"),
-        Model = model == "RealHatGan" ? SuperResolutionModel.RealHatGan : SuperResolutionModel.RealEsrgan,
+        Model = model switch
+        {
+            "RealHatGan" => SuperResolutionModel.RealHatGan,
+            "RealHatGanSharper" => SuperResolutionModel.RealHatGanSharper,
+            _ => SuperResolutionModel.RealEsrgan,
+        },
         TileSize = NormalizeMemoryMode(memoryMode) switch { "Low" => 64, "High" => 256, _ => 128 },
         // 固定の画素数上限を設けず、配列長や利用可能なメモリの範囲で処理する。
         MaximumOutputPixels = long.MaxValue,
@@ -250,7 +262,12 @@ internal static class GalleryMlService
             ?? throw new IOException("元画像のフォルダーを特定できませんでした。");
         var stem = Path.GetFileNameWithoutExtension(sourcePath);
         if (stem.Length > 160) stem = stem[..160];
-        var label = model == "RealHatGan" ? "RealHATGAN" : "RealESRGAN";
+        var label = model switch
+        {
+            "RealHatGan" => "RealHATGAN",
+            "RealHatGanSharper" => "RealHATGAN-Sharper",
+            _ => "RealESRGAN",
+        };
         var temporary = Path.Combine(directory, $".kiriha-ml-{Guid.NewGuid():N}.tmp");
         try
         {

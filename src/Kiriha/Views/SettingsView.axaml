@@ -425,6 +425,7 @@
                                           SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
                                     <ComboBoxItem Tag="RealEsrgan" Content="Real-ESRGAN" />
                                     <ComboBoxItem Tag="RealHatGan" Content="Real-HAT-GAN" />
+                                    <ComboBoxItem Tag="RealHatGanSharper" Content="Real-HAT-GAN Sharper" />
                                 </ComboBox>
                                 <TextBlock Classes="settingscaption" Margin="0,14,0,0" Text="{DynamicResource Text.Settings.MlStrength}" />
                                 <Grid ColumnDefinitions="*,Auto" Width="240" HorizontalAlignment="Left" Margin="0,4,0,0">
