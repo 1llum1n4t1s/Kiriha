@@ -131,13 +131,15 @@ AI機能は既定OFFです。設定の「AI機能」でONにしたとき、お�
 
 Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使います。.NET 11の最適化経路ではAvaloniaのリソース登録より先にリソース準備が終わり、XAMLが実行ファイルから欠落するためです。署名前には中間アセンブリのAvaloniaリソースとコンパイル済みXAMLを検査し、欠落していれば配信を止めます。
 
-ユーザーデータはインストール先の既定値 `%LocalAppData%\Kiriha` から分離し、`%LocalAppData%\Kiriha.UserData` に保存します。`HKCU\Software\Kiriha` は変更しません。`UserDataMigration` は設定・フォルダー別表示・ライセンスのJSONと各 `.bak`、`trial.dat`、破損退避ファイル、`logs` ツリーを旧保存先からコピーし、ハッシュで照合します。旧データは変更せず、新保存先の既存ファイルを優先します。リンク、読取り失敗、コピー中の構成変更などで安全に保全できない場合は、アプリ起動・セットアップを中止します。
+既定の保存先は `%LocalAppData%\Kiriha` の1フォルダーにまとめます。Velopackのインストール先はその中の `App`、設定・ライセンス・MLモデル・ログは `UserData`、セットアップ保全は `SetupData` です。アンインストール対象を `App` に限定し、再インストールでも利用者データを守ります。`HKCU\Software\Kiriha` は変更しません。`UserDataMigration` は設定・フォルダー別表示・ライセンスのJSONと各 `.bak`、`trial.dat`、破損退避ファイル、`logs` ツリーを旧保存先からコピーし、ハッシュで照合します。旧データは変更せず、新保存先の既存ファイルを優先します。リンク、読取り失敗、コピー中の構成変更などで安全に保全できない場合は、アプリ起動・セットアップを中止します。
 
-従来の `%LocalAppData%\Kagayoi\Kiriha` と `%LocalAppData%\Kagayoi\Kiriha.SetupData` は、それぞれ `%LocalAppData%\Kiriha.UserData` と `%LocalAppData%\Kiriha.SetupData` へ移します。この処理は旧・新のSetup保全先のロックを取得して、起動時・Setupの保全や確定保存より先に行います。ユーザーデータの移行先がなければフォルダー全体を移動し、既にある場合は旧データ全体を `Kiriha.SetupData\relocated-user-data` に保全し、不足ファイルを照合して補います。インストール先からの選別コピーと異なり、モデルなどを含む全ファイルを対象にします。衝突したファイルは移行先を優先し、保全した旧ファイルは手動復旧用に残します。`kagayoi-data-relocated.txt` の完了記録はリセット後の再導入を防ぎます。新旧両方のSetup保全先が存在する場合は統合を推測せず停止します。空になった `Kagayoi` フォルダーは可能なら削除し、他のデータがある場合は残します。
+旧インストール先 `%LocalAppData%\Kiriha` からの統合は新しいSetupで行います。旧インストール全体を同一ボリュームの一時退避先へ移し、`Kiriha\App` へ収めてからVelopack Setupを実行します。退避中に中断した場合はSetupの再実行で再開します。Velopackは取消時にも終了コード0を返すため、成功コードに加えてアンインストール登録の `InstallLocation`・`UninstallString`・`QuietUninstallString` が新しい `App` を指すことを確認し、既存の自動起動・Shell登録の旧パスを補正してから統合完了を記録します。確認が済むまではデータを従来の外側に保ちます。旧インストールを自動更新しただけの場合も、旧アンインストーラーによるデータ削除を避けるため、Setupを実行するまで `%LocalAppData%\Kiriha.UserData` と `%LocalAppData%\Kiriha.SetupData` を使い続けます。
 
-`Kiriha.Setup` はセットアップとアプリ単一起動の名前付きmutexで排他し、対象のインストール済みアプリを通常終了させてから、`SetupUserDataBackup.Prepare` で `%LocalAppData%\Kiriha.SetupData\<GUID>` に旧データをコピーしてハッシュを照合します。保全先を `pending.txt` に記録してから埋め込みのVelopack Setupを実行し、成功後だけ `Commit` で新保存先へ補完します。新保存先の既存ファイルを優先し、失敗後の再試行では最新の旧データを優先して保全し直します。
+従来の `%LocalAppData%\Kiriha.UserData` と `%LocalAppData%\Kiriha.SetupData`、さらに古い `%LocalAppData%\Kagayoi\Kiriha` と `%LocalAppData%\Kagayoi\Kiriha.SetupData` は、新しい `Kiriha\UserData` と `Kiriha\SetupData` へ移します。この処理は旧・新のSetup保全先のロックを取得して、起動時・Setupの保全や確定保存より先に行います。ユーザーデータの移行先がなければフォルダー全体を移動し、既にある場合は旧データ全体をSetup保全先に退避し、不足ファイルを照合して補います。インストール先からの選別コピーと異なり、モデルなどを含む全ファイルを対象にします。衝突したファイルは移行先を優先し、保全した旧ファイルは手動復旧用に残します。移行元ごとの完了記録はリセット後の再導入を防ぎます。新旧両方のSetup保全先が存在する場合は統合を推測せず停止します。空になった `Kagayoi` フォルダーは可能なら削除し、他のデータがある場合は残します。
 
-アプリは更新後を含む通常起動時に、ログ・設定を開く前に `SetupUserDataBackup.Initialize` を呼びます。旧データ移行の完了記録がなければ旧保存先から移行し、未確定の保全データも救済します。AfterInstall／AfterUpdateのfast callbackでは移行しません。`Kiriha.SetupData\legacy-migration-complete.txt` を記録した後は旧保存先を再移行せず、設定・ライセンスファイルの削除や新保存先の退避によるリセットを保ちます。`pending.txt` が残る場合は確定保存を再開しますが、`last-success.txt` が指す成功済みスナップショットは手動復旧用として保持し、自動では再導入しません。リリースの成果物ハッシュはSetupの置換・再署名後に記録し、`-UploadOnly` は保持済みの同一成果物を使います。
+`Kiriha.Setup` はセットアップとアプリ単一起動の名前付きmutexで排他し、移動前後のインストール済みアプリを通常終了させてから、`SetupUserDataBackup.Prepare` でSetup保全先の `<GUID>` に旧データをコピーしてハッシュを照合します。保全先を `pending.txt` に記録してから埋め込みのVelopack Setupを実行し、登録先の確認後だけ `Commit` で新保存先へ補完します。新保存先の既存ファイルを優先し、失敗後の再試行では最新の旧データを優先して保全し直します。
+
+アプリは更新後を含む通常起動時に、ログ・設定を開く前に `SetupUserDataBackup.Initialize` を呼びます。旧データ移行の完了記録がなければ旧保存先から移行し、未確定の保全データも救済します。AfterInstall／AfterUpdateのfast callbackでは移行しません。Setup保全先に `legacy-migration-complete.txt` を記録した後は旧保存先を再移行せず、設定・ライセンスファイルの削除や新保存先の退避によるリセットを保ちます。`pending.txt` が残る場合は確定保存を再開しますが、`last-success.txt` が指す成功済みスナップショットは手動復旧用として保持し、自動では再導入しません。リリースの成果物ハッシュはSetupの置換・再署名後に記録し、`-UploadOnly` は保持済みの同一成果物を使います。
 
 旧成果物の清掃は全公開チャネルの現行manifestが参照するファイルと、直近2バージョンを保持します。今回更新しなかったCPU版のmanifestも取得し、取得・解析に失敗した場合は削除前に停止します。
 

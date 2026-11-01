@@ -4,13 +4,13 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## What this is
 
-Kiriha is a Windows desktop file manager (Avalonia UI, .NET 11 RC 2, native AOT) that intentionally combines two UI vocabularies: **Chrome-inspired vertical tabs / bookmarks / settings**, and **Windows Explorer's** navigation and file behavior (plain-text address bar with status-bar breadcrumbs, command bar, shell context menus, quick access, clipboard/DnD semantics). When implementing a feature, the default is "match what Explorer does" unless the feature is inherently tab/browser-shaped (in which case "match what Chrome does").
+Kiriha is a Windows desktop file manager (Avalonia UI, .NET 11 RC 3, native AOT) that intentionally combines two UI vocabularies: **Chrome-inspired vertical tabs / bookmarks / settings**, and **Windows Explorer's** navigation and file behavior (plain-text address bar with status-bar breadcrumbs, command bar, shell context menus, quick access, clipboard/DnD semantics). When implementing a feature, the default is "match what Explorer does" unless the feature is inherently tab/browser-shaped (in which case "match what Chrome does").
 
 `Kiriha.slnx` holds three .NET projects: the app (`src/Kiriha/Kiriha.csproj`), its xUnit 4 test project (`tests/Kiriha.Tests/Kiriha.Tests.csproj`), and the Native AOT Setup wrapper (`src/Kiriha.Setup/Kiriha.Setup.csproj`). The wrapper embeds the signed Velopack Setup during release packaging and preserves legacy user data before running it. `.github/workflows/dependency-validation.yml` runs locked solution restore, a Release build of the Setup wrapper, and Release tests (which build the app and test project) on Windows for Dependabot PRs or manual dispatch; `dependabot-auto-merge.yml` checks the required validation before merging eligible dependency updates. Other changes require local verification. The repository also contains the local signed-release pipeline in `scripts/release-local.ps1` and the VPS landing page in `../vps-web/lp/kiriha/`.
 
 ## Build & run
 
-SDK は `global.json` の `11.0.100-rc.2.26504.105` に固定する。公式の Windows x64 SDK ZIP をリポジトリ直下の `.dotnet/`（Git 対象外）へ展開するか、同じ SDK をシステムへインストールする。`.NET 10` 以降の `dotnet` ホストは `sdk.paths` に従ってローカル SDK を選択する。ローカルランタイムで直接起動するときは `.\.dotnet\dotnet.exe run --project src/Kiriha/Kiriha.csproj` を使う。別の SDK へ移す場合は SDK の固定値と lock file を一緒に更新・検証する。
+SDK は `global.json` の `11.0.100-rc.3.26522.148` に固定する。公式の Windows x64 SDK ZIP をリポジトリ直下の `.dotnet/`（Git 対象外）へ展開するか、同じ SDK をシステムへインストールする。`.NET 10` 以降の `dotnet` ホストは `sdk.paths` に従ってローカル SDK を選択する。ローカルランタイムで直接起動するときは `.\.dotnet\dotnet.exe run --project src/Kiriha/Kiriha.csproj` を使う。別の SDK へ移す場合は SDK の固定値と lock file を一緒に更新・検証する。
 
 ```bash
 dotnet build src/Kiriha/Kiriha.csproj      # or: dotnet build Kiriha.slnx
@@ -80,7 +80,7 @@ Steam連携を変更するときは `SteamScreenshotExplorerBridgeTests` に加�
 
 診断ログの保存先も `AppStoragePaths.LogsDirectory` を使い、`LocalApplicationData` から独自に組み立てない。保存先の変更時は `AppStoragePathsTests` でテスト用ディレクトリへの隔離を確認する。
 
-データ移行・Setup保全を変更するときは `UserDataRelocationTests` などの隔離テストで、新旧保存先の移行、衝突時の保全、中断後の再開、リセット後に旧データを再導入しないこと、リンクの拒否を確認する。保存先と移行の設計は [DESIGN.md](DESIGN.md#更新と配信) を参照する。
+データ移行・Setup保全を変更するときは `UserDataRelocationTests` などの隔離テストで、新旧保存先の移行、衝突時の保全、中断後の再開、リセット後に旧データを再導入しないこと、リンクの拒否を確認する。`%LocalAppData%\Kiriha` 配下の `App`・`UserData`・`SetupData`、旧3フォルダー、インストール移動中の退避先、セットアップ登録も必ず隔離する。旧インストールの自動更新だけでは統合を確定せず、新Setupで削除登録先を確認してから統合する。保存先と移行の設計は [DESIGN.md](DESIGN.md#更新と配信) を参照する。
 
 `xUnit1051` is suppressed in the test csproj on purpose: the concurrency tests coordinate with `Barrier`/`CountdownEvent`, so honoring a cancellation token would turn a failure into a hang instead of a deterministic assert.
 
