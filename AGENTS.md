@@ -80,7 +80,7 @@ Steam連携を変更するときは `SteamScreenshotExplorerBridgeTests` に加�
 
 診断ログの保存先も `AppStoragePaths.LogsDirectory` を使い、`LocalApplicationData` から独自に組み立てない。保存先の変更時は `AppStoragePathsTests` でテスト用ディレクトリへの隔離を確認する。
 
-データ移行・Setup保全を変更するときは `UserDataRelocationTests` などの隔離テストで、新旧保存先の移行、衝突時の保全、中断後の再開、リセット後に旧データを再導入しないこと、リンクの拒否を確認する。`%LocalAppData%\Kiriha` 配下の `App`・`UserData`・`SetupData`、旧3フォルダー、インストール移動中の退避先、セットアップ登録も必ず隔離する。旧インストールの自動更新だけでは統合を確定せず、新Setupで削除登録先を確認してから統合する。保存先と移行の設計は [DESIGN.md](DESIGN.md#更新と配信) を参照する。
+データ移行・Setup保全を変更するときは `UserDataRelocationTests`・`StorageLayoutTests`・`InstallRegistrationMigrationTests` の隔離テストで、新旧保存先の移行、衝突時の保全、中断後の再開、リセット後に旧データを再導入しないこと、リンクと危険なSetup引数の拒否を確認する。`%LocalAppData%\Kiriha` 配下の `App`・`UserData`・`SetupData`、旧3フォルダー、インストール移動中の退避先、セットアップ登録も必ず隔離する。終了コード0だけでは統合成功とせず、新Setupで削除登録先を確認し、既存の自動起動・Shell登録だけを補正すること、未登録機能や別の起動先を変更しないことも検証する。保存先と移行の設計は [DESIGN.md](DESIGN.md#更新と配信) を参照する。
 
 `xUnit1051` is suppressed in the test csproj on purpose: the concurrency tests coordinate with `Barrier`/`CountdownEvent`, so honoring a cancellation token would turn a failure into a hang instead of a deterministic assert.
 
