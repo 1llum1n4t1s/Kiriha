@@ -4,13 +4,13 @@ This file provides guidance to Codex (Codex.ai/code) when working with code in t
 
 ## What this is
 
-Kiriha is a Windows desktop file manager (Avalonia UI, .NET 11 RC 3, native AOT) that intentionally combines two UI vocabularies: **Chrome-inspired vertical tabs / bookmarks / settings**, and **Windows Explorer's** navigation and file behavior (plain-text address bar with status-bar breadcrumbs, command bar, shell context menus, quick access, clipboard/DnD semantics). When implementing a feature, the default is "match what Explorer does" unless the feature is inherently tab/browser-shaped (in which case "match what Chrome does").
+Kiriha is a Windows desktop file manager (Avalonia UI, .NET 11, native AOT) that intentionally combines two UI vocabularies: **Chrome-inspired vertical tabs / bookmarks / settings**, and **Windows Explorer's** navigation and file behavior (plain-text address bar with status-bar breadcrumbs, command bar, shell context menus, quick access, clipboard/DnD semantics). When implementing a feature, the default is "match what Explorer does" unless the feature is inherently tab/browser-shaped (in which case "match what Chrome does").
 
 `Kiriha.slnx` holds three .NET projects: the app (`src/Kiriha/Kiriha.csproj`), its xUnit 4 test project (`tests/Kiriha.Tests/Kiriha.Tests.csproj`), and the Native AOT Setup wrapper (`src/Kiriha.Setup/Kiriha.Setup.csproj`). The wrapper embeds the signed Velopack Setup during release packaging and preserves legacy user data before running it. `.github/workflows/dependency-validation.yml` runs locked solution restore, a Release build of the Setup wrapper, and Release tests (which build the app and test project) on Windows for Dependabot PRs or manual dispatch. Other changes require local verification. The repository also contains the local signed-release pipeline in `scripts/release-local.ps1` and the VPS landing page in `../vps-web/lp/kiriha/`.
 
 ## Build & run
 
-SDK は `global.json` の `11.0.100-rc.3.26522.148` に固定する。公式の Windows x64 SDK ZIP をリポジトリ直下の `.dotnet/`（Git 対象外）へ展開するか、同じ SDK をシステムへインストールする。`.NET 10` 以降の `dotnet` ホストは `sdk.paths` に従ってローカル SDK を選択する。ローカルランタイムで直接起動するときは `.\.dotnet\dotnet.exe run --project src/Kiriha/Kiriha.csproj` を使う。別の SDK へ移す場合は SDK の固定値と lock file を一緒に更新・検証する。
+SDK は `global.json` の `11.0.100` に固定する。公式の Windows x64 SDK ZIP をリポジトリ直下の `.dotnet/`（Git 対象外）へ展開するか、同じ SDK をシステムへインストールする。`.NET 10` 以降の `dotnet` ホストは `sdk.paths` に従ってローカル SDK を選択する。ローカルランタイムで直接起動するときは `.\.dotnet\dotnet.exe run --project src/Kiriha/Kiriha.csproj` を使う。別の SDK へ移す場合は SDK の固定値と lock file を一緒に更新・検証する。
 
 ```bash
 dotnet build src/Kiriha/Kiriha.csproj      # or: dotnet build Kiriha.slnx
@@ -42,7 +42,7 @@ From Git Bash, AOT's link step needs vswhere on PATH or it fails:
 export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/Installer"
 ```
 
-When an explicit release is requested, use the `vava` workflow: run `scripts/release-local.ps1`, which publishes and signs the x64/ARM64 Velopack artifacts, uploads them to Cloudflare R2, verifies delivery, and prunes obsolete packages. The script has external effects and reads the Cloudflare credential from `D:\Dev\Secret\secrets.json`; do not use it as a normal build or verification command. `../vps-web/deploy/lp-gateways/kiriha/worker.js` serves both the landing page and R2-hosted update files through `kiriha.kagayoi.com`.
+When an explicit release is requested, use the `vava` workflow: run `scripts/release-local.ps1`, which publishes and signs the x64/ARM64 Velopack artifacts, uploads them to Cloudflare R2, requests cache purges for fixed URLs, and prunes obsolete packages. Completion uses upload acceptance; cache purge failures retain the existing warning behavior. Do not download published files or wait for CDN propagation. The script has external effects and reads the Cloudflare credential from `D:\Dev\Secret\secrets.json`; do not use it as a normal build or verification command. `../vps-web/deploy/lp-gateways/kiriha/worker.js` serves both the landing page and R2-hosted update files through `kiriha.kagayoi.com`.
 
 公開依頼時はリポジトリルートで次の事前確認を行い、成功した場合だけリリースを実行する。
 
@@ -54,7 +54,7 @@ pwsh -NoProfile -File scripts/release-local.ps1
 
 リリース成果物は `local-release/<version>/artifacts/` に保持します。同じ版の成果物がある場合は再ビルドで上書きせず、配信再開には `pwsh -File scripts/release-local.ps1 -UploadOnly` を使ってください。初回に `-Runtimes` を指定した場合は同じ対象・順序を指定します。`-UploadOnly` と `-SkipUpload` は併用できません。再開時の検証と成果物の保持理由は [DESIGN.md](DESIGN.md#更新と配信) を参照してください。
 
-未完了の成果物だけを再送するときは、送信対象から外す成果物を公開URLから取得して保存済み成果物と照合してから、PowerShell内で `./scripts/release-local.ps1 -UploadOnly -UploadFiles @('Kiriha-win-Setup.exe')` のように保存済みファイル名を指定します。`-UploadFiles` は `-UploadOnly` 専用で、空配列なら送信せず配信確認へ進みます。指定を省略すると全成果物を再送します。
+未完了の成果物だけを再送するときは、送信対象から外す成果物を公開URLから取得して保存済み成果物と照合してから、PowerShell内で `./scripts/release-local.ps1 -UploadOnly -UploadFiles @('Kiriha-win-Setup.exe')` のように保存済みファイル名を指定します。この照合は通信結果が不明な成果物への重複送信を避けるための再開判断です。`-UploadFiles` は `-UploadOnly` 専用で、空配列なら送信せずキャッシュパージへ進みます。指定を省略すると全成果物を再送します。
 
 **`CHANGELOG.md` is the user-facing release notes and every release adds a section to it.** `vava` only updates a changelog that already exists (it deliberately never creates one), so the file's presence is what keeps release notes happening — don't delete it. Entries are Japanese, written for the person using Kiriha: what changed on screen, not which class changed. Work that is finished but not yet in a release goes under `## 未リリース`, which the next release renames to its version heading. `README.md` is user-facing too (install / features / settings / shortcuts / troubleshooting) — developer-facing facts belong here in `AGENTS.md` instead.
 

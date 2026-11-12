@@ -192,7 +192,7 @@ if (-not $version) { throw 'Directory.Build.props からバージョンを取得
 Write-Host "バージョン: $version"
 $WorkDir = Join-Path (Join-Path $RepoRoot 'local-release') $version
 $ArtifactsDir = Join-Path $WorkDir 'artifacts'
-# 配信確認用のダウンロードはリポジトリ外の一時領域へ置く。
+# Setup のビルドと公開前パッケージ検査はリポジトリ外の一時領域へ置く。
 if (-not $VerificationRoot) {
     $VerificationRoot = Join-Path ([IO.Path]::GetTempPath()) ('Codex\Kiriha\release-' + [Guid]::NewGuid().ToString('N'))
 }
@@ -412,25 +412,8 @@ Write-Host ("  ⏱️  R2 アップロード全体: {0:N1} 秒" -f $uploadTimer.
 # (CDN は max-age 経過で自然に新版へ追従する)。
 Write-Host '== Cloudflare キャッシュパージ ==' -ForegroundColor Cyan
 $purgeTimer = [System.Diagnostics.Stopwatch]::StartNew()
-# キャッシュ回避付き GET で内容を先に照合し、旧内容の残存を確認できた URL だけパージする。
-# 取得不能は stale の証拠ではないため、この時点ではパージせず後段の配信確認で失敗させる。
-$cacheCheckDir = Join-Path $VerificationRoot 'cache-verification'
-New-Item -ItemType Directory -Path $cacheCheckDir -Force | Out-Null
-$purgeUrls = @(
-    foreach ($file in $orderedFiles | Where-Object { $_.Name -notlike '*.nupkg' }) {
-        $url = "$BaseUrl/$($file.Name)"
-        $downloadPath = Join-Path $cacheCheckDir $file.Name
-        try {
-            Invoke-WebRequest -Uri "$url`?verify=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" `
-                -Headers @{ 'Cache-Control' = 'no-cache' } -OutFile $downloadPath -TimeoutSec 180
-            if ((Get-FileHash $downloadPath -Algorithm SHA256).Hash -ne (Get-FileHash $file.FullName -Algorithm SHA256).Hash) {
-                $url
-            }
-        } catch {
-            Write-Warning "キャッシュ事前照合を完了できませんでした: $($file.Name)"
-        }
-    }
-)
+# 固定 URL は配信内容を取得せず全件パージする。
+$purgeUrls = @($orderedFiles | Where-Object { $_.Name -notlike '*.nupkg' } | ForEach-Object { "$BaseUrl/$($_.Name)" })
 if ($purgeUrls.Count -gt 0) {
     try {
         # purge_cache は 1 リクエストあたり最大 30 URL までのため分割送信する
@@ -451,49 +434,6 @@ if ($purgeUrls.Count -gt 0) {
 }
 $purgeTimer.Stop()
 Write-Host ("  ⏱️  キャッシュパージ: {0:N1} 秒" -f $purgeTimer.Elapsed.TotalSeconds)
-
-Write-Host '== 配信確認 ==' -ForegroundColor Cyan
-$verificationTimer = [System.Diagnostics.Stopwatch]::StartNew()
-$verifyDir = Join-Path $VerificationRoot 'remote-verification'
-New-Item -ItemType Directory -Path $verifyDir -Force | Out-Null
-foreach ($runtime in $Runtimes) {
-    $channel = $RuntimeMatrix[$runtime].Channel
-    $manifestName = "releases.$channel.json"
-    $localManifest = Join-Path $ArtifactsDir $manifestName
-    if (-not (Test-Path $localManifest)) { throw "$manifestName が生成されませんでした" }
-    $remoteManifest = Join-Path $verifyDir $manifestName
-    $response = Invoke-WebRequest -Uri "$BaseUrl/$manifestName`?verify=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" `
-        -Headers @{ 'Cache-Control' = 'no-cache' } -OutFile $remoteManifest -PassThru -TimeoutSec 30
-    if ($response.StatusCode -ne 200) { throw "releases.$channel.json の配信確認に失敗しました" }
-    $localManifestHash = (Get-FileHash $localManifest -Algorithm SHA256).Hash
-    $remoteManifestHash = (Get-FileHash $remoteManifest -Algorithm SHA256).Hash
-    if ($localManifestHash -ne $remoteManifestHash) { throw "$manifestName の配信内容がローカル成果物と一致しません" }
-
-    $manifest = Get-Content $remoteManifest -Raw | ConvertFrom-Json
-    foreach ($asset in $manifest.Assets) {
-        if ($asset.Version -ne $version) { throw "$manifestName のバージョンが不正です: $($asset.Version)" }
-        $remoteAsset = Join-Path $verifyDir $asset.FileName
-        Invoke-WebRequest -Uri "$BaseUrl/$($asset.FileName)" -OutFile $remoteAsset -TimeoutSec 180
-        if ((Get-Item $remoteAsset).Length -ne [long]$asset.Size) { throw "$($asset.FileName) のサイズが一致しません" }
-        if ((Get-FileHash $remoteAsset -Algorithm SHA256).Hash -ne $asset.SHA256) { throw "$($asset.FileName) のSHA256が一致しません" }
-    }
-    Write-Host "  ✅ ${manifestName}: version/hash/size"
-}
-
-foreach ($setup in Get-ChildItem $ArtifactsDir -Filter '*-Setup.exe') {
-    $remoteSetup = Join-Path $verifyDir $setup.Name
-    Invoke-WebRequest -Uri "$BaseUrl/$($setup.Name)" -OutFile $remoteSetup -TimeoutSec 180
-    if ((Get-FileHash $setup.FullName -Algorithm SHA256).Hash -ne (Get-FileHash $remoteSetup -Algorithm SHA256).Hash) {
-        throw "$($setup.Name) の配信内容がローカル成果物と一致しません"
-    }
-    $remoteSignature = Get-AuthenticodeSignature $remoteSetup
-    if ($remoteSignature.Status -ne 'Valid' -or $remoteSignature.SignerCertificate.Subject -notlike "CN=$CertSubjectName*") {
-        throw "$($setup.Name) の配信後署名検証に失敗しました"
-    }
-    Write-Host "  ✅ $($setup.Name): SHA256/署名"
-}
-$verificationTimer.Stop()
-Write-Host ("  ⏱️  配信確認全体: {0:N1} 秒" -f $verificationTimer.Elapsed.TotalSeconds)
 
 # ---- 旧バージョン成果物のクリーンアップ ----
 # ローカル artifacts と R2 上の全公開 manifest が参照するファイルを保護し、

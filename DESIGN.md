@@ -126,7 +126,7 @@ AI機能は既定OFFです。設定の「AI機能」でONにしたとき、お�
 
 1. `UpdateService` が `kiriha.kagayoi.com` のVelopack manifestを確認します。
 2. ローカルリリースはx64／ARM64をNative AOT publishし、Velopackで署名・パッケージ化します。署名済みのVelopack SetupをNative AOTの `Kiriha.Setup` に埋め込み、データ保全を先に行うSetupとして再署名します。
-3. 成果物をR2へ置き、固定URLの配信内容をローカル成果物と照合して、不一致を確認できたURLだけキャッシュをパージします。取得不能はパージの根拠にせず、後段の配信確認で失敗として扱います。その後、manifest・サイズ・SHA-256・署名を公開URLから再検証します。
+3. 公開前に検証した成果物をR2へ置き、固定URLのキャッシュを全件パージします。公開はR2書込みの受付成功で判定し、パージ失敗は既存どおり警告して続行します。公開後の配信内容取得・ハッシュ再照合・CDN伝播待ちは行いません。旧版清掃では全公開manifestを取得し、参照中の成果物を保護します。
 4. `../vps-web/deploy/lp-gateways/kiriha/worker.js` がlanding pageとR2成果物を同一ホストで配信します。
 
 Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使います。.NET 11の最適化経路ではAvaloniaのリソース登録より先にリソース準備が終わり、XAMLが実行ファイルから欠落するためです。署名前には中間アセンブリのAvaloniaリソースとコンパイル済みXAMLを検査し、欠落していれば配信を止めます。
@@ -151,7 +151,7 @@ Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使�
 
 ローカル成果物は `local-release/<version>/artifacts/` に版ごとに保持し、既存成果物がある場合は再生成を拒否します。publish時はCPUごとにVisual Studioの開発環境を読み込み、Native AOTリンカーへ環境のツールを使用させます。初期化のたびにPATHをスクリプト開始時の基準へ戻して累積を防ぎ、対象CPUの切替結果を確認します。配信前にmanifestの版、パッケージのサイズ・SHA-256、インストーラーの存在と署名を検証します。さらに `Assert-PackagePayload` がパッケージとPortable ZIP内の `Kiriha.exe`、`DirectML.dll`、`onnxruntime.dll`、`onnxruntime_providers_shared.dll` の存在とPEの対象CPU、本体の版と署名を確認し、MLランタイムの欠落やCPUの混在を防ぎます。全成果物のファイル一覧・サイズ・ハッシュと対象RIDを `verified-artifacts.json` へ記録し、配信だけの再開時にも同じ検証と記録との一致を要求します。再開時は署名環境やvpkの準備を省き、署名済み成果物の再生成や差し替えを避けて、確認済みの同じファイルで配信を再開します。実行手順は [AGENTS.md](AGENTS.md#build--run) を参照してください。
 
-配信再開では `UploadFiles` によって送信対象だけを絞れます。除外した成果物の配信一致は呼び出し側が事前に確認し、スクリプトは保存済みファイル名であることを検証します。送信対象内ではパッケージなどを先に、manifestを後に送信し、対象を絞っても後続のキャッシュ照合・配信確認・旧成果物清掃は省略しません。受理済み成果物への重複送信を避けながら、再開後も配信全体の整合を確認するための境界です。
+配信再開では `UploadFiles` によって送信対象だけを絞れます。除外した成果物の配信一致は呼び出し側が事前に確認し、スクリプトは保存済みファイル名であることを検証します。送信対象内ではパッケージなどを先に、manifestを後に送信し、対象を絞っても後続の固定URL全件のキャッシュパージ・旧成果物清掃は省略しません。事前の配信一致確認は、通信結果が不明な成果物への重複送信を避けるための再開判断として維持します。
 
 ## 重要な不変条件
 
@@ -180,7 +180,7 @@ Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使�
 - **表示資産を遅延処理する:** 大きいフォルダーでも入力を優先するため、サムネイル・Shellアイコン・プレビューを可視範囲から非同期取得します。画像が届く前はプレースホルダーを表示します。
 - **Windows標準アイコンは項目固有の表示を優先する:** 通常の項目はシステムイメージ一覧から取得し、実パスの照会が失敗した場合や汎用ファイルアイコンを返した場合は拡張子の関連付けで補います。フォルダーや項目固有のアイコンは保持します。実行ファイル・ショートカット・アイコン形式などは、小さい元画像が大きなキャンバス中央へ縮んで表示されるのを避けるためImageFactoryを先に使います。両経路を相互のフォールバックにし、システム一覧の所有権はWindowsに残して取得した画像だけをアプリが管理します。APIとCommon Controls v6のmanifest依存は [references/architecture.md](references/architecture.md) を参照してください。
 - **フォルダー別表示を独立保存する:** Explorer同様に場所ごとの表示を再現できます。全体既定とフォルダー記録の二層を保ち、リセット操作で明示的に統合します。`FolderViewSettingsService` はJSONの読込失敗や `Folders: null` に加え、現行スキーマ以降の配列にnull項目や空白のパスがある場合も、辞書へ取り込む前にバックアップを試します。両方を読めなければ空の記録から開始し、旧スキーマの記録は破棄します。`TabViewModel` は未定義の表示モードを適用せず、現在の有効な表示を維持して一覧が消えるのを防ぎます。
-- **ローカル署名リリースを使う:** クラウド署名の対話承認が必要なためCIでは完結できません。`scripts/release-local.ps1` が直列publish、署名、R2公開、配信確認を一つの経路にまとめます。
+- **ローカル署名リリースを使う:** クラウド署名の対話承認が必要なためCIでは完結できません。`scripts/release-local.ps1` が直列publish、署名、R2公開、固定URLのキャッシュパージを一つの経路にまとめます。
 
 詳細な実装上の注意、実測結果、変更時に維持すべき局所契約は [references/architecture.md](references/architecture.md) にあります。
 
