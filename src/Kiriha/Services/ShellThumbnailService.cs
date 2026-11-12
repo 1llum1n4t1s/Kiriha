@@ -364,7 +364,9 @@ internal static partial class ShellThumbnailService
 
         try
         {
-            Marshal.Copy(new byte[checked(requestedSize * requestedSize * 4)], 0, bits, checked(requestedSize * requestedSize * 4));
+            // DIB の初期内容は保証されないため 0 で埋める。以前は同サイズの managed 配列（320px で約 400KB、
+            // LOH 行き）を毎回確保して Marshal.Copy していたが、アンマネージド領域を直接クリアすれば十分。
+            FillUnmanaged(bits, checked(requestedSize * requestedSize * 4), 0);
             var deviceContext = CreateCompatibleDC(0);
             if (deviceContext == 0)
             {
@@ -419,6 +421,11 @@ internal static partial class ShellThumbnailService
         }
     }
 
+    /// <summary>CreateDIBSection が返したアンマネージドのピクセル領域を指定値で埋める。
+    /// 呼び出し側が DIB を保持している間（DeleteObject 前）だけ使うこと。</summary>
+    private static unsafe void FillUnmanaged(nint bits, int byteCount, byte value)
+        => new Span<byte>((void*)bits, byteCount).Fill(value);
+
     private static bool HasVisibleAlpha(nint bits, int pixelCount)
     {
         for (var index = 3; index < checked(pixelCount * 4); index += 4)
@@ -464,10 +471,8 @@ internal static partial class ShellThumbnailService
 
         try
         {
-            var byteCount = checked(requestedSize * requestedSize * 4);
-            var white = new byte[byteCount];
-            Array.Fill(white, byte.MaxValue);
-            Marshal.Copy(white, 0, maskBits, byteCount);
+            // AND mask 描画前の白地。managed 配列を経由せず DIB を直接 0xFF で埋める。
+            FillUnmanaged(maskBits, checked(requestedSize * requestedSize * 4), byte.MaxValue);
 
             var deviceContext = CreateCompatibleDC(0);
             if (deviceContext == 0)

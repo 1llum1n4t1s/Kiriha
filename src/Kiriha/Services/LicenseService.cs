@@ -445,6 +445,10 @@ public static class LicenseService
 
         /// <summary>サーバーに到達できない。</summary>
         Unreachable,
+
+        /// <summary>サーバーは権利証を返したが、端末へ保存できなかった（空き容量・アクセス権）。
+        /// 「接続できない」と表示すると原因を取り違えて再試行させるため区別する。</summary>
+        SaveFailed,
     }
 
     /// <summary>購入時のメールアドレスへ確認コードを送るよう hub へ依頼する。</summary>
@@ -511,9 +515,7 @@ public static class LicenseService
             }
 
             // 受け取った権利証も署名検証を通す（サーバーを無条件に信頼しない）。
-            return ActivateKey(credential) == LicenseActivationResult.Activated
-                ? RecoveryRedeemResult.Activated
-                : RecoveryRedeemResult.Unreachable;
+            return ToRecoveryRedeemResult(ActivateKey(credential));
         }
         catch (Exception ex)
         {
@@ -521,6 +523,17 @@ public static class LicenseService
             return RecoveryRedeemResult.Unreachable;
         }
     }
+
+    /// <summary>サーバーから受け取った権利証の適用結果を、確認コード照合の結果へ写す。
+    /// 保存失敗を「到達不能」と混同すると、コード消費済みなのに接続の問題として案内してしまうため分ける。</summary>
+    internal static RecoveryRedeemResult ToRecoveryRedeemResult(LicenseActivationResult activation)
+        => activation switch
+        {
+            LicenseActivationResult.Activated => RecoveryRedeemResult.Activated,
+            LicenseActivationResult.StorageError => RecoveryRedeemResult.SaveFailed,
+            // 署名検証に通らない権利証は従来どおり到達不能（サーバー側の異常）として扱う。
+            _ => RecoveryRedeemResult.Unreachable,
+        };
 
     /// <summary>キーの形式と署名を検証する。</summary>
     private static bool TryParseAndVerify(string key, out LicensePayload payload)

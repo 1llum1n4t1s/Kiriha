@@ -24,9 +24,15 @@ internal readonly record struct FileOperationResult(FileOperationOutcome Outcome
 internal static partial class FileOperationService
 {
     private static nint _ownerWindow;
+    private static long _operationSequence;
 
     public static void SetOwnerWindow(nint owner)
         => Interlocked.Exchange(ref _ownerWindow, owner);
+
+    /// <summary>開始したファイル操作の通し番号。ステータスバーの操作エラーが「その後に別の操作が始まっていない
+    /// 最新の結果」かを判定するために使う（新しい操作の成功が監視の差分だけで反映される経路でも、
+    /// 古いエラー表示を残さない）。</summary>
+    internal static long OperationSequence => Interlocked.Read(ref _operationSequence);
     private const uint FofAllowUndo = 0x0040;
     private const uint FofRenameOnCollision = 0x0008;
     /// <summary>削除を「ごみ箱へ」にする（FOFX_RECYCLEONDELETE）。FOF_ALLOWUNDO と併せて指定する。</summary>
@@ -106,18 +112,22 @@ internal static partial class FileOperationService
     }
 
     /// <summary>ごみ箱へ削除（Explorer 同様 Undo 可能）。permanent = true で完全削除（システム確認あり）。
-    /// <paramref name="recycled"/> を渡すと、ごみ箱へ入った項目（Ctrl+Z の復元元）を受け取れる。</summary>
+    /// <paramref name="recycled"/> を渡すと、ごみ箱へ入った項目（Ctrl+Z の復元元）を受け取れる。
+    /// <paramref name="showErrorUi"/> = true は、黙って試した 1 回目が使用中以外の理由で止まった後の
+    /// 続行用。エクスプローラーと同じくシェル標準のエラー / 権限確認ダイアログを出し、
+    /// 最初の失敗で全体を打ち切らない（<see cref="GetInteractiveDeleteOperationFlags"/> 参照）。</summary>
     public static FileOperationResult DeleteToRecycleBin(
         IReadOnlyList<string> sources,
         bool permanent = false,
-        List<RecycledItem>? recycled = null)
+        List<RecycledItem>? recycled = null,
+        bool showErrorUi = false)
     {
         // 完全削除でも項目別の失敗 HRESULT が必要。これを拾わないと FOF_NOERRORUI 下の
         // 共有違反を成功扱いにして、ロック元プロセスを閉じる確認へ到達できない。
         var sink = new FileOperationTrackingSink();
         var result = Execute(
-            GetDeleteOperationFlags(permanent),
-            "削除",
+            showErrorUi ? GetInteractiveDeleteOperationFlags(permanent) : GetDeleteOperationFlags(permanent),
+            showErrorUi ? "削除（標準UIで続行）" : "削除",
             (operation, _) =>
             {
                 foreach (var source in sources)
@@ -219,6 +229,27 @@ internal static partial class FileOperationService
     internal static uint GetDeleteOperationFlags(bool permanent)
         => (permanent ? 0 : FofAllowUndo | FofxRecycleOnDelete)
             | FofxEarlyFailure | FofNoErrorUi | FofxShowElevationPrompt;
+
+    /// <summary>
+    /// 1 回目（<see cref="GetDeleteOperationFlags"/>）が使用中以外の理由で止まった後、残りを続ける削除のフラグ。
+    ///
+    /// 1 回目は共有違反を独自のロック解除フローへ返すため FOFX_EARLYFAILURE | FOF_NOERRORUI で黙って試すが、
+    /// その組み合わせでは「管理者の権限が必要」「パスが見つからない」等でも何も表示せず最初の 1 件で全体が止まり、
+    /// 利用者には削除が突然終わったようにしか見えなかった。続行時はこの 2 つを外し、エクスプローラーと同じ
+    /// 「スキップ / 再試行 / 続行（権限昇格）」のシェル標準ダイアログに判断を委ねる。
+    /// 削除確認（FOF_NOCONFIRMATION）は省略しない。確認が 2 回目にもう一度出得るが、
+    /// 省略すると「ごみ箱に入らないため完全に削除します」等の重要な確認まで自動で承諾されてしまうため。
+    /// </summary>
+    internal static uint GetInteractiveDeleteOperationFlags(bool permanent)
+        => (permanent ? 0 : FofAllowUndo | FofxRecycleOnDelete) | FofxShowElevationPrompt;
+
+    /// <summary>
+    /// 黙って試した削除の失敗を、シェル標準 UI 付きの続行へ回すべきか。
+    /// 共有違反はロック中プロセスを閉じる独自フローの担当なので対象外（拒否された直後に
+    /// シェルの「使用中」ダイアログを重ねて出さない）。取消・成功も続行しない。
+    /// </summary>
+    internal static bool ShouldContinueDeleteWithShellUi(FileOperationResult result)
+        => result.Outcome == FileOperationOutcome.Failed && !IsSharingViolation(result.NativeErrorCode);
 
     /// <summary>履歴の元に戻す / やり直し用に、各項目を指定した正確なパスへ移動または改名する。</summary>
     public static FileOperationResult MoveToPaths(
@@ -337,6 +368,7 @@ internal static partial class FileOperationService
         string? destination,
         IFileOperationProgressSink? sink = null)
     {
+        Interlocked.Increment(ref _operationSequence);
         var result = new FileOperationResult(FileOperationOutcome.Failed, 0);
         Exception? error = null;
 

@@ -91,15 +91,48 @@ public partial class TabViewModel : ObservableObject
     /// <summary>操作エラーは翻訳済み文字列ではなくコードを保持し、言語変更時にも再翻訳する。</summary>
     private sealed record StatusOperationError(int Code);
 
+    /// <summary>操作エラーを表示した時点の <see cref="FileOperationService.OperationSequence"/>。</summary>
+    private long _operationErrorSequence = -1;
+
     internal void SetStatus(string key, params object?[] arguments)
     {
         _statusKey = key;
         _statusArguments = arguments;
+        if (arguments.Any(argument => argument is StatusOperationError))
+        {
+            _operationErrorSequence = FileOperationService.OperationSequence;
+        }
+
         RefreshStatusText();
     }
 
     internal void SetStatusError(string key, int code)
         => SetStatus(key, new StatusOperationError(code));
+
+    /// <summary>ステータスバーが操作エラー（削除失敗など）を表示中か。</summary>
+    internal bool IsShowingOperationError
+        => _statusKey is not null && _statusArguments.Any(argument => argument is StatusOperationError);
+
+    /// <summary>表示中の操作エラーが、その後に新しいファイル操作が始まっていない最新の結果か。
+    /// 外部変更の読み直しで上書きしないのはこの間だけ。新しい操作が成功して監視の差分だけで
+    /// 一覧が更新される経路（右クリックの削除・名前の変更等）では、古いエラーを件数表示へ戻す。
+    /// FileOperationService を通らない Shell 独自の動詞（他社製メニュー項目等）は番号を進めないため、
+    /// その後は移動・F5・検索・次の操作まで前のエラーが残る。右クリックの削除は Kiriha 側で処理し、
+    /// その失敗がメニュー終了直後の再読込で消えないよう、ここでは明示的な消去口を設けていない。</summary>
+    private bool IsShowingLatestOperationError
+        => IsShowingOperationError && _operationErrorSequence == FileOperationService.OperationSequence;
+
+    private void ShowItemCountStatus(int count, string query)
+    {
+        if (query.Length == 0)
+        {
+            SetStatus("Text.Status.ItemCount", count);
+        }
+        else
+        {
+            SetStatus("Text.Status.ItemCountFiltered", count, query);
+        }
+    }
 
     partial void OnStatusTextChanged(string value)
     {
@@ -2178,7 +2211,7 @@ public partial class TabViewModel : ObservableObject
             {
                 // Error 復帰や監視バッファ超過は、通知時刻にかかわらず停止中の取りこぼしを含み得る。
                 // 通常差分の重複抑止用時刻を流用せず、必ず全体を再列挙する。
-                NavigateTo(CurrentPath, record: false);
+                ReloadForExternalChange();
                 return;
             }
 
@@ -2350,7 +2383,7 @@ public partial class TabViewModel : ObservableObject
         all.AddRange(additions);
 
         SetAllEntries(ApplySort(all).ToList());
-        ApplyFilter();
+        ApplyFilter(keepOperationError: true);
         ReconcileSelectionWithEntries();
     }
 
@@ -2899,7 +2932,7 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>同時実行枠を確保してサムネイル生成を1段だけ実行する。
+    /// <summary>同時実行枠を確保してサムネイル生成（または Windows 標準アイコン取得）を1段だけ実行する。
     /// 枠は段ごとに解放し、高解像度読み込みが他項目の低解像度読み込みを追い越さないようにする。</summary>
     private static async Task<Bitmap?> LoadThumbnailAsync(
         ThumbnailScope scope,
@@ -3214,24 +3247,16 @@ public partial class TabViewModel : ObservableObject
         var token = scope.Token;
         try
         {
-            await scope.Gate.WaitAsync(token).ConfigureAwait(false);
-            try
-            {
-                var bitmap = await Task.Run(() =>
-                {
-                    token.ThrowIfCancellationRequested();
-                    return ShellThumbnailService.TryGetIcon(entry.FullPath, WindowsIconPixelSize);
-                }, token).ConfigureAwait(false);
+            // 同時実行枠の確保・解放はサムネイルと同じ規約（LoadThumbnailAsync）に任せる。
+            var bitmap = await LoadThumbnailAsync(
+                scope,
+                token,
+                () => ShellThumbnailService.TryGetIcon(entry.FullPath, WindowsIconPixelSize)).ConfigureAwait(false);
 
-                // 反映だけを UI スレッドへ、入力より低い優先度で流す（サムネイルと同じ理由）。
-                Dispatcher.UIThread.Post(
-                    () => PublishWindowsIcon(entry, bitmap, token),
-                    DispatcherPriority.Background);
-            }
-            finally
-            {
-                scope.Gate.Release();
-            }
+            // 反映だけを UI スレッドへ、入力より低い優先度で流す（サムネイルと同じ理由）。
+            Dispatcher.UIThread.Post(
+                () => PublishWindowsIcon(entry, bitmap, token),
+                DispatcherPriority.Background);
         }
         catch (OperationCanceledException) { }
         catch (Exception ex)
@@ -3568,6 +3593,12 @@ public partial class TabViewModel : ObservableObject
     public void NavigateTo(string path, bool record = true)
         => _ = NavigateToAsync(path, record);
 
+    /// <summary>フォルダー監視の全体読み直し・監視が無いときの保険の再読込など、外部変更による現在フォルダーの読み直し。
+    /// 操作エラーの表示を件数で上書きしない（<see cref="ApplyFilter"/> の keepOperationError 参照）。</summary>
+    internal void ReloadForExternalChange()
+        => _ = NavigateToCoreAsync(CurrentPath, record: false, allowPinnedPathUpdate: false, forceRefresh: false,
+            externalChange: true);
+
     /// <summary>タブが選択された時点で、表示中の実フォルダーが引き続き存在するか確認する。</summary>
     public void EnsureCurrentPathAvailable()
         => _ = EnsureCurrentPathAvailableAsync();
@@ -3613,7 +3644,8 @@ public partial class TabViewModel : ObservableObject
         bool allowPinnedPathUpdate,
         bool forceRefresh,
         Action? onNavigationCommitted = null,
-        object? historyNavigationOwner = null)
+        object? historyNavigationOwner = null,
+        bool externalChange = false)
     {
         if (_isDetached) return;
 
@@ -3801,7 +3833,7 @@ public partial class TabViewModel : ObservableObject
         _suppressSearchFilter = true;
         SearchText = "";
         _suppressSearchFilter = false;
-        ApplyFilter(forceReset: forceRefresh);
+        ApplyFilter(forceReset: forceRefresh, keepOperationError: externalChange && isReload && !forceRefresh);
         SetListLoadState(loading: false, failed: false);
 
         // 読み直しではパンくずも選択の内訳も変わらない。作り直すとパンくずが毎回組み直されて
@@ -4099,7 +4131,11 @@ public partial class TabViewModel : ObservableObject
     }
 
     /// <summary>検索テキストで現在のフォルダー内容を絞り込む。</summary>
-    private void ApplyFilter(bool forceReset = false)
+    /// <param name="keepOperationError">フォルダー監視など外部変更による読み直しのとき true。
+    /// 削除失敗などの操作エラーを表示中なら件数表示で上書きしない。大きなフォルダーの削除が途中で止まると、
+    /// 監視の通知が失敗表示の直後にまとめて届き、エラーが一瞬で「N 個の項目」に置き換わって
+    /// 利用者からは何も表示されずに終わったように見えていた。移動・F5・検索・次の操作では通常どおり置き換える。</param>
+    private void ApplyFilter(bool forceReset = false, bool keepOperationError = false)
     {
         // ApplyFilter が組み立てるのは常に現在のフォルダー直下（_allEntries）だけの一覧で、
         // サブフォルダーを含む再帰結果ではない。NavigateToAsync の移動・再読み込み、検索語を
@@ -4119,14 +4155,12 @@ public partial class TabViewModel : ObservableObject
 
         ReplaceEntries(filtered, forceReset);
 
-        if (query.Length == 0)
+        if (keepOperationError && IsShowingLatestOperationError)
         {
-            SetStatus("Text.Status.ItemCount", filtered.Count);
+            return;
         }
-        else
-        {
-            SetStatus("Text.Status.ItemCountFiltered", filtered.Count, query);
-        }
+
+        ShowItemCountStatus(filtered.Count, query);
     }
 
     /// <summary>一覧をスナップショット単位で置換し、3 つの ListBox へ各 1 回だけ通知する。
@@ -4484,7 +4518,10 @@ public partial class TabViewModel : ObservableObject
         }
 
         input = Environment.ExpandEnvironmentVariables(input);
-        if (input == "~" || input.StartsWith("~\\") || input.StartsWith("~/"))
+        // パスの記号判定なので序数比較にする（カルチャ依存比較は無視可能文字を読み飛ばすため不要）。
+        if (input == "~"
+            || input.StartsWith("~\\", StringComparison.Ordinal)
+            || input.StartsWith("~/", StringComparison.Ordinal))
         {
             input = Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),
@@ -5022,6 +5059,7 @@ public partial class TabViewModel : ObservableObject
             // 使用中エラー（共有違反 / ロック違反）なら、ロック中プロセスを閉じてからの再試行を試みる。
             // それ以外の失敗・再試行できない事情のときは failure がそのまま戻る。
             result = await RetryAfterClosingLockingProcessesAsync(this, targets, permanent, recycled, result);
+            result = await ContinueDeleteWithShellUiAsync(targets, permanent, recycled, result);
         }
 
         // Ctrl+Z で戻せるようにごみ箱側の項目を控える（完全削除では空のまま）。
@@ -5133,6 +5171,52 @@ public partial class TabViewModel : ObservableObject
             }
 
             await Task.Delay(25);
+        }
+    }
+
+    /// <summary>
+    /// 黙って試した削除（とロック解除の再試行）が使用中以外の理由で止まったとき、まだ残っている対象だけを
+    /// シェル標準 UI 付きで削除し直す。管理者権限が必要な項目・途中で消えたパスなどで、何も表示されないまま
+    /// 最初の 1 件で全体が打ち切られるのを防ぎ、エクスプローラーと同じダイアログで続行可否を利用者に委ねる。
+    /// 一覧の削除・統一メニューの削除・履歴（やり直し）の削除の全入口から呼ぶため static で共有する。
+    /// <paramref name="retryDelete"/> はテストでシェル UI を開かずに続行経路を検証するための差し替え口。
+    /// </summary>
+    internal static async Task<FileOperationResult> ContinueDeleteWithShellUiAsync(
+        List<string> targets,
+        bool permanent,
+        List<RecycledItem> recycled,
+        FileOperationResult failure,
+        Func<IReadOnlyList<string>, bool, List<RecycledItem>, FileOperationResult>? retryDelete = null)
+    {
+        if (!FileOperationService.ShouldContinueDeleteWithShellUi(failure))
+        {
+            return failure;
+        }
+
+        // 1 回目で消えた項目を渡すと IShellItem の生成で ERROR_FILE_NOT_FOUND になり、残りへ到達できない。
+        // リンク切れのジャンクションも Directory.Exists は true を返すため、残ったリンク自体は対象に残る。
+        var remaining = await Task.Run(() =>
+            targets.Where(path => File.Exists(path) || Directory.Exists(path)).ToList());
+        if (remaining.Count == 0)
+        {
+            // 選択した項目はすべて消えている。止まった原因は配下の既に無いパス等で、結果的に削除は完了している。
+            return new FileOperationResult(FileOperationOutcome.Success, 0);
+        }
+
+        Logger.Log(
+            $"削除を標準UIで続行します: 1回目code={failure.NativeErrorCode}（{FileOperationService.DescribeError(failure.NativeErrorCode)}）, 残り={remaining.Count}件",
+            LogLevel.Info);
+        try
+        {
+            return await Task.Run(() => retryDelete is null
+                ? FileOperationService.DeleteToRecycleBin(remaining, permanent, recycled, showErrorUi: true)
+                : retryDelete(remaining, permanent, recycled));
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 列挙後に消えた等で IShellItem を作れない場合も、1 回目の失敗を表示へ戻す。
+            Logger.LogException("削除の続行を開始できませんでした", ex);
+            return failure;
         }
     }
 
@@ -5266,6 +5350,7 @@ public partial class TabViewModel : ObservableObject
         if (!result.IsSuccess)
         {
             result = await RetryAfterClosingLockingProcessesAsync(this, targets, permanent: false, recycled, result);
+            result = await ContinueDeleteWithShellUiAsync(targets, permanent: false, recycled, result);
         }
 
         var recycledPaths = new HashSet<string>(

@@ -235,14 +235,7 @@ public sealed class StorageLayoutTests
         Directory.CreateDirectory(neighbor);
         File.WriteAllText(Path.Combine(neighbor, "safe.txt"), "safe");
         File.WriteAllText(Path.Combine(StorageLayout.Root(temp.Root), "Update.exe"), "updater");
-        var start = new System.Diagnostics.ProcessStartInfo("pwsh.exe") { UseShellExecute = false };
-        foreach (var arg in new[] { "-NoProfile", "-NonInteractive", "-Command",
-            "$ErrorActionPreference='Stop'; New-Item -ItemType Junction -Path $env:KIRIHA_TEST_LINK -Target $env:KIRIHA_TEST_TARGET | Out-Null" }) start.ArgumentList.Add(arg);
-        start.Environment["KIRIHA_TEST_LINK"] = Path.Combine(StorageLayout.Root(temp.Root), "linked");
-        start.Environment["KIRIHA_TEST_TARGET"] = neighbor;
-        using var process = System.Diagnostics.Process.Start(start)!;
-        process.WaitForExit();
-        Assert.Equal(0, process.ExitCode);
+        TestJunction.Create(Path.Combine(StorageLayout.Root(temp.Root), "linked"), neighbor);
         Assert.Throws<IOException>(() => StorageLayout.RelocateInstall(temp.Root));
         Assert.Equal("safe", File.ReadAllText(Path.Combine(neighbor, "safe.txt")));
         Assert.True(File.Exists(Path.Combine(StorageLayout.Root(temp.Root), "Update.exe")));

@@ -47,3 +47,20 @@ public class LicenseCheckResponseTests
         Assert.Null(Parse("{\"valid\":null}")!.Valid);
     }
 }
+
+/// <summary>
+/// 確認コード照合でサーバーが返した権利証を適用した結果の写し方。
+/// 確認コードはサーバー側で消費済みなので、端末への保存失敗を「サーバーに接続できない」と
+/// 案内すると原因を取り違えて同じコードを再入力させてしまう（以前の不具合）。
+/// </summary>
+public class RecoveryRedeemResultMappingTests
+{
+    [Theory]
+    [InlineData(LicenseActivationResult.Activated, LicenseService.RecoveryRedeemResult.Activated)]
+    [InlineData(LicenseActivationResult.StorageError, LicenseService.RecoveryRedeemResult.SaveFailed)]
+    [InlineData(LicenseActivationResult.InvalidKey, LicenseService.RecoveryRedeemResult.Unreachable)]
+    public void 権利証の適用結果を利用者向けの照合結果へ写す(
+        LicenseActivationResult activation,
+        LicenseService.RecoveryRedeemResult expected)
+        => Assert.Equal(expected, LicenseService.ToRecoveryRedeemResult(activation));
+}

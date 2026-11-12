@@ -99,6 +99,118 @@ public sealed class ProcessLockSafetyTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 削除の続行はシェル標準のエラーUIを出し最初の失敗で打ち切らない(bool permanent)
+    {
+        var flags = FileOperationService.GetInteractiveDeleteOperationFlags(permanent);
+        Assert.NotEqual(0u, flags & 0x00040000); // FOFX_SHOWELEVATIONPROMPT
+        Assert.Equal(0u, flags & 0x00100000); // FOFX_EARLYFAILURE を外す
+        Assert.Equal(0u, flags & 0x00000400); // FOF_NOERRORUI を外す
+        Assert.Equal(permanent ? 0u : 0x00080040u, flags & 0x00080040u); // ごみ箱と Undo は 1 回目と同じ
+        Assert.Equal(0u, flags & 0x10000010u); // 昇格の確認と削除の確認を省略しない
+        Assert.Equal(0u, flags & 0x00000004u); // 進捗 UI を隠さない（FOF_SILENT なし）
+    }
+
+    [Theory]
+    [InlineData((int)FileOperationOutcome.Failed, 2, true)] // パスが見つからない
+    [InlineData((int)FileOperationOutcome.Failed, unchecked((int)0x80270002), true)] // 管理者権限が必要
+    [InlineData((int)FileOperationOutcome.Failed, 5, true)] // アクセス拒否
+    [InlineData((int)FileOperationOutcome.Failed, 32, false)] // 共有違反はロック解除フローの担当
+    [InlineData((int)FileOperationOutcome.Failed, unchecked((int)0x80270027), false)]
+    [InlineData((int)FileOperationOutcome.Cancelled, 0, false)]
+    [InlineData((int)FileOperationOutcome.Success, 0, false)]
+    public void 使用中以外の削除失敗だけを標準UIでの続行対象にする(int outcome, int code, bool expected)
+        => Assert.Equal(
+            expected,
+            FileOperationService.ShouldContinueDeleteWithShellUi(
+                new FileOperationResult((FileOperationOutcome)outcome, code)));
+
+    [Fact]
+    public void ファイル操作は開始ごとに通し番号を進める()
+    {
+        // 失敗する操作でも開始時点で番号が進むこと（エラー表示より新しい操作の判定に使う）。
+        using var temp = new TempDirectory("operation-sequence");
+        var before = FileOperationService.OperationSequence;
+        var result = FileOperationService.DeleteToRecycleBin([temp.Combine("missing.txt")], permanent: true);
+
+        Assert.False(result.IsSuccess);
+        Assert.True(FileOperationService.OperationSequence > before);
+    }
+
+    [Fact]
+    public async Task 削除の続行は残っている対象だけを渡し結果を返す()
+    {
+        using var temp = new TempDirectory("delete-continue");
+        var remainingFile = temp.CreateFile("remaining.txt");
+        var remainingDirectory = temp.CreateSubDirectory("remaining-dir");
+        var vanished = temp.Combine("already-deleted.txt");
+
+        IReadOnlyList<string>? passed = null;
+        var passedPermanent = false;
+        var result = await TabViewModel.ContinueDeleteWithShellUiAsync(
+            [vanished, remainingFile, remainingDirectory],
+            permanent: true,
+            [],
+            new FileOperationResult(FileOperationOutcome.Failed, unchecked((int)0x80270002)),
+            (paths, permanent, _) =>
+            {
+                passed = paths;
+                passedPermanent = permanent;
+                return new FileOperationResult(FileOperationOutcome.Success, 0);
+            });
+
+        Assert.True(result.IsSuccess);
+        Assert.Equal([remainingFile, remainingDirectory], passed);
+        Assert.True(passedPermanent);
+    }
+
+    [Fact]
+    public async Task 対象がすべて消えていれば続行せず成功として返す()
+    {
+        using var temp = new TempDirectory("delete-continue-gone");
+        var called = false;
+        var result = await TabViewModel.ContinueDeleteWithShellUiAsync(
+            [temp.Combine("gone-1"), temp.Combine("gone-2")],
+            permanent: false,
+            [],
+            new FileOperationResult(FileOperationOutcome.Failed, 2),
+            (_, _, _) =>
+            {
+                called = true;
+                return new FileOperationResult(FileOperationOutcome.Failed, 2);
+            });
+
+        Assert.True(result.IsSuccess);
+        Assert.False(called);
+    }
+
+    [Theory]
+    [InlineData((int)FileOperationOutcome.Failed, 32)]
+    [InlineData((int)FileOperationOutcome.Cancelled, 0)]
+    public async Task 使用中エラーと取消は続行せずそのまま返す(int outcome, int code)
+    {
+        using var temp = new TempDirectory("delete-continue-skip");
+        var file = temp.CreateFile("locked.txt");
+        var failure = new FileOperationResult((FileOperationOutcome)outcome, code);
+        var called = false;
+        var result = await TabViewModel.ContinueDeleteWithShellUiAsync(
+            [file],
+            permanent: false,
+            [],
+            failure,
+            (_, _, _) =>
+            {
+                called = true;
+                return new FileOperationResult(FileOperationOutcome.Success, 0);
+            });
+
+        Assert.Equal(failure, result);
+        Assert.False(called);
+        Assert.True(File.Exists(file));
+    }
+
+    [Theory]
     [InlineData(unchecked((int)0x80270021))]
     [InlineData(unchecked((int)0x80270022))]
     public void CopyEngineのアクセス拒否は説明付きの失敗として返す(int hr)

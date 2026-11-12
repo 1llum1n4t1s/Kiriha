@@ -1827,6 +1827,7 @@ public partial class MainWindowViewModel : ObservableObject
             LicenseService.RecoveryRedeemResult.Activated => "Text.License.Msg.Activated",
             LicenseService.RecoveryRedeemResult.InvalidCode => "Text.License.Msg.InvalidCode",
             LicenseService.RecoveryRedeemResult.NotPurchased => "Text.License.Msg.NoPurchase",
+            LicenseService.RecoveryRedeemResult.SaveFailed => "Text.License.Msg.SaveFailed",
             _ => "Text.License.Msg.ServerUnreachable",
         });
 

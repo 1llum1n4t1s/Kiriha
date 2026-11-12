@@ -122,14 +122,15 @@ public partial class MainWindow
         FileUndoService.RecordCompletedTransfers(completed, isCut);
         if (!result.IsSuccess)
         {
-            if (!result.IsCancelled)
-            {
-                SetPathErrorStatus(vm, "Text.Op.PasteFailed", result.NativeErrorCode);
-            }
-
+            // 反映を先に行い、その後にエラーを出す（削除と同じ順序で、表示の上書きを避ける）。
             if (completed.Count > 0)
             {
                 await AfterPathMutationAsync(vm);
+            }
+
+            if (!result.IsCancelled)
+            {
+                SetPathErrorStatus(vm, "Text.Op.PasteFailed", result.NativeErrorCode);
             }
 
             return;
@@ -240,6 +241,8 @@ public partial class MainWindow
             // MainWindowViewModel.SelectedTab（null 許容）をそのまま渡す。
             result = await TabViewModel.RetryAfterClosingLockingProcessesAsync(
                 vm.SelectedTab, targets, permanent: false, recycled, result);
+            // 使用中以外で黙って止まった場合は、残りをシェル標準 UI 付きで続ける（一覧の削除と同じ）。
+            result = await TabViewModel.ContinueDeleteWithShellUiAsync(targets, permanent: false, recycled, result);
         }
 
         // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じく、失敗時でも部分成功分は Ctrl+Z で戻せるように
@@ -248,15 +251,12 @@ public partial class MainWindow
 
         if (!result.IsSuccess)
         {
+            // 失敗・取消でもフォルダー配下の一部は消えている可能性があるため、先にツリーと一覧へ反映する。
+            // 反映後にエラーを出すことで、再読み込みの件数表示にエラーが上書きされない。
+            await AfterPathMutationAsync(vm);
             if (!result.IsCancelled)
             {
                 SetPathErrorStatus(vm, "Text.Op.DeleteFailed", result.NativeErrorCode);
-            }
-
-            // 部分的に消えているならツリーと一覧の見た目が実体と食い違うので反映する。
-            if (recycled.Count > 0)
-            {
-                await AfterPathMutationAsync(vm);
             }
 
             return;

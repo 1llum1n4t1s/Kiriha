@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Kiriha.Services;
 using Xunit;
 
@@ -106,16 +105,7 @@ public sealed class UserDataRelocationTests
         Directory.CreateDirectory(oldData);
         Directory.CreateDirectory(target);
         File.WriteAllText(Path.Combine(target, "untouched.txt"), "safe");
-        var start = new ProcessStartInfo("pwsh.exe") { UseShellExecute = false };
-        start.ArgumentList.Add("-NoProfile");
-        start.ArgumentList.Add("-NonInteractive");
-        start.ArgumentList.Add("-Command");
-        start.ArgumentList.Add("$ErrorActionPreference='Stop'; New-Item -ItemType Junction -Path $env:KIRIHA_TEST_LINK -Target $env:KIRIHA_TEST_TARGET | Out-Null");
-        start.Environment["KIRIHA_TEST_LINK"] = Path.Combine(oldData, "linked");
-        start.Environment["KIRIHA_TEST_TARGET"] = target;
-        using var process = Process.Start(start)!;
-        process.WaitForExit();
-        Assert.Equal(0, process.ExitCode);
+        TestJunction.Create(Path.Combine(oldData, "linked"), target);
 
         Assert.Throws<IOException>(() => SetupUserDataBackup.Initialize(temporary.Root));
         Assert.True(Directory.Exists(Path.Combine(oldData, "linked")));

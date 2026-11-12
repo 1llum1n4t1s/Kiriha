@@ -6447,7 +6447,8 @@ public partial class MainWindow : Window
             {
                 if (tab.NeedsShellRefreshBackup && tab.LastListLoadStartUtc <= invokedAtUtc)
                 {
-                    tab.NavigateTo(tab.CurrentPath, record: false);
+                    // 監視の代わりの保険なので外部変更として読み直し、直前の操作エラー表示を消さない。
+                    tab.ReloadForExternalChange();
                 }
             }, TimeSpan.FromMilliseconds(delay));
         }
