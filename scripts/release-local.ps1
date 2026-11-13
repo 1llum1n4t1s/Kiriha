@@ -1,12 +1,18 @@
-# release-local.ps1 — ローカル署名付き Velopack リリース
+# release-local.ps1 — 署名付き Velopack リリース
 #
-# SimplySign (Certum クラウド署名) は Desktop 接続 + スマホトークンが必要で
-# GitHub Actions からは署名できないため、リリースは本スクリプトでローカル実行する。
+# 署名は Sigilune (Certum SimplySign のクラウド鍵を signtool /dlib で使う CLI) で行う。
+# 通常のリリースは GitHub Actions の .github/workflows/release.yml (手動起動・Environment "release") が
+# 本スクリプトを実行する。ローカル実行も同じ手順で動き、検証や再開に使う。
+#
+# 署名は 2 段階: vpk が Kiriha.exe・Velopack Setup などを署名し、その署名済み Setup を埋め込んだ
+# 設定保全ラッパー Kiriha.Setup.exe (新規ビルドで未署名) を別途署名する。同じファイルへの
+# 入れ子署名 (SHA1+SHA256 等) ではないため、どちらも sigilune sign で再現できる。
 #
 # 前提:
-#   - SimplySign Desktop が接続済み (証明書が CurrentUser\My に見えていること)
+#   - Sigilune を使えること (scripts/Sigilune.Common.ps1 参照)。
+#     ローカルは `sigilune setup` で Certum アカウントを登録済み、CI は SIGILUNE_EMAIL / SIGILUNE_TOTP_URI を渡す
 #   - Directory.Build.props の <Version> がリリースしたいバージョンになっていること (/vava 済み)
-#   - D:\Dev\Secret\secrets.json に cloudflare.api_token があること
+#   - 環境変数 CLOUDFLARE_API_TOKEN (CI)、なければ D:\Dev\Secret\secrets.json の cloudflare.api_token (ローカル)
 #
 # 使い方:
 #   pwsh scripts/release-local.ps1                # フルリリース (build + sign + upload + cleanup)
@@ -37,8 +43,8 @@ $BaseUrl = 'https://kiriha.kagayoi.com'
 $ZoneName = 'kagayoi.com'
 $AccountId = '10901bfadbf1005164774a7350082985'
 $SecretsPath = 'D:\Dev\Secret\secrets.json'
+# 署名者の CN。証明書の年次更新で thumbprint が変わっても同じ値で照合できる。
 $CertSubjectName = 'Open Source Developer Yuichiro Shinozaki'
-$SignParams = "/n `"$CertSubjectName`" /fd SHA256 /td SHA256 /tr http://time.certum.pl"
 $RuntimeMatrix = @{
     'win-x64'   = @{ PlatformTarget = 'x64';   Channel = 'win' }
     'win-arm64' = @{ PlatformTarget = 'ARM64'; Channel = 'win-arm64' }
@@ -90,14 +96,10 @@ function Protect-SetupUserData {
             -p:SetupPayloadPath=$installer -o $setupPublish --artifacts-path $setupBuild
     }
     $protectedSetup = Join-Path $setupPublish 'Kiriha.Setup.exe'
-    $signTool = (Get-Command signtool.exe -ErrorAction Stop).Source
-    Invoke-Native "設定保全 Setup の署名 ($($Plan.Runtime))" {
-        & $signTool sign /n $CertSubjectName /fd SHA256 /td SHA256 /tr http://time.certum.pl $protectedSetup
-    }
-    $signature = Get-AuthenticodeSignature -LiteralPath $protectedSetup
-    if ($signature.Status -ne 'Valid' -or $signature.SignerCertificate.Subject -notlike "CN=$CertSubjectName*") {
-        throw "設定保全 Setup の署名検証に失敗しました: $protectedSetup"
-    }
+    # 新規ビルドした外側ラッパーへ署名する。Invoke-SigiluneSign は署名後に有効性・署名者 CN・
+    # タイムスタンプを確認し、不一致なら停止する。Sigilune の場所は冒頭で絶対パスに確定済み
+    # (Initialize-NativeCompiler が PATH を巻き戻すため、ここで PATH から探さない)。
+    Invoke-SigiluneSign -SigiluneExe $Sigilune -Path $protectedSetup -CertificateSubjectName $CertSubjectName
     # vpk の assets manifest は名前・種別だけを持つ。最終ハッシュはこの置換後に確定する。
     Copy-Item -LiteralPath $protectedSetup -Destination $installer -Force
 }
@@ -199,12 +201,15 @@ if (-not $VerificationRoot) {
 $VerificationRoot = [IO.Path]::GetFullPath($VerificationRoot)
 
 if (-not $UploadOnly -or $PreflightOnly) {
-    $cert = Get-ChildItem Cert:\CurrentUser\My |
-        Where-Object { $_.Subject -like "CN=$CertSubjectName*" -and $_.NotAfter -gt (Get-Date) }
-    if (-not $cert) {
-        throw '署名証明書が見つかりません。SimplySign Desktop へログインしてください。'
-    }
-    Write-Host "署名証明書: $($cert.Subject) (期限 $($cert.NotAfter.ToString('yyyy-MM-dd')))"
+    # 署名の準備 (Sigilune の場所とクラウドへのログインを、ビルド前に確認して早く落とす)。
+    # 配信だけを再開する -UploadOnly では署名しないためログインしない。
+    . (Join-Path $PSScriptRoot 'Sigilune.Common.ps1')
+    $Sigilune = Resolve-SigiluneExe
+    Connect-Sigilune -SigiluneExe $Sigilune
+    # Velopack はファイルごとに別プロセスで署名テンプレートを実行する。Sigilune はログインを共有し、
+    # 署名後に有効性・署名者・タイムスタンプを検証して失敗なら非0で終わる。
+    # DirectML / onnxruntime など既に信頼済み署名のあるファイルは vpk 自身が飛ばす。
+    $SignTemplate = "`"$Sigilune`" sign {{file}}"
 
     # Velopack (vpk) は常に最新安定版を使う (ゆろ君ルール): NuGet から実行時に最新を解決して pin する
     $VpkVersion = (Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/vpk/index.json' -TimeoutSec 30).versions |
@@ -225,9 +230,12 @@ if (-not $UploadOnly -or $PreflightOnly) {
 # R2 アップロード後の途中失敗 (新ファイルだけ R2 に乗ってパージ・クリーンアップが
 # 走らない半端なリリース) を避け、何もアップロードしていない時点で fail fast する
 if (-not $SkipUpload) {
-    $secrets = Get-Content $SecretsPath -Raw | ConvertFrom-Json
-    if (-not $secrets.cloudflare.api_token) { throw "secrets.json に cloudflare.api_token が見つかりません" }
-    $env:CLOUDFLARE_API_TOKEN = $secrets.cloudflare.api_token
+    # CI では Environment "release" の Secret が環境変数で渡る。ローカルは secrets.json から必要なキーだけ読む。
+    if (-not $env:CLOUDFLARE_API_TOKEN) {
+        $secrets = Get-Content $SecretsPath -Raw | ConvertFrom-Json
+        if (-not $secrets.cloudflare.api_token) { throw "secrets.json に cloudflare.api_token が見つかりません" }
+        $env:CLOUDFLARE_API_TOKEN = $secrets.cloudflare.api_token
+    }
     $env:CLOUDFLARE_ACCOUNT_ID = $AccountId
     $r2Headers = @{ Authorization = "Bearer $($env:CLOUDFLARE_API_TOKEN)" }
     $bucketResponse = Invoke-RestMethod -Uri "https://api.cloudflare.com/client/v4/accounts/$AccountId/r2/buckets/$Bucket" -Headers $r2Headers -TimeoutSec 30 -MaximumRedirection 0
@@ -314,7 +322,7 @@ foreach ($plan in $publishPlans) {
             --outputDir $ArtifactsDir `
             --channel $plan.Channel `
             --shortcuts 'StartMenuRoot,Desktop' `
-            --signParams $SignParams
+            --signTemplate $SignTemplate
     }
     Protect-SetupUserData $plan
 }

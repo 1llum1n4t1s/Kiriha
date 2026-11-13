@@ -125,7 +125,7 @@ AI機能は既定OFFです。設定の「AI機能」でONにしたとき、お�
 ### 更新と配信
 
 1. `UpdateService` が `kiriha.kagayoi.com` のVelopack manifestを確認します。
-2. ローカルリリースはx64／ARM64をNative AOT publishし、Velopackで署名・パッケージ化します。署名済みのVelopack SetupをNative AOTの `Kiriha.Setup` に埋め込み、データ保全を先に行うSetupとして再署名します。
+2. リリース（通常は手動起動の `release.yml` がGitHub Actionsで `release-local.ps1` を実行し、ローカルでも同じ手順で動く）はx64／ARM64をNative AOT publishし、Velopackで署名・パッケージ化します。署名済みのVelopack SetupをNative AOTの `Kiriha.Setup` に埋め込み、データ保全を先に行うSetupとして外側のラッパーを署名します。署名はいずれもSigiluneがCertumのクラウド鍵で行い、同一ファイルへの入れ子署名は使いません。
 3. 公開前に検証した成果物をR2へ置き、固定URLのキャッシュを全件パージします。公開はR2書込みの受付成功で判定し、パージ失敗は既存どおり警告して続行します。公開後の配信内容取得・ハッシュ再照合・CDN伝播待ちは行いません。旧版清掃では全公開manifestを取得し、参照中の成果物を保護します。
 4. `../vps-web/deploy/lp-gateways/kiriha/worker.js` がlanding pageとR2成果物を同一ホストで配信します。
 
@@ -180,7 +180,7 @@ Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使�
 - **表示資産を遅延処理する:** 大きいフォルダーでも入力を優先するため、サムネイル・Shellアイコン・プレビューを可視範囲から非同期取得します。画像が届く前はプレースホルダーを表示します。
 - **Windows標準アイコンは項目固有の表示を優先する:** 通常の項目はシステムイメージ一覧から取得し、実パスの照会が失敗した場合や汎用ファイルアイコンを返した場合は拡張子の関連付けで補います。フォルダーや項目固有のアイコンは保持します。実行ファイル・ショートカット・アイコン形式などは、小さい元画像が大きなキャンバス中央へ縮んで表示されるのを避けるためImageFactoryを先に使います。両経路を相互のフォールバックにし、システム一覧の所有権はWindowsに残して取得した画像だけをアプリが管理します。APIとCommon Controls v6のmanifest依存は [references/architecture.md](references/architecture.md) を参照してください。
 - **フォルダー別表示を独立保存する:** Explorer同様に場所ごとの表示を再現できます。全体既定とフォルダー記録の二層を保ち、リセット操作で明示的に統合します。`FolderViewSettingsService` はJSONの読込失敗や `Folders: null` に加え、現行スキーマ以降の配列にnull項目や空白のパスがある場合も、辞書へ取り込む前にバックアップを試します。両方を読めなければ空の記録から開始し、旧スキーマの記録は破棄します。`TabViewModel` は未定義の表示モードを適用せず、現在の有効な表示を維持して一覧が消えるのを防ぎます。
-- **ローカル署名リリースを使う:** クラウド署名の対話承認が必要なためCIでは完結できません。`scripts/release-local.ps1` が直列publish、署名、R2公開、固定URLのキャッシュパージを一つの経路にまとめます。
+- **CI署名リリースを使う:** SigiluneがSimplySign DesktopなしでCertumのクラウド鍵を使えるため、手動起動の `release.yml`（Environment `release` のSecretsだけを読む）で完結します。`scripts/release-local.ps1` が直列publish、署名、R2公開、固定URLのキャッシュパージを一つの経路にまとめ、ローカル実行も同じ手順で動きます。TOTP登録情報を持つSecretsを読めるワークフローは増やしません。
 
 詳細な実装上の注意、実測結果、変更時に維持すべき局所契約は [references/architecture.md](references/architecture.md) にあります。
 

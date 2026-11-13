@@ -42,17 +42,17 @@ From Git Bash, AOT's link step needs vswhere on PATH or it fails:
 export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/Installer"
 ```
 
-When an explicit release is requested, use the `vava` workflow: run `scripts/release-local.ps1`, which publishes and signs the x64/ARM64 Velopack artifacts, uploads them to Cloudflare R2, requests cache purges for fixed URLs, and prunes obsolete packages. Completion uses upload acceptance; cache purge failures retain the existing warning behavior. Do not download published files or wait for CDN propagation. The script has external effects and reads the Cloudflare credential from `D:\Dev\Secret\secrets.json`; do not use it as a normal build or verification command. `../vps-web/deploy/lp-gateways/kiriha/worker.js` serves both the landing page and R2-hosted update files through `kiriha.kagayoi.com`.
+When an explicit release is requested, use the `vava` workflow. Official releases run `scripts/release-local.ps1` in GitHub Actions via the manually dispatched `.github/workflows/release.yml` (Environment `release`: `SIGILUNE_EMAIL` / `SIGILUNE_TOTP_URI` / `CLOUDFLARE_API_TOKEN`; it also checks out LlmChamber into `.ci/LlmChamber`), e.g. `gh workflow run release.yml --repo 1llum1n4t1s/Kiriha --ref main -f skip_upload=false`; local runs use the same script. Signing uses Sigilune (`scripts/Sigilune.Common.ps1`, Certum cloud key via signtool `/dlib`, no SimplySign Desktop): vpk signs the app and Velopack Setup, then the script signs the newly built `Kiriha.Setup.exe` wrapper that embeds the signed Setup. The script publishes and signs the x64/ARM64 Velopack artifacts, uploads them to Cloudflare R2, requests cache purges for fixed URLs, and prunes obsolete packages. Completion uses upload acceptance; cache purge failures retain the existing warning behavior. Do not download published files or wait for CDN propagation. The script has external effects and reads the Cloudflare credential from `CLOUDFLARE_API_TOKEN`, or locally from `D:\Dev\Secret\secrets.json`; do not use it as a normal build or verification command. `../vps-web/deploy/lp-gateways/kiriha/worker.js` serves both the landing page and R2-hosted update files through `kiriha.kagayoi.com`.
 
-公開依頼時はリポジトリルートで次の事前確認を行い、成功した場合だけリリースを実行する。
+ローカルで公開する場合はリポジトリルートで次の事前確認（Sigilune のクラウドログインを含む）を行い、成功した場合だけリリースを実行する。ログインを自動再試行せず、署名を省略して続行しない。
 
 ```powershell
 pwsh -NoProfile -File scripts/release-local.ps1 -PreflightOnly
-if ($LASTEXITCODE -ne 0) { throw 'リリースの事前確認に失敗したよ。SimplySign Desktop、ネットワーク、Cloudflare 認証、Wrangler の状態を確認してから /vava を再実行してね' }
+if ($LASTEXITCODE -ne 0) { throw 'リリースの事前確認に失敗したよ。sigilune status での登録、ネットワーク、Cloudflare 認証、Wrangler の状態を確認してから /vava を再実行してね' }
 pwsh -NoProfile -File scripts/release-local.ps1
 ```
 
-リリース成果物は `local-release/<version>/artifacts/` に保持します。同じ版の成果物がある場合は再ビルドで上書きせず、配信再開には `pwsh -File scripts/release-local.ps1 -UploadOnly` を使ってください。初回に `-Runtimes` を指定した場合は同じ対象・順序を指定します。`-UploadOnly` と `-SkipUpload` は併用できません。再開時の検証と成果物の保持理由は [DESIGN.md](DESIGN.md#更新と配信) を参照してください。
+リリース成果物は `local-release/<version>/artifacts/` に保持します（CI ではジョブ終了で消えるため、`artifacts/` と `verified-artifacts.json` を Actions の成果物として 7 日間残します。CI での配信だけの再開はできないので、失敗時は成果物を同じ配置へ取得してローカルで `-UploadOnly` を使うか、版を確認してリリースし直します）。同じ版の成果物がある場合は再ビルドで上書きせず、配信再開には `pwsh -File scripts/release-local.ps1 -UploadOnly` を使ってください。初回に `-Runtimes` を指定した場合は同じ対象・順序を指定します。`-UploadOnly` と `-SkipUpload` は併用できません。再開時の検証と成果物の保持理由は [DESIGN.md](DESIGN.md#更新と配信) を参照してください。
 
 未完了の成果物だけを再送するときは、送信対象から外す成果物を公開URLから取得して保存済み成果物と照合してから、PowerShell内で `./scripts/release-local.ps1 -UploadOnly -UploadFiles @('Kiriha-win-Setup.exe')` のように保存済みファイル名を指定します。この照合は通信結果が不明な成果物への重複送信を避けるための再開判断です。`-UploadFiles` は `-UploadOnly` 専用で、空配列なら送信せずキャッシュパージへ進みます。指定を省略すると全成果物を再送します。
 
