@@ -186,4 +186,66 @@ public class FileUndoTests
             new FileOperationTransfer(item.RecycledParsingName, @"C:\src\report (2).txt"),
             existing));
     }
+
+    [Fact]
+    public void ごみ箱の無いドライブで完全削除された作成項目も取り消し完了として扱う()
+    {
+        // ごみ箱を使えないボリュームでは Windows が完全削除するため、進捗シンクからごみ箱側の項目が
+        // 届かない。削除後に確実に無いと確認できたパスは完了とし、取り消し失敗（エラー 0）と誤報しないこと。
+        var created = new[] { @"D:\dest\copied", @"D:\dest\still-there.txt" };
+        var remaining = TabViewModel.ResolveUndoneCreationRemaining(
+            created,
+            [],
+            path => !path.EndsWith("still-there.txt", StringComparison.OrdinalIgnoreCase));
+
+        Assert.Equal([@"D:\dest\still-there.txt"], remaining);
+    }
+
+    [Fact]
+    public void ごみ箱へ入った作成項目は実在確認なしで完了として扱う()
+    {
+        // ごみ箱へ移した項目はシンクの報告が正本。同名の項目が別に作られていても取り消し済みとする。
+        var recycled = new RecycledItem(@"C:\dest\copied", @"::{645FF040-5081-101B-9F08-00AA002F954E}\copied");
+        var remaining = TabViewModel.ResolveUndoneCreationRemaining(
+            [@"C:\dest\copied", @"C:\dest\cancelled.txt"],
+            [recycled],
+            _ => false);
+
+        Assert.Equal([@"C:\dest\cancelled.txt"], remaining);
+    }
+
+    [Fact]
+    public void 存在を確認できない作成項目は取り消し完了にしない()
+    {
+        // ネットワーク切断やメディア未挿入で到達できない場合、実体が残っている可能性がある。
+        // 成功と表示して履歴から消さず、残件として取り消し履歴に戻すこと。
+        var remaining = TabViewModel.ResolveUndoneCreationRemaining(
+            [@"\\server\share\copied.txt"],
+            [],
+            _ => false);
+
+        Assert.Equal([@"\\server\share\copied.txt"], remaining);
+    }
+
+    [Fact]
+    public void 実在の判定は確実に無い場合だけ不在とする()
+    {
+        using var temp = new TempDirectory("undo-absent");
+        var existingFile = temp.CreateFile("exists.txt");
+        var existingFolder = temp.CreateSubDirectory("folder");
+
+        Assert.False(TabViewModel.IsConfirmedAbsent(existingFile));
+        Assert.False(TabViewModel.IsConfirmedAbsent(existingFolder));
+        Assert.True(TabViewModel.IsConfirmedAbsent(temp.Combine("gone.txt")));
+        Assert.True(TabViewModel.IsConfirmedAbsent(Path.Combine(temp.Root, "missing-parent", "gone.txt")));
+
+        // ドライブごと無い（外れたメディア等）場合は「確認できない」として不在にしない。
+        var unusedDrive = Enumerable.Range('D', 'Z' - 'D' + 1)
+            .Select(letter => $"{(char)letter}:\\")
+            .FirstOrDefault(root => !Directory.Exists(root));
+        if (unusedDrive is not null)
+        {
+            Assert.False(TabViewModel.IsConfirmedAbsent(Path.Combine(unusedDrive, "copied.txt")));
+        }
+    }
 }

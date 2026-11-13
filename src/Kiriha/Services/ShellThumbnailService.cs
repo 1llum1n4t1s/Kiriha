@@ -49,7 +49,6 @@ internal static partial class ShellThumbnailService
         new("bcc18b79-ba16-442f-80c4-8a59c30c463b");
     private static readonly Guid IidIImageList =
         new("46eb5926-582e-4017-9fdf-e8998daa0950");
-    private static readonly StrategyBasedComWrappers ComWrappers = new();
 
     /// <summary>
     /// Shell が生成したサムネイルを Avalonia の Bitmap へコピーする。
@@ -266,19 +265,10 @@ internal static partial class ShellThumbnailService
         if (SHGetImageList(SelectImageListSize(requestedSize), IidIImageList, out var imageListPointer) >= 0
             && imageListPointer != 0)
         {
-            IImageList imageList;
-            try
-            {
-                // 共有 RCW は FinalRelease の対象にならないため、呼び出しごとの COM 参照を確実に
-                // 解放できる固有ラッパーを作る。システム一覧そのものの所有権は Windows 側にある。
-                imageList = (IImageList)ComWrappers.GetOrCreateObjectForComInstance(
-                    imageListPointer,
-                    CreateObjectFlags.UniqueInstance);
-            }
-            finally
-            {
-                Marshal.Release(imageListPointer);
-            }
+            // 共有 RCW は FinalRelease の対象にならないため、呼び出しごとの COM 参照を確実に
+            // 解放できる固有ラッパーを作る（Wrap は SHGetImageList が返した生ポインターの参照も落とす）。
+            // システム一覧そのものの所有権は Windows 側にある。
+            var imageList = ComRelease.Wrap<IImageList>(imageListPointer);
 
             try
             {
@@ -557,17 +547,8 @@ internal static partial class ShellThumbnailService
                 return null;
             }
 
-            IShellItemImageFactory factory;
-            try
-            {
-                factory = (IShellItemImageFactory)ComWrappers.GetOrCreateObjectForComInstance(
-                    factoryPointer,
-                    CreateObjectFlags.None);
-            }
-            finally
-            {
-                Marshal.Release(factoryPointer);
-            }
+            // UniqueInstance で包まないと、下の ComRelease.Release が COM 参照を落とせない。
+            var factory = ComRelease.Wrap<IShellItemImageFactory>(factoryPointer);
 
             try
             {

@@ -241,7 +241,8 @@ public partial class MainWindow
             // MainWindowViewModel.SelectedTab（null 許容）をそのまま渡す。
             result = await TabViewModel.RetryAfterClosingLockingProcessesAsync(
                 vm.SelectedTab, targets, permanent: false, recycled, result);
-            // 使用中以外で黙って止まった場合は、残りをシェル標準 UI 付きで続ける（一覧の削除と同じ）。
+            // まだ失敗している場合（独自フローで扱えなかった使用中ファイルを含む）は、残りをシェル標準 UI 付きで
+            // 続ける（一覧の削除と同じ）。独自の確認で拒否された場合は取消になっているので続けない。
             result = await TabViewModel.ContinueDeleteWithShellUiAsync(targets, permanent: false, recycled, result);
         }
 

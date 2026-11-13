@@ -137,8 +137,10 @@ internal partial interface IMFAttributes
 [Guid("4d645ace-26aa-4688-9be1-df3516990b93")]
 internal partial interface IMFMediaEngineClassFactory
 {
+    /// <remarks>engine は out nint で受け、<see cref="ComRelease.Wrap{T}"/> で UniqueInstance の RCW にする。
+    /// 生成マーシャラー既定の out で RCW を受けると <see cref="ComRelease.Release"/> で解放できない。</remarks>
     [PreserveSig]
-    int CreateInstance(uint flags, IMFAttributes attributes, out IMFMediaEngine engine);
+    int CreateInstance(uint flags, IMFAttributes attributes, out nint engine);
 
     [PreserveSig] int ReservedCreateTimeRange(out nint timeRange);
     [PreserveSig] int ReservedCreateError(out nint error);
@@ -269,8 +271,10 @@ internal partial interface IWICImagingFactory
     [PreserveSig] int ReservedCreateColorContext(out nint a);
     [PreserveSig] int ReservedCreateColorTransformer(out nint a);
 
+    /// <remarks>bitmap は out nint で受ける。生ポインターは TransferVideoFrame へ渡すため呼び出し側が保持し、
+    /// RCW は <see cref="ComRelease.WrapBorrowed{T}"/> で別に作る（VideoPlaybackSession.PrepareBuffers 参照）。</remarks>
     [PreserveSig]
-    int CreateBitmap(uint width, uint height, in Guid pixelFormat, uint cacheOption, out IWICBitmap bitmap);
+    int CreateBitmap(uint width, uint height, in Guid pixelFormat, uint cacheOption, out nint bitmap);
 }
 
 /// <summary>フレーム転送先のメモリビットマップ。</summary>

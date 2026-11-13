@@ -237,11 +237,8 @@ internal static partial class ShellContextMenuService
                 return LogBackgroundVerbFailure("SHBindToParent", result);
             }
 
-            var wrappers = new StrategyBasedComWrappers();
-            var parent = (IShellFolder)wrappers.GetOrCreateObjectForComInstance(
-                parentPtr,
-                CreateObjectFlags.None);
-            Marshal.Release(parentPtr);
+            // RCW は UniqueInstance で作る（ComRelease.Wrap）。None で作ると finally の Release が効かない。
+            var parent = ComRelease.Wrap<IShellFolder>(parentPtr);
 
             IShellFolder? folder = null;
             IContextMenu? menu = null;
@@ -253,10 +250,7 @@ internal static partial class ShellContextMenuService
                     return LogBackgroundVerbFailure("IShellFolder.BindToObject", result);
                 }
 
-                folder = (IShellFolder)wrappers.GetOrCreateObjectForComInstance(
-                    folderPtr,
-                    CreateObjectFlags.None);
-                Marshal.Release(folderPtr);
+                folder = ComRelease.Wrap<IShellFolder>(folderPtr);
 
                 result = folder.CreateViewObject(hwnd, IidIContextMenu, out var contextMenuPtr);
                 if (result < 0 || contextMenuPtr == 0)
@@ -264,10 +258,7 @@ internal static partial class ShellContextMenuService
                     return LogBackgroundVerbFailure("IShellFolder.CreateViewObject", result);
                 }
 
-                menu = (IContextMenu)wrappers.GetOrCreateObjectForComInstance(
-                    contextMenuPtr,
-                    CreateObjectFlags.None);
-                Marshal.Release(contextMenuPtr);
+                menu = ComRelease.Wrap<IContextMenu>(contextMenuPtr);
                 return InvokeVerb(menu, hwnd, verb, directoryPath);
             }
             finally
@@ -326,9 +317,7 @@ internal static partial class ShellContextMenuService
             return null;
         }
 
-        var wrappers = new StrategyBasedComWrappers();
-        var folder = (IShellFolder)wrappers.GetOrCreateObjectForComInstance(folderPtr, CreateObjectFlags.None);
-        Marshal.Release(folderPtr);
+        var folder = ComRelease.Wrap<IShellFolder>(folderPtr);
 
         // 返した IContextMenu は呼び出し側が ComRelease.Release する
         try
@@ -343,9 +332,7 @@ internal static partial class ShellContextMenuService
                 }
             }
 
-            var menu = (IContextMenu)wrappers.GetOrCreateObjectForComInstance(ctxPtr, CreateObjectFlags.None);
-            Marshal.Release(ctxPtr);
-            return menu;
+            return ComRelease.Wrap<IContextMenu>(ctxPtr);
         }
         finally
         {

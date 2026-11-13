@@ -60,41 +60,69 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         }
     }
 
-    public int PostDeleteItem(uint flags, IShellItem item, int deleteResult, IShellItem? newlyCreated)
+    // Post* の IShellItem 引数は呼び出し元（IFileOperation）が所有する借用ポインター。
+    // 生成マーシャラー既定で受けると CreateObjectFlags.None 相当の RCW になり、ComRelease.Release で
+    // 参照を落とせずファイナライザまで残る。そのため nint で受け、ここで UniqueInstance の借用 RCW を作り、
+    // 使い終えたら自分が AddRef した分だけを FinalRelease する（生ポインターは Release しない）。
+    public int PostDeleteItem(uint flags, nint item, int deleteResult, nint newlyCreated)
     {
-        RememberItemResult(deleteResult, item, newlyCreated);
-
-        // newlyCreated はごみ箱へ入った後の姿。完全削除ではここが null になる。
-        if (deleteResult >= 0
-            && newlyCreated is not null
-            && GetName(item, SigdnFilesysPath) is { Length: > 0 } original
-            && GetName(newlyCreated, SigdnDesktopAbsoluteParsing) is { Length: > 0 } recycled)
+        WithBorrowedItems(item, newlyCreated, (shellItem, created) =>
         {
-            Recycled.Add(new RecycledItem(original, recycled));
+            RememberItemResult(deleteResult, shellItem, created);
+
+            // newlyCreated はごみ箱へ入った後の姿。完全削除ではここが null になる。
+            if (deleteResult >= 0
+                && created is not null
+                && GetName(shellItem, SigdnFilesysPath) is { Length: > 0 } original
+                && GetName(created, SigdnDesktopAbsoluteParsing) is { Length: > 0 } recycled)
+            {
+                Recycled.Add(new RecycledItem(original, recycled));
+            }
+        });
+
+        return 0;
+    }
+
+    public int PostRenameItem(uint flags, nint item, string newName, int renameResult, nint newlyCreated)
+    {
+        WithBorrowedItems(item, newlyCreated, (shellItem, created) => RecordTransfer(Renamed, shellItem, renameResult, created));
+        return 0;
+    }
+
+    public int PostMoveItem(uint flags, nint item, nint destinationFolder, string? newName, int moveResult, nint newlyCreated)
+    {
+        WithBorrowedItems(item, newlyCreated, (shellItem, created) => RecordTransfer(Moved, shellItem, moveResult, created));
+        return 0;
+    }
+
+    public int PostCopyItem(uint flags, nint item, nint destinationFolder, string? newName, int copyResult, nint newlyCreated)
+    {
+        WithBorrowedItems(item, newlyCreated, (shellItem, created) => RecordTransfer(Copied, shellItem, copyResult, created));
+        return 0;
+    }
+
+    /// <summary>
+    /// sink 引数の借用ポインターを一時的に RCW へ包んで処理し、終わったら RCW の参照だけを落とす。
+    /// 0 のポインターは null として渡す（例: 完全削除では newlyCreated が無い）。
+    /// </summary>
+    private static void WithBorrowedItems(nint item, nint newlyCreated, Action<IShellItem?, IShellItem?> body)
+    {
+        IShellItem? shellItem = null;
+        IShellItem? created = null;
+        try
+        {
+            shellItem = item == 0 ? null : ComRelease.WrapBorrowed<IShellItem>(item);
+            created = newlyCreated == 0 ? null : ComRelease.WrapBorrowed<IShellItem>(newlyCreated);
+            body(shellItem, created);
         }
-
-        return 0;
+        finally
+        {
+            ComRelease.Release(created);
+            ComRelease.Release(shellItem);
+        }
     }
 
-    public int PostRenameItem(uint flags, IShellItem item, string newName, int renameResult, IShellItem? newlyCreated)
-    {
-        RecordTransfer(Renamed, item, renameResult, newlyCreated);
-        return 0;
-    }
-
-    public int PostMoveItem(uint flags, IShellItem item, IShellItem destinationFolder, string? newName, int moveResult, IShellItem? newlyCreated)
-    {
-        RecordTransfer(Moved, item, moveResult, newlyCreated);
-        return 0;
-    }
-
-    public int PostCopyItem(uint flags, IShellItem item, IShellItem destinationFolder, string? newName, int copyResult, IShellItem? newlyCreated)
-    {
-        RecordTransfer(Copied, item, copyResult, newlyCreated);
-        return 0;
-    }
-
-    private void RecordTransfer(List<FileOperationTransfer> target, IShellItem item, int result, IShellItem? newlyCreated)
+    private void RecordTransfer(List<FileOperationTransfer> target, IShellItem? item, int result, IShellItem? newlyCreated)
     {
         RememberItemResult(result, item, newlyCreated);
         // ごみ箱からの復元では通常のファイルシステムパスが $R 実体を指し得るため、
@@ -116,7 +144,7 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         target.Add(new FileOperationTransfer(source, destination));
     }
 
-    private void RememberItemResult(int result, IShellItem item, IShellItem? newlyCreated)
+    private void RememberItemResult(int result, IShellItem? item, IShellItem? newlyCreated)
     {
         var path = GetName(item, SigdnDesktopAbsoluteParsing);
         lock (_failureGate)
@@ -172,17 +200,17 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         return 0;
     }
 
-    public int PreRenameItem(uint flags, IShellItem item, string newName) => 0;
+    public int PreRenameItem(uint flags, nint item, string newName) => 0;
 
-    public int PreMoveItem(uint flags, IShellItem item, IShellItem destinationFolder, string? newName) => 0;
+    public int PreMoveItem(uint flags, nint item, nint destinationFolder, string? newName) => 0;
 
-    public int PreCopyItem(uint flags, IShellItem item, IShellItem destinationFolder, string? newName) => 0;
+    public int PreCopyItem(uint flags, nint item, nint destinationFolder, string? newName) => 0;
 
-    public int PreDeleteItem(uint flags, IShellItem item) => 0;
+    public int PreDeleteItem(uint flags, nint item) => 0;
 
-    public int PreNewItem(uint flags, IShellItem destinationFolder, string? newName) => 0;
+    public int PreNewItem(uint flags, nint destinationFolder, string? newName) => 0;
 
-    public int PostNewItem(uint flags, IShellItem destinationFolder, string? newName, string? templateName, uint fileAttributes, int newResult, IShellItem? newItem) => 0;
+    public int PostNewItem(uint flags, nint destinationFolder, string? newName, string? templateName, uint fileAttributes, int newResult, nint newItem) => 0;
 
     public int UpdateProgress(uint workTotal, uint workSoFar) => 0;
 
@@ -194,7 +222,8 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
 }
 
 /// <summary>IFileOperation の進捗通知。メソッドは vtable 順に並べる必要があるため、
-/// 使わないものも省略せず宣言する。</summary>
+/// 使わないものも省略せず宣言する。IShellItem 引数は呼び出し元所有の借用ポインターなので nint で受け、
+/// 使う場合だけ <see cref="ComRelease.WrapBorrowed{T}"/> で包む（生成マーシャラー既定の RCW は解放できない）。</summary>
 [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16)]
 [Guid("04b0f1a7-9490-44bc-96e1-4296a31252e2")]
 internal partial interface IFileOperationProgressSink
@@ -206,34 +235,34 @@ internal partial interface IFileOperationProgressSink
     int FinishOperations(int result);
 
     [PreserveSig]
-    int PreRenameItem(uint flags, IShellItem item, string newName);
+    int PreRenameItem(uint flags, nint item, string newName);
 
     [PreserveSig]
-    int PostRenameItem(uint flags, IShellItem item, string newName, int renameResult, IShellItem? newlyCreated);
+    int PostRenameItem(uint flags, nint item, string newName, int renameResult, nint newlyCreated);
 
     [PreserveSig]
-    int PreMoveItem(uint flags, IShellItem item, IShellItem destinationFolder, string? newName);
+    int PreMoveItem(uint flags, nint item, nint destinationFolder, string? newName);
 
     [PreserveSig]
-    int PostMoveItem(uint flags, IShellItem item, IShellItem destinationFolder, string? newName, int moveResult, IShellItem? newlyCreated);
+    int PostMoveItem(uint flags, nint item, nint destinationFolder, string? newName, int moveResult, nint newlyCreated);
 
     [PreserveSig]
-    int PreCopyItem(uint flags, IShellItem item, IShellItem destinationFolder, string? newName);
+    int PreCopyItem(uint flags, nint item, nint destinationFolder, string? newName);
 
     [PreserveSig]
-    int PostCopyItem(uint flags, IShellItem item, IShellItem destinationFolder, string? newName, int copyResult, IShellItem? newlyCreated);
+    int PostCopyItem(uint flags, nint item, nint destinationFolder, string? newName, int copyResult, nint newlyCreated);
 
     [PreserveSig]
-    int PreDeleteItem(uint flags, IShellItem item);
+    int PreDeleteItem(uint flags, nint item);
 
     [PreserveSig]
-    int PostDeleteItem(uint flags, IShellItem item, int deleteResult, IShellItem? newlyCreated);
+    int PostDeleteItem(uint flags, nint item, int deleteResult, nint newlyCreated);
 
     [PreserveSig]
-    int PreNewItem(uint flags, IShellItem destinationFolder, string? newName);
+    int PreNewItem(uint flags, nint destinationFolder, string? newName);
 
     [PreserveSig]
-    int PostNewItem(uint flags, IShellItem destinationFolder, string? newName, string? templateName, uint fileAttributes, int newResult, IShellItem? newItem);
+    int PostNewItem(uint flags, nint destinationFolder, string? newName, string? templateName, uint fileAttributes, int newResult, nint newItem);
 
     [PreserveSig]
     int UpdateProgress(uint workTotal, uint workSoFar);

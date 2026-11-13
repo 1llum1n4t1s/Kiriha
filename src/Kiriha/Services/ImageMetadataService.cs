@@ -67,9 +67,7 @@ internal static partial class ImageMetadataService
                 return result;
             }
 
-            var wrappers = new StrategyBasedComWrappers();
-            store = (IPropertyStore)wrappers.GetOrCreateObjectForComInstance(ptr, CreateObjectFlags.None);
-            Marshal.Release(ptr);
+            store = ComRelease.Wrap<IPropertyStore>(ptr);
 
             foreach (var (labelKey, fmt, pid) in Keys)
             {

@@ -110,9 +110,9 @@ internal static partial class QuickAccessService
             return false;
         }
 
-        var wrappers = new StrategyBasedComWrappers();
-        var root = (IShellItem)wrappers.GetOrCreateObjectForComInstance(rootPtr, CreateObjectFlags.None);
-        Marshal.Release(rootPtr);
+        // RCW は UniqueInstance で作る（ComRelease.Wrap）。None で作ると finally の Release が効かず、
+        // 参照が STA 終了後のファイナライザまで残る。
+        var root = ComRelease.Wrap<IShellItem>(rootPtr);
         IEnumShellItems? enumItems = null;
         try
         {
@@ -122,8 +122,7 @@ internal static partial class QuickAccessService
                 return false;
             }
 
-            enumItems = (IEnumShellItems)wrappers.GetOrCreateObjectForComInstance(enumPtr, CreateObjectFlags.None);
-            Marshal.Release(enumPtr);
+            enumItems = ComRelease.Wrap<IEnumShellItems>(enumPtr);
             while (true)
             {
                 hr = enumItems.Next(1, out var itemPtr, out var fetched);
@@ -137,9 +136,12 @@ internal static partial class QuickAccessService
                     return false;
                 }
 
-                var item = (IShellItem)wrappers.GetOrCreateObjectForComInstance(itemPtr, CreateObjectFlags.None);
+                // itemPtr は下の SHGetIDListFromObject でも生ポインターのまま使うため、所有権はこのループが
+                // 持ち続けて finally で Release する。RCW は借用版で作り、自分の参照だけを落とす。
+                IShellItem? item = null;
                 try
                 {
+                    item = ComRelease.WrapBorrowed<IShellItem>(itemPtr);
                     var itemPath = GetDisplayName(item, SigdnFilesysPath);
                     if (!WindowsPathIdentity.Instance.Equals(itemPath, path))
                     {
@@ -246,9 +248,9 @@ internal static partial class QuickAccessService
             throw new COMException("クイックアクセスの Shell 項目を取得できませんでした", hr);
         }
 
-        var wrappers = new StrategyBasedComWrappers();
-        var root = (IShellItem)wrappers.GetOrCreateObjectForComInstance(rootPtr, CreateObjectFlags.None);
-        Marshal.Release(rootPtr);
+        // RCW は UniqueInstance で作る（ComRelease.Wrap）。None で作ると finally の Release が効かず、
+        // 参照が STA 終了後のファイナライザまで残る。
+        var root = ComRelease.Wrap<IShellItem>(rootPtr);
 
         // 列挙で作った RCW は、この専用 STA スレッドが生きているうちに手放す
         IEnumShellItems? enumItems = null;
@@ -260,8 +262,7 @@ internal static partial class QuickAccessService
                 throw new COMException("クイックアクセスの列挙子を取得できませんでした", hr);
             }
 
-            enumItems = (IEnumShellItems)wrappers.GetOrCreateObjectForComInstance(enumPtr, CreateObjectFlags.None);
-            Marshal.Release(enumPtr);
+            enumItems = ComRelease.Wrap<IEnumShellItems>(enumPtr);
 
             // 重複排除はリスト線形照合だと O(m²) になるため HashSet で行う（フォルダーとファイルで別集合）
             var seenFolders = new HashSet<string>(WindowsPathIdentity.Instance);
@@ -285,8 +286,7 @@ internal static partial class QuickAccessService
                     throw new InvalidOperationException("クイックアクセスの列挙子が不正な結果を返しました");
                 }
 
-                var item = (IShellItem)wrappers.GetOrCreateObjectForComInstance(itemPtr, CreateObjectFlags.None);
-                Marshal.Release(itemPtr);
+                var item = ComRelease.Wrap<IShellItem>(itemPtr);
 
                 try
                 {

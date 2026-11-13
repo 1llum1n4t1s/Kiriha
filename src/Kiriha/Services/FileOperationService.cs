@@ -10,7 +10,12 @@ internal enum FileOperationOutcome
     Failed,
 }
 
-internal readonly record struct FileOperationResult(FileOperationOutcome Outcome, int NativeErrorCode)
+/// <summary>ファイル操作の結果。<paramref name="FailedPath"/> は項目別の失敗が起きた実パス
+/// （フォルダーを削除したときは配下の使用中ファイル）。ロック元プロセスの検出に使う。</summary>
+internal readonly record struct FileOperationResult(
+    FileOperationOutcome Outcome,
+    int NativeErrorCode,
+    string? FailedPath = null)
 {
     public bool IsSuccess => Outcome == FileOperationOutcome.Success;
     public bool IsCancelled => Outcome == FileOperationOutcome.Cancelled;
@@ -53,7 +58,6 @@ internal static partial class FileOperationService
     private static readonly Guid ClsidFileOperation = new("3ad05575-8857-4850-9277-11b85bdb8e09");
     private static readonly Guid IidIFileOperation = new("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8");
     private static readonly Guid IidIShellItem = new("43826d1e-e718-42ee-bc55-a1e261c37bfe");
-    private static readonly StrategyBasedComWrappers ComWrappers = new();
 
     private const int RpcEChangedMode = unchecked((int)0x80010106);
     /// <summary>ユーザーが進捗ダイアログでキャンセルしたときに PerformOperations が返す HRESULT。</summary>
@@ -245,11 +249,13 @@ internal static partial class FileOperationService
 
     /// <summary>
     /// 黙って試した削除の失敗を、シェル標準 UI 付きの続行へ回すべきか。
-    /// 共有違反はロック中プロセスを閉じる独自フローの担当なので対象外（拒否された直後に
-    /// シェルの「使用中」ダイアログを重ねて出さない）。取消・成功も続行しない。
+    /// 共有違反も含める: ロック中プロセスを閉じる独自フローを先に通した後もまだ失敗している場合
+    /// （終了を提案できるロック元が見つからない・終了後も解放されない）は、エクスプローラーと同じ
+    /// 「使用中」ダイアログを出さないと、利用者には何も起きなかったようにしか見えない。
+    /// 独自の確認で利用者が拒否した場合は取消（Cancelled）になっているので、ダイアログを重ねない。
     /// </summary>
     internal static bool ShouldContinueDeleteWithShellUi(FileOperationResult result)
-        => result.Outcome == FileOperationOutcome.Failed && !IsSharingViolation(result.NativeErrorCode);
+        => result.Outcome == FileOperationOutcome.Failed;
 
     /// <summary>履歴の元に戻す / やり直し用に、各項目を指定した正確なパスへ移動または改名する。</summary>
     public static FileOperationResult MoveToPaths(
@@ -306,7 +312,7 @@ internal static partial class FileOperationService
         var info = new ShellExecuteInfo
         {
             Size = (uint)Marshal.SizeOf<ShellExecuteInfo>(),
-            Mask = 0x0000000C, // SEE_MASK_INVOKEIDLIST | SEE_MASK_NOCLOSEPROCESS 相当
+            Mask = 0x0000000C, // SEE_MASK_INVOKEIDLIST（shellapi.h の 0x0C。SEE_MASK_IDLIST 0x04 を含む。プロセスハンドルは受け取らない）
             Verb = Marshal.StringToHGlobalUni("properties"),
             File = Marshal.StringToHGlobalUni(path),
             Show = 1,
@@ -436,16 +442,8 @@ internal static partial class FileOperationService
                 return Fail(operationName, hr, destination);
             }
 
-            try
-            {
-                operation = (IFileOperation)ComWrappers.GetOrCreateObjectForComInstance(
-                    operationPointer,
-                    CreateObjectFlags.None);
-            }
-            finally
-            {
-                Marshal.Release(operationPointer);
-            }
+            // UniqueInstance で包まないと、finally の ComRelease.Release が COM 参照を落とせない。
+            operation = ComRelease.Wrap<IFileOperation>(operationPointer);
 
             hr = operation.SetOperationFlags(flags);
             if (hr < 0)
@@ -493,6 +491,9 @@ internal static partial class FileOperationService
                 (sink as FileOperationTrackingSink)?.FirstFailureHResult);
             if (completion.Outcome == FileOperationOutcome.Failed)
             {
+                // フォルダー削除では選択したパスではなく配下のファイルが使用中になる。
+                // Restart Manager はフォルダーを登録しても使用元を返さないため、実際に失敗した項目を持たせる。
+                completion = completion with { FailedPath = (sink as FileOperationTrackingSink)?.FirstFailurePath };
                 Logger.Log(
                     $"IFileOperation 失敗: 操作={operationName}, code={completion.NativeErrorCode}（{DescribeError(completion.NativeErrorCode)}）, perform=0x{hr:X8}, aborted={aborted}, from={(sink as FileOperationTrackingSink)?.FirstFailurePath}, to={destination}",
                     LogLevel.Warning);
@@ -583,7 +584,11 @@ internal static partial class FileOperationService
         return item;
     }
 
-    private static IShellItem WrapShellItem(int hr, nint pointer, CreateObjectFlags flags = CreateObjectFlags.None)
+    /// <summary>
+    /// Shell API の結果を確認し、所有ポインターを UniqueInstance の RCW へ包む。
+    /// 失敗時もポインターは解放する。RCW は呼び出し側が <see cref="ComRelease.Release"/> する。
+    /// </summary>
+    private static IShellItem WrapShellItem(int hr, nint pointer)
     {
         if (hr < 0 || pointer == 0)
         {
@@ -595,14 +600,7 @@ internal static partial class FileOperationService
             Marshal.ThrowExceptionForHR(hr < 0 ? hr : unchecked((int)0x80004005));
         }
 
-        try
-        {
-            return (IShellItem)ComWrappers.GetOrCreateObjectForComInstance(pointer, flags);
-        }
-        finally
-        {
-            Marshal.Release(pointer);
-        }
+        return ComRelease.Wrap<IShellItem>(pointer);
     }
 
     /// <summary>削除対象の実パスに一致する Shell 項目を返す。呼び出し側が COM 参照を解放する。</summary>
@@ -619,7 +617,7 @@ internal static partial class FileOperationService
                 var hr = SHCreateItemFromParsingName(candidate, 0, IidIShellItem, out var pointer);
                 if (hr >= 0 && pointer != 0)
                 {
-                    current = WrapShellItem(hr, pointer, CreateObjectFlags.UniqueInstance);
+                    current = WrapShellItem(hr, pointer);
                     if (ShellItemMatchesPath(current, candidate))
                     {
                         break;
@@ -650,7 +648,7 @@ internal static partial class FileOperationService
                 try
                 {
                     var hr = SHCreateItemFromRelativeName((nint)parentPointer, child.Name, 0, IidIShellItem, out var pointer);
-                    next = WrapShellItem(hr, pointer, CreateObjectFlags.UniqueInstance);
+                    next = WrapShellItem(hr, pointer);
                 }
                 finally
                 {

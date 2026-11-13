@@ -64,23 +64,86 @@ internal static partial class ProcessLockService
             || processName.Equals("MsMpEng", StringComparison.OrdinalIgnoreCase)
             || processName.Equals("SearchIndexer", StringComparison.OrdinalIgnoreCase);
 
+    /// <summary>フォルダーを展開して Restart Manager へ渡すファイル数の上限。巨大なツリーで
+    /// 削除失敗の後処理が長く止まらないようにする（RM の登録・照会もファイル数に比例して重くなる）。</summary>
+    internal const int MaxExpandedFolderFiles = 2000;
+
     /// <summary>指定パスを使用中のプロセスを列挙する。1 件も見つからない・API が使えない場合は空。</summary>
     public static IReadOnlyList<LockingProcessInfo> GetLockingProcesses(IReadOnlyList<string> paths)
     {
-        if (paths.Count == 0)
-        {
-            return [];
-        }
-
         try
         {
-            return GetLockingProcessesCore(paths);
+            var files = ExpandToFiles(paths, MaxExpandedFolderFiles);
+            if (files.Count == 0)
+            {
+                return [];
+            }
+
+            return GetLockingProcessesCore(files);
         }
         catch (Exception ex)
         {
             Logger.LogException("Restart Manager でロック中プロセスを検出できませんでした", ex);
             return [];
         }
+    }
+
+    /// <summary>
+    /// Restart Manager はファイル専用で、フォルダーを渡すと使用元を返さない（混ざると全体が 0 件になる）。
+    /// そのためフォルダーは配下のファイルへ展開して問い合わせる。ごみ箱が使えるドライブではフォルダーの
+    /// ごみ箱移動がフォルダー単位で失敗し、IFileOperation が失敗元としてフォルダー自身を返すので、
+    /// この展開が無いと中のファイルを掴んでいるプロセスを見つけられない。
+    /// 再解析ポイント（ジャンクション等）の先へは潜らない（削除対象の外を数えないため）。
+    /// 展開したファイルの合計は <paramref name="maxFolderFiles"/> で打ち切る。指定されたファイル自体は常に含める。
+    /// </summary>
+    internal static List<string> ExpandToFiles(IReadOnlyList<string> paths, int maxFolderFiles)
+    {
+        var files = new List<string>();
+        var seen = new HashSet<string>(WindowsPathIdentity.Instance);
+        var expanded = 0;
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            // 隠し・システムファイルも掴まれ得るので既定の除外（Hidden | System）は外し、
+            // 再解析ポイントだけを除外して配下へ潜らないようにする。
+            AttributesToSkip = FileAttributes.ReparsePoint,
+        };
+
+        foreach (var path in paths)
+        {
+            if (!Directory.Exists(path))
+            {
+                if (seen.Add(path))
+                {
+                    files.Add(path);
+                }
+
+                continue;
+            }
+
+            // フォルダー自体が再解析ポイントなら、その先は削除対象の実体ではないので展開しない。
+            if (new DirectoryInfo(path).Attributes.HasFlag(FileAttributes.ReparsePoint))
+            {
+                continue;
+            }
+
+            foreach (var file in Directory.EnumerateFiles(path, "*", options))
+            {
+                if (expanded >= maxFolderFiles)
+                {
+                    break;
+                }
+
+                if (seen.Add(file))
+                {
+                    files.Add(file);
+                    expanded++;
+                }
+            }
+        }
+
+        return files;
     }
 
     /// <summary>利用者が確認したロック元だけへ終了要求を出し、共通上限で終了を待つ。</summary>

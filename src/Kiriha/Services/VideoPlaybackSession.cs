@@ -41,6 +41,8 @@ internal sealed partial class VideoPlaybackSession : IDisposable
     /// これより大きい 4K 素材だけが縮小の対象になる。</summary>
     private const int MaxFrameWidth = 2560;
 
+    /// <summary>EngineNotify の CCW（GetOrCreateComInterfaceForObject）を作るためだけに使う。
+    /// RCW の生成には使わない（RCW は ComRelease.Wrap で UniqueInstance として作る）。</summary>
     private static readonly StrategyBasedComWrappers ComWrappers = new();
     private static readonly Lock MediaFoundationLock = new();
 
@@ -151,9 +153,9 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             return null;
         }
 
-        nint attributesPointer = 0;
         nint notifyComPointer = 0;
         IWICImagingFactory? wicFactory = null;
+        IMFMediaEngine? engine = null;
         IMFMediaEngineClassFactory? factory = null;
         IMFAttributes? attributes = null;
         VideoPlaybackSession? session = null;
@@ -171,14 +173,9 @@ internal sealed partial class VideoPlaybackSession : IDisposable
                 return null;
             }
 
-            try
-            {
-                wicFactory = (IWICImagingFactory)ComWrappers.GetOrCreateObjectForComInstance(wicPointer, CreateObjectFlags.None);
-            }
-            finally
-            {
-                Marshal.Release(wicPointer);
-            }
+            // RCW はすべて UniqueInstance で作る（ComRelease.Wrap）。None で作ると finally / Dispose の
+            // ComRelease.Release が効かず、参照がファイナライザまで残る。Wrap は生ポインターも解放する。
+            wicFactory = ComRelease.Wrap<IWICImagingFactory>(wicPointer);
 
             if (MediaEngineInterop.CoCreateInstance(
                     MediaEngineInterop.ClsidMfMediaEngineClassFactory,
@@ -190,21 +187,20 @@ internal sealed partial class VideoPlaybackSession : IDisposable
                 return null;
             }
 
-            try
-            {
-                factory = (IMFMediaEngineClassFactory)ComWrappers.GetOrCreateObjectForComInstance(factoryPointer, CreateObjectFlags.None);
-            }
-            finally
-            {
-                Marshal.Release(factoryPointer);
-            }
+            factory = ComRelease.Wrap<IMFMediaEngineClassFactory>(factoryPointer);
 
-            if (MediaEngineInterop.MFCreateAttributes(out attributesPointer, 3) < 0 || attributesPointer == 0)
+            if (MediaEngineInterop.MFCreateAttributes(out var attributesPointer, 3) < 0 || attributesPointer == 0)
             {
+                if (attributesPointer != 0)
+                {
+                    Marshal.Release(attributesPointer);
+                }
+
                 return null;
             }
 
-            attributes = (IMFAttributes)ComWrappers.GetOrCreateObjectForComInstance(attributesPointer, CreateObjectFlags.None);
+            // 生ポインターの所有権は Wrap へ移る（以前のように finally で別途 Release すると二重解放になる）。
+            attributes = ComRelease.Wrap<IMFAttributes>(attributesPointer);
 
             var notify = new EngineNotify();
             notifyComPointer = ComWrappers.GetOrCreateComInterfaceForObject(notify, CreateComInterfaceFlags.None);
@@ -218,11 +214,18 @@ internal sealed partial class VideoPlaybackSession : IDisposable
                 return null;
             }
 
-            if (factory.CreateInstance(0, attributes, out var engine) < 0)
+            if (factory.CreateInstance(0, attributes, out var enginePointer) < 0 || enginePointer == 0)
             {
+                if (enginePointer != 0)
+                {
+                    Marshal.Release(enginePointer);
+                }
+
                 Marshal.Release(notifyComPointer);
                 return null;
             }
+
+            engine = ComRelease.Wrap<IMFMediaEngine>(enginePointer);
 
             session = new VideoPlaybackSession(engine, wicFactory, notify, notifyComPointer);
             wicFactoryOwnedBySession = true;
@@ -244,9 +247,14 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             {
                 session.Dispose();
             }
-            else if (notifyComPointer != 0)
+            else
             {
-                Marshal.Release(notifyComPointer);
+                // セッションへ所有権を渡す前に失敗した。engine と notify の生ポインターはここで手放す。
+                ComRelease.Release(engine);
+                if (notifyComPointer != 0)
+                {
+                    Marshal.Release(notifyComPointer);
+                }
             }
             return null;
         }
@@ -258,11 +266,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             if (!wicFactoryOwnedBySession)
             {
                 ComRelease.Release(wicFactory);
-            }
-
-            if (attributesPointer != 0)
-            {
-                Marshal.Release(attributesPointer);
             }
         }
     }
@@ -567,14 +570,30 @@ internal sealed partial class VideoPlaybackSession : IDisposable
                 (uint)size.Height,
                 MediaEngineInterop.PixelFormat32bppPBGRA,
                 MediaEngineInterop.WicBitmapCacheOnLoad,
-                out var wicBitmap) < 0)
+                out var wicPointer) < 0
+            || wicPointer == 0)
         {
+            if (wicPointer != 0)
+            {
+                Marshal.Release(wicPointer);
+            }
+
             return;
         }
 
-        // 静的メソッド。フィールド名 ComWrappers と衝突するので型名を完全修飾する。
-        if (!System.Runtime.InteropServices.ComWrappers.TryGetComInstance(wicBitmap, out var wicPointer))
+        // 所有権: out で受けた生ポインターの参照は _wicFramePointer が持ち（TransferVideoFrame へ毎フレーム渡す）、
+        // DisposeBuffers で Marshal.Release する。RCW（CopyPixels 用）は借用版の UniqueInstance で作り、
+        // 自分が AddRef した分を DisposeBuffers の ComRelease.Release で落とす。
+        IWICBitmap wicBitmap;
+        try
         {
+            wicBitmap = ComRelease.WrapBorrowed<IWICBitmap>(wicPointer);
+        }
+        catch (Exception ex)
+        {
+            // UI スレッドのイベント処理から呼ばれるため投げ返さない。転送先が無いままなら絵が出ないだけで済む。
+            Logger.LogException("動画フレームの転送先ビットマップを準備できませんでした", ex);
+            Marshal.Release(wicPointer);
             return;
         }
 
@@ -594,7 +613,7 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         }
 
         // 生成された RCW は ComObject で IDisposable を実装していないため、明示的に参照を落とす
-        ((object?)_wicFrame as ComObject)?.FinalRelease();
+        ComRelease.Release(_wicFrame);
         _wicFrame = null;
         _frontBuffer = null;
         _backBuffer = null;

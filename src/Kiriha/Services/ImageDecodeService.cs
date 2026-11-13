@@ -257,10 +257,6 @@ internal static class ImageDecodeService
         return null;
     }
 
-    /// <summary>既存の幅取得契約を保つための互換入口。</summary>
-    internal static int TryReadPixelWidth(ReadOnlySpan<byte> bytes)
-        => TryReadPixelSize(bytes)?.Width ?? 0;
-
     /// <summary>元画像の自己申告寸法が、安全にデコードを始められる範囲か。</summary>
     internal static bool IsSourceSizeAllowed(PixelSize size)
         => IsPixelCountAllowed(size, MaxSourcePixels);

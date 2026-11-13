@@ -37,8 +37,7 @@ internal static partial class ShellContextMenuService
                 return false;
             }
 
-            var wrappers = new StrategyBasedComWrappers();
-            folder = Wrap<IShellFolder>(folderPtr);
+            folder = ComRelease.Wrap<IShellFolder>(folderPtr);
             nint contextPtr;
             if (isBackground)
             {
@@ -49,7 +48,7 @@ internal static partial class ShellContextMenuService
                     return false;
                 }
 
-                var background = Wrap<IShellFolder>(backgroundPtr);
+                var background = ComRelease.Wrap<IShellFolder>(backgroundPtr);
                 ComRelease.Release(folder);
                 folder = background;
                 if (folder.CreateViewObject(hwnd, IidIContextMenu, out contextPtr) < 0 || contextPtr == 0)
@@ -83,23 +82,11 @@ internal static partial class ShellContextMenuService
                 }
             }
 
-            menu = Wrap<IContextMenu>(contextPtr);
+            menu = ComRelease.Wrap<IContextMenu>(contextPtr);
             boundFolder = folder;
             boundMenu = menu;
             success = true;
             return true;
-
-            T Wrap<T>(nint pointer) where T : class
-            {
-                try
-                {
-                    return (T)wrappers.GetOrCreateObjectForComInstance(pointer, CreateObjectFlags.None);
-                }
-                finally
-                {
-                    Marshal.Release(pointer);
-                }
-            }
         }
         finally
         {

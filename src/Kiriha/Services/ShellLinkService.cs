@@ -11,7 +11,6 @@ namespace Kiriha.Services;
 /// </summary>
 internal static partial class ShellLinkService
 {
-    private static readonly StrategyBasedComWrappers ComWrappers = new();
     private static readonly Guid ClsidShellLink = new("00021401-0000-0000-c000-000000000046");
     private static readonly Guid IidIShellLinkW = new("000214f9-0000-0000-c000-000000000046");
     private const int RpcEChangedMode = unchecked((int)0x80010106);
@@ -104,9 +103,11 @@ internal static partial class ShellLinkService
                 return false;
             }
 
-            link = (IShellLinkW)ComWrappers.GetOrCreateObjectForComInstance(instance, CreateObjectFlags.None);
-            Marshal.Release(instance);
+            // ComRelease.Wrap が生ポインターの所有権を取って解放するので、finally で二重に Release しないよう
+            // 先に手放しておく。RCW は UniqueInstance なので finally の ComRelease.Release が効く。
+            var owned = instance;
             instance = 0;
+            link = ComRelease.Wrap<IShellLinkW>(owned);
 
             if (((IPersistFile)link).Load(shortcutPath, StgmRead) < 0)
             {
@@ -158,9 +159,8 @@ internal static partial class ShellLinkService
         IShellLinkW? link = null;
         try
         {
-            link = (IShellLinkW)ComWrappers.GetOrCreateObjectForComInstance(instance, CreateObjectFlags.None);
-            Marshal.Release(instance);
-            instance = 0;
+            // 生ポインターの所有権は Wrap へ移る（成功・失敗にかかわらず Wrap が Release する）。
+            link = ComRelease.Wrap<IShellLinkW>(instance);
 
             if (idList is not null)
             {
@@ -213,11 +213,6 @@ internal static partial class ShellLinkService
         }
         finally
         {
-            if (instance != 0)
-            {
-                Marshal.Release(instance);
-            }
-
             ComRelease.Release(link);
         }
     }

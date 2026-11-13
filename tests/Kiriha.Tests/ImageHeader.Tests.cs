@@ -21,7 +21,7 @@ public sealed class ImageHeaderSizeTests
         bytes[16] = 0x00; bytes[17] = 0x00; bytes[18] = 0x07; bytes[19] = 0x80;
         bytes[20] = 0x00; bytes[21] = 0x00; bytes[22] = 0x04; bytes[23] = 0x38;
 
-        Assert.Equal(1920, ImageDecodeService.TryReadPixelWidth(bytes));
+        Assert.Equal(1920, ImageDecodeService.TryReadPixelSize(bytes)?.Width);
         Assert.Equal(1080, ImageDecodeService.TryReadPixelSize(bytes)?.Height);
     }
 
@@ -35,7 +35,7 @@ public sealed class ImageHeaderSizeTests
         bytes[6] = 0x80; bytes[7] = 0x02;
         bytes[8] = 0xE0; bytes[9] = 0x01;
 
-        Assert.Equal(640, ImageDecodeService.TryReadPixelWidth(bytes));
+        Assert.Equal(640, ImageDecodeService.TryReadPixelSize(bytes)?.Width);
         Assert.Equal(480, ImageDecodeService.TryReadPixelSize(bytes)?.Height);
     }
 
@@ -49,7 +49,7 @@ public sealed class ImageHeaderSizeTests
         bytes[18] = 0x2C; bytes[19] = 0x01;
         bytes[22] = 0xC8;
 
-        Assert.Equal(300, ImageDecodeService.TryReadPixelWidth(bytes));
+        Assert.Equal(300, ImageDecodeService.TryReadPixelSize(bytes)?.Width);
         Assert.Equal(200, ImageDecodeService.TryReadPixelSize(bytes)?.Height);
     }
 
@@ -63,7 +63,7 @@ public sealed class ImageHeaderSizeTests
         bytes[18] = 0x40; bytes[19] = 0x01;
         bytes[20] = 0xF0;
 
-        Assert.Equal(320, ImageDecodeService.TryReadPixelWidth(bytes));
+        Assert.Equal(320, ImageDecodeService.TryReadPixelSize(bytes)?.Width);
         Assert.Equal(240, ImageDecodeService.TryReadPixelSize(bytes)?.Height);
     }
 
@@ -80,7 +80,7 @@ public sealed class ImageHeaderSizeTests
             0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01,
         };
 
-        Assert.Equal(1920, ImageDecodeService.TryReadPixelWidth(bytes));
+        Assert.Equal(1920, ImageDecodeService.TryReadPixelSize(bytes)?.Width);
         Assert.Equal(1080, ImageDecodeService.TryReadPixelSize(bytes)?.Height);
     }
 
@@ -96,7 +96,7 @@ public sealed class ImageHeaderSizeTests
             0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01,
         };
 
-        Assert.Equal(800, ImageDecodeService.TryReadPixelWidth(bytes));
+        Assert.Equal(800, ImageDecodeService.TryReadPixelSize(bytes)?.Width);
         Assert.Equal(600, ImageDecodeService.TryReadPixelSize(bytes)?.Height);
     }
 
@@ -111,7 +111,7 @@ public sealed class ImageHeaderSizeTests
         bytes[24] = 0xFF; bytes[25] = 0x04; bytes[26] = 0x00;
         bytes[27] = 0xCF; bytes[28] = 0x02; bytes[29] = 0x00;
 
-        Assert.Equal(1280, ImageDecodeService.TryReadPixelWidth(bytes));
+        Assert.Equal(1280, ImageDecodeService.TryReadPixelSize(bytes)?.Width);
         Assert.Equal(720, ImageDecodeService.TryReadPixelSize(bytes)?.Height);
     }
 
@@ -126,7 +126,7 @@ public sealed class ImageHeaderSizeTests
         bytes[26] = 0x80; bytes[27] = 0x02;
         bytes[28] = 0xE0; bytes[29] = 0x01;
 
-        Assert.Equal(640, ImageDecodeService.TryReadPixelWidth(bytes));
+        Assert.Equal(640, ImageDecodeService.TryReadPixelSize(bytes)?.Width);
         Assert.Equal(480, ImageDecodeService.TryReadPixelSize(bytes)?.Height);
     }
 
@@ -145,7 +145,7 @@ public sealed class ImageHeaderSizeTests
         bytes[23] = (byte)(packed >> 16);
         bytes[24] = (byte)(packed >> 24);
 
-        Assert.Equal(640, ImageDecodeService.TryReadPixelWidth(bytes));
+        Assert.Equal(640, ImageDecodeService.TryReadPixelSize(bytes)?.Width);
         Assert.Equal(480, ImageDecodeService.TryReadPixelSize(bytes)?.Height);
     }
 
@@ -155,8 +155,8 @@ public sealed class ImageHeaderSizeTests
     [InlineData(new byte[] { 0xFF, 0xD8 })]                      // SOF まで届かない JPEG
     public void 判別できないヘッダーは0を返す(byte[] bytes)
     {
-        // 0 は「分からないので指定幅のままデコードする」の合図。従来の挙動へ倒れる。
-        Assert.Equal(0, ImageDecodeService.TryReadPixelWidth(bytes));
+        // 判別できない場合は寸法を返さず（幅は 0 扱い）、呼び出し側は指定幅のままデコードする従来の挙動へ倒れる。
+        Assert.Equal(0, ImageDecodeService.TryReadPixelSize(bytes)?.Width ?? 0);
     }
 
     private static void WriteAscii(byte[] bytes, int offset, string text)

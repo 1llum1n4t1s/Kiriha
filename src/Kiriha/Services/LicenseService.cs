@@ -174,9 +174,7 @@ public static class LicenseService
     private static DateTime EffectiveUtcNow()
     {
         var now = DateTime.UtcNow;
-        if (DateTime.TryParse(_persisted.MaxSeenUtc, null,
-                System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
-                out var seen) && seen > now)
+        if (ParseUtc(_persisted.MaxSeenUtc) is { } seen && seen > now)
         {
             return seen;
         }
@@ -264,12 +262,9 @@ public static class LicenseService
         DateTime? fromFile = null, fromRegistry = null;
         try
         {
-            if (File.Exists(trialFile)
-                && DateTime.TryParse(File.ReadAllText(trialFile).Trim(), null,
-                    System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
-                    out var f))
+            if (File.Exists(trialFile))
             {
-                fromFile = f;
+                fromFile = ParseUtc(File.ReadAllText(trialFile).Trim());
             }
         }
         catch { /* 読み取り不可なら他方に任せる */ }
@@ -277,12 +272,9 @@ public static class LicenseService
         try
         {
             using var key = Registry.CurrentUser.CreateSubKey(TrialRegistryKey);
-            if (key?.GetValue(TrialRegistryValue) is string s
-                && DateTime.TryParse(s, null,
-                    System.Globalization.DateTimeStyles.AdjustToUniversal | System.Globalization.DateTimeStyles.AssumeUniversal,
-                    out var r))
+            if (key?.GetValue(TrialRegistryValue) is string s)
             {
-                fromRegistry = r;
+                fromRegistry = ParseUtc(s);
             }
         }
         catch { /* レジストリ不可なら他方に任せる */ }

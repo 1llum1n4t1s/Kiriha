@@ -2082,30 +2082,9 @@ public partial class TabViewModel : ObservableObject
         {
             var (count, size, capped) = await Task.Run(() =>
             {
-                // SumFolderSizesAsync と同じパターン。AttributesToSkip=0 と ShouldRecursePredicate の
-                // 意図もそちらのコメント参照（ジャンクション先へは潜らない・クラウドプレースホルダーは数える）。
-                var options = new EnumerationOptions
-                {
-                    IgnoreInaccessible = true,
-                    RecurseSubdirectories = true,
-                    AttributesToSkip = 0,
-                };
-                var files = new System.IO.Enumeration.FileSystemEnumerable<long>(
-                    entry.FullPath,
-                    (ref SysEntry e) => e.Length,
-                    options)
-                {
-                    ShouldIncludePredicate = (ref SysEntry e) =>
-                    {
-                        token.ThrowIfCancellationRequested();
-                        return !e.IsDirectory;
-                    },
-                    ShouldRecursePredicate = (ref SysEntry e) =>
-                    {
-                        token.ThrowIfCancellationRequested();
-                        return (e.Attributes & FileAttributes.ReparsePoint) == 0;
-                    },
-                };
+                // 選択サイズの集計と同じ走査定義（EnumerateFileSizes）を使う。
+                // ジャンクション先へは潜らない・クラウドプレースホルダーは数える、の意図もそちら参照。
+                var files = EnumerateFileSizes(entry.FullPath, token);
 
                 long total = 0;
                 var n = 0;
@@ -2562,6 +2541,10 @@ public partial class TabViewModel : ObservableObject
         ClearSearchEntries();
         foreach (var entry in results)
         {
+            // 切り取り状態は UI スレッドでここで反映する（通常行の FileSystemService.GetEntries と同じ判定）。
+            // バックグラウンドの生成時に読むと、走査中に切り取りが変わった場合に OnCutStateChanged の
+            // 反映対象（_searchEntryByPath）へ入る前の行が古い状態のまま残るため。
+            entry.IsCut = ClipboardFileService.IsCutPath(entry.FullPath);
             _searchEntryByPath[entry.FullPath] = entry;
         }
         IsSearchResults = true;
@@ -3048,13 +3031,33 @@ public partial class TabViewModel : ObservableObject
         _lastListLoadFailed = failed;
         OnPropertyChanged(nameof(HasNoEntries));
         OnPropertyChanged(nameof(CanCreateNew));
+        NotifySelectionCommandsChanged();
+        PasteCommand.NotifyCanExecuteChanged();
+    }
+
+    /// <summary>選択と一覧の状態に依存する操作コマンド（切り取り・コピー・削除・完全削除・名前の変更）の
+    /// 実行可否の再評価を通知する。貼り付けは選択に依存しないので含めない。</summary>
+    private void NotifySelectionCommandsChanged()
+    {
         CutCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
         DeletePermanentCommand.NotifyCanExecuteChanged();
         RenameCommand.NotifyCanExecuteChanged();
-        PasteCommand.NotifyCanExecuteChanged();
     }
+
+    /// <summary>選択中フォルダーのサイズ集計を中止し、解除トークンを破棄する。
+    /// 集計中の結果が後から届いて、消した・変わった選択情報を書き戻さないようにする。</summary>
+    private void CancelSelectionSizeWalk()
+    {
+        _selectionSizeCts?.Cancel();
+        _selectionSizeCts?.Dispose();
+        _selectionSizeCts = null;
+    }
+
+    /// <summary>アドレス欄に出すパス表記。ドライブ一覧（空文字パス）は "PC" と表示する。</summary>
+    private static string ToPathText(string path)
+        => path == FileSystemService.ComputerPath ? "PC" : path;
 
     /// <summary>利用不能になった固定先の古い行と選択を破棄し、同名パスへの誤操作を防ぐ。</summary>
     private void ClearEntriesForUnavailablePath()
@@ -3499,18 +3502,20 @@ public partial class TabViewModel : ObservableObject
         _watcherSubscription?.Dispose();
         _watcherSubscription = null;
         _pendingChangeBatches.Clear();
+        // 破棄後は null にしておく。OnSearchTextChanged は _isDetached の検査より前に _searchCts?.Cancel() を
+        // 呼ぶため、破棄済みインスタンスを残すと Detach 後の入力で ObjectDisposedException になり得る（予防）。
         _filterDebounceCts?.Cancel();
         _filterDebounceCts?.Dispose();
+        _filterDebounceCts = null;
         _searchCts?.Cancel();
         _searchCts?.Dispose();
+        _searchCts = null;
         _metadataCts?.Cancel();
         _metadataCts?.Dispose();
         _metadataCts = null;
         _viewportReloadTimer?.Stop();
         _viewportReloadTimer = null;
-        _selectionSizeCts?.Cancel();
-        _selectionSizeCts?.Dispose();
-        _selectionSizeCts = null;
+        CancelSelectionSizeWalk();
         CancelThumbnailScope();
         _windowsIconScope?.Cancel();
         _windowsIconScope = null;
@@ -3554,7 +3559,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>切り取り状態の変化を全エントリの半透明表示へ反映する（エクスプローラーと同じ見た目）。</summary>
     private void ApplySettingsTabTitle()
     {
         Title = LocalizationService.Text("Text.Nav.Settings");
@@ -3573,9 +3577,17 @@ public partial class TabViewModel : ObservableObject
         RefreshStatusText();
     }
 
+    /// <summary>切り取り状態の変化を全エントリの半透明表示へ反映する（エクスプローラーと同じ見た目）。
+    /// 再帰検索の行は <see cref="_allEntries"/> とは別インスタンスとして <see cref="_searchEntryByPath"/> が
+    /// 所有しているため、両方を走査する（片方だけだと検索結果の行で半透明表示が出ない）。</summary>
     private void OnCutStateChanged(object? sender, EventArgs e)
     {
         foreach (var entry in _allEntries)
+        {
+            entry.IsCut = ClipboardFileService.IsCutPath(entry.FullPath);
+        }
+
+        foreach (var entry in _searchEntryByPath.Values)
         {
             entry.IsCut = ClipboardFileService.IsCutPath(entry.FullPath);
         }
@@ -3659,7 +3671,7 @@ public partial class TabViewModel : ObservableObject
             && !WindowsPathIdentity.Instance.Equals(path, CurrentPath))
         {
             IsEditingPath = false;
-            PathText = CurrentPath == FileSystemService.ComputerPath ? "PC" : CurrentPath;
+            PathText = ToPathText(CurrentPath);
             PinnedNavigationRequested?.Invoke(new TabNavigationRequest(path,
                 record ? [CurrentPath, .. _back] : _back.ToArray(),
                 record ? [] : _forward.ToArray()));
@@ -3730,12 +3742,7 @@ public partial class TabViewModel : ObservableObject
                 if (currentFolderExists)
                 {
                     Logger.LogException($"フォルダーを開けませんでした: {path}", ex);
-                    SetStatus("Text.Nav.OpenFailed", ex.Message);
-                    PathText = CurrentPath;
-                    if (generation == _navigationGeneration)
-                    {
-                        SetListLoadState(loading: false, failed: true);
-                    }
+                    FailNavigation(ex);
                     return;
                 }
 
@@ -3746,12 +3753,7 @@ public partial class TabViewModel : ObservableObject
                     Logger.Log($"固定タブのフォルダーが利用できないためパスを保持します: {path}: {ex.GetType().Name}",
                         LogLevel.Warning);
                     ClearEntriesForUnavailablePath();
-                    SetStatus("Text.Nav.OpenFailed", ex.Message);
-                    PathText = CurrentPath;
-                    if (generation == _navigationGeneration)
-                    {
-                        SetListLoadState(loading: false, failed: true);
-                    }
+                    FailNavigation(ex);
                     return;
                 }
 
@@ -3772,13 +3774,23 @@ public partial class TabViewModel : ObservableObject
                     // 固定先を保持する場合は、例外種別にかかわらず切断前の一覧を操作対象から外す。
                     ClearEntriesForUnavailablePath();
                 }
-                SetStatus("Text.Nav.OpenFailed", ex.Message);
-                PathText = CurrentPath;
-                if (generation == _navigationGeneration)
-                {
-                    SetListLoadState(loading: false, failed: true);
-                }
+                FailNavigation(ex);
                 return;
+            }
+        }
+
+        // 一覧の読み込み失敗時に各 catch で共通する後処理（ステータス表示・アドレス欄の復元・失敗状態の反映）。
+        // ログ種別・一覧の消去・先頭の世代ガードは catch ごとに異なるので、それぞれの側に残す。
+        // 内側の世代検査は残す: SetStatus / PathText の同期の変更通知から再入して新しい移動が始まり、
+        // 世代が進んでいる場合に、新しい移動の読み込み状態を失敗で上書きしないため。
+        // PathText は従来どおり CurrentPath をそのまま入れる（"PC" への変換はしない）。
+        void FailNavigation(Exception ex)
+        {
+            SetStatus("Text.Nav.OpenFailed", ex.Message);
+            PathText = CurrentPath;
+            if (generation == _navigationGeneration)
+            {
+                SetListLoadState(loading: false, failed: true);
             }
         }
 
@@ -3814,7 +3826,7 @@ public partial class TabViewModel : ObservableObject
         CurrentPath = path;
         ApplySavedFolderViewSettings(path);
         IsEditingPath = false;
-        PathText = path == FileSystemService.ComputerPath ? "PC" : path;
+        PathText = ToPathText(path);
         Title = folderDisplayName;
         RefreshTabIcon();
 
@@ -3846,9 +3858,7 @@ public partial class TabViewModel : ObservableObject
         if (!isReload)
         {
             // 集計中のフォルダーサイズが後から届いて、消したはずの選択情報を書き戻さないようにする
-            _selectionSizeCts?.Cancel();
-            _selectionSizeCts?.Dispose();
-            _selectionSizeCts = null;
+            CancelSelectionSizeWalk();
             SelectionText = "";
             SelectionModifiedText = "";
         }
@@ -3857,9 +3867,8 @@ public partial class TabViewModel : ObservableObject
         _searchCts?.Cancel();
         GoBackCommand.NotifyCanExecuteChanged();
         GoForwardCommand.NotifyCanExecuteChanged();
-        PasteCommand.NotifyCanExecuteChanged();
+        // PasteCommand と CanCreateNew の通知は直前の SetListLoadState が必ず出しているので重ねない。
         OpenTerminalCommand.NotifyCanExecuteChanged();
-        OnPropertyChanged(nameof(CanCreateNew));
 
         if (requestedSelectionPath is not null)
         {
@@ -4547,7 +4556,7 @@ public partial class TabViewModel : ObservableObject
             try
             {
                 Process.Start(new ProcessStartInfo(input) { UseShellExecute = true })?.Dispose();
-                PathText = CurrentPath == FileSystemService.ComputerPath ? "PC" : CurrentPath;
+                PathText = ToPathText(CurrentPath);
             }
             catch (Exception ex)
             {
@@ -4618,7 +4627,7 @@ public partial class TabViewModel : ObservableObject
     public void CancelPathEditing()
     {
         IsEditingPath = false;
-        PathText = CurrentPath == FileSystemService.ComputerPath ? "PC" : CurrentPath;
+        PathText = ToPathText(CurrentPath);
     }
 
     /// <summary>エクスプローラーと同じ規則で並べ替える（フォルダー優先）。</summary>
@@ -4654,17 +4663,11 @@ public partial class TabViewModel : ObservableObject
     {
         _selection = selection.ToList();
         TrimRetainedThumbnails();
-        CutCommand.NotifyCanExecuteChanged();
-        CopyCommand.NotifyCanExecuteChanged();
-        DeleteCommand.NotifyCanExecuteChanged();
-        DeletePermanentCommand.NotifyCanExecuteChanged();
-        RenameCommand.NotifyCanExecuteChanged();
+        NotifySelectionCommandsChanged();
         OnPropertyChanged(nameof(CanCopyPath));
         OnPropertyChanged(nameof(CanCopySelectedPath));
 
-        _selectionSizeCts?.Cancel();
-        _selectionSizeCts?.Dispose();
-        _selectionSizeCts = null;
+        CancelSelectionSizeWalk();
 
         if (selection.Count == 0)
         {
@@ -4735,6 +4738,47 @@ public partial class TabViewModel : ObservableObject
     }
 
     /// <summary>
+    /// フォルダー配下のファイルサイズを再帰的に列挙する（フォルダーサイズ走査の唯一の定義）。
+    /// 選択サイズの集計（<see cref="SumFolderSizesAsync"/>）とフォルダープレビューの項目数・合計
+    /// （<see cref="LoadFolderPreviewInfoAsync"/>）で共用する。件数上限や途中経過の通知は呼び出し側が持つ。
+    /// <para>
+    /// AttributesToSkip はフォルダーだけでなくファイルにも効くため、ここで ReparsePoint を
+    /// 弾くと OneDrive のプレースホルダー（未ダウンロードのクラウドファイルは再解析ポイント）
+    /// まで合計から丸ごと落ちる。除きたいのは「リンク先へ潜ること」だけなので、
+    /// ファイルは数え、再帰の可否だけを ShouldRecursePredicate で止める。
+    /// </para>
+    /// 列挙は遅延評価で、キャンセル時は列挙中に <see cref="OperationCanceledException"/> を投げる。
+    /// </summary>
+    private static System.IO.Enumeration.FileSystemEnumerable<long> EnumerateFileSizes(string folder, CancellationToken token)
+    {
+        var options = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = true,
+            AttributesToSkip = 0,
+        };
+
+        return new System.IO.Enumeration.FileSystemEnumerable<long>(
+            folder,
+            (ref SysEntry entry) => entry.Length,
+            options)
+        {
+            // フォルダー自身は数えず、ファイルだけを対象にする
+            ShouldIncludePredicate = (ref SysEntry entry) =>
+            {
+                token.ThrowIfCancellationRequested();
+                return !entry.IsDirectory;
+            },
+            // ジャンクション / シンボリックリンクの先へは潜らない（循環すると終わらないため）
+            ShouldRecursePredicate = (ref SysEntry entry) =>
+            {
+                token.ThrowIfCancellationRequested();
+                return (entry.Attributes & FileAttributes.ReparsePoint) == 0;
+            },
+        };
+    }
+
+    /// <summary>
     /// 選択されたフォルダーの中身を再帰的に足し合わせ、途中経過をステータスバーへ流す。
     ///
     /// 走査は当然ながら重い（数万ファイルのフォルダーなら秒単位）ので、UI スレッドでは絶対に行わず、
@@ -4745,17 +4789,6 @@ public partial class TabViewModel : ObservableObject
     {
         await Task.Run(() =>
         {
-            // AttributesToSkip はフォルダーだけでなくファイルにも効くため、ここで ReparsePoint を
-            // 弾くと OneDrive のプレースホルダー（未ダウンロードのクラウドファイルは再解析ポイント）
-            // まで合計から丸ごと落ちる。除きたいのは「リンク先へ潜ること」だけなので、
-            // ファイルは数え、再帰の可否だけを ShouldRecursePredicate で止める。
-            var options = new EnumerationOptions
-            {
-                RecurseSubdirectories = true,
-                IgnoreInaccessible = true,
-                AttributesToSkip = 0,
-            };
-
             var total = 0L;
             var nextReport = Environment.TickCount64 + SelectionSizeReportIntervalMs;
             foreach (var folder in folders)
@@ -4763,23 +4796,7 @@ public partial class TabViewModel : ObservableObject
                 try
                 {
                     token.ThrowIfCancellationRequested();
-                    var sizes = new System.IO.Enumeration.FileSystemEnumerable<long>(
-                        folder,
-                        (ref SysEntry entry) => entry.Length,
-                        options)
-                    {
-                        ShouldIncludePredicate = (ref SysEntry entry) =>
-                        {
-                            token.ThrowIfCancellationRequested();
-                            return !entry.IsDirectory;
-                        },
-                        // ジャンクション / シンボリックリンクの先へは潜らない（循環すると終わらないため）
-                        ShouldRecursePredicate = (ref SysEntry entry) =>
-                        {
-                            token.ThrowIfCancellationRequested();
-                            return (entry.Attributes & FileAttributes.ReparsePoint) == 0;
-                        },
-                    };
+                    var sizes = EnumerateFileSizes(folder, token);
 
                     foreach (var size in sizes)
                     {
@@ -5016,7 +5033,7 @@ public partial class TabViewModel : ObservableObject
 
             if (!result.IsCancelled)
             {
-                SetStatus("Text.Op.PasteFailed", new StatusOperationError(result.NativeErrorCode));
+                SetStatusError("Text.Op.PasteFailed", result.NativeErrorCode);
             }
         }
     }
@@ -5067,15 +5084,16 @@ public partial class TabViewModel : ObservableObject
         // 戻せなければならない（PushDelete は 0 件なら何もしない）。
         FileUndoService.RecordDeleted(recycled);
 
+        // 成否にかかわらず一覧を読み直す（失敗・取消でも一部が消えている可能性がある。
+        // 完全削除はごみ箱の実績を持たないため、読み直さないと消えた行が残る）。
+        await NavigateToAsync(CurrentPath, record: false);
+
         if (!result.IsSuccess)
         {
-            // 完全削除はごみ箱の実績を持たない。失敗・取消でも一部が消えている可能性がある。
-            await NavigateToAsync(CurrentPath, record: false);
-            if (!result.IsCancelled) SetStatus("Text.Op.DeleteFailed", new StatusOperationError(result.NativeErrorCode));
+            // エラー表示は読み直しの後に出す（先に出すと再読み込みの件数表示で上書きされるため）。
+            if (!result.IsCancelled) SetStatusError("Text.Op.DeleteFailed", result.NativeErrorCode);
             return;
         }
-
-        await NavigateToAsync(CurrentPath, record: false);
 
         if (anchorIndex >= 0 && Entries.Count > 0)
         {
@@ -5090,8 +5108,10 @@ public partial class TabViewModel : ObservableObject
     /// FOF_NOERRORUI 指定時に IFileOperation が返す COPYENGINE 固有の共有違反 HRESULT）で
     /// 削除が失敗したときだけの追加処理。Restart Manager でロック中プロセスを調べ、見つかれば
     /// <see cref="DeleteLockedByProcessRequested"/> で確認したうえで終了し、削除を再試行する。
-    /// それ以外のエラーコード・購読者なし・ロック中プロセスなし・確認で拒否のいずれかに該当する場合は、
-    /// <paramref name="failure"/> をそのまま返す（呼び出し側は従来通りのエラー表示にフォールバックする）。
+    /// 確認で拒否された場合は取消（Cancelled）を返す。それ以外のエラーコード・購読者なし・終了を提案できる
+    /// ロック中プロセスなし（ウィンドウを持たない子プロセス等は Restart Manager の分類で対象外になる）の場合は
+    /// <paramref name="failure"/> をそのまま返し、呼び出し側の <see cref="ContinueDeleteWithShellUiAsync"/> が
+    /// エクスプローラーと同じシェル標準の「使用中」ダイアログで再試行 / キャンセルを利用者に委ねる。
     ///
     /// COPYENGINE_E_SHARING_VIOLATION_SRC / DEST (0x80270027 / 0x80270028) は
     /// FileOperationService が
@@ -5117,7 +5137,16 @@ public partial class TabViewModel : ObservableObject
             return failure;
         }
 
-        var lockingProcesses = await Task.Run(() => ProcessLockService.GetLockingProcesses(targets));
+        // 選択したパスに加え、実際に使用中で失敗した項目でも問い合わせる。フォルダーを削除したときは
+        // 配下の実行中 exe などが失敗元になるが、Restart Manager はフォルダーのパスでは使用元を 0 件で返す。
+        var lookupPaths = targets.ToList();
+        if (failure.FailedPath is { Length: > 0 } failedPath
+            && !lookupPaths.Contains(failedPath, WindowsPathIdentity.Instance))
+        {
+            lookupPaths.Add(failedPath);
+        }
+
+        var lockingProcesses = await Task.Run(() => ProcessLockService.GetLockingProcesses(lookupPaths));
         if (lockingProcesses.Count == 0 || DeleteLockedByProcessRequested is not { } handler)
         {
             return failure;
@@ -5125,7 +5154,9 @@ public partial class TabViewModel : ObservableObject
 
         if (!await handler(owner, lockingProcesses))
         {
-            return failure;
+            // ロック元を名指しした確認で利用者が「閉じない」を選んだ。エクスプローラーの「使用中」ダイアログで
+            // キャンセルした場合と同じく取消として扱い、続けてシェルの使用中ダイアログを重ねて出さない。
+            return new FileOperationResult(FileOperationOutcome.Cancelled, 0);
         }
 
         await ProcessLockService.TerminateLockingProcessesAsync(lockingProcesses);
@@ -5162,11 +5193,18 @@ public partial class TabViewModel : ObservableObject
                     return retryResult;
                 }
             }
-            catch (IOException ex) when (FileOperationService.IsSharingViolation(ex.HResult & 0xFFFF))
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                if (retryWindow.Elapsed >= retryLimit)
+                // 例外のまま上げると呼び出し側の削除処理ごと落ち、部分的にごみ箱へ入った分の Undo 登録と
+                // 一覧の再読み込みも飛ぶ。共有違反が上限内なら待って再試行し、それ以外（残存確認の後に対象が
+                // 消えた等）や上限到達では失敗として返し、ContinueDeleteWithShellUiAsync が残存を再評価して
+                // シェル標準のダイアログへ判断を委ねる。
+                // HRESULT_FROM_WIN32 形式だけを Win32 番号へ戻す（汎用 IOException の 0x80131620 等を
+                // 下位16ビットだけ切り出すと無意味な番号を表示してしまうため）。
+                var code = FileOperationService.ToErrorCode(ex.HResult);
+                if (!FileOperationService.IsSharingViolation(code) || retryWindow.Elapsed >= retryLimit)
                 {
-                    throw;
+                    return new FileOperationResult(FileOperationOutcome.Failed, code);
                 }
             }
 
@@ -5175,9 +5213,10 @@ public partial class TabViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 黙って試した削除（とロック解除の再試行）が使用中以外の理由で止まったとき、まだ残っている対象だけを
-    /// シェル標準 UI 付きで削除し直す。管理者権限が必要な項目・途中で消えたパスなどで、何も表示されないまま
-    /// 最初の 1 件で全体が打ち切られるのを防ぎ、エクスプローラーと同じダイアログで続行可否を利用者に委ねる。
+    /// 黙って試した削除（とロック解除の再試行）が失敗で止まったとき、まだ残っている対象だけを
+    /// シェル標準 UI 付きで削除し直す。管理者権限が必要な項目・途中で消えたパス・独自フローで扱えなかった
+    /// 使用中ファイルなどで、何も表示されないまま最初の 1 件で全体が打ち切られるのを防ぎ、
+    /// エクスプローラーと同じダイアログ（使用中なら「再試行 / キャンセル」）で続行可否を利用者に委ねる。
     /// 一覧の削除・統一メニューの削除・履歴（やり直し）の削除の全入口から呼ぶため static で共有する。
     /// <paramref name="retryDelete"/> はテストでシェル UI を開かずに続行経路を検証するための差し替え口。
     /// </summary>
@@ -5263,9 +5302,9 @@ public partial class TabViewModel : ObservableObject
 
             if (!execution.OperationResult.IsSuccess && !execution.OperationResult.IsCancelled)
             {
-                SetStatus(
+                SetStatusError(
                     undo ? "Text.Op.UndoFailed" : "Text.Op.RedoFailed",
-                    new StatusOperationError(execution.OperationResult.NativeErrorCode));
+                    execution.OperationResult.NativeErrorCode);
             }
         }
         finally
@@ -5353,17 +5392,67 @@ public partial class TabViewModel : ObservableObject
             result = await ContinueDeleteWithShellUiAsync(targets, permanent: false, recycled, result);
         }
 
-        var recycledPaths = new HashSet<string>(
-            recycled.Select(item => item.OriginalPath), WindowsPathIdentity.Instance);
-        var remaining = entry.CreatedPaths
-            .Where(path => !recycledPaths.Contains(path))
-            .ToArray();
+        var remaining = await Task.Run(() => ResolveUndoneCreationRemaining(
+            entry.CreatedPaths,
+            recycled,
+            IsConfirmedAbsent));
         result = RequireTrackedCompletion(result, remaining.Length, entry.ItemCount);
         return new HistoryExecutionResult(
             remaining.Length > 0 ? FileHistoryEntry.Created(remaining) : null,
+            // やり直し（Ctrl+Y）でごみ箱から戻せるのは、実際にごみ箱へ入った項目だけ。
             recycled.Count > 0 ? FileHistoryEntry.Deleted(recycled) : null,
             result,
-            recycled.Count);
+            entry.CreatedPaths.Count - remaining.Length);
+    }
+
+    /// <summary>
+    /// 作成の取り消し（コピー・新規作成の Ctrl+Z）で、まだ取り消せていない作成パスを求める。
+    ///
+    /// ごみ箱へ入った項目は進捗シンクが元パスを報告するので完了とする。ごみ箱が使えないボリューム
+    /// （ごみ箱を使わない設定のドライブ等）では Windows が完全削除するため、シンクにごみ箱側の項目が
+    /// 届かず、従来はこれを未完了と見なして「元に戻せませんでした（エラー 0）」と誤って表示し、
+    /// 消えた項目を取り消し履歴に残していた。取り消しの目的は「作成した項目を無くすこと」なので、
+    /// 削除後にそのパスが確実に無いと確認できれば完了として扱う。再試行・シェル標準 UI での続行を経ても
+    /// 判定がずれないよう、通知の記録ではなく削除後の実在で判断する。
+    /// 「確認できない」（ネットワーク切断・メディア未挿入・アクセス拒否など）は完了にしない。
+    /// 実体が残っているのに履歴から消し、成功と表示してしまうのを防ぐため。
+    /// </summary>
+    internal static string[] ResolveUndoneCreationRemaining(
+        IReadOnlyList<string> createdPaths,
+        IReadOnlyList<RecycledItem> recycled,
+        Func<string, bool> isConfirmedAbsent)
+    {
+        var recycledPaths = new HashSet<string>(
+            recycled.Select(item => item.OriginalPath), WindowsPathIdentity.Instance);
+        return createdPaths
+            .Where(path => !recycledPaths.Contains(path) && !isConfirmedAbsent(path))
+            .ToArray();
+    }
+
+    /// <summary>
+    /// パスが「確実に存在しない」と言えるときだけ true。File.Exists / Directory.Exists は到達できない
+    /// パスでも false を返すため使わない。属性取得が「ファイル / パスが見つからない」で失敗し、かつ
+    /// ボリュームのルート自体には到達できる場合だけを不在とみなす（ドライブごと外れている、ネットワーク
+    /// 共有に届かない、準備ができていない、アクセス拒否などは「確認できない」として false）。
+    /// </summary>
+    internal static bool IsConfirmedAbsent(string path)
+    {
+        try
+        {
+            _ = File.GetAttributes(path);
+            return false; // 実在する（ファイルでもフォルダーでも）
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // 親フォルダーが無い場合も DirectoryNotFoundException になる。ドライブ文字ごと外れた場合も
+            // 同じ例外になり得るので、ルートへ到達できることを確かめてから不在と判断する。
+            var root = Path.GetPathRoot(path);
+            return !string.IsNullOrEmpty(root) && Directory.Exists(root);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false; // 確認できない
+        }
     }
 
     private async Task<HistoryExecutionResult> MoveHistoryEntryAsync(FileHistoryEntry entry, bool undo)
@@ -5488,7 +5577,7 @@ public partial class TabViewModel : ObservableObject
             var first = await Task.Run(() => FileOperationService.Rename(entry.FullPath, temporary));
             if (!first.IsSuccess)
             {
-                if (!first.IsCancelled) SetStatus("Text.Op.RenameFailed", new StatusOperationError(first.NativeErrorCode));
+                if (!first.IsCancelled) SetStatusError("Text.Op.RenameFailed", first.NativeErrorCode);
                 return null;
             }
 
@@ -5523,7 +5612,7 @@ public partial class TabViewModel : ObservableObject
             var result = await Task.Run(() => FileOperationService.Rename(entry.FullPath, newPath, completedRename));
             if (!result.IsSuccess)
             {
-                if (!result.IsCancelled) SetStatus("Text.Op.RenameFailed", new StatusOperationError(result.NativeErrorCode));
+                if (!result.IsCancelled) SetStatusError("Text.Op.RenameFailed", result.NativeErrorCode);
                 return null;
             }
 
@@ -5610,7 +5699,7 @@ public partial class TabViewModel : ObservableObject
 
             if (!result.IsCancelled)
             {
-                SetStatus("Text.Op.Failed", new StatusOperationError(result.NativeErrorCode));
+                SetStatusError("Text.Op.Failed", result.NativeErrorCode);
             }
         }
     }
@@ -5719,7 +5808,7 @@ public partial class TabViewModel : ObservableObject
 
             if (!result.IsCancelled)
             {
-                SetStatus("Text.Op.Failed", new StatusOperationError(result.NativeErrorCode));
+                SetStatusError("Text.Op.Failed", result.NativeErrorCode);
             }
         }
     }
@@ -5794,7 +5883,7 @@ public partial class TabViewModel : ObservableObject
         const int maxAttempts = 16;
         for (var attempt = 1; ; attempt++)
         {
-            var path = GetUniquePath(directory, baseName, "");
+            var path = GetUniquePath(directory, baseName);
             try
             {
                 if (FileSystemService.TryCreateDirectory(path))
@@ -5902,13 +5991,13 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    private static string GetUniquePath(string directory, string baseName, string extension)
+    private static string GetUniquePath(string directory, string baseName)
     {
-        var candidate = Path.Combine(directory, baseName + extension);
+        var candidate = Path.Combine(directory, baseName);
         var i = 2;
         while (File.Exists(candidate) || Directory.Exists(candidate))
         {
-            candidate = Path.Combine(directory, $"{baseName} ({i}){extension}");
+            candidate = Path.Combine(directory, $"{baseName} ({i})");
             i++;
         }
 
