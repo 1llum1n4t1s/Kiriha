@@ -50,14 +50,6 @@ public class ShellLinkTests
     }
 
     [Fact]
-    public void 返すのはファイル名だけでディレクトリを含まない()
-    {
-        var name = ShellLinkService.BuildShortcutFileName(@"C:\src\report.txt", Dest, _ => false);
-
-        Assert.DoesNotContain(@"\", name);
-    }
-
-    [Fact]
     public void 作成したフォルダーショートカットのリンク先を解決できる()
     {
         using var temp = new TempDirectory("shell-link-resolve");

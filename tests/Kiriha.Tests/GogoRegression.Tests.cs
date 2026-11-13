@@ -595,12 +595,17 @@ public sealed class FileListOperationRegressionTests
             MainWindow.ResolveFileListDropTargetPath(
                 @"C:\work", @"C:\work\target.lnk", false, @"D:\target"));
 
+    // Uri の LocalPath を取り出す製品コード（Explorer の LocationURL 変換）で、
+    // エスケープされた予約文字（# / % / ?）が欠落・二重解除されずにパスへ戻ることを確かめる。
     [Theory]
-    [InlineData(@"C:\temp\song #1.mp3")]
-    [InlineData(@"C:\temp\percent%25.txt")]
-    [InlineData(@"C:\temp\query?.txt")]
-    public void Windows絶対パスのUriは予約文字をLocalPathから欠落させないこと(string path)
-        => Assert.Equal(path, new Uri(path).LocalPath);
+    [InlineData("file:///C:/temp/song%20%231.mp3", @"C:\temp\song #1.mp3")]
+    [InlineData("file:///C:/temp/percent%2525.txt", @"C:\temp\percent%25.txt")]
+    [InlineData("file:///C:/temp/query%3F.txt", @"C:\temp\query?.txt")]
+    public void LocationURLの変換は予約文字をパスから欠落させないこと(string locationUrl, string expected)
+    {
+        Assert.True(SteamScreenshotExplorerBridge.TryConvertLocationUrlToPath(locationUrl, out var path));
+        Assert.Equal(expected, path);
+    }
 
     [Fact]
     public void 表示モード切替は複数選択の復元を要求すること()

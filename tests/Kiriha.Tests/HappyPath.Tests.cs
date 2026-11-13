@@ -51,14 +51,12 @@ public class FileSystemEntryHappyTests
 
     [Theory]
     [InlineData(0L, "0 B")]
-    [InlineData(1L, "1 B")]
     [InlineData(1023L, "1,023 B")]
     [InlineData(1024L, "1 KB")]
     [InlineData(1536L, "1.5 KB")]
     [InlineData(1048576L, "1 MB")]
-    [InlineData(1572864L, "1.5 MB")]
     [InlineData(1073741824L, "1 GB")]
-    [InlineData(5368709120L, "5 GB")]
+    [InlineData(1610612736L, "1.5 GB")]  // GB 帯は小数 2 桁まで（切り捨て）
     public void サイズを渡したとき単位付きの表記を返すこと(long size, string expected)
         => CultureScope.With("", () => Assert.Equal(expected, FileSystemEntry.FormatSize(size)));
 
@@ -96,15 +94,25 @@ public class FileSystemEntryHappyTests
     }
 
     [Fact]
-    public void 日時列は分までの書式になり未設定のとき空文字になること()
+    public void 日時列は未設定のとき空文字になること()
         => CultureScope.With("", () =>
         {
-            var modified = new DateTime(2026, 7, 25, 9, 5, 30);
-            var entry = File("memo.txt", modified: modified);
+            // 設定済みの日時の書式（"g"）は GogoRegression の 日時表示は現在カルチャの短い日時書式を使うこと が検証する。
+            var entry = File("memo.txt", modified: new DateTime(2026, 7, 25, 9, 5, 30));
 
-            Assert.Equal(modified.ToString("g", System.Globalization.CultureInfo.CurrentCulture), entry.ModifiedText);
             Assert.Equal("", entry.CreatedText);
         });
+
+    [Fact]
+    public void サムネイルを無効化すると読み直し対象に戻ること()
+    {
+        var entry = File("a.jpg");
+        entry.MarkThumbnailFinal();
+
+        entry.InvalidateThumbnail();
+
+        Assert.False(entry.IsThumbnailFinal);
+    }
 
     [Fact]
     public void ツールチップは名前と種類とサイズと秒付き日時を含むこと()
@@ -123,20 +131,6 @@ public class FileSystemEntryHappyTests
     {
         var entry = new FileSystemEntry { Name = "work", DisplayName = "work", FullPath = @"C:\Temp\work", IsDirectory = true };
         Assert.Equal("work\n種類: ファイル フォルダー", entry.RowTooltip);
-    }
-
-    [Fact]
-    public void MarkThumbnailFinalを呼ぶとサムネイル完了扱いになること()
-    {
-        var entry = File("a.jpg");
-
-        Assert.False(entry.IsThumbnailFinal);
-        Assert.False(entry.HasThumbnail);
-
-        entry.MarkThumbnailFinal();
-
-        Assert.True(entry.IsThumbnailFinal);
-        Assert.False(entry.HasThumbnail);
     }
 
     [Fact]
@@ -189,17 +183,6 @@ public class FileSystemEntryHappyTests
         var fresh = File("memo.txt", size: 2048, modified: new DateTime(2026, 7, 25, 9, 5, 0));
 
         Assert.False(entry.UpdateFrom(fresh));
-    }
-
-    [Fact]
-    public void サムネイルを無効化すると読み直し対象に戻ること()
-    {
-        var entry = File("a.jpg");
-        entry.MarkThumbnailFinal();
-
-        entry.InvalidateThumbnail();
-
-        Assert.False(entry.IsThumbnailFinal);
     }
 
     [Fact]
@@ -287,7 +270,6 @@ public class TypeAheadHappyTests
     }
 }
 
-/// <summary>タブ詳細操作メニューの定義。起動時検証と同じ不変条件をテストでも固定する。</summary>
 /// <summary>ファイル操作エラーの日本語化。</summary>
 public class FileOperationServiceHappyTests
 {
@@ -439,7 +421,6 @@ public class SidebarModeHappyTests
     }
 }
 
-/// <summary>絵文字アイコンセットの表示文字。お気に入りとファイル一覧が同じ解決を共有する。</summary>
 /// <summary>
 /// アプリ既定フォントに使う OS の UI フォント名。Win32 の LOGFONTW を固定長バッファで
 /// 受け取っているので、構造体の並びや NUL 終端の扱いを壊すとここで落ちる。

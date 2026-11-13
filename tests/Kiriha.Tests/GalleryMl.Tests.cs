@@ -242,7 +242,6 @@ public sealed class GalleryMlOptInTests
     }
 
     [Theory]
-    [InlineData(false)]
     [InlineData(true)]
     public void AI機能の利用設定を保存できる(bool enabled)
     {

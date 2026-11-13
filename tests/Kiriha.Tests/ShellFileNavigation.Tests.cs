@@ -4,7 +4,10 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
+// TabViewModel のナビゲーションはボリューム単位の共有フォルダー監視（DirectoryChangeSource）を購読する。
+// DirectoryObservationRecoveryTests がその共有ウォッチャーを止めて再列挙回数を厳密に数えるため、同じコレクションで直列化する。
 /// <summary>Explorer からファイルを指定して開いた直後のナビゲーション契約。</summary>
+[Collection(AppStorageCollection.Name)]
 public sealed class ShellFileNavigationTests
 {
     [Fact]
