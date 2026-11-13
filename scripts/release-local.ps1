@@ -37,6 +37,9 @@ Set-StrictMode -Version Latest
 $ReleaseStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 $selectiveUpload = $PSBoundParameters.ContainsKey('UploadFiles')
 if ($selectiveUpload -and -not $UploadOnly) { throw 'UploadFiles は UploadOnly と組み合わせて指定してください' }
+# 引数だけで判定できる矛盾は、Sigilune ログインや Cloudflare 照会などの外部呼び出しより前に拒否する。
+# -PreflightOnly 併用時も事前確認の途中で return するため、ここで検出しないと見逃す。
+if ($UploadOnly -and $SkipUpload) { throw 'UploadOnly と SkipUpload は同時に指定できません' }
 
 $Bucket = 'kiriha-updates'
 $BaseUrl = 'https://kiriha.kagayoi.com'
@@ -255,7 +258,6 @@ if ($PreflightOnly) {
     return
 }
 
-if ($UploadOnly -and $SkipUpload) { throw 'UploadOnly と SkipUpload は同時に指定できません' }
 if (-not $UploadOnly -and (Test-Path $ArtifactsDir) -and (Get-ChildItem $ArtifactsDir -File)) {
     throw '署名済み成果物があります。確認済みの配信再開には -UploadOnly を指定してください。'
 }
@@ -539,7 +541,7 @@ if (-not $toDelete) {
     }
     Write-Host "  🧹 クリーンアップ: $deleted 削除 / $failed 失敗"
     # 全件失敗は token 権限等の異常なので fail (一部失敗は次回リリースで再試行される)
-    if ($failed -gt 0 -and $deleted -eq 0) { throw '旧 nupkg の削除がすべて失敗しました。API token の権限を確認してください。' }
+    if ($failed -gt 0 -and $deleted -eq 0) { throw '旧バージョンの成果物の削除がすべて失敗しました。API token の権限を確認してください。' }
 }
 $cleanupTimer.Stop()
 Write-Host ("  ⏱️  旧成果物クリーンアップ: {0:N1} 秒" -f $cleanupTimer.Elapsed.TotalSeconds)
