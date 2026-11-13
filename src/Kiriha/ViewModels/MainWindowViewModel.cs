@@ -1631,13 +1631,22 @@ public partial class MainWindowViewModel : ObservableObject
         // 同期実行されるため、切断中のネットワークパスに対する存在確認が起動全体をブロックする。
         // 削除済みのパスは各タブの NavigateToAsync（バックグラウンド）が PC 表示へフォールバックするため、
         // ここでは無条件に復元してよい。
+        // 保存はループ後に 1 回だけ行う（AddTab ごとの同期保存を避ける）。保存自体は省かない:
+        // タブの入口で正規化されたパスを PinnedPaths へ書き戻す役目があるため。
+        var addedPinnedTab = false;
         foreach (var path in _settings.PinnedPaths)
         {
-            var tab = AddTab(path, pinned: true);
+            var tab = AddTab(path, pinned: true, savePinned: false);
+            addedPinnedTab = true;
             if (!_settings.LastSelectedTabIsSettings && WindowsPathIdentity.Instance.Equals(path, _settings.LastSelectedTabPath))
             {
                 lastSelectedCandidate = tab;
             }
+        }
+
+        if (addedPinnedTab)
+        {
+            SavePinned();
         }
 
         // 「前回開いていたタブを復元」設定（Chrome 互換）
@@ -1879,7 +1888,10 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedTab = tab;
     }
 
-    private TabViewModel AddTab(string path, bool pinned, TabNavigationRequest? navigationRequest = null)
+    // savePinned: 固定タブとして足したときに固定タブ一覧を保存するか。既定は保存する。
+    // 起動時の復元など複数をまとめて足す呼び出し側は false にし、ループ後に SavePinned を 1 回だけ呼ぶ
+    // （ウィンドウ表示前に同期保存が N 回走るのを避けるため）。並べ替え（ReorderPinned）は毎回行う。
+    private TabViewModel AddTab(string path, bool pinned, TabNavigationRequest? navigationRequest = null, bool savePinned = true)
     {
         var initialViewSettings = _folderViewSettings.TryGet(path, out var savedViewSettings)
             ? savedViewSettings
@@ -1914,7 +1926,10 @@ public partial class MainWindowViewModel : ObservableObject
             // 初期読み込みより先に固定状態を渡すため PropertyChanged は購読前に発火している。
             // 従来 IsPinned の変更通知から行っていた並べ替えと保存をここで明示的に補う。
             ReorderPinned(tab);
-            SavePinned();
+            if (savePinned)
+            {
+                SavePinned();
+            }
         }
         tab.SetPreviewEnabled(ShowPreviewPane);
         return tab;
@@ -2420,9 +2435,21 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public void InsertBookmark(string path, BookmarkNode? reference, BookmarkDropMark mark)
     {
-        var (target, index) = ResolveBookmarkInsertion(reference, mark);
+        InsertBookmarkCore(_settings.Bookmarks, path, reference, mark);
+        SaveBookmarks();
+    }
 
-        if (FindBookmarkByPath(_settings.Bookmarks, path) is { } existing)
+    /// <summary>
+    /// <see cref="InsertBookmark"/> の挿入本体（保存と表示更新はしない）。
+    /// 登録済みならその項目を指定位置へ移動し、未登録なら新規項目を指定位置へ足す。
+    /// 保存を呼び出し側へ任せることで、複数件の挿入でも保存と再構築を 1 回にまとめられる。
+    /// </summary>
+    private static void InsertBookmarkCore(
+        List<BookmarkNode> bookmarks, string path, BookmarkNode? reference, BookmarkDropMark mark)
+    {
+        var (target, index) = ResolveBookmarkInsertion(bookmarks, reference, mark);
+
+        if (FindBookmarkByPath(bookmarks, path) is { } existing)
         {
             // 元の位置を抜く前に挿入位置を求めてあるので、同じリスト内で前を抜いた分だけ詰める
             var sourceIndex = target.IndexOf(existing);
@@ -2431,14 +2458,12 @@ public partial class MainWindowViewModel : ObservableObject
                 index--;
             }
 
-            RemoveBookmarkRecursive(_settings.Bookmarks, existing);
+            RemoveBookmarkRecursive(bookmarks, existing);
             target.Insert(Math.Clamp(index, 0, target.Count), existing);
-            SaveBookmarks();
             return;
         }
 
         target.Insert(Math.Clamp(index, 0, target.Count), NewBookmark(path));
-        SaveBookmarks();
     }
 
     /// <summary>
@@ -2461,29 +2486,53 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
+        // 保存（ファイル書き込み）とお気に入り表示の再構築はパスごとではなく最後に 1 回だけ行う。
+        // 全件登録済み・空リストで何も足さなかったときは、従来どおり保存しない。
+        if (InsertMissingBookmarks(_settings.Bookmarks, paths, reference, mark))
+        {
+            SaveBookmarks();
+        }
+    }
+
+    /// <summary>
+    /// <see cref="InsertBookmarks"/>（2 件以上）の挿入本体。保存はしない。
+    /// 登録済みのパスを飛ばし、未登録のものだけを掴んだ順に指定位置へ続けて足す。
+    /// 入力内の重複は、直前の挿入を <see cref="FindBookmarkByPath"/> が拾うので 2 回目以降が飛ばされる。
+    /// テストから直接叩けるよう internal static にしてある。
+    /// </summary>
+    /// <returns>1 件以上挿入したら true（＝保存が必要）。</returns>
+    internal static bool InsertMissingBookmarks(
+        List<BookmarkNode> bookmarks, IReadOnlyList<string> paths, BookmarkNode? reference, BookmarkDropMark mark)
+    {
+        var inserted = false;
         var node = reference;
         var current = mark;
         foreach (var path in paths)
         {
-            if (FindBookmarkByPath(_settings.Bookmarks, path) is not null)
+            // 判定は毎回ツリー全体に対して行う（同じ入力内で先に足したものも登録済みとして扱う）
+            if (FindBookmarkByPath(bookmarks, path) is not null)
             {
                 continue;
             }
 
-            InsertBookmark(path, node, current);
+            InsertBookmarkCore(bookmarks, path, node, current);
+            inserted = true;
 
             // 掴んだ順を保つため、2 件目以降は 1 件前の後ろへ続ける
-            node = FindBookmarkByPath(_settings.Bookmarks, path) ?? node;
+            node = FindBookmarkByPath(bookmarks, path) ?? node;
             current = node is null ? BookmarkDropMark.None : BookmarkDropMark.After;
         }
+
+        return inserted;
     }
 
     /// <summary>目印の付いた項目から「どのリストの何番目か」を求める。</summary>
-    private (List<BookmarkNode> Target, int Index) ResolveBookmarkInsertion(BookmarkNode? reference, BookmarkDropMark mark)
+    private static (List<BookmarkNode> Target, int Index) ResolveBookmarkInsertion(
+        List<BookmarkNode> bookmarks, BookmarkNode? reference, BookmarkDropMark mark)
     {
         if (reference is null || mark == BookmarkDropMark.None)
         {
-            return (_settings.Bookmarks, _settings.Bookmarks.Count);
+            return (bookmarks, bookmarks.Count);
         }
 
         if (mark == BookmarkDropMark.Into && reference.Children is { } children)
@@ -2491,11 +2540,11 @@ public partial class MainWindowViewModel : ObservableObject
             return (children, children.Count);
         }
 
-        var parent = FindBookmarkParent(_settings.Bookmarks, reference) ?? _settings.Bookmarks;
+        var parent = FindBookmarkParent(bookmarks, reference) ?? bookmarks;
         var index = parent.IndexOf(reference);
         if (index < 0)
         {
-            return (_settings.Bookmarks, _settings.Bookmarks.Count);
+            return (bookmarks, bookmarks.Count);
         }
 
         return (parent, mark == BookmarkDropMark.After ? index + 1 : index);
@@ -2995,13 +3044,20 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>選択したフォルダー群を固定タブとして追加する（ファイル一覧の右クリック用）。
     /// 固定タブは「そこに常駐させて後から参照する」ための置き場なので、開いても選択は移さない
     /// （今の作業タブから離れず、複数まとめて固定しても最後の 1 つへ飛ばされない）。
-    /// AddTab の pinned 指定で IsPinned が立ち、Tab_PropertyChanged 経由で固定ブロックへの
-    /// 並べ替えと設定の保存まで走る。</summary>
+    /// AddTab の pinned 指定で固定ブロックへの並べ替えがタブごとに走り、固定タブ一覧の保存は
+    /// 最後に 1 回だけ明示的に行う（1 件も追加しなかったときは保存しない）。</summary>
     public void PinFolderTabs(IEnumerable<string> paths)
     {
+        var added = false;
         foreach (var path in NormalizeShellPaths(paths))
         {
-            AddTab(path, pinned: true);
+            AddTab(path, pinned: true, savePinned: false);
+            added = true;
+        }
+
+        if (added)
+        {
+            SavePinned();
         }
     }
 
@@ -3070,9 +3126,11 @@ public partial class MainWindowViewModel : ObservableObject
             case "tab.reload-right": RefreshTabs(Tabs.Skip(index + 1)); break;
             case "tab.move-first": MoveTab(anchor, anchor.IsPinned ? 0 : Tabs.Count(t => t.IsPinned)); break;
             case "tab.move-last": MoveTab(anchor, anchor.IsPinned ? Math.Max(0, Tabs.Count(t => t.IsPinned) - 1) : Tabs.Count - 1); break;
-            case "tab.sort-title": ReorderTabs(normal.OrderBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase)); break;
-            case "tab.sort-path": ReorderTabs(normal.OrderBy(t => t.CurrentPath, StringComparer.OrdinalIgnoreCase)); break;
-            case "tab.reverse": ReorderTabs(normal.AsEnumerable().Reverse()); break;
+            // 並べ替え 3 種はタブ一覧下部のボタン（RelayCommand）と同じ本体を使う。
+            // どちらも「設定タブを除く全タブ」を同じ比較子で並べるので、定義を 1 か所に保つ。
+            case "tab.sort-title": SortTabsByName(); break;
+            case "tab.sort-path": SortTabsByPath(); break;
+            case "tab.reverse": ReverseTabOrder(); break;
             case "tab.open-parent":
                 if (anchor.CurrentPath != FileSystemService.ComputerPath && Directory.GetParent(anchor.CurrentPath) is { } parent)
                     OpenInNewTab(parent.FullName);
@@ -3500,13 +3558,15 @@ public partial class MainWindowViewModel : ObservableObject
         bool ownsIcons)
     {
         SidebarItems.Add(new SidebarHeader { Title = LocalizationService.Text("Text.Sidebar.QuickAccess") });
+        // 特殊フォルダーの解決は構築 1 回につき 1 度だけ行い、各行ではそれを引く
+        var specialFolderIcons = ResolveSpecialFolderIcons();
         foreach (var (name, path) in quickAccess.Folders)
         {
             SidebarItems.Add(new SidebarLink
             {
                 Name = name,
                 Path = path,
-                Icon = IconFor(path),
+                Icon = IconFor(path, specialFolderIcons),
                 IconImage = icons.GetValueOrDefault(path),
                 OwnsIconImage = ownsIcons,
                 IsQuickAccess = true,
@@ -3561,15 +3621,39 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private static string IconFor(string path)
+    private static string IconFor(string path) => IconFor(path, ResolveSpecialFolderIcons());
+
+    /// <summary>
+    /// 特殊フォルダーのパスと絵文字アイコンの対応を、判定順（デスクトップ → ダウンロード → ドキュメント →
+    /// ピクチャ → ミュージック → ビデオ）に並べて返す。<see cref="BuildSidebar"/> では構築 1 回につき 1 度だけ作り、
+    /// クイックアクセスの各行で使い回す（行ごとに <see cref="Environment.GetFolderPath(Environment.SpecialFolder)"/> を
+    /// 最大 6 回呼ばないため）。既知フォルダーは実行中にユーザーが移動し得るので static にはキャッシュしない。
+    /// </summary>
+    private static (string Path, string Icon)[] ResolveSpecialFolderIcons()
     {
         var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        if (WindowsPathIdentity.Instance.Equals(path, Environment.GetFolderPath(Environment.SpecialFolder.Desktop))) return "🖥";
-        if (WindowsPathIdentity.Instance.Equals(path, Path.Combine(profile, "Downloads"))) return "⬇";
-        if (WindowsPathIdentity.Instance.Equals(path, Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments))) return "📄";
-        if (WindowsPathIdentity.Instance.Equals(path, Environment.GetFolderPath(Environment.SpecialFolder.MyPictures))) return "🖼";
-        if (WindowsPathIdentity.Instance.Equals(path, Environment.GetFolderPath(Environment.SpecialFolder.MyMusic))) return "🎵";
-        if (WindowsPathIdentity.Instance.Equals(path, Environment.GetFolderPath(Environment.SpecialFolder.MyVideos))) return "🎬";
+        return
+        [
+            (Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "🖥"),
+            (Path.Combine(profile, "Downloads"), "⬇"),
+            (Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "📄"),
+            (Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "🖼"),
+            (Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "🎵"),
+            (Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "🎬"),
+        ];
+    }
+
+    /// <summary>解決済みの特殊フォルダー対応から、先頭一致のアイコンを返す（どれでもなければフォルダー）。</summary>
+    private static string IconFor(string path, (string Path, string Icon)[] specialFolders)
+    {
+        foreach (var (folder, icon) in specialFolders)
+        {
+            if (WindowsPathIdentity.Instance.Equals(path, folder))
+            {
+                return icon;
+            }
+        }
+
         return "📁";
     }
 }
