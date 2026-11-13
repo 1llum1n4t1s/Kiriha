@@ -14,17 +14,17 @@ public partial class MainWindow
     private DispatcherTimer? _fileDragScrollTimer;
 
     /// <summary>OLE ドラッグ中も、一覧の端へ寄せたまま表示範囲を移動できるようにする。</summary>
-    private void UpdateFileDragAutoScroll(DragEventArgs e)
+    /// <param name="files">呼び出し元（OnDragOver）が取得済みのドロップパス。再取得しないために受け取る。</param>
+    private void UpdateFileDragAutoScroll(DragEventArgs e, IReadOnlyList<string> files)
     {
         // 詳細行には列表示用の ListBox もあるため、ファイル一覧のコンテナーまでたどる。
+        // DataContext とクラスの条件は FirstOrDefault の述語で確定済みなので、下では再判定しない。
         var list = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBox>()
             .FirstOrDefault(candidate => candidate.DataContext is TabViewModel
                 && (candidate.Classes.Contains("files") || candidate.Classes.Contains("icons")));
         if (list is null
-            || list.DataContext is not TabViewModel
-            || !(list.Classes.Contains("files") || list.Classes.Contains("icons"))
             || list.Classes.Contains("gallerystrip")
-            || (GetDroppedPaths(e).Count == 0 && _shellDropIdLists.Count == 0)
+            || (files.Count == 0 && _shellDropIdLists.Count == 0)
             || list.FindDescendantOfType<ScrollViewer>() is not { } viewer)
         {
             StopFileDragAutoScroll();

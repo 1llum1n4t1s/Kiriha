@@ -376,7 +376,8 @@ public partial class MainWindow : Window
 
     private void UpdateGallerySidebarWidth()
     {
-        if (this.FindControl<Grid>("VerticalTabStrip") is { } strip)
+        // 生成フィールドを直接使う（名前検索は不要）。InitializeComponent 前の呼び出しに備えて null 判定は残す。
+        if (VerticalTabStrip is { } strip)
         {
             // 幅の設定は保ち、ギャラリー中だけ再生操作に必要な領域を確保する。
             strip.MaxWidth = ViewModel?.SelectedTab?.IsGalleryView == true
@@ -868,7 +869,12 @@ public partial class MainWindow : Window
     /// </summary>
     private void FocusPathBox(TabViewModel? tab)
     {
-        if (tab is null)
+        // アドレス行が表示されない状態では編集モードにしない。行の可視性は MainWindow.axaml の
+        // IsNormalTab（設定タブでは畳む）と IsGalleryChromeVisible（ギャラリー全画面で畳む）が決めるので、同じ条件にそろえる。
+        // 入力欄の IsVisible は IsEditingPath 自身にバインドされていて循環するため判定に使わない。
+        // ここで止めないと、フォーカスできない IsEditingPath が残ってギャラリーの Esc / 矢印処理が素通りしたり、
+        // 下の検索が設定画面の TextBox にフォーカスと全選択を当てたりする。
+        if (tab is null || !tab.IsNormalTab || ViewModel?.IsGalleryFullScreen == true)
         {
             return;
         }
@@ -928,10 +934,7 @@ public partial class MainWindow : Window
         var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
         foreach (var (name, path) in wellKnown.Where(w => Directory.Exists(w.Path)))
         {
-            var captured = path;
-            var item = new MenuItem { Header = name, Icon = new TextBlock { Text = "📁" } };
-            item.Click += (_, _) => tab.NavigateTo(captured);
-            flyout.Items.Add(item);
+            flyout.Items.Add(CreateFolderNavigationItem(tab, name, path));
         }
 
         flyout.ShowAt(button);
@@ -1660,9 +1663,10 @@ public partial class MainWindow : Window
         ViewModel?.InsertBookmarks(files, node, mark);
     }
 
+    // ItemsSource は Tabs（ドロップ仮タブも InsertTransientTab で Tabs に入る）なので、
+    // ビジュアルツリーを全走査せず項目からコンテナーを直接引く。未実体化なら従来どおり null。
     private ListBoxItem? TabContainer(TabViewModel tab)
-        => (_tabDragListBox ?? VerticalTabsListBox).GetVisualDescendants().OfType<ListBoxItem>()
-            .FirstOrDefault(item => ReferenceEquals(item.DataContext, tab));
+        => (_tabDragListBox ?? VerticalTabsListBox).ContainerFromItem(tab) as ListBoxItem;
 
     private void EndTabDrag()
     {
@@ -1762,13 +1766,19 @@ public partial class MainWindow : Window
         var flyout = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedLeft };
         foreach (var segment in tab.Breadcrumbs.Take(count))
         {
-            var captured = segment.Path;
-            var item = new MenuItem { Header = segment.Name, Icon = new TextBlock { Text = "📁" } };
-            item.Click += (_, _) => tab.NavigateTo(captured);
-            flyout.Items.Add(item);
+            flyout.Items.Add(CreateFolderNavigationItem(tab, segment.Name, segment.Path));
         }
 
         flyout.ShowAt(button);
+    }
+
+    /// <summary>フォルダーアイコン付きで、クリックするとそのタブで <paramref name="path"/> へ移動するメニュー項目を作る。
+    /// よく使うフォルダー・パンくずのあふれ・シェブロン・アドレスバーの祖先メニューで共用する。</summary>
+    private static MenuItem CreateFolderNavigationItem(TabViewModel tab, string header, string path)
+    {
+        var item = new MenuItem { Header = header, Icon = new TextBlock { Text = "📁" } };
+        item.Click += (_, _) => tab.NavigateTo(path);
+        return item;
     }
 
     // ===== パンくずのシェブロン（サブフォルダーのドロップダウン） =====
@@ -1815,10 +1825,7 @@ public partial class MainWindow : Window
             foreach (var (name, path) in children)
             {
                 any = true;
-                var captured = path;
-                var item = new MenuItem { Header = name, Icon = new TextBlock { Text = "📁" } };
-                item.Click += (_, _) => tab.NavigateTo(captured);
-                flyout.Items.Add(item);
+                flyout.Items.Add(CreateFolderNavigationItem(tab, name, path));
             }
 
             if (!any)
@@ -1826,8 +1833,10 @@ public partial class MainWindow : Window
                 flyout.Items.Add(new MenuItem { Header = LocalizationService.Text("Text.Menu.NoSubfolders"), IsEnabled = false });
             }
         }
-        catch
+        catch (Exception ex)
         {
+            // 表示は従来どおり「アクセス拒否」に集約するが、原因の切り分けのため例外は記録する。
+            Logger.LogException($"パンくずのサブフォルダーを列挙できませんでした: {segment.Path}", ex);
             flyout.Items.Add(new MenuItem { Header = LocalizationService.Text("Text.Menu.AccessDenied"), IsEnabled = false });
         }
 
@@ -1928,10 +1937,7 @@ public partial class MainWindow : Window
         // 現在地を除く祖先（近い順）
         foreach (var segment in tab.Breadcrumbs.Reverse().Skip(1))
         {
-            var captured = segment.Path;
-            var item = new MenuItem { Header = segment.Name, Icon = new TextBlock { Text = "📁" } };
-            item.Click += (_, _) => tab.NavigateTo(captured);
-            flyout.Items.Add(item);
+            flyout.Items.Add(CreateFolderNavigationItem(tab, segment.Name, segment.Path));
         }
 
         flyout.ShowAt(button);
@@ -3403,7 +3409,9 @@ public partial class MainWindow : Window
             case Key.X when ctrl:
                 if (tab.CutCommand.CanExecute(null)) tab.CutCommand.Execute(null);
                 break;
-            case Key.C when ctrl:
+            // Ctrl+Shift+C は「パスのコピー」。FileList_KeyDown と同じく Shift 付きはここで消費せず、
+            // Window.OnKeyDown のフォールバック（CopySelectedPaths）まで通す。
+            case Key.C when ctrl && !e.KeyModifiers.HasFlag(KeyModifiers.Shift):
                 if (tab.CopyCommand.CanExecute(null)) tab.CopyCommand.Execute(null);
                 break;
             case Key.V when ctrl:
@@ -4795,7 +4803,9 @@ public partial class MainWindow : Window
             return false;
         }
 
-        var containers = listBox.GetVisualDescendants().OfType<ListBoxItem>()
+        // 実体化済みコンテナーだけを列挙する（ビジュアルツリーの全走査はしない）。
+        // 再利用待ちなどで索引を持たないものは下の Index >= 0 で除く。
+        var containers = listBox.GetRealizedContainers().OfType<ListBoxItem>()
             .Select(item => new
             {
                 Item = item,
@@ -4955,13 +4965,15 @@ public partial class MainWindow : Window
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        UpdateDragOver(e);
+        // DragOver は高頻度で届くため、ドロップされるパスの取得はここで 1 回だけにして両方へ渡す。
+        var files = GetDroppedPaths(e);
+        UpdateDragOver(e, files);
         // ドロップ不可の行でも、その先へ移動するためのスクロールは必要。
         // 宛先表示のクリアより後で更新し、一覧外へ移った場合もここで停止する。
-        UpdateFileDragAutoScroll(e);
+        UpdateFileDragAutoScroll(e, files);
     }
 
-    private void UpdateDragOver(DragEventArgs e)
+    private void UpdateDragOver(DragEventArgs e, List<string> files)
     {
         // ドロップ時点では既にボタンが離れているため、ドラッグ中に一度でも右ボタンを観測したら
         // このセッションは右ボタンドラッグとして扱う（アプリ外から来たドラッグもこれで判定できる）。
@@ -4970,7 +4982,6 @@ public partial class MainWindow : Window
             _rightButtonDragObserved = true;
         }
 
-        var files = GetDroppedPaths(e);
         if (files.Count == 0)
         {
             HandleShellItemDrop(e, drop: false);

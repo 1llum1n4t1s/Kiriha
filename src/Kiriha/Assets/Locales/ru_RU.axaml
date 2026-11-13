@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">О программе Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Нет доступа)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Проверить обновления</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Пусто)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Нет вложенных папок)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Нет)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Запустить с помощью PowerShell от имени администратора</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Не удалось увеличить изображение: {0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Увеличение отменено</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Уже выполняется увеличение другого изображения</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Размер изображения превышает допустимый для увеличения.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Подготовка изображения к увеличению…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Функции ИИ</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Настройка функций машинного обучения.</x:String>

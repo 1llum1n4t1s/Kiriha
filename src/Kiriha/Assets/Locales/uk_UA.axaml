@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">Про Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Немає доступу)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Перевірити оновлення</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Порожньо)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Немає підпапок)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Немає)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Запустити за допомогою PowerShell від імені адміністратора</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Не вдалося збільшити зображення: {0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Збільшення скасовано</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Уже збільшується інше зображення</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Розмір цього зображення перевищує допустимий для збільшення.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Підготовка зображення до збільшення…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Функції ШІ</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Налаштуйте функції машинного навчання.</x:String>

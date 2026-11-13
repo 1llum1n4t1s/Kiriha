@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">About Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Access denied)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Check for updates</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Empty)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(No subfolders)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(None)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Run with PowerShell as administrator</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Upscaling failed: {0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Upscaling canceled</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Another image is being upscaled</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">This image exceeds the maximum size for upscaling.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparing the image for upscaling…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI features</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configure features that use machine learning.</x:String>

@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">Tungkol sa Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Tinanggihan ang pag-access)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Maghanap ng update</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Walang laman)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Walang subfolder)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Wala)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Patakbuhin sa PowerShell bilang administrator</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Hindi napalaki ang larawan: {0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Kinansela ang pagpapalaki</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">May ibang larawang pinapalaki</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Lampas ang larawang ito sa maximum na laki para sa pagpapalaki.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Inihahanda ang larawan para palakihin…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Mga feature ng AI</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">I-configure ang mga feature na gumagamit ng machine learning.</x:String>

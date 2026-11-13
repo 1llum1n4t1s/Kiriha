@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">Sobre o Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Acesso negado)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Verificar atualizações</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Vazio)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Sem subpastas)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Nenhum)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Executar com PowerShell como administrador</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Falha ao ampliar: {0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Ampliação cancelada</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Outra imagem está sendo ampliada</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Esta imagem excede o tamanho máximo para ampliação.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparando a imagem para ampliação…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Recursos de IA</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configure recursos que usam aprendizado de máquina.</x:String>

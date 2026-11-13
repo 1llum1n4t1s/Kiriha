@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">Tentang Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Akses ditolak)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Periksa pembaruan</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Kosong)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Tidak ada subfolder)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Tidak ada)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Jalankan dengan PowerShell sebagai administrator</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Gagal memperbesar gambar: {0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Pembesaran dibatalkan</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Gambar lain sedang diperbesar</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Gambar ini melebihi ukuran maksimum untuk pembesaran.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Menyiapkan gambar untuk diperbesar…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Fitur AI</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Atur fitur yang menggunakan pembelajaran mesin.</x:String>

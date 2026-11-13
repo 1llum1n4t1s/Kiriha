@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">Über Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Zugriff verweigert)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Nach Updates suchen</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Leer)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Keine Unterordner)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Keine)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Mit PowerShell als Administrator ausführen</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Hochskalierung fehlgeschlagen: {0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Hochskalierung abgebrochen</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Ein anderes Bild wird bereits hochskaliert</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Dieses Bild überschreitet die maximale Größe für die Hochskalierung.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Bild für die Hochskalierung wird vorbereitet…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">KI-Funktionen</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Funktionen mit maschinellem Lernen konfigurieren.</x:String>

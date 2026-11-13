@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">Kiriha について</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(アクセスできません)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">更新の確認</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(空)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(サブフォルダーなし)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(なし)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">管理者としてPowerShellで実行</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">超解像に失敗しました: {0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">超解像を中止しました</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">別の画像を超解像中です</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">この画像は超解像の上限サイズを超えています。</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">超解像する画像を準備中…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI機能</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">機械学習を使う機能を設定します</x:String>

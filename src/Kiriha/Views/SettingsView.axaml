@@ -226,8 +226,7 @@
                                            Text="{DynamicResource Text.Settings.DefaultView.Note}" />
                                 <Button Classes="cmd" HorizontalAlignment="Left" Margin="0,6,0,0"
                                         Content="{DynamicResource Text.Settings.DefaultView.Reset}"
-                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ResetFolderViewSettingsCommand}"
-                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ResetFolderViewSettingsCommand}" />
                                 <TextBlock Classes="settingscaption" TextWrapping="Wrap" Margin="0,4,0,0"
                                            Text="{DynamicResource Text.Settings.DefaultView.ResetNote}" />
                                 <TextBlock FontSize="12" TextWrapping="Wrap"
@@ -545,8 +544,7 @@
                                           IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptCheckUpdatesOnStartup}" />
                                 <Button Grid.RowSpan="2" Grid.Column="2" Classes="cmd"
                                         Content="{DynamicResource Text.Settings.Updates.CheckNow}" Click="CheckUpdate_Click"
-                                        Margin="20,0,0,0" VerticalAlignment="Center"
-                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                        Margin="20,0,0,0" VerticalAlignment="Center" />
                             </Grid>
                         </HeaderedContentControl>
 
@@ -571,8 +569,7 @@
                                              Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseEmailInput}" />
                                     <Button Classes="cmd" Content="{DynamicResource Text.License.SendCode}"
                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendLicenseCodeCommand}"
-                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}"
-                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}" />
                                 </StackPanel>
                                 <StackPanel Orientation="Horizontal" Spacing="8"
                                             IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseCodeSent}">
@@ -581,12 +578,10 @@
                                              Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LicenseCodeInput}" />
                                     <Button Classes="cmd" Content="{DynamicResource Text.License.Activate}"
                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RedeemLicenseCodeCommand}"
-                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}"
-                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}" />
                                     <Button Classes="cmd" Content="{DynamicResource Text.License.ResendCode}"
                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SendLicenseCodeCommand}"
-                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}"
-                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                            IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsLicenseBusy}" />
                                 </StackPanel>
                                 <TextBlock FontSize="12" TextWrapping="Wrap"
                                            Foreground="{DynamicResource TextSecondary}"
@@ -595,15 +590,13 @@
                                 <Button Classes="cmd" Content="{DynamicResource Text.License.OpenPurchase}"
                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenLicensePurchasePageCommand}"
                                         HorizontalAlignment="Left"
-                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}"
-                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsNotLicensed}" />
                                 <!-- 認証済みのときだけ出す解除ボタン。購入は無効にならず、
                                      同じメールアドレスでいつでも認証し直せる。 -->
                                 <Button Classes="cmd" Content="{DynamicResource Text.License.Deactivate}"
                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).DeactivateLicenseCommand}"
                                         HorizontalAlignment="Left"
-                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicensed}"
-                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicensed}" />
                                 <TextBlock Classes="settingscaption" TextWrapping="Wrap" Margin="0,4,0,0"
                                            IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsLicensed}"
                                            Text="{DynamicResource Text.License.DeactivateNote}" />
@@ -616,8 +609,7 @@
                                            Text="{DynamicResource Text.Support.Subtitle}" />
                                 <Button Classes="cmd" Margin="0,8,0,0" HorizontalAlignment="Left"
                                         Content="{DynamicResource Text.Support.Open}"
-                                        Click="OpenSupport_Click"
-                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                        Click="OpenSupport_Click" />
                             </StackPanel>
                         </HeaderedContentControl>
 
@@ -625,16 +617,13 @@
                             <StackPanel Spacing="10">
                                 <StackPanel Orientation="Horizontal" Spacing="8">
                                     <Button Classes="cmd" Content="{DynamicResource Text.Settings.Maintenance.ReloadQuickAccess}"
-                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ReloadSidebarCommand}"
-                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ReloadSidebarCommand}" />
                                     <Button Classes="cmd" Content="{DynamicResource Text.Settings.Maintenance.OpenLogFolder}"
-                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenLogFolderCommand}"
-                                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenLogFolderCommand}" />
                                 </StackPanel>
                                 <Button Classes="cmd" Content="{DynamicResource Text.Settings.Maintenance.ResetSettings}"
                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ResetSettingsCommand}"
-                                        HorizontalAlignment="Left"
-                                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
+                                        HorizontalAlignment="Left" />
                             </StackPanel>
                         </HeaderedContentControl>
 

@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">À propos de Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Accès refusé)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Rechercher les mises à jour</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Vide)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Aucun sous-dossier)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Aucun)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Exécuter avec PowerShell en tant qu’administrateur</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Échec de l’agrandissement : {0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Agrandissement annulé</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">Une autre image est en cours d’agrandissement</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Cette image dépasse la taille maximale pour l’agrandissement.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Préparation de l’image pour l’agrandissement…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Fonctions IA</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configurer les fonctions utilisant l’apprentissage automatique.</x:String>

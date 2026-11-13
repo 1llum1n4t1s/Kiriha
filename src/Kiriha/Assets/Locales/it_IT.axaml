@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">Informazioni su Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Accesso negato)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Controlla aggiornamenti</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(Vuoto)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(Nessuna sottocartella)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Nessuno)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Esegui con PowerShell come amministratore</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">Ingrandimento non riuscito: {0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">Ingrandimento annullato</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">È già in corso l’ingrandimento di un’altra immagine</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Questa immagine supera le dimensioni massime per l’ingrandimento.</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparazione dell’immagine per l’ingrandimento…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Funzioni IA</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configura le funzioni che usano l’apprendimento automatico.</x:String>

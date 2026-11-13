@@ -137,12 +137,9 @@ public sealed class LocaleDefinitionTests
 public sealed class LocaleDetectionTests
 {
     [Theory]
+    // 完全一致の分岐は 1 つなので、同値クラスの代表として 2 件だけ置く。
     [InlineData("ja-JP", "ja_JP")]
-    [InlineData("en-US", "en_US")]
-    [InlineData("de-DE", "de_DE")]
     [InlineData("pt-BR", "pt_BR")]
-    [InlineData("ru-RU", "ru_RU")]
-    [InlineData("ko-KR", "ko_KR")]
     public void 完全一致するカルチャはそのまま対応する(string culture, string expected)
     {
         Assert.Equal(expected, LocalizationService.MatchLocale(new CultureInfo(culture)));
@@ -150,10 +147,8 @@ public sealed class LocaleDetectionTests
 
     [Theory]
     [InlineData("ja", "ja_JP")]          // 言語コードだけでも地域付きキーへ寄せる
-    [InlineData("de-AT", "de_DE")]       // 同一言語の別地域
-    [InlineData("en-GB", "en_US")]
+    [InlineData("en-GB", "en_US")]       // 同一言語の別地域（前方一致の分岐）
     [InlineData("pt-PT", "pt_BR")]
-    [InlineData("es-MX", "es_ES")]
     public void 地域違いは同一言語のキーへ寄せる(string culture, string expected)
     {
         Assert.Equal(expected, LocalizationService.MatchLocale(new CultureInfo(culture)));
@@ -190,9 +185,7 @@ public sealed class LocaleDetectionTests
     }
 
     [Theory]
-    [InlineData("sv-SE")]
-    [InlineData("th-TH")]
-    [InlineData("ar-SA")]
+    [InlineData("sv-SE")]                // どの分岐にも当たらない言語の代表
     public void 未対応の言語は英語へフォールバックする(string culture)
     {
         Assert.Equal(LocalizationService.FallbackLocale, LocalizationService.MatchLocale(new CultureInfo(culture)));
@@ -270,34 +263,39 @@ public sealed class LocaleResourceTests
     }
 
     [Fact]
-    public void 書式プレースホルダーの個数が全言語で揃っている()
+    public void 書式プレースホルダーの集合が全言語で揃っている()
     {
         var directory = FindLocalesDirectory();
         Assert.NotNull(directory);
 
-        Dictionary<string, int> Load(string localeKey)
+        // 種類数の比較だと {0}{1} と {0}{2} の取り違えを見逃すため、番号の集合そのものを比べる。
+        // 語順は言語ごとに違ってよいので、重複を除いて番号順に並べた形で比較する。
+        Dictionary<string, string> Load(string localeKey)
             => LocaleResourceFiles.EntryPattern().Matches(File.ReadAllText(Path.Combine(directory!, localeKey + ".axaml")))
                 .ToDictionary(
                     m => m.Groups[1].Value,
-                    m => LocaleResourceFiles.PlaceholderPattern().Matches(m.Groups[2].Value).Select(p => p.Value).Distinct().Count(),
+                    m => string.Join(",", LocaleResourceFiles.PlaceholderPattern().Matches(m.Groups[2].Value)
+                        .Select(p => int.Parse(p.Groups[1].Value, CultureInfo.InvariantCulture))
+                        .Distinct()
+                        .Order()),
                     StringComparer.Ordinal);
 
         var baseline = Load("ja_JP");
         foreach (var locale in Locale.Supported.Where(l => l.Key != "ja_JP"))
         {
             var actual = Load(locale.Key);
-            foreach (var (key, count) in baseline)
+            foreach (var (key, placeholders) in baseline)
             {
-                Assert.True(actual[key] == count,
-                    $"{locale.Key} の {key}: プレースホルダー数が {count} ではなく {actual[key]}");
+                Assert.True(actual[key] == placeholders,
+                    $"{locale.Key} の {key}: プレースホルダーが {{{placeholders}}} ではなく {{{actual[key]}}}");
             }
         }
     }
 
     /// <summary>
-    /// Avalonia 標準 TextBox の右クリックメニュー（検索ボックス・アドレスバー・各ダイアログ）は
-    /// Fluent テーマがこのキーで文字列を引くため、ロケール側で同じキーを定義して上書きしている。
-    /// 消すと英語の Cut / Copy / Paste に戻るので、キーの存在をここで固定する。
+    /// Avalonia 標準 TextBox の右クリックメニュー（検索ボックス・アドレスバー・各ダイアログ）と
+    /// スクロールバーの右クリックメニューは、Fluent テーマがこれらのキーで文字列を引くため、
+    /// ロケール側で同じキーを定義して上書きしている。消すと英語表示に戻るので、キーの存在をここで固定する。
     /// </summary>
     [Fact]
     public void Avalonia標準テキストメニューのキーを全言語が上書きしている()
@@ -308,6 +306,10 @@ public sealed class LocaleResourceTests
         string[] required =
         [
             "StringTextFlyoutCutText", "StringTextFlyoutCopyText", "StringTextFlyoutPasteText",
+            "StringScrollBarScrollHere", "StringScrollBarTop", "StringScrollBarBottom",
+            "StringScrollBarPageUp", "StringScrollBarPageDown", "StringScrollBarScrollUp", "StringScrollBarScrollDown",
+            "StringScrollBarLeftEdge", "StringScrollBarRightEdge", "StringScrollBarPageLeft", "StringScrollBarPageRight",
+            "StringScrollBarScrollLeft", "StringScrollBarScrollRight",
         ];
 
         foreach (var (name, keys) in LoadAllKeys(directory!))

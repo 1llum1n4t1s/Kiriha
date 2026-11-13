@@ -95,14 +95,6 @@
             <Setter Property="Background" Value="{DynamicResource SelectedBg}" />
             <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         </Style>
-        <Style Selector="Button.verticalnewtab">
-            <Setter Property="Height" Value="34" />
-            <Setter Property="Margin" Value="8,4,8,10" />
-            <Setter Property="Padding" Value="8,0" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
-        </Style>
         <!-- タブ一覧フッターのアイコンのみボタン（新しいタブ / 並べ替え / 設定）。
              ラベルを出さない代わりに、押せる面積は指の当たる 32x32 を確保する。 -->
         <Style Selector="Button.verticaltabicon">
@@ -112,42 +104,6 @@
             <Setter Property="CornerRadius" Value="8" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
-        </Style>
-        <!-- タイトルバー上の共通操作。 -->
-        <Style Selector="Button.tabstripaction">
-            <Setter Property="Width" Value="32" />
-            <Setter Property="Height" Value="32" />
-            <Setter Property="MinWidth" Value="0" />
-            <Setter Property="MinHeight" Value="0" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="CornerRadius" Value="8" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderThickness" Value="0" />
-            <Setter Property="Foreground" Value="{DynamicResource TextSecondary}" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <ContentPresenter Name="PART_ContentPresenter"
-                                      Background="{TemplateBinding Background}"
-                                      BorderBrush="{TemplateBinding BorderBrush}"
-                                      BorderThickness="{TemplateBinding BorderThickness}"
-                                      CornerRadius="{TemplateBinding CornerRadius}"
-                                      Content="{TemplateBinding Content}"
-                                      ContentTemplate="{TemplateBinding ContentTemplate}"
-                                      Padding="{TemplateBinding Padding}"
-                                      HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                      VerticalContentAlignment="{TemplateBinding VerticalContentAlignment}" />
-                </ControlTemplate>
-            </Setter>
-        </Style>
-        <Style Selector="Button.tabstripaction:pointerover">
-            <Setter Property="Background" Value="{DynamicResource HoverBg}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
-        </Style>
-        <Style Selector="Button.tabstripaction:pressed">
-            <Setter Property="Background" Value="{DynamicResource SelectedBg}" />
-            <Setter Property="Foreground" Value="{DynamicResource TextPrimary}" />
         </Style>
         <!-- 状態を持つトグル（クイックアクセス / ツリー切り替え）。既定の ToggleButton テーマは
              アプリの配色トークンを一切使わず浮くため、垂直タブと同じチップ表現
@@ -730,9 +686,11 @@
         <Style Selector="TextBox.settingsfield, ComboBox.settingsfield">
             <Setter Property="CornerRadius" Value="10" />
         </Style>
+        <!-- 設定画面のボタン枠は Divider 色の 1px。以前は各ボタンがローカルで同じ値を指定しており、
+             ここの SettingsCardBorder は一度も効いていなかったため、実際の描画色（Divider）へ寄せた。 -->
         <Style Selector="TabControl.settingsnav Button.cmd">
             <Setter Property="Background" Value="{DynamicResource SettingsButtonBg}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource SettingsCardBorder}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource Divider}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="10" />
             <Setter Property="Padding" Value="14,8" />
@@ -808,14 +766,6 @@
         <Style Selector="Button.gallerynav:pointerover /template/ ContentPresenter">
             <Setter Property="Background" Value="#B2000000" />
             <Setter Property="TextElement.Foreground" Value="#FFFFFF" />
-        </Style>
-        <!-- 区切り線（回転と拡大縮小の間） -->
-        <Style Selector="Border.gallerysep">
-            <Setter Property="Width" Value="1" />
-            <Setter Property="Height" Value="16" />
-            <Setter Property="Margin" Value="8,0" />
-            <Setter Property="VerticalAlignment" Value="Center" />
-            <Setter Property="Background" Value="#33FFFFFF" />
         </Style>
         <Style Selector="Border.gallerybar Button.videobtn:disabled">
             <Setter Property="Opacity" Value="0.35" />

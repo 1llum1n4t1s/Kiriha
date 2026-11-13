@@ -189,7 +189,6 @@
   <x:String x:Key="Text.Menu.About" xml:space="preserve">關於 Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(無法存取)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">檢查更新</x:String>
-  <x:String x:Key="Text.Menu.Empty" xml:space="preserve">(空的)</x:String>
   <x:String x:Key="Text.Menu.NoSubfolders" xml:space="preserve">(沒有子資料夾)</x:String>
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(無)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">以系統管理員身分使用 PowerShell 執行</x:String>
@@ -493,7 +492,6 @@
   <x:String x:Key="Text.Status.MlFailed" xml:space="preserve">超解析度處理失敗：{0}</x:String>
   <x:String x:Key="Text.Status.MlCanceled" xml:space="preserve">已取消超解析度處理</x:String>
   <x:String x:Key="Text.Status.MlBusy" xml:space="preserve">正在處理另一張影像</x:String>
-  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">此影像超過超解析度處理的大小上限。</x:String>
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">正在準備要進行超解析度處理的影像…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI 功能</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">設定使用機器學習的功能。</x:String>
