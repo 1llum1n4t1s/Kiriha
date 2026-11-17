@@ -32,7 +32,59 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # 署名・配信の前に既存の回帰テストを通す。失敗したら release ジョブは始まらない (Environment の Secrets にも触れない)。
+  # 手順は dependency-validation.yml と同じ (R2 転送の fixture 検証、ロック付き restore、Setup のビルド、xUnit)。
+  test:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      LlmChamberSuperResolutionProject: ${{ github.workspace }}\.ci\LlmChamber\src\LlmChamber.SuperResolution\LlmChamber.SuperResolution.csproj
+    steps:
+      - name: リポジトリをチェックアウト
+        # actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: R2 転送の fixture を検証
+        run: |
+          & (Join-Path $env:GITHUB_WORKSPACE 'tests/R2Transfer/Run.ps1') -WorkRoot (Join-Path $env:RUNNER_TEMP 'r2-transfer-check')
+
+      - name: LlmChamber の超解像モジュールをチェックアウト
+        # actions/checkout@v7.0.1
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          repository: 1llum1n4t1s/LlmChamber
+          ref: main
+          path: .ci/LlmChamber
+          persist-credentials: false
+
+      - name: .NET SDK をセットアップ
+        # actions/setup-dotnet@v6.1.0
+        uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73
+        with:
+          global-json-file: global.json
+
+      - name: Restore
+        run: |
+          dotnet restore Kiriha.slnx --locked-mode
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Setup ラッパーをビルド
+        run: |
+          dotnet build src/Kiriha.Setup/Kiriha.Setup.csproj -c Release --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: 回帰テストを実行
+        run: |
+          dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj -c Release --no-restore
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
   release:
+    needs: test
     runs-on: windows-latest
     timeout-minutes: 120
     environment: release
