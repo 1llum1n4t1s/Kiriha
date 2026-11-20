@@ -7,8 +7,18 @@ using Xunit;
 namespace Kiriha.Tests;
 
 [Collection(AppStorageCollection.Name)]
-public sealed class DirectoryObservationRecoveryTests
+public sealed class DirectoryObservationRecoveryTests : IDisposable
 {
+    // 再試行の待ち（既定 2/4/8/16/30 秒）を 1/10 に縮め、待つ時間もそれに合わせる。
+    // 静的なので AppStorageCollection の直列実行内に限り、テストごとに元へ戻す。
+    private readonly int[] _originalRestartDelays = DirectoryObservationService.RestartDelaysMilliseconds;
+
+    public DirectoryObservationRecoveryTests()
+        => DirectoryObservationService.RestartDelaysMilliseconds = [200, 400, 800, 1600, 3000];
+
+    public void Dispose()
+        => DirectoryObservationService.RestartDelaysMilliseconds = _originalRestartDelays;
+
     [Fact]
     public void 名前変更の片側が欠けたら既知側を配信し共有先を再列挙すること()
     {
@@ -142,7 +152,7 @@ public sealed class DirectoryObservationRecoveryTests
         subscription.Dispose();
         Directory.CreateDirectory(watched);
         await File.WriteAllTextAsync(Path.Combine(watched, "after-dispose.txt"), "解除後");
-        await Task.Delay(TimeSpan.FromSeconds(3));
+        await Task.Delay(TimeSpan.FromMilliseconds(500));
         Assert.Null(ObservationProbe.Find(watched));
         Assert.Empty(notifications);
         Assert.DoesNotContain(log.Messages, message => message.Contains("フォルダー監視を再開"));
@@ -174,7 +184,7 @@ public sealed class DirectoryObservationRecoveryTests
         // 実際の Windows 監視から削除エラーを受け取り、2 回の再試行を跨いで確認する。
         Directory.Delete(watched);
         await log.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        await Task.Delay(TimeSpan.FromSeconds(7));
+        await Task.Delay(TimeSpan.FromMilliseconds(700));
         Assert.DoesNotContain(log.Messages, message => message.Contains("フォルダー監視を再開できませんでした"));
 
         Directory.CreateDirectory(watched);

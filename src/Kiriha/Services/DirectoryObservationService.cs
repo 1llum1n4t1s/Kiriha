@@ -14,6 +14,10 @@ internal static class DirectoryObservationService
     /// （数千件の差分適用より再列挙の方が速く、監視バッファ溢れで取りこぼしている可能性も高い）。</summary>
     private const int MaxChangesPerBatch = 512;
 
+    /// <summary>監視エラー後に作り直しを試みるまでの待ち時間（ミリ秒、試行ごと。末尾を繰り返す）。
+    /// テストが短縮するためだけに差し替え可能にしており、製品の既定値は変えない。</summary>
+    internal static int[] RestartDelaysMilliseconds = [2000, 4000, 8000, 16000, 30000];
+
     /// <summary>
     /// 変更通知を購読する。callback には「そのフォルダーで実際に何が起きたか」を渡す。
     /// 購読側は該当項目だけを更新でき、<see cref="DirectoryChangeBatch.NeedsFullReload"/> の
@@ -145,7 +149,7 @@ internal static class DirectoryObservationService
 
         private async Task RestartWatcherAsync(CancellationTokenSource restartCts)
         {
-            var delays = new[] { 2000, 4000, 8000, 16000, 30000 };
+            var delays = RestartDelaysMilliseconds;
             (Type Type, int HResult)? lastFailure = null;
             try
             {
