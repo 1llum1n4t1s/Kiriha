@@ -1,0 +1,29 @@
+# リポジトリ規約
+
+## 書き方
+
+- コードコメント・XML ドキュメント・ログメッセージ・コミットメッセージは日本語で書く。
+- 利用者に見える文字列はリテラルにしない。`Text.*` キーを全ロケールファイルへ足して参照する（[architecture.md](architecture.md) の「ローカライズ」節を読む）。
+- DI コンテナーは使わない。`MainWindowViewModel` から、コンストラクター引数と共有インスタンスで直接配線する。
+
+## プロセス起動
+
+アプリが用意する補助コマンド（ターミナル、PowerShell、cmd、Explorer、エディター）は、コマンドラインを文字列連結せず、`TrustedProcessLauncher` と引数リストで起動する。利用者が選んだファイルそのものを登録済みのシェルハンドラーで開くときだけ、`UseShellExecute` を直接使ってよい。
+
+## ウィンドウ装飾
+
+[DESIGN.md](../design/section-06.md) の状態分岐を維持する。
+
+- `ApplyWindowDecorations` は `Opened` からも再適用する（プラットフォームウィンドウの生成前の設定だけでは反映されない）。
+- 最大化での起動、復元後のリサイズ、タスクバー領域の保持を実画面で確認する。
+- ギャラリーの余白を変えるときは `ContentIslandMargin` / `ContentIslandCornerRadius` / `IsContentIslandOutlineVisible` / `GalleryImageMargin` を併せて確認する。
+- `IsWindowMaximized` は `WindowState` の変更時と状態復元後に View から同期する。
+- クリップ用の `RectangleGeometry` は論理ツリーの外にあるので、`$parent[Window]` を使わず、`ElementName=ContentIsland` の `CornerRadius.TopLeft` にバインドする。
+
+## アイコン
+
+`ApplicationIcon`（exe のアイコン）と、`AvaloniaResource` の `icon\app_icon.png`（ウィンドウとタスクバーのアイコン）は別物。アイコンを変えるときは両方を更新する。
+
+## 依存の配置
+
+ML 超解像・問い合わせ API の兄弟リポジトリ依存は [build-run.md](build-run.md) を参照する。
