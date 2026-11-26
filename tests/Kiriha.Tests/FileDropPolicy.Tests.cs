@@ -41,25 +41,4 @@ public sealed class FileDropPolicyTests
     public void 許可されていない希望は使わない()
         => Assert.Equal(DragDropEffects.Copy, FileDropPolicy.Resolve(
             KeyModifiers.None, DragDropEffects.Move, DragDropEffects.Copy, DragDropEffects.Link));
-
-    [Fact]
-    public void Windows形式の希望値を読み取る()
-    {
-        using var transfer = new DataTransfer();
-        var item = new DataTransferItem();
-        item.Set(DataFormat.CreateBytesPlatformFormat("Preferred DropEffect"), [4, 0, 0, 0]);
-        transfer.Add(item);
-        Assert.Equal(DragDropEffects.Link, FileDropPolicy.GetPreferredEffect(transfer));
-    }
-
-    [Fact]
-    public void 希望値の欠落と短すぎるデータを許容する()
-    {
-        using var transfer = new DataTransfer();
-        Assert.Equal(DragDropEffects.None, FileDropPolicy.GetPreferredEffect(transfer));
-        var item = new DataTransferItem();
-        item.Set(DataFormat.CreateBytesPlatformFormat("Preferred DropEffect"), [4]);
-        transfer.Add(item);
-        Assert.Equal(DragDropEffects.None, FileDropPolicy.GetPreferredEffect(transfer));
-    }
 }

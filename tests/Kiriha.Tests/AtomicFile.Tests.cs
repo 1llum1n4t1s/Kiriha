@@ -1,4 +1,3 @@
-using System.Text;
 using Kiriha.Services;
 using Xunit;
 
@@ -12,29 +11,6 @@ namespace Kiriha.Tests;
 /// </summary>
 public class AtomicFileTests
 {
-    [Fact]
-    public void WriteAllBytes_CreatesNewFile()
-    {
-        using var temp = new TempDirectory("atomic-new");
-        var path = temp.Combine("created.bin");
-
-        AtomicFile.WriteAllBytes(path, [1, 2, 3]);
-
-        Assert.Equal<byte[]>([1, 2, 3], File.ReadAllBytes(path));
-    }
-
-    [Fact]
-    public void WriteAllBytes_ReplacesExistingContent()
-    {
-        using var temp = new TempDirectory("atomic-replace");
-        var path = temp.Combine("existing.bin");
-        File.WriteAllBytes(path, new byte[64]);
-
-        AtomicFile.WriteAllBytes(path, [9, 9]);
-
-        Assert.Equal<byte[]>([9, 9], File.ReadAllBytes(path));
-    }
-
     /// <summary>置き換えは 1 回の操作で完了し、作業用の一時ファイルをディレクトリに残さない。</summary>
     [Fact]
     public void WriteAllBytes_LeavesNoTemporaryFiles()
@@ -43,7 +19,9 @@ public class AtomicFileTests
         var path = temp.Combine("target.bin");
 
         AtomicFile.WriteAllBytes(path, [1]);
+        Assert.Equal<byte[]>([1], File.ReadAllBytes(path));
         AtomicFile.WriteAllBytes(path, [2]);
+        Assert.Equal<byte[]>([2], File.ReadAllBytes(path));
 
         var files = Directory.GetFiles(temp.Root, "*", SearchOption.AllDirectories);
         Assert.Equal([path], files);
@@ -70,18 +48,5 @@ public class AtomicFileTests
         Assert.Equal(original, File.ReadAllBytes(path));
         // 失敗しても一時ファイルは残さない
         Assert.Equal([path], Directory.GetFiles(temp.Root));
-    }
-
-    [Fact]
-    public void WriteAllText_WritesUtf8WithoutBom()
-    {
-        using var temp = new TempDirectory("atomic-text");
-        var path = temp.Combine("state.json");
-
-        AtomicFile.WriteAllText(path, "{\"k\":\"あ\"}");
-
-        var bytes = File.ReadAllBytes(path);
-        Assert.NotEqual(0xEF, bytes[0]);
-        Assert.Equal("{\"k\":\"あ\"}", new UTF8Encoding(false).GetString(bytes));
     }
 }

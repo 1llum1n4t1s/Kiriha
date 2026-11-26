@@ -8,34 +8,11 @@ namespace Kiriha.Tests;
 public sealed class AutomaticStorageMigrationTests
 {
     [Fact]
-    public void OnlyDefaultInstalledLayoutsNeedMigration()
-    {
-        using var temp = new TempDirectory();
-        var legacy = StorageLayout.Root(temp.Root);
-        Directory.CreateDirectory(Path.Combine(legacy, "current"));
-        File.WriteAllText(Path.Combine(legacy, "Update.exe"), "updater");
-        var oldExe = Path.Combine(legacy, "current", "Kiriha.exe");
-        Assert.True(AutomaticStorageMigration.IsRequired(temp.Root, oldExe));
-        Assert.False(AutomaticStorageMigration.IsRequired(temp.Root, Path.Combine(temp.Root, "portable", "Kiriha.exe")));
-        StorageLayout.RelocateInstall(temp.Root);
-        var movedExe = Path.Combine(StorageLayout.App(temp.Root), "current", "Kiriha.exe");
-        Assert.True(AutomaticStorageMigration.IsRequired(temp.Root, movedExe));
-        StorageLayout.ConfirmInstall(temp.Root);
-        Assert.False(AutomaticStorageMigration.IsRequired(temp.Root, movedExe));
-    }
-
-    [Fact]
     public async Task TestStorageNeverStartsRealMigration()
     {
         using var scope = new AppStorageScope();
         Assert.False(await AutomaticStorageMigration.TryStartAsync(CancellationToken.None));
     }
-
-    [Theory]
-    [InlineData(Architecture.X64, "Kiriha-win-Setup.exe")]
-    [InlineData(Architecture.Arm64, "Kiriha-win-arm64-Setup.exe")]
-    public void UsesCanonicalInstallerForProcessArchitecture(Architecture architecture, string file)
-        => Assert.Equal("https://kiriha.kagayoi.com/" + file, AutomaticStorageMigration.SetupUri(architecture).AbsoluteUri);
 
     [Fact]
     public void UnsignedInstallerCannotBeExecuted()

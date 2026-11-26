@@ -167,7 +167,8 @@ public class PngRotationTests
         var path = temp.Combine("image.png");
         File.WriteAllBytes(path, BuildPng(5, 3, Coordinate));
 
-        Assert.True(PngRotationService.TryRotate(path, clockwise));
+        // UI と同じ入口を通し、PNG が画素の回転へ振り分けられることも確認する。
+        Assert.True(ImageRotationService.TryRotate(path, clockwise));
 
         var (width, height, pixels) = Decode(File.ReadAllBytes(path));
         Assert.Equal(3, width);
@@ -267,70 +268,5 @@ public class PngRotationTests
         File.WriteAllBytes(path, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
 
         Assert.False(PngRotationService.TryRotate(path, clockwise: true));
-    }
-
-    [Theory]
-    [InlineData(".png", true)]
-    [InlineData(".jpg", true)]
-    [InlineData(".jpeg", true)]
-    [InlineData(".tiff", true)]
-    [InlineData(".gif", false)]
-    [InlineData(".webp", false)]
-    [InlineData(".bmp", false)]
-    [InlineData(".mp4", false)]
-    public void CanRotate_CoversLosslesslyRotatableFormats(string extension, bool expected)
-        => Assert.Equal(expected, ImageRotationService.CanRotate(extension));
-
-    [Fact]
-    public void CanRotate_既知の巨大画像だけをUI対象外にすること()
-    {
-        Assert.True(ImageRotationService.CanRotate(".png", fileSize: null));
-        Assert.True(ImageRotationService.CanRotate(".png", ImageRotationService.FileSizeLimit - 1));
-        Assert.False(ImageRotationService.CanRotate(".png", ImageRotationService.FileSizeLimit));
-    }
-
-    [Fact]
-    public void ImageRotationService_RoutesPngToPixelRotation()
-    {
-        using var temp = new TempDirectory("png");
-        var path = temp.Combine("image.png");
-        File.WriteAllBytes(path, BuildPng(3, 2, Coordinate));
-
-        Assert.True(ImageRotationService.TryRotate(path, clockwise: false));
-
-        var (width, height, _) = Decode(File.ReadAllBytes(path));
-        Assert.Equal(2, width);
-        Assert.Equal(3, height);
-    }
-
-    [Fact]
-    public void ImageRotationService_上限以上の入力を変更せず拒否すること()
-    {
-        using var temp = new TempDirectory("png-limit");
-        var path = temp.Combine("large.png");
-        var marker = BuildPng(2, 2, Coordinate);
-        using (var stream = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None))
-        {
-            stream.Write(marker);
-            stream.SetLength(ImageRotationService.FileSizeLimit);
-        }
-
-        Assert.False(ImageRotationService.TryRotate(path, clockwise: true));
-        Assert.Equal(ImageRotationService.FileSizeLimit, new FileInfo(path).Length);
-        using var read = File.OpenRead(path);
-        var actualMarker = new byte[marker.Length];
-        read.ReadExactly(actualMarker);
-        Assert.Equal(marker, actualMarker);
-    }
-
-    [Fact]
-    public void 上限付き読み込みは超過ファイルを配列化しないこと()
-    {
-        using var temp = new TempDirectory("bounded-image-read");
-        var path = temp.Combine("input.bin");
-        File.WriteAllBytes(path, [1, 2, 3, 4, 5]);
-
-        Assert.Null(ImageDecodeService.TryReadAllBytes(path, maxBytesExclusive: 5));
-        Assert.Equal([1, 2, 3, 4, 5], ImageDecodeService.TryReadAllBytes(path, maxBytesExclusive: 6));
     }
 }

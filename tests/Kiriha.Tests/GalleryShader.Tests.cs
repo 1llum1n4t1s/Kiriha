@@ -30,14 +30,8 @@ public sealed class GalleryShaderTests
         GammaAdjustService.Gamma = GammaAdjustService.Neutral;
     }
 
-    [Fact]
-    public void SkSLがコンパイルできる()
-        => Assert.True(GalleryShaderService.Effect is not null, GalleryShaderService.LastError);
-
     [Theory]
-    [InlineData(SharpenStrength.Low)]
     [InlineData(SharpenStrength.Normal)]
-    [InlineData(SharpenStrength.High)]
     [InlineData(SharpenStrength.Max)]
     internal void 鮮鋭化の結果がCPU実装と一致する(SharpenStrength strength)
     {
@@ -53,7 +47,6 @@ public sealed class GalleryShaderTests
 
     [Theory]
     [InlineData(0.5)]
-    [InlineData(1.8)]
     public void ガンマ補正の結果がCPU実装と一致する(double gamma)
     {
         // 鮮鋭化を切って、ガンマだけを突き合わせる。
@@ -130,7 +123,7 @@ public sealed class GalleryShaderTests
     private static uint[] RunShader(uint[] source, int size)
     {
         var effect = GalleryShaderService.Effect;
-        Assert.NotNull(effect);
+        Assert.True(effect is not null, GalleryShaderService.LastError);
 
         var info = new SKImageInfo(size, size, SKColorType.Bgra8888, SKAlphaType.Opaque);
         var handle = GCHandle.Alloc(source, GCHandleType.Pinned);

@@ -38,7 +38,9 @@ public sealed class ContrastAdaptiveSharpenTests
         ContrastAdaptiveSharpenService.Strength = SharpenStrength.Low;
         var low = Channel(Run(source, size, size)[edge]);
         ContrastAdaptiveSharpenService.Strength = SharpenStrength.Normal;
-        var normal = Channel(Run(source, size, size)[edge]);
+        var normalResult = Run(source, size, size);
+        var normal = Channel(normalResult[edge]);
+        var normalBright = Channel(normalResult[edge + 1]); // 境目の明るい側。
         ContrastAdaptiveSharpenService.Strength = SharpenStrength.High;
         var high = Channel(Run(source, size, size)[edge]);
         ContrastAdaptiveSharpenService.Strength = SharpenStrength.Max;
@@ -48,6 +50,7 @@ public sealed class ContrastAdaptiveSharpenTests
         Assert.True(normal > high, $"標準が強より効いている: normal={normal} high={high}");
         Assert.True(high > max, $"強が最強(CAS)より効いている: high={high} max={max}");
         Assert.True(low < 80, $"弱でも締まっていない: {low}");
+        Assert.True(normalBright > 180, $"明るい側が締まっていない: {normalBright}");
     }
 
     [Theory]
@@ -81,30 +84,6 @@ public sealed class ContrastAdaptiveSharpenTests
         var result = Run(source, size, size);
 
         Assert.Equal(source, result);
-    }
-
-    [Fact]
-    public void 明暗の境目は差が広がる()
-    {
-        // 左半分が暗く右半分が明るい縦のエッジ。境目の画素はより暗く / より明るくなる。
-        const int size = 8;
-        var source = new uint[size * size];
-        for (var y = 0; y < size; y++)
-        {
-            for (var x = 0; x < size; x++)
-            {
-                source[y * size + x] = x < size / 2 ? Gray(80) : Gray(180);
-            }
-        }
-
-        var result = Run(source, size, size);
-
-        // 中央行（上下端でない行）の境目を見る
-        var row = 4 * size;
-        var darkSide = Channel(result[row + (size / 2) - 1]);
-        var brightSide = Channel(result[row + (size / 2)]);
-        Assert.True(darkSide < 80, $"暗い側が締まっていない: {darkSide}");
-        Assert.True(brightSide > 180, $"明るい側が締まっていない: {brightSide}");
     }
 
     [Fact]

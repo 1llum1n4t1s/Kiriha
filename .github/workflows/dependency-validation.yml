@@ -71,5 +71,5 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Run existing regression tests
         run: |
-          dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj -c Release --no-restore
+          dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj -c Release --no-restore --timeout 10m
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

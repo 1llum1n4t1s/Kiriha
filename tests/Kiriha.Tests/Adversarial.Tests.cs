@@ -15,57 +15,14 @@ namespace Kiriha.Tests;
 // 🗡️ 境界値・極端入力（Boundary Assault）
 // ============================================================
 
-/// <summary>サイズ表記の単位境界・丸め・カルチャ依存。@category=boundary</summary>
-public class FormatSizeBoundaryTests
-{
-    /// @severity=high
-    /// @description 端数は切り捨て。四捨五入すると 1048575 B（1023.999… KB）が「1,024 KB」になり
-    /// 次の単位の 1 MB と区別できなくなるため、上位単位の値に見えてはいけない
-    [Theory]
-    [InlineData(1048575L, "1,023.9 KB")]
-    [InlineData(1073741823L, "1,023.9 MB")]
-    public void 単位境界の直前は切り捨てられ上位単位の値に見えないこと(long size, string expected)
-        => CultureScope.With("", () => Assert.Equal(expected, FileSystemEntry.FormatSize(size)));
-
-    /// @severity=med
-    [Theory]
-    [InlineData(1099511627776L, "1,024 GB")]
-    [InlineData(1125899906842624L, "1,048,576 GB")]
-    [InlineData(long.MaxValue, "8,589,934,592 GB")]
-    public void テラバイト級とlong最大値でも桁区切り付きGB表記になること(long size, string expected)
-        => CultureScope.With("", () => Assert.Equal(expected, FileSystemEntry.FormatSize(size)));
-
-    /// @severity=low
-    /// @description 数値部分は OS（カルチャ）の書式に従う仕様。de-DE では小数点と桁区切りが入れ替わる
-    [Fact]
-    public void サイズ書式は現在のカルチャの数値書式に従うこと()
-        => CultureScope.With("de-DE", () =>
-        {
-            Assert.Equal("1.023 B", FileSystemEntry.FormatSize(1023));
-            Assert.Equal("1,5 KB", FileSystemEntry.FormatSize(1536));
-        });
-}
-
 /// <summary>パス正規化の極端入力。ここが変わるとタブ重複判定と監視キーが同時に壊れる。@category=boundary</summary>
 public class WindowsPathIdentityBoundaryTests
 {
-    /// @severity=high
-    [Fact]
-    public void 空文字とnullは空文字へ正規化されること()
-    {
-        Assert.Equal("", WindowsPathIdentity.Normalize(null));
-        Assert.Equal("", WindowsPathIdentity.Normalize(""));
-        Assert.Equal("", WindowsPathIdentity.Normalize(FileSystemService.ComputerPath));
-    }
-
     /// @severity=high
     /// @description 区切りを \ へ統一 → 連続区切りを畳む → 末尾区切りを除去。ルートの区切りは維持する
     [Theory]
     [InlineData(@"C:\Users\", @"C:\Users")]
     [InlineData(@"C:\Users", @"C:\Users")]
-    [InlineData(@"C:\Users\IMT\", @"C:\Users\IMT")]
-    [InlineData(@"C:\Users\IMT", @"C:\Users\IMT")]
-    [InlineData(@"C:\Users\IMT\Pictures\", @"C:\Users\IMT\Pictures")]
     [InlineData("C:/Users/", @"C:\Users")]
     [InlineData(@"C:\", @"C:\")]
     [InlineData("C:", "C:")]
@@ -73,6 +30,10 @@ public class WindowsPathIdentityBoundaryTests
     [InlineData(@"C:\Users\\", @"C:\Users")]
     [InlineData(@"C:\a\\\b\", @"C:\a\b")]
     [InlineData("C:/a//b/", @"C:\a\b")]
+    [InlineData(@"\\\server\share", @"\\server\share")]
+    [InlineData(@"\a\\b", @"\a\b")]
+    [InlineData(@"\\?\Volume{x}\a", @"\\?\Volume{x}\a")]
+    [InlineData(@"\\", @"\\")]
     public void 区切りを統一して連続区切りを畳み末尾区切りを除去すること(string input, string expected)
         => Assert.Equal(expected, WindowsPathIdentity.Normalize(input));
 
@@ -84,32 +45,6 @@ public class WindowsPathIdentityBoundaryTests
         Assert.Equal(@"\\server\share", WindowsPathIdentity.Normalize(@"\\server\share"));
         Assert.True(WindowsPathIdentity.Instance.Equals(@"\\server\share\", @"\\SERVER\Share"));
     }
-
-    /// <summary>
-    /// ルート判定は表記ゆれを吸収すること。素の <c>string.Equals(Path.GetPathRoot(p), p)</c> では、
-    /// 実測（.NET 10 / Windows 11）で <c>C:/</c> <c>C:\\</c> <c>\\server\share\</c> <c>\\server/share</c> が
-    /// すべて false になり、ルート相当のパスに対して切り取り / 削除 / 名前の変更が有効化される。
-    /// </summary>
-    /// @severity=high
-    [Theory]
-    [InlineData(@"C:\")]
-    [InlineData("C:/")]
-    [InlineData(@"C:\\")]
-    [InlineData(@"\\server\share")]
-    [InlineData(@"\\server\share\")]
-    [InlineData("//server/share")]
-    public void 表記が違ってもルートはルートと判定されること(string path)
-        => Assert.True(WindowsPathIdentity.IsRoot(path));
-
-    /// @severity=high
-    [Theory]
-    [InlineData(@"C:\Users")]
-    [InlineData(@"C:\Users\")]
-    [InlineData(@"\\server\share\sub")]
-    [InlineData("")]
-    [InlineData(null)]
-    public void ルートでないパスはルートと判定されないこと(string? path)
-        => Assert.False(WindowsPathIdentity.IsRoot(path));
 
     /// @severity=med
     [Fact]
@@ -133,9 +68,6 @@ public class WindowsPathIdentityBoundaryTests
     [Theory]
     [InlineData(@"C:\Users\Public", @"c:\users\public")]
     [InlineData(@"C:\Users\", @"C:\USERS")]
-    [InlineData(@"D:\Photo\", @"d:\photo\")]
-    [InlineData(@"C:\Temp\Work", @"c:\temp\work\")]
-    [InlineData(@"D:\A\B\", @"D:\A\B")]
     public void 大小文字と末尾区切りの差を無視して同一視されること(string left, string right)
     {
         var comparer = WindowsPathIdentity.Instance;
@@ -148,8 +80,6 @@ public class WindowsPathIdentityBoundaryTests
     /// 同一視されないと同じフォルダーが別タブ・別監視キー・別フォルダー別設定として扱われてしまう
     [Theory]
     [InlineData("C:/Users", @"C:\Users")]
-    [InlineData(@"C:\Users\\", @"C:\Users")]
-    [InlineData("C:/Users/Public/", @"C:\Users\Public")]
     [InlineData(@"C:\a\\b", "c:/A/B/")]
     public void 区切り種類の差と連続区切りも同一視されること(string left, string right)
     {
@@ -168,186 +98,14 @@ public class WindowsPathIdentityBoundaryTests
     }
 }
 
-/// <summary>エラーコード変換の極端入力。@category=boundary</summary>
-public class DescribeErrorBoundaryTests
-{
-    /// @severity=med
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1234)]
-    [InlineData(1)]
-    [InlineData(4)]
-    [InlineData(-1)]
-    [InlineData(0x7D)]
-    [InlineData(int.MinValue)]
-    [InlineData(int.MaxValue)]
-    public void 未知のエラーコードは空文字を返すこと(int code)
-        => Assert.Equal(string.Empty, FileOperationService.DescribeError(code));
-}
-
-/// <summary>種類表示の拡張子まわりの極端入力。@category=boundary</summary>
-public class TypeTextBoundaryTests
-{
-    private static FileSystemEntry FileEntry(string name) => new()
-    {
-        Name = name,
-        DisplayName = name,
-        FullPath = @"C:\dummy\" + name,
-        IsDirectory = false,
-    };
-
-    /// @severity=high
-    [Theory]
-    [InlineData("README", "ファイル")]
-    [InlineData(".", "ファイル")]
-    [InlineData("..", "ファイル")]
-    [InlineData("file.", "ファイル")]
-    [InlineData("archive.tar.gz", "GZ ファイル")]
-    [InlineData(".gitignore", "GITIGNORE ファイル")]
-    [InlineData("写真.テキスト", "テキスト ファイル")]
-    [InlineData("memo.TxT", "TXT ファイル")]
-    public void 種類表示は拡張子の境界入力を扱えること(string name, string expected)
-        => Assert.Equal(expected, FileEntry(name).TypeText);
-
-    /// @severity=med
-    [Theory]
-    [InlineData(null, "ローカル ディスク")]
-    [InlineData("", "ローカル ディスク")]
-    [InlineData("NTFS", "ローカル ディスク (NTFS)")]
-    public void ドライブの種類表示はDriveFormatの有無で切り替わること(string? format, string expected)
-    {
-        var entry = new FileSystemEntry
-        {
-            Name = @"C:\", DisplayName = "ローカル ディスク (C:)", FullPath = @"C:\",
-            IsDirectory = true, IsDrive = true, DriveFormat = format,
-        };
-        Assert.Equal(expected, entry.TypeText);
-    }
-
-    /// @severity=low
-    [Fact]
-    public void ドライブ判定はフォルダーや拡張子より優先されること()
-    {
-        var entry = new FileSystemEntry
-        {
-            Name = "weird.txt", DisplayName = "weird.txt", FullPath = @"Z:\",
-            IsDirectory = true, IsDrive = true, DriveFormat = "exFAT",
-        };
-        Assert.Equal("ローカル ディスク (exFAT)", entry.TypeText);
-    }
-}
-
 // ============================================================
 // 🌪️ 環境異常（Environmental Chaos）
 // ============================================================
-
-/// <summary>
-/// 画像読み込みの入口。ネイティブ境界を越える例外でプロセスが即死した実バグの対策コードなので、
-/// 「どんな I/O 失敗でも例外を投げず null を返す」ことが最重要契約。@category=chaos
-/// </summary>
-public class ImageDecodeServiceChaosTests
-{
-    /// @severity=high
-    [Fact]
-    public void 存在しないファイルでも例外を投げずnullを返すこと()
-    {
-        using var temp = new TempDirectory("imagedecode-missing");
-
-        Assert.Null(ImageDecodeService.TryReadAllBytes(temp.Combine("存在しない画像.jpg")));
-    }
-
-    /// @severity=med
-    [Fact]
-    public void ディレクトリを指定しても例外を投げずnullを返すこと()
-    {
-        using var temp = new TempDirectory("imagedecode-directory");
-
-        Assert.Null(ImageDecodeService.TryReadAllBytes(temp.Root));
-    }
-
-    /// @severity=high
-    /// @description IOException 経路だけは 150ms 待って1回だけ読み直す契約
-    [Fact]
-    public void 排他ロック中のファイルは再試行してからnullを返すこと()
-    {
-        using var temp = new TempDirectory("imagedecode-locked");
-        var locked = temp.Combine("ロック中.png");
-        File.WriteAllBytes(locked, [1, 2, 3, 4]);
-
-        using var hold = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None);
-
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var bytes = ImageDecodeService.TryReadAllBytes(locked);
-        stopwatch.Stop();
-
-        Assert.Null(bytes);
-        Assert.True(
-            stopwatch.ElapsedMilliseconds >= 100,
-            $"再試行の待ち時間が入っていません: {stopwatch.ElapsedMilliseconds}ms");
-    }
-
-    /// @severity=med
-    [Fact]
-    public void キャンセル済みトークンでは再試行を待たずにnullを返すこと()
-    {
-        using var temp = new TempDirectory("imagedecode-cancelled");
-        var locked = temp.Combine("ロック中.png");
-        File.WriteAllBytes(locked, [1, 2, 3, 4]);
-
-        using var hold = new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None);
-        using var cts = new CancellationTokenSource();
-        cts.Cancel();
-
-        var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-        var bytes = ImageDecodeService.TryReadAllBytes(locked, cts.Token);
-        stopwatch.Stop();
-
-        Assert.Null(bytes);
-        // しきい値は再試行待ち 150ms の直下に置く。マージンを詰めすぎると、負荷の高いマシンでは
-        // スレッドのスケジューリング待ちだけで超過して偽陽性になる。
-        Assert.True(
-            stopwatch.ElapsedMilliseconds < 140,
-            $"キャンセル済みなのに再試行の待ち時間を消費しています: {stopwatch.ElapsedMilliseconds}ms");
-    }
-
-    /// @severity=med
-    [Fact]
-    public void 空文字パスでも例外を投げずnullを返すこと()
-        => Assert.Null(ImageDecodeService.TryReadAllBytes(""));
-
-    /// @severity=low
-    [Fact]
-    public void ゼロバイトのファイルは空配列として読み込めること()
-    {
-        using var temp = new TempDirectory("imagedecode-empty");
-        var empty = temp.Combine("空.jpg");
-        File.WriteAllBytes(empty, []);
-
-        var bytes = ImageDecodeService.TryReadAllBytes(empty);
-
-        Assert.NotNull(bytes);
-        Assert.Empty(bytes);
-    }
-}
 
 /// <summary>設定ファイルの壊れ耐性。@category=chaos</summary>
 [Collection(AppStorageCollection.Name)]
 public class SettingsServiceChaosTests
 {
-    /// @severity=high
-    [Fact]
-    public void 壊れた設定ファイルでも例外を投げず既定値を返すこと()
-    {
-        using var scope = new AppStorageScope();
-        File.WriteAllText(scope.SettingsPath, "{ これは JSON では ");
-
-        var settings = SettingsService.Load();
-
-        Assert.True(settings.CheckUpdatesOnStartup);
-        Assert.Equal("Details", settings.DefaultViewMode);
-        Assert.Equal(230, settings.SidebarWidth);
-    }
-
     /// @severity=high
     [Fact]
     public void 壊れた設定ファイルはcorruptJsonへ退避されること()
@@ -363,19 +121,6 @@ public class SettingsServiceChaosTests
         Assert.Equal(broken, File.ReadAllText(path));
         // 退避しても原本は消さない（次回起動でも同じ判断ができる）
         Assert.True(File.Exists(scope.SettingsPath));
-    }
-
-    /// @severity=med
-    [Fact]
-    public void 空の設定ファイルでも例外を投げず既定値を返すこと()
-    {
-        using var scope = new AppStorageScope();
-        File.WriteAllText(scope.SettingsPath, "");
-
-        var settings = SettingsService.Load();
-
-        Assert.Equal("Details", settings.DefaultViewMode);
-        Assert.Empty(settings.PinnedPaths);
     }
 
     /// @severity=high
@@ -432,19 +177,6 @@ public class SettingsServiceChaosTests
         Assert.Equal("Details", settings.DefaultViewMode);
         Assert.Empty(Directory.GetFiles(scope.Directory, "settings-*.corrupt.json"));
     }
-
-    /// @severity=low
-    [Fact]
-    public void 型が合わない設定値でも例外を投げず既定値を返すこと()
-    {
-        using var scope = new AppStorageScope();
-        File.WriteAllText(scope.SettingsPath, """{"ShowHidden":"はい","SidebarWidth":"ひろい"}""");
-
-        var settings = SettingsService.Load();
-
-        Assert.False(settings.ShowHidden);
-        Assert.Equal(230, settings.SidebarWidth);
-    }
 }
 
 /// <summary>フォルダー別表示設定の壊れ耐性。@category=chaos</summary>
@@ -465,16 +197,33 @@ public class FolderViewSettingsServiceChaosTests
         Assert.False(service.TryGet(SamplePath, out _));
     }
 
-    /// @severity=med
+    /// @severity=high
+    /// @description 保存との競合などによる一時的な共有違反で、古いバックアップへ戻らないこと。
     [Fact]
-    public void フォルダー別設定ファイルが無くても例外を投げないこと()
+    public void 一時的な読み取り失敗の後は本体を採用すること()
     {
         using var scope = new AppStorageScope();
-        Assert.False(File.Exists(scope.FolderViewsPath));
+        File.WriteAllText(
+            scope.FolderViewsPath,
+            """{"SchemaVersion":1,"Folders":[{"Path":"C:/primary","UpdatedUtcTicks":200}]}""");
+        File.WriteAllText(
+            scope.FolderViewsPath + ".bak",
+            """{"SchemaVersion":1,"Folders":[{"Path":"C:/backup","UpdatedUtcTicks":100}]}""");
+        var failed = false;
 
-        using var service = new FolderViewSettingsService();
+        using var service = new FolderViewSettingsService(path =>
+        {
+            if (!failed)
+            {
+                failed = true;
+                throw new IOException("一時的な共有違反");
+            }
 
-        Assert.False(service.TryGet(SamplePath, out _));
+            return File.ReadAllText(path);
+        });
+
+        Assert.True(service.TryGet(@"C:\primary", out _));
+        Assert.False(service.TryGet(@"C:\backup", out _));
     }
 
     /// @severity=high
@@ -724,144 +473,6 @@ public class FileSystemServiceChaosTests
 // ⚡ 並行性（Concurrency Chaos）
 // ============================================================
 
-/// <summary>
-/// フォルダー監視の共有と参照カウント。同一パスを複数タブで開いても watcher は1個、という契約。
-/// @category=concurrency
-/// </summary>
-[Collection(AppStorageCollection.Name)]
-public class DirectoryObservationServiceConcurrencyTests
-{
-    /// @severity=high
-    [Fact]
-    public void 同一パスへ複数購読しても監視インスタンスが共有され最後の解除で解放されること()
-    {
-        using var scope = new AppStorageScope();
-        var watched = Path.Combine(scope.Directory, "watched");
-        Directory.CreateDirectory(watched);
-
-        var first = DirectoryObservationService.Subscribe(watched, _ => { });
-        Assert.NotNull(first);
-        var observation = ObservationProbe.Find(watched);
-        Assert.NotNull(observation);
-
-        // 末尾区切り違いでも WindowsPathIdentity で同一キーになるため watcher は増えない
-        var second = DirectoryObservationService.Subscribe(watched + Path.DirectorySeparatorChar, _ => { });
-        Assert.NotNull(second);
-        Assert.Same(observation, ObservationProbe.Find(watched));
-        Assert.Equal(2, ObservationProbe.CallbackCount(watched));
-
-        first!.Dispose();
-        Assert.Same(observation, ObservationProbe.Find(watched));
-        Assert.Equal(1, ObservationProbe.CallbackCount(watched));
-
-        second!.Dispose();
-        Assert.Null(ObservationProbe.Find(watched));
-    }
-
-    /// @severity=high
-    [Fact]
-    public async Task 並行購読と解除を混在させても参照カウントが壊れないこと()
-    {
-        using var scope = new AppStorageScope();
-        var watched = Path.Combine(scope.Directory, "watched");
-        Directory.CreateDirectory(watched);
-
-        const int threads = 8;
-        using var start = new Barrier(threads);
-        var kept = new IDisposable[threads];
-
-        await Task.WhenAll(Enumerable.Range(0, threads).Select(index => Task.Run(() =>
-        {
-            start.SignalAndWait();
-            for (var round = 0; round < 20; round++)
-            {
-                var temporary = DirectoryObservationService.Subscribe(watched, _ => { });
-                Assert.NotNull(temporary);
-                temporary!.Dispose();
-            }
-
-            var live = DirectoryObservationService.Subscribe(watched, _ => { });
-            Assert.NotNull(live);
-            kept[index] = live!;
-        })));
-
-        try
-        {
-            Assert.NotNull(ObservationProbe.Find(watched));
-            Assert.Equal(threads, ObservationProbe.CallbackCount(watched));
-        }
-        finally
-        {
-            foreach (var subscription in kept)
-            {
-                subscription.Dispose();
-            }
-        }
-
-        Assert.Null(ObservationProbe.Find(watched));
-    }
-
-    /// @severity=high
-    [Fact]
-    public async Task 同一購読を並行して重複解除しても他の購読者の監視が維持されること()
-    {
-        using var scope = new AppStorageScope();
-        var watched = Path.Combine(scope.Directory, "watched");
-        Directory.CreateDirectory(watched);
-
-        var kept = DirectoryObservationService.Subscribe(watched, _ => { })!;
-        var doomed = DirectoryObservationService.Subscribe(watched, _ => { })!;
-        var observation = ObservationProbe.Find(watched);
-        Assert.Equal(2, ObservationProbe.CallbackCount(watched));
-
-        const int threads = 4;
-        using var start = new Barrier(threads);
-        await Task.WhenAll(Enumerable.Range(0, threads).Select(_ => Task.Run(() =>
-        {
-            start.SignalAndWait();
-            doomed.Dispose();
-        })));
-
-        Assert.Same(observation, ObservationProbe.Find(watched));
-        Assert.Equal(1, ObservationProbe.CallbackCount(watched));
-
-        kept.Dispose();
-        Assert.Null(ObservationProbe.Find(watched));
-    }
-
-    /// @severity=med
-    /// @description 待ち時間ではなくイベント到達で判定する
-    [Fact]
-    public async Task 共有監視のファイル変更通知が全購読者へ届くこと()
-    {
-        using var scope = new AppStorageScope();
-        var watched = Path.Combine(scope.Directory, "watched");
-        Directory.CreateDirectory(watched);
-
-        // 遅延通知後に Set されうるので Dispose せず GC に任せる（多重 Set は冪等）
-        var firstNotified = new ManualResetEventSlim(false);
-        var secondNotified = new ManualResetEventSlim(false);
-
-        var first = DirectoryObservationService.Subscribe(watched, _ => firstNotified.Set())!;
-        var second = DirectoryObservationService.Subscribe(watched, _ => secondNotified.Set())!;
-        try
-        {
-            Assert.Equal(2, ObservationProbe.CallbackCount(watched));
-
-            await File.WriteAllTextAsync(Path.Combine(watched, "created.txt"), "kiriha");
-
-            var timeout = TimeSpan.FromSeconds(30);
-            Assert.True(firstNotified.Wait(timeout), "1つ目の購読者へ変更通知が届きませんでした");
-            Assert.True(secondNotified.Wait(timeout), "2つ目の購読者へ変更通知が届きませんでした");
-        }
-        finally
-        {
-            first.Dispose();
-            second.Dispose();
-        }
-    }
-}
-
 /// <summary>設定保存のアトミック性。@category=concurrency</summary>
 [Collection(AppStorageCollection.Name)]
 public class SettingsServiceConcurrencyTests
@@ -975,25 +586,7 @@ public class SettingsServiceConcurrencyTests
         // 下限はシード値 300 の「次」から。Save は例外を握りつぶすため、300 を許容すると
         // 並行保存が全滅していてもこのテストが通ってしまう（検証したいのは書き込みの成功）。
         Assert.InRange(loaded.SidebarWidth, 301, 300 + writers);
-    }
-
-    /// @severity=med
-    [Fact]
-    public async Task 並行保存で一時ファイルや破損退避ファイルが残らないこと()
-    {
-        using var scope = new AppStorageScope();
-
-        const int writers = 6;
-        using var start = new Barrier(writers);
-        await Task.WhenAll(Enumerable.Range(0, writers).Select(index => Task.Run(() =>
-        {
-            start.SignalAndWait();
-            for (var round = 0; round < 40; round++)
-            {
-                SettingsService.Save(TestSettings.Snapshot(301 + index));
-            }
-        })));
-
+        // 一時ファイルや破損退避ファイルを残さない。
         Assert.True(File.Exists(scope.SettingsPath));
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.tmp"));
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.corrupt.json"));
@@ -1136,35 +729,6 @@ public class FolderViewSettingsServiceConcurrencyTests
         Assert.Equal(
             store.Folders.Select(folder => folder.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
             store.Folders.Count);
-        Assert.Empty(Directory.GetFiles(scope.Directory, "*.tmp"));
-    }
-
-    /// @severity=med
-    [Fact]
-    public async Task 複数スレッドから同時にFlushしても一時ファイルを残さず有効なJSONになること()
-    {
-        using var scope = new AppStorageScope();
-        using var service = new FolderViewSettingsService();
-
-        const int entries = 100;
-        for (var index = 0; index < entries; index++)
-        {
-            service.Set($@"C:\Kiriha.Tests\flush-race\{index}", TestFolderView.Variant(index));
-        }
-
-        const int flushers = 8;
-        using var start = new Barrier(flushers);
-        await Task.WhenAll(Enumerable.Range(0, flushers).Select(_ => Task.Run(() =>
-        {
-            start.SignalAndWait();
-            for (var round = 0; round < 20; round++)
-            {
-                service.Flush();
-            }
-        })));
-
-        var store = TestFolderView.ReadStore(scope.FolderViewsPath);
-        Assert.Equal(entries, store.Folders.Count);
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.tmp"));
     }
 

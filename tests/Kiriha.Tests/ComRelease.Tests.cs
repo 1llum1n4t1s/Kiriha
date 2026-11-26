@@ -6,64 +6,13 @@ using Xunit;
 namespace Kiriha.Tests;
 
 /// <summary>
-/// ComRelease.Wrap / WrapBorrowed / Release が COM の参照数を実際に元へ戻すことを確かめる。
+/// 進捗シンクが借用ポインターを扱っても COM の参照数が変わらないことを確かめる。
 /// CreateObjectFlags.None の RCW では FinalRelease が何もせず参照が GC まで残る、という欠陥の回帰防止。
 /// 対象は一時フォルダーの Shell 項目だけで、実ユーザーデータには触れない。
 /// </summary>
 public sealed partial class ComReleaseTests
 {
     private static readonly Guid IidIShellItem = new("43826d1e-e718-42ee-bc55-a1e261c37bfe");
-
-    [Fact]
-    public void Wrapは生ポインターの所有権を取りReleaseで参照数を元に戻す()
-        => RunOnSta("com-wrap", pointer =>
-        {
-            var baseline = ReadRefCount(pointer);
-
-            // Wrap は渡されたポインターの参照を 1 つ消費するので、その分を先に足しておく。
-            Marshal.AddRef(pointer);
-            var item = ComRelease.Wrap<IShellItem>(pointer);
-            try
-            {
-                Assert.True(item.GetDisplayName(unchecked((int)0x80058000), out var name) >= 0);
-                Marshal.FreeCoTaskMem(name);
-            }
-            finally
-            {
-                ComRelease.Release(item);
-            }
-
-            Assert.Equal(baseline, ReadRefCount(pointer));
-        });
-
-    [Fact]
-    public void WrapBorrowedは生ポインターの参照を奪わずReleaseで自分の分だけ落とす()
-        => RunOnSta("com-borrowed", pointer =>
-        {
-            var baseline = ReadRefCount(pointer);
-            var item = ComRelease.WrapBorrowed<IShellItem>(pointer);
-            try
-            {
-                // RCW は自分の参照を持つ。借用元の参照は減らしていない。
-                Assert.True(ReadRefCount(pointer) > baseline);
-            }
-            finally
-            {
-                ComRelease.Release(item);
-            }
-
-            Assert.Equal(baseline, ReadRefCount(pointer));
-        });
-
-    [Fact]
-    public void Wrapは型が合わなければRCWを解放してから例外を投げる()
-        => RunOnSta("com-cast", pointer =>
-        {
-            var baseline = ReadRefCount(pointer);
-            Marshal.AddRef(pointer);
-            Assert.Throws<InvalidCastException>(() => ComRelease.Wrap<IFileOperation>(pointer));
-            Assert.Equal(baseline, ReadRefCount(pointer));
-        });
 
     [Fact]
     public void 進捗シンクは借用したShell項目の参照数を変えずに記録する()

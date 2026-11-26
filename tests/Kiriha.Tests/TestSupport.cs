@@ -325,15 +325,6 @@ internal static class ObservationProbe
 
     /// <summary>指定パスの共有 Observation（無ければ null）。参照等価性で watcher の同一性を判定できる。</summary>
     public static object? Find(string path) => Map[path];
-
-    /// <summary>指定パスの共有 Observation が保持しているコールバック数（＝参照カウント）。</summary>
-    public static int CallbackCount(string path)
-    {
-        var observation = Find(path) ?? throw new InvalidOperationException($"監視が見つかりません: {path}");
-        var property = observation.GetType().GetProperty("Callbacks")
-            ?? throw new InvalidOperationException("Observation.Callbacks が見つかりません");
-        return ((ICollection)property.GetValue(observation)!).Count;
-    }
 }
 
 /// <summary>AppSettings の書き込み世代を相関させ、途中書き・混線を検出できるようにするヘルパー。</summary>

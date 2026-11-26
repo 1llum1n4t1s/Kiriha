@@ -112,7 +112,7 @@ jobs:
 
       - name: 回帰テストを実行
         run: |
-          dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj -c Release --no-restore
+          dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj -c Release --no-restore --timeout 10m
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   release:

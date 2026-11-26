@@ -95,6 +95,8 @@ public sealed class StorageLayoutTests
         {
             Assert.Equal("license", File.ReadAllText(Path.Combine(data, "license.json")));
             Assert.Equal(identity, File.ReadAllText(Path.Combine(StorageLayout.Backup(temp.Root), "last-success.txt")));
+            Assert.True(File.Exists(Path.Combine(StorageLayout.Backup(temp.Root), identity, "license.json")));
+            Assert.False(File.Exists(Path.Combine(StorageLayout.Backup(temp.Root), "pending.txt")));
         }
     }
 
@@ -212,21 +214,6 @@ public sealed class StorageLayoutTests
     }
 
     [Fact]
-    public void 外側と統合後の保全先が両方ある場合は保持して停止する()
-    {
-        using var temp = new TempDirectory();
-        var old = Path.Combine(temp.Root, "Kiriha.SetupData");
-        var nested = StorageLayout.Backup(temp.Root);
-        Directory.CreateDirectory(old);
-        Directory.CreateDirectory(nested);
-        File.WriteAllText(Path.Combine(old, "old.txt"), "old");
-        File.WriteAllText(Path.Combine(nested, "new.txt"), "new");
-        Assert.Throws<IOException>(() => SetupUserDataBackup.Initialize(temp.Root));
-        Assert.True(File.Exists(Path.Combine(old, "old.txt")));
-        Assert.True(File.Exists(Path.Combine(nested, "new.txt")));
-    }
-
-    [Fact]
     public void インストール配下のリンクを移動せず隣接データを保護する()
     {
         using var temp = new TempDirectory();
@@ -240,6 +227,26 @@ public sealed class StorageLayoutTests
         Assert.Equal("safe", File.ReadAllText(Path.Combine(neighbor, "safe.txt")));
         Assert.True(File.Exists(Path.Combine(StorageLayout.Root(temp.Root), "Update.exe")));
         Assert.False(Directory.Exists(StorageLayout.App(temp.Root)));
+    }
+
+    [Fact]
+    public void 祖先がリンクの保存先は渡した文言で拒否する()
+    {
+        using var temp = new TempDirectory();
+        var target = Path.Combine(temp.Root, "target");
+        Directory.CreateDirectory(Path.Combine(target, "child"));
+        var link = Path.Combine(temp.Root, "linked");
+        TestJunction.Create(link, target);
+        var error = Assert.Throws<IOException>(() => StorageLayout.EnsureNoLink(Path.Combine(link, "child"), "検査用の文言"));
+        Assert.Equal($"検査用の文言: {link}", error.Message);
+    }
+
+    [Fact]
+    public void 存在しない子孫は例外にしない()
+    {
+        using var temp = new TempDirectory();
+        var missing = Path.Combine(temp.Root, "missing", "child");
+        Assert.Null(Record.Exception(() => StorageLayout.EnsureNoLink(missing, "検査用の文言")));
     }
 
     [Fact]

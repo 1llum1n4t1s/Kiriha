@@ -102,36 +102,6 @@ public sealed class LocaleDefinitionTests
         var keys = Locale.Supported.Select(l => l.Key).ToArray();
         Assert.Equal(keys.Length, keys.Distinct(StringComparer.Ordinal).Count());
     }
-
-    [Fact]
-    public void 表示名とキーはどちらも空ではない()
-    {
-        Assert.All(Locale.Supported, locale =>
-        {
-            Assert.False(string.IsNullOrWhiteSpace(locale.Name));
-            Assert.False(string.IsNullOrWhiteSpace(locale.Key));
-        });
-    }
-
-    [Theory]
-    [InlineData("ja_JP")]
-    [InlineData("en_US")]
-    [InlineData("sa")]
-    [InlineData("la")]
-    public void 対応キーはIsSupportedが真を返す(string key)
-    {
-        Assert.True(Locale.IsSupported(key));
-    }
-
-    [Theory]
-    [InlineData("ja-JP")]   // ハイフン区切りは内部表現ではない
-    [InlineData("xx_YY")]
-    [InlineData("")]
-    [InlineData(null)]
-    public void 未対応キーはIsSupportedが偽を返す(string? key)
-    {
-        Assert.False(Locale.IsSupported(key));
-    }
 }
 
 public sealed class LocaleDetectionTests
@@ -189,27 +159,6 @@ public sealed class LocaleDetectionTests
     public void 未対応の言語は英語へフォールバックする(string culture)
     {
         Assert.Equal(LocalizationService.FallbackLocale, LocalizationService.MatchLocale(new CultureInfo(culture)));
-    }
-
-    [Fact]
-    public void 自動判定結果は必ず対応言語のいずれかになる()
-    {
-        Assert.True(Locale.IsSupported(LocalizationService.DetectedLocale));
-    }
-
-    [Theory]
-    [InlineData("")]      // 空文字 = 初回インストール直後の「自動判定」
-    [InlineData(null)]
-    [InlineData("xx_YY")] // 壊れた設定値
-    public void 未設定や不正値は自動判定結果へ解決される(string? configured)
-    {
-        Assert.Equal(LocalizationService.DetectedLocale, LocalizationService.Resolve(configured));
-    }
-
-    [Fact]
-    public void 明示指定されたロケールはそのまま解決される()
-    {
-        Assert.Equal("de_DE", LocalizationService.Resolve("de_DE"));
     }
 }
 

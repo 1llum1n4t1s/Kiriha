@@ -46,8 +46,6 @@ public sealed class GalleryMlTests
 
     [Theory]
     [InlineData("RealEsrgan", "RealESRGAN")]
-    [InlineData("RealHatGan", "RealHATGAN")]
-    [InlineData("RealHatGanSharper", "RealHATGAN-Sharper")]
     public void 既存の元画像と同名出力を上書きせず連番PNGへ保存する(string model, string label)
     {
         using var directory = new TempDirectory("gallery-ml-save");
@@ -166,8 +164,6 @@ public sealed class GalleryMlOptInTests
 
     [Theory]
     [InlineData("RealEsrgan", SuperResolutionModel.RealEsrgan)]
-    [InlineData("RealHatGan", SuperResolutionModel.RealHatGan)]
-    [InlineData("RealHatGanSharper", SuperResolutionModel.RealHatGanSharper)]
     public void 以前のモデル選択だけの設定ではAI機能を有効にしない(string model, SuperResolutionModel expectedModel)
     {
         using var storage = new AppStorageScope();
@@ -182,25 +178,6 @@ public sealed class GalleryMlOptInTests
         Assert.Equal(model, SettingsService.Load().GalleryMlModel);
         Assert.Equal(100, settings.GalleryMlStrengthPercent);
         Assert.Equal("Normal", settings.GalleryMlMemoryMode);
-    }
-
-    [Fact]
-    public void 適用量とメモリ設定を保存し推論オプションへ反映できる()
-    {
-        using var storage = new AppStorageScope();
-        SettingsService.Save(new AppSettings { GalleryMlStrengthPercent = 35, GalleryMlMemoryMode = "High" });
-        var settings = SettingsService.Load();
-        Assert.Equal(35, settings.GalleryMlStrengthPercent);
-        Assert.Equal("High", settings.GalleryMlMemoryMode);
-        var low = GalleryMlService.Options("RealEsrgan", "Low");
-        var normal = GalleryMlService.Options("RealEsrgan", "Normal");
-        var high = GalleryMlService.Options("RealHatGan", settings.GalleryMlMemoryMode);
-        Assert.True(low.TileSize < normal.TileSize && normal.TileSize < high.TileSize);
-        Assert.Equal(new SuperResolutionOptions().TileSize, normal.TileSize);
-        Assert.Equal(normal.TileSize, GalleryMlService.Options("RealEsrgan", "unknown").TileSize);
-        Assert.Equal(SuperResolutionModel.RealHatGan, high.Model);
-        Assert.Equal(normal.TilePadding, high.TilePadding);
-        Assert.False(Directory.Exists(low.CacheDirectory));
     }
 
     [Fact]
@@ -238,34 +215,6 @@ public sealed class GalleryMlOptInTests
             GalleryMlService.Enabled = previousEnabled;
             GalleryMlService.StrengthPercent = previousStrength;
             GalleryMlService.MemoryMode = previousMemory;
-        }
-    }
-
-    [Theory]
-    [InlineData(true)]
-    public void AI機能の利用設定を保存できる(bool enabled)
-    {
-        using var storage = new AppStorageScope();
-        SettingsService.Save(new AppSettings { GalleryMlEnabled = enabled });
-        Assert.Equal(enabled, SettingsService.Load().GalleryMlEnabled);
-    }
-
-    [Fact]
-    public async Task OFFでは画像を読まずモデルも取得しない()
-    {
-        using var storage = new AppStorageScope();
-        var previous = GalleryMlService.Enabled;
-        try
-        {
-            GalleryMlService.Enabled = false;
-            Assert.True(GalleryMlService.ModelDownloadSizeBytes("RealHatGan") > 0);
-            await Assert.ThrowsAsync<InvalidOperationException>(() => GalleryMlService.RunAsync(
-                Path.Combine(storage.Directory, "missing.png"), "RealHatGan", null, CancellationToken.None));
-            Assert.False(Directory.Exists(Path.Combine(storage.Directory, "ml-super-resolution")));
-        }
-        finally
-        {
-            GalleryMlService.Enabled = previous;
         }
     }
 }

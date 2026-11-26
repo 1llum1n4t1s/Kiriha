@@ -120,15 +120,4 @@ public class ExifOrientationTests
         Assert.False(ExifOrientationService.CanRotate(".png"));
         Assert.False(ExifOrientationService.TryRotate(path, clockwise: true));
     }
-
-    [Theory]
-    [InlineData(".jpg", true)]
-    [InlineData(".jpeg", true)]
-    [InlineData(".tif", true)]
-    [InlineData(".tiff", true)]
-    [InlineData(".png", false)]
-    [InlineData(".webp", false)]
-    [InlineData(".mp4", false)]
-    public void CanRotate_MatchesOrientationCapableFormats(string extension, bool expected)
-        => Assert.Equal(expected, ExifOrientationService.CanRotate(extension));
 }

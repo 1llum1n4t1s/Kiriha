@@ -60,43 +60,6 @@ public sealed class UserDataRelocationTests
     }
 
     [Fact]
-    public void 保全中の記録を引き継いで確定する()
-    {
-        using var temporary = new TempDirectory();
-        var local = temporary.Root;
-        var backup = Path.Combine(local, "Kagayoi", "Kiriha.SetupData");
-        var identity = Guid.NewGuid().ToString("N");
-        var snapshot = Path.Combine(backup, identity);
-        Directory.CreateDirectory(snapshot);
-        File.WriteAllText(Path.Combine(snapshot, "license.json"), "license");
-        File.WriteAllText(Path.Combine(backup, "pending.txt"), identity);
-
-        SetupUserDataBackup.Initialize(local);
-
-        Assert.Equal("license", File.ReadAllText(Path.Combine(UserDataMigration.GetDataDirectory(local), "license.json")));
-        var newBackup = StorageLayout.Backup(local);
-        Assert.Equal(identity, File.ReadAllText(Path.Combine(newBackup, "last-success.txt")));
-        Assert.True(File.Exists(Path.Combine(newBackup, identity, "license.json")));
-        Assert.False(File.Exists(Path.Combine(newBackup, "pending.txt")));
-    }
-
-    [Fact]
-    public void 新旧保全先が両方存在する場合はどちらも保持し停止する()
-    {
-        using var temporary = new TempDirectory();
-        var oldBackup = Path.Combine(temporary.Root, "Kagayoi", "Kiriha.SetupData");
-        var newBackup = StorageLayout.Backup(temporary.Root);
-        Directory.CreateDirectory(oldBackup);
-        Directory.CreateDirectory(newBackup);
-        File.WriteAllText(Path.Combine(oldBackup, "old.txt"), "old");
-        File.WriteAllText(Path.Combine(newBackup, "new.txt"), "new");
-
-        Assert.Throws<IOException>(() => SetupUserDataBackup.Initialize(temporary.Root));
-        Assert.True(File.Exists(Path.Combine(oldBackup, "old.txt")));
-        Assert.True(File.Exists(Path.Combine(newBackup, "new.txt")));
-    }
-
-    [Fact]
     public void 旧データの子リンクは移動せず停止する()
     {
         using var temporary = new TempDirectory();

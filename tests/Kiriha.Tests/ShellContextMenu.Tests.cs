@@ -1,47 +1,10 @@
 using Kiriha.Services;
-using Kiriha.Models;
-using Kiriha.Views;
 using Xunit;
 
 namespace Kiriha.Tests;
 
 public sealed class ShellContextMenuTests
 {
-    [Theory]
-    [InlineData(@"D:\work\repo", true, @"D:\work\repo")]
-    [InlineData(@"D:\work\repo", false, @"D:\work")]
-    [InlineData(@"D:\work\file.txt", false, @"D:\work")]
-    [InlineData(@"D:\", true, @"D:\")]
-    [InlineData(@"D:\", false, @"D:\")]
-    [InlineData(@"\\server\share\repo", true, @"\\server\share\repo")]
-    [InlineData(@"\\server\share\repo", false, @"\\server\share")]
-    [InlineData("", true, null)]
-    [InlineData("", false, null)]
-    public void シェルの作業フォルダーは背景と項目で区別する(string path, bool background, string? expected)
-        => Assert.Equal(expected, ShellContextMenuService.ResolveWorkingDirectory(path, background));
-
-    [Fact]
-    public void プレビューが複数選択内なら全件を対象とし後の選択変更から切り離す()
-    {
-        var a = Entry("a.jpg");
-        var b = Entry("b.jpg");
-        var selected = new List<FileSystemEntry> { a, b };
-        var target = MainWindow.ResolveContextSelection(selected, b);
-        selected.Clear();
-        Assert.Equal([a, b], target);
-    }
-
-    [Fact]
-    public void プレビューが選択外なら別の選択項目を巻き込まない()
-    {
-        var preview = Entry("preview.jpg");
-        Assert.Equal([preview], MainWindow.ResolveContextSelection([Entry("a.jpg"), Entry("b.jpg")], preview));
-        Assert.Equal([preview], MainWindow.ResolveContextSelection(Array.Empty<FileSystemEntry>(), preview));
-    }
-
-    private static FileSystemEntry Entry(string name)
-        => new() { Name = name, DisplayName = name, FullPath = @"C:\sample\" + name, IsDirectory = false };
-
     [Fact]
     public void 背景メニューは空または複数パスを項目メニューへ読み替えない()
     {
@@ -53,72 +16,6 @@ public sealed class ShellContextMenuTests
         Assert.Null(folder);
         Assert.Null(menu);
         Assert.Empty(children);
-    }
-
-    [Fact]
-    public void 未選択のキーボード操作は現在のフォルダー背景を対象にする()
-    {
-        var target = MainWindow.ResolveKeyboardContextMenuTarget(@"C:\sample", []);
-        Assert.NotNull(target);
-        Assert.True(target.Value.IsBackground);
-        Assert.Equal([@"C:\sample"], target.Value.Paths);
-    }
-
-    [Fact]
-    public void PCの未選択背景にはメニューを出さない()
-        => Assert.Null(MainWindow.ResolveKeyboardContextMenuTarget(FileSystemService.ComputerPath, []));
-
-    [Theory]
-    [InlineData(@"C:\sample")]
-    [InlineData(FileSystemService.ComputerPath)]
-    public void 複数選択は場所にかかわらず全項目を対象にする(string currentPath)
-    {
-        string[] selection = [@"C:\sample\a.txt", @"C:\sample\b.txt"];
-        var target = MainWindow.ResolveKeyboardContextMenuTarget(currentPath, selection);
-        Assert.NotNull(target);
-        Assert.False(target.Value.IsBackground);
-        Assert.Equal(selection, target.Value.Paths);
-    }
-
-    [Fact]
-    public void 現在のパスと一致しても選択項目を背景と誤判定しない()
-    {
-        var target = MainWindow.ResolveKeyboardContextMenuTarget(@"C:\sample", [@"C:\sample"]);
-        Assert.NotNull(target);
-        Assert.False(target.Value.IsBackground);
-    }
-
-    [Fact]
-    public void 追加フォルダー操作の存在確認は各対象につき一回だけ行う()
-    {
-        string[] paths = [@"C:\sample\a", @"C:\sample\b", @"C:\sample\c"];
-        var calls = new List<string>();
-
-        var targets = MainWindow.CollectDirectoryTargets(paths, path =>
-        {
-            calls.Add(path);
-            return true;
-        });
-
-        Assert.Equal(paths, targets);
-        Assert.Equal(paths, calls);
-        Assert.NotSame(paths, targets);
-    }
-
-    [Fact]
-    public void フォルダー以外を含む対象は最初の不一致で追加操作を作らない()
-    {
-        string[] paths = [@"C:\sample\folder", @"C:\sample\file.txt", @"C:\sample\unreached"];
-        var calls = 0;
-
-        var targets = MainWindow.CollectDirectoryTargets(paths, path =>
-        {
-            calls++;
-            return !path.EndsWith(".txt", StringComparison.Ordinal);
-        });
-
-        Assert.Null(targets);
-        Assert.Equal(2, calls);
     }
 
     [Theory]

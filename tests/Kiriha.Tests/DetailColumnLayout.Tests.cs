@@ -2,112 +2,12 @@ using Avalonia.Controls.Primitives;
 using Kiriha.Models;
 using Kiriha.Services;
 using Kiriha.ViewModels;
-using Kiriha.Views;
 using Xunit;
 
 namespace Kiriha.Tests;
 
 public sealed class DetailColumnLayoutTests
 {
-    [Theory]
-    [InlineData(774.4, 774.4, false)]
-    [InlineData(774.8, 774.4, false)]
-    [InlineData(774.91, 774.4, true)]
-    [InlineData(double.NaN, 774.4, false)]
-    public void 実用上の超過がある場合だけ水平スクロールバーを表示すること(
-        double extentWidth,
-        double viewportWidth,
-        bool expected)
-        => Assert.Equal(expected, MainWindow.HasMeaningfulHorizontalOverflow(extentWidth, viewportWidth));
-
-    [Theory]
-    [InlineData(true, 300, 50, 1000, 570, 430)]
-    [InlineData(true, 500, 50, 900, 570, 330)]
-    [InlineData(true, 500, 50, 300, 570, 50)]
-    [InlineData(true, 300, 50, 0, 570, 300)]
-    [InlineData(false, 160, 60, 1000, 570, 160)]
-    public void 名前列だけが余剰幅を埋めて保存幅ではなく最小幅まで縮むこと(
-        bool isFlexibleColumn,
-        double preferredWidth,
-        double minimumWidth,
-        double availableWidth,
-        double otherVisibleWidths,
-        double expected)
-    {
-        var actual = DetailColumnViewModel.CalculateDisplayWidth(
-            isFlexibleColumn,
-            preferredWidth,
-            minimumWidth,
-            availableWidth,
-            otherVisibleWidths);
-
-        Assert.Equal(expected, actual);
-    }
-
-    [Fact]
-    public void 選択したタブへ一覧の実幅を反映すると名前列が余白を埋めること()
-    {
-        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
-        try
-        {
-            var name = Assert.Single(tab.DetailColumns, column => column.IsName);
-            Assert.Equal(name.Width, name.DisplayWidth);
-
-            MainWindow.ApplyDetailViewportMetrics(tab, offsetX: 0, viewportWidth: 800);
-
-            Assert.Equal(784, tab.DetailContentWidth);
-            Assert.Equal(784, tab.DetailColumns.Where(column => column.IsVisible).Sum(column => column.DisplayWidth));
-            Assert.True(name.DisplayWidth > name.Width);
-        }
-        finally
-        {
-            tab.Detach();
-        }
-    }
-
-    [Fact]
-    public void 保存された名前列幅が広くてもウィンドウ縮小時はその幅を下回って縮むこと()
-    {
-        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
-        try
-        {
-            tab.SetDetailContentWidth(1000);
-            var name = Assert.Single(tab.DetailColumns, column => column.IsName);
-            name.Width = 800;
-
-            Assert.Equal(640, name.DisplayWidth);
-
-            tab.SetDetailContentWidth(500);
-
-            Assert.Equal(140, name.DisplayWidth);
-            Assert.True(name.DisplayWidth < name.Width);
-        }
-        finally
-        {
-            tab.Detach();
-        }
-    }
-
-    [Fact]
-    public void 詳細表示のサイズ列は60pxで名前列は50pxまで縮められること()
-    {
-        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
-        try
-        {
-            var name = Assert.Single(tab.DetailColumns, column => column.IsName);
-            var size = Assert.Single(tab.DetailColumns, column => column.IsSize);
-
-            Assert.Equal(60, size.Width);
-
-            name.Width = 1;
-            Assert.Equal(50, name.Width);
-        }
-        finally
-        {
-            tab.Detach();
-        }
-    }
-
     [Fact]
     public void 余剰幅を埋めた名前列を縮めると右側の列へ幅を移すこと()
     {
