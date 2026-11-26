@@ -3,7 +3,7 @@
 ## 書き方
 
 - コードコメント・XML ドキュメント・ログメッセージ・コミットメッセージは日本語で書く。
-- 利用者に見える文字列はリテラルにしない。`Text.*` キーを全ロケールファイルへ足して参照する（[architecture.md](architecture.md) の「ローカライズ」節を読む）。
+- 利用者に見える文字列はリテラルにしない。`Text.*` キーを全ロケールファイルへ足して参照する（[references/architecture.md](../../references/architecture.md) の「ローカライズ（17言語）」節を読む）。
 - DI コンテナーは使わない。`MainWindowViewModel` から、コンストラクター引数と共有インスタンスで直接配線する。
 
 ## プロセス起動
@@ -12,10 +12,10 @@
 
 ## ウィンドウ装飾
 
-[DESIGN.md](../design/window-decorations.md) の状態分岐を維持する。
+[docs/design/window-decorations.md](../design/window-decorations.md) の状態分岐を維持する。
 
 - `ApplyWindowDecorations` は `Opened` からも再適用する（プラットフォームウィンドウの生成前の設定だけでは反映されない）。
-- 最大化での起動、復元後のリサイズ、タスクバー領域の保持を実画面で確認する。
+- 最大化での起動、復元後のリサイズ、タスクバー領域の保持を実画面で確認する（[画面を占有しない確認](testing.md#画面を占有しない確認)に従い、事前に了承を得る）。
 - ギャラリーの余白を変えるときは `ContentIslandMargin` / `ContentIslandCornerRadius` / `IsContentIslandOutlineVisible` / `GalleryImageMargin` を併せて確認する。
 - `IsWindowMaximized` は `WindowState` の変更時と状態復元後に View から同期する。
 - クリップ用の `RectangleGeometry` は論理ツリーの外にあるので、`$parent[Window]` を使わず、`ElementName=ContentIsland` の `CornerRadius.TopLeft` にバインドする。

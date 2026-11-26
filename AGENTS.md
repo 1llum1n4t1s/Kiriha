@@ -4,7 +4,7 @@ Kiriha は Windows 向けのファイルマネージャー（Avalonia UI、.NET 
 
 ## 全作業に共通する規則
 
-- 完了の条件は、警告 0 件のビルド、`dotnet test` の成功、そして XAML や操作に触れた変更では Debug exe を起動した実画面での確認。ビルドとテストが通っても、画面で動く保証にはならない。
+- 完了の条件は、警告 0 件のビルド、`dotnet test` の成功、そして XAML や操作に触れた変更では画面を占有しない確認（Avalonia.Headless）。利用者の画面にウィンドウを出す確認は、事前に了承を得て最後に 1 回だけ短時間で行う（[docs/agents/testing.md](docs/agents/testing.md)）。ビルドとテストが通っても、画面で動く保証にはならない。
 - テストと検証は、実ユーザーデータ（`%LocalAppData%` 配下の Kiriha 関連フォルダー、`HKCU\Software\Kiriha`）に触れず、隔離した保存先で行う。
 - コードコメント・XML ドキュメント・ログ・コミットメッセージは日本語で書く。利用者に見える文字列は `Text.*` キーを全ロケールへ足して参照し、リテラルにしない。
 - 補助コマンド（ターミナル、PowerShell、cmd、Explorer、エディター）は、文字列連結せず `TrustedProcessLauncher` と引数リストで起動する。
