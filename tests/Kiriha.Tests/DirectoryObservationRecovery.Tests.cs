@@ -31,8 +31,12 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         var errors = new List<Exception>();
         var firstReloads = 0;
         var secondReloads = 0;
-        using var first = DirectoryChangeSource.Subscribe(firstPath, (kind, path) => changes.Add((kind, path)), errors.Add, () => firstReloads++);
-        using var second = DirectoryChangeSource.Subscribe(secondPath, (_, _) => { }, errors.Add, () => secondReloads++);
+        // 監視はボリューム全体を見るため無関係な実イベントも届く。合成イベントはこのスレッドへ同期配信される。
+        var testThread = Environment.CurrentManagedThreadId;
+        bool IsSynthetic() => Environment.CurrentManagedThreadId == testThread;
+        using var first = DirectoryChangeSource.Subscribe(firstPath, (kind, path) => { if (IsSynthetic()) changes.Add((kind, path)); },
+            errors.Add, () => { if (IsSynthetic()) firstReloads++; });
+        using var second = DirectoryChangeSource.Subscribe(secondPath, (_, _) => { }, errors.Add, () => { if (IsSynthetic()) secondReloads++; });
         var watcher = GetWatcher(first);
         Assert.Same(watcher, GetWatcher(second));
         var canonical = ((ValueTuple<string, string>)typeof(DirectoryChangeSource)
@@ -66,9 +70,13 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         var secondReload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var createdFile = Path.Combine(firstPath, "after-overflow.txt");
+        // 無関係な実イベントの再列挙が先に届くことがあるため、合成した溢れ以降の束だけを受け付ける。
+        var beforeOverflow = DateTime.MaxValue;
+        var lastReloadTicks = 0L;
         using var first = DirectoryObservationService.Subscribe(firstPath, batch =>
         {
-            if (batch.NeedsFullReload) firstReload.TrySetResult(batch);
+            if (batch.NeedsFullReload) Volatile.Write(ref lastReloadTicks, batch.LastEventUtc.Ticks);
+            if (batch.NeedsFullReload && batch.LastEventUtc >= beforeOverflow) firstReload.TrySetResult(batch);
             if (batch.Changes.Any(change => change.FullPath == createdFile)) changed.TrySetResult();
         });
         using var second = DirectoryObservationService.Subscribe(secondPath, batch =>
@@ -82,15 +90,33 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         var watcher = GetWatcher(firstSource);
         Assert.Same(watcher, GetWatcher(secondSource));
 
-        var beforeOverflow = DateTime.UtcNow;
+        beforeOverflow = DateTime.UtcNow;
         RaiseWatcherEvent(watcher, "OnError", new ErrorEventArgs(new InternalBufferOverflowException()));
         await Task.WhenAll(firstReload.Task, secondReload.Task).WaitAsync(TimeSpan.FromSeconds(10));
         Assert.InRange((await firstReload.Task).LastEventUtc, beforeOverflow, DateTime.UtcNow);
         Assert.Same(firstSource, GetObservationSource(firstPath));
         Assert.Same(secondSource, GetObservationSource(secondPath));
         Assert.True(watcher.EnableRaisingEvents);
-        await File.WriteAllTextAsync(createdFile, "溢れ後の変更");
-        await changed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await WriteUntilDeliveredAsync(createdFile, "溢れ後の変更", changed.Task, () => Volatile.Read(ref lastReloadTicks));
+    }
+
+    // 書き込みと同じ束に再列挙の依頼が入ると差分は配られない。書き込み以降の再列挙が届いたときだけ書き直し、
+    // それ以外では書き直さない（最初の変更通知の欠落を後続の更新通知で隠さないため）。
+    private static async Task WriteUntilDeliveredAsync(string path, string content, Task delivered, Func<long> lastReloadTicks)
+    {
+        var elapsed = Stopwatch.StartNew();
+        var writtenTicks = DateTime.UtcNow.Ticks;
+        await File.WriteAllTextAsync(path, content);
+        while (!delivered.IsCompleted && elapsed.Elapsed < TimeSpan.FromSeconds(10))
+        {
+            if (lastReloadTicks() >= writtenTicks)
+            {
+                writtenTicks = DateTime.UtcNow.Ticks;
+                await File.AppendAllTextAsync(path, "追記");
+            }
+            await Task.WhenAny(delivered, Task.Delay(50));
+        }
+        Assert.True(delivered.IsCompleted, "変更が 10 秒以内に配信されませんでした。");
     }
 
     private static object GetObservationSource(string path)
@@ -145,11 +171,17 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         Directory.CreateDirectory(watched);
         using var log = new WatcherLog(watched);
         var notifications = new ConcurrentQueue<DirectoryChangeBatch>();
-        using var subscription = DirectoryObservationService.Subscribe(watched, notifications.Enqueue);
+        // 解除前には無関係な実イベントの再列挙が届き得るため、解除後の通知だけを記録する。
+        var unsubscribed = false;
+        using var subscription = DirectoryObservationService.Subscribe(watched, batch =>
+        {
+            if (Volatile.Read(ref unsubscribed)) notifications.Enqueue(batch);
+        });
         Assert.NotNull(subscription);
         Directory.Delete(watched);
         await log.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
         subscription.Dispose();
+        Volatile.Write(ref unsubscribed, true);
         Directory.CreateDirectory(watched);
         await File.WriteAllTextAsync(Path.Combine(watched, "after-dispose.txt"), "解除後");
         await Task.Delay(TimeSpan.FromMilliseconds(500));
@@ -169,8 +201,10 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         var secondReload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var createdFile = Path.Combine(watched, "after-recovery.txt");
+        var lastReloadTicks = 0L;
         using var first = DirectoryObservationService.Subscribe(watched, batch =>
         {
+            if (batch.NeedsFullReload) Volatile.Write(ref lastReloadTicks, batch.LastEventUtc.Ticks);
             if (batch.NeedsFullReload) firstReload.TrySetResult();
             if (batch.Changes.Any(change => change.FullPath == createdFile)) changed.TrySetResult();
         });
@@ -189,8 +223,7 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
 
         Directory.CreateDirectory(watched);
         await Task.WhenAll(firstReload.Task, secondReload.Task).WaitAsync(TimeSpan.FromSeconds(20));
-        await File.WriteAllTextAsync(createdFile, "復帰後の変更");
-        await changed.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await WriteUntilDeliveredAsync(createdFile, "復帰後の変更", changed.Task, () => Volatile.Read(ref lastReloadTicks));
     }
 
     private sealed class WatcherLog : TraceListener
