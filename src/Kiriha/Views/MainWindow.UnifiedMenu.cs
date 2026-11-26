@@ -459,7 +459,8 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>プロパティ表示。複数選択は SHMultiFileProperties を優先する（理由はセッション側の注記）。</summary>
+    /// <summary>プロパティ表示。複数選択は SHMultiFileProperties を優先する（理由はセッション側の注記）。
+    /// シェルメニューを取得できない対象（親が異なる複数選択など）はパスから直接表示する。</summary>
     private static void ShowPropertiesForPaths(ShellMenuSession? session, IReadOnlyList<string> paths)
     {
         if (session is not null)
@@ -468,9 +469,6 @@ public partial class MainWindow
             return;
         }
 
-        if (paths.Count > 0)
-        {
-            FileOperationService.ShowProperties(paths[0]);
-        }
+        ShellContextMenuService.ShowProperties(0, paths);
     }
 }

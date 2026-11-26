@@ -125,13 +125,25 @@ internal static partial class FileOperationService
         bool permanent = false,
         List<RecycledItem>? recycled = null,
         bool showErrorUi = false)
+        => Delete(
+            sources,
+            showErrorUi ? GetInteractiveDeleteOperationFlags(permanent) : GetDeleteOperationFlags(permanent),
+            showErrorUi ? "削除（標準UIで続行）" : "削除",
+            recycled);
+
+    /// <summary><see cref="DeleteToRecycleBin"/> の本体。テストはシェルの確認を出さないフラグを足して呼ぶ。</summary>
+    internal static FileOperationResult Delete(
+        IReadOnlyList<string> sources,
+        uint flags,
+        string operationName,
+        List<RecycledItem>? recycled)
     {
         // 完全削除でも項目別の失敗 HRESULT が必要。これを拾わないと FOF_NOERRORUI 下の
         // 共有違反を成功扱いにして、ロック元プロセスを閉じる確認へ到達できない。
         var sink = new FileOperationTrackingSink();
         var result = Execute(
-            showErrorUi ? GetInteractiveDeleteOperationFlags(permanent) : GetDeleteOperationFlags(permanent),
-            showErrorUi ? "削除（標準UIで続行）" : "削除",
+            flags,
+            operationName,
             (operation, _) =>
             {
                 foreach (var source in sources)

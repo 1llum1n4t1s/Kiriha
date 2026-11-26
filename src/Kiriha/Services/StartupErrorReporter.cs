@@ -15,15 +15,9 @@ internal static partial class StartupErrorReporter
     internal static string ReadText(string key)
     {
         var assembly = typeof(StartupErrorReporter).Assembly;
-        var locale = CultureInfo.CurrentUICulture.Name.Replace('-', '_');
-        var names = assembly.GetManifestResourceNames();
-        var exact = ResourcePrefix + locale + ".axaml";
-        var languagePrefix = ResourcePrefix + CultureInfo.CurrentUICulture.TwoLetterISOLanguageName;
-        var selected = names.FirstOrDefault(name => name.Equals(exact, StringComparison.OrdinalIgnoreCase))
-            ?? names.FirstOrDefault(name => name.StartsWith(languagePrefix + "_", StringComparison.OrdinalIgnoreCase)
-                || name.Equals(languagePrefix + ".axaml", StringComparison.OrdinalIgnoreCase))
-            ?? ResourcePrefix + "en_US.axaml";
+        var selected = ResourcePrefix + Models.Locale.Match(CultureInfo.CurrentUICulture) + ".axaml";
         using var stream = assembly.GetManifestResourceStream(selected)
+            ?? assembly.GetManifestResourceStream(ResourcePrefix + Models.Locale.Fallback + ".axaml")
             ?? throw new InvalidOperationException("起動エラーの言語リソースがありません。");
         using var reader = XmlReader.Create(stream, new XmlReaderSettings
         {

@@ -2,6 +2,7 @@ using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.VisualTree;
+using Kiriha.Controls;
 using Kiriha.Models;
 using Kiriha.Services;
 using Kiriha.ViewModels;
@@ -22,7 +23,7 @@ public partial class MainWindow
     /// <summary>ツリーの右クリック。ノード上ならそのフォルダー、余白ならツリー全体の操作を出す。</summary>
     private void SidebarTree_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (sender is not TreeView tree || e.InitialPressMouseButton != MouseButton.Right)
+        if (sender is not FolderTreeList tree || e.InitialPressMouseButton != MouseButton.Right)
         {
             return;
         }
@@ -40,7 +41,7 @@ public partial class MainWindow
             return;
         }
 
-        var node = (e.Source as Visual)?.FindAncestorOfType<TreeViewItem>()?.DataContext as FolderTreeNode;
+        var node = (e.Source as Visual)?.FindAncestorOfType<FolderTreeRow>(true)?.Node;
         if (node is NewTreeItemNode)
         {
             // 入力中の行はメニューの対象にしない（確定・取り消しの操作を邪魔しないため）

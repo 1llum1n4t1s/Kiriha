@@ -17,7 +17,7 @@ namespace Kiriha.Services;
 public static class LocalizationService
 {
     /// <summary>自動判定にも失敗したときの最終フォールバック。</summary>
-    public const string FallbackLocale = "en_US";
+    public const string FallbackLocale = Locale.Fallback;
 
     private static readonly string s_detectedLocale = DetectDefaultLocale();
 
@@ -121,48 +121,6 @@ public static class LocalizationService
         }
     }
 
-    /// <summary>カルチャ → 対応ロケールキーの対応付け（判定ロジック本体。テストから直接叩く）。</summary>
-    internal static string MatchLocale(CultureInfo culture)
-    {
-        var exact = culture.Name.Replace('-', '_');
-        if (Locale.IsSupported(exact))
-        {
-            return exact;
-        }
-
-        var lang = culture.TwoLetterISOLanguageName;
-
-        // 中国語は簡体 / 繁体の判定が地域コードとスクリプトの両方に散るため個別に見る。
-        if (lang == "zh")
-        {
-            var name = culture.Name;
-            var traditional = name.Contains("Hant", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("TW", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("HK", StringComparison.OrdinalIgnoreCase)
-                || name.Contains("MO", StringComparison.OrdinalIgnoreCase);
-            return traditional ? "zh_TW" : "zh_CN";
-        }
-
-        // フィリピン語は fil / tl の両方の表記が使われる。
-        if (lang is "fil" or "tl")
-        {
-            return "fil_PH";
-        }
-
-        // 2 文字キーのロケール（sa / la）は言語コードだけで一致する。
-        if (Locale.IsSupported(lang))
-        {
-            return lang;
-        }
-
-        foreach (var locale in Locale.Supported)
-        {
-            if (locale.Key.StartsWith(lang + "_", StringComparison.Ordinal))
-            {
-                return locale.Key;
-            }
-        }
-
-        return FallbackLocale;
-    }
+    /// <summary>カルチャ → 対応ロケールキーの対応付け（判定ロジック本体は <see cref="Locale.Match"/>）。</summary>
+    internal static string MatchLocale(CultureInfo culture) => Locale.Match(culture);
 }

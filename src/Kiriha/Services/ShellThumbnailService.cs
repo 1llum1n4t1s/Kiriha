@@ -76,6 +76,73 @@ internal static partial class ShellThumbnailService
     }
 
     /// <summary>
+    /// フォルダーツリー用の <see cref="TryGetIcon"/>。システムイメージ一覧の番号が同じフォルダーには
+    /// <paramref name="sharedByIndex"/> の画像を共有して返す（呼び出し側は解放しないこと）。
+    /// desktop.ini などの固有アイコンは番号が異なるため、別の画像になる。
+    /// 辞書の参照と追加は辞書自体を lock するので、1 つの辞書を並行する呼び出しで共有できる。
+    /// </summary>
+    public static Bitmap? TryGetFolderIcon(string path, int requestedSize, Dictionary<int, Bitmap> sharedByIndex)
+    {
+        // 「x.exe」のような名前のフォルダーは、一覧と同じ経路（項目ごとの画像）にそろえる。
+        if (UsesPerItemIcon(Path.GetExtension(path)))
+        {
+            return TryGetIcon(path, requestedSize);
+        }
+
+        var initializeResult = CoInitializeEx(0, 0);
+        var shouldUninitialize = initializeResult >= 0;
+        if (initializeResult < 0 && initializeResult != RpcEChangedMode)
+        {
+            return null;
+        }
+
+        try
+        {
+            // 対象はフォルダーと分かっているので属性を問い合わせない。SHGFI_ATTRIBUTES を付けると
+            // 1 フォルダーあたり約 23ms かかり、番号だけなら約 2ms で済む（実測）。
+            if (TryGetSystemIconIndex(path, 0, 0, out var index, out _, out var imageList))
+            {
+                // 応答の遅い呼び出しで他の場所を待たせないよう、lock は表の参照と追加だけにする
+                lock (sharedByIndex)
+                {
+                    if (sharedByIndex.TryGetValue(index, out var shared))
+                    {
+                        return shared;
+                    }
+                }
+
+                if (TryCopySystemIcon(index, requestedSize, imageList) is { } created)
+                {
+                    lock (sharedByIndex)
+                    {
+                        if (sharedByIndex.TryAdd(index, created))
+                        {
+                            return created;
+                        }
+
+                        // 並行する呼び出しが先に追加した。作った画像は誰にも渡していないので解放する
+                        created.Dispose();
+                        return sharedByIndex[index];
+                    }
+                }
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException($"フォルダーのアイコンを読み込めませんでした: {path}", ex);
+        }
+        finally
+        {
+            if (shouldUninitialize)
+            {
+                CoUninitialize();
+            }
+        }
+
+        return TryGetIcon(path, requestedSize);
+    }
+
+    /// <summary>
     /// Explorer と同じシステムイメージ一覧からアイコンを取得する。クラウドプロバイダーが実パスに
     /// 汎用ファイルアイコンを返した場合だけ、拡張子に登録されたアイコンへ切り替える。
     /// </summary>

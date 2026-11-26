@@ -1,4 +1,5 @@
-using System.Collections.ObjectModel;
+using Avalonia.Collections;
+using Avalonia.Media;
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using Kiriha.Services;
@@ -27,14 +28,36 @@ public partial class FolderTreeNode : ObservableObject
     /// <summary>ナビゲーション先パス。PC は FileSystemService.ComputerPath（空文字）。</summary>
     public required string Path { get; init; }
 
+    /// <summary>絵文字アイコン。<see cref="IconImage"/> が無いときに表示する。</summary>
     public required string Icon { get; init; }
 
     public NodeKind Kind { get; init; } = NodeKind.Folder;
 
+    /// <summary>ドライブ直下のノードか（Material には対応アイコンが無いため絵文字のまま出す）。</summary>
+    public bool IsDrive { get; init; }
+
+    /// <summary>アイコンセット設定に応じた画像アイコン（Material / Windows Shell）。null なら絵文字で描画する。
+    /// 複数のノードで共有する画像なので、ノードは解放しない。</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HasIconImage))]
+    private IImage? _iconImage;
+
+    public bool HasIconImage => IconImage is not null;
+
+    /// <summary>再列挙でツリーから外れたか。外れたノードは画像を受け取らない。</summary>
+    public bool IsDiscarded { get; private set; }
+
+    /// <summary>ルートを 0 とする深さ（行の字下げ用）。表示する行へ並べるときに
+    /// <see cref="ViewModels.FolderTreeRows"/> が設定する。</summary>
+    public int Depth { get; internal set; }
+
+    /// <summary>画像アイコンを要求したときの世代（0 は未要求）。現在の世代と違えば次の要求で解決し直す。</summary>
+    internal int IconGeneration { get; set; }
+
     private Task? _loadTask;
     private int _loadGeneration;
 
-    public ObservableCollection<FolderTreeNode> Children { get; } = [];
+    public AvaloniaList<FolderTreeNode> Children { get; } = [];
 
     [ObservableProperty]
     private bool _isExpanded;
@@ -100,12 +123,32 @@ public partial class FolderTreeNode : ObservableObject
                 return;
             }
 
+            var removed = Children.ToArray();
             Children.Clear();
+            foreach (var old in removed)
+            {
+                old.Discard();
+            }
+
             foreach (var child in children)
             {
-                Children.Add(child);
+                child.IsDiscarded = IsDiscarded;
             }
+
+            // 追加の通知を 1 回にする（子が多いフォルダーで 1 件ずつ行を作り直さない）
+            Children.AddRange(children);
         });
+    }
+
+    /// <summary>ツリーから外した部分木に印を付け、以後のアイコン解決の対象から外す。
+    /// 子の一覧は再列挙時の展開状態の引き継ぎに使うため残す。</summary>
+    internal void Discard()
+    {
+        IsDiscarded = true;
+        foreach (var child in Children)
+        {
+            child.Discard();
+        }
     }
 
     private static List<FolderTreeNode> BuildChildren(NodeKind kind, string path)
@@ -125,7 +168,8 @@ public partial class FolderTreeNode : ObservableObject
                 children.Add(CreateFolderNode(
                     drive.RootDirectory.FullName,
                     FileSystemService.GetDriveLabel(drive),
-                    "💾"));
+                    "💾",
+                    isDrive: true));
             }
             catch (Exception ex)
             {
@@ -162,9 +206,9 @@ public partial class FolderTreeNode : ObservableObject
         return children;
     }
 
-    private static FolderTreeNode CreateFolderNode(string path, string name, string icon)
+    private static FolderTreeNode CreateFolderNode(string path, string name, string icon, bool isDrive = false)
     {
-        var node = new FolderTreeNode { Name = name, Path = path, Icon = icon };
+        var node = new FolderTreeNode { Name = name, Path = path, Icon = icon, IsDrive = isDrive };
         node.AddPlaceholder();
         return node;
     }

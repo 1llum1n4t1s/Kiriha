@@ -350,11 +350,6 @@ internal static partial class QuickAccessService
             : ItemKind.File;
     }
 
-    internal static Snapshot CreateSuccessfulSnapshotForTests(
-        IEnumerable<(string Name, string Path)> folders,
-        IEnumerable<(string Name, string Path)> recentFiles)
-        => new(folders.ToList(), recentFiles.Take(10).ToList(), IsLive: true);
-
     private static Snapshot CloneSnapshot(Snapshot source, bool isLive)
         => new([.. source.Folders], [.. source.RecentFiles], isLive);
 

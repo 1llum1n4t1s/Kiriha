@@ -418,11 +418,19 @@
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Padding" Value="0,4" />
         </Style>
-        <Style Selector="ListBox.sidebar ListBoxItem">
+        <!-- 見出しと項目が混在するので、読み上げ名は両方が実装する ISidebarItem から取る。 -->
+        <Style Selector="ListBox.sidebar ListBoxItem" x:DataType="m:ISidebarItem">
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}" />
             <Setter Property="Padding" Value="10,5" />
             <Setter Property="MinHeight" Value="0" />
             <Setter Property="CornerRadius" Value="6" />
             <Setter Property="Margin" Value="6,1" />
+        </Style>
+
+        <!-- ファイル行の読み上げ名。タブと同じく ListBoxItem に付けないと型名になる。
+             files は詳細 / 一覧 / 並べて表示 / フィルムストリップ、アイコン表示は files を持たない icons。 -->
+        <Style Selector="ListBox.files ListBoxItem, ListBox.icons ListBoxItem" x:DataType="m:FileSystemEntry">
+            <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
         </Style>
 
         <!-- ファイル一覧（詳細 / 一覧）の行（高さは行テンプレート側で RowHeight にバインド） -->
@@ -536,7 +544,112 @@
             <Setter Property="BorderThickness" Value="3" />
             <Setter Property="CornerRadius" Value="8" />
         </Style>
-        <Style Selector="TreeViewItem.filedroptarget /template/ Border#PART_LayoutRoot">
+
+        <!-- 仮想化したフォルダーツリー（c:FolderTreeList）。見た目は Fluent の TreeViewItem に合わせる。
+             行の StyleKey は FolderTreeRow なので、ListBoxItem 向けのスタイルは当たらない。
+             一覧のテーマは ListBox のものなので、TreeView の見た目との違いをここで打ち消す。 -->
+        <Style Selector="ListBox.foldertree">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Auto" />
+            <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
+        </Style>
+        <Style Selector="c|FolderTreeRow">
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="Background" Value="{DynamicResource TreeViewItemBackground}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItemBorderBrush}" />
+            <Setter Property="BorderThickness" Value="{DynamicResource TreeViewItemBorderThemeThickness}" />
+            <Setter Property="Foreground" Value="{DynamicResource TreeViewItemForeground}" />
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <c:FolderTreeRowBorder x:Name="PART_LayoutRoot"
+                                           Background="{TemplateBinding Background}"
+                                           BorderBrush="{TemplateBinding BorderBrush}"
+                                           BorderThickness="{TemplateBinding BorderThickness}"
+                                           CornerRadius="{TemplateBinding CornerRadius}"
+                                           MinHeight="{TemplateBinding MinHeight}">
+                        <c:FolderTreeRowGrid x:Name="PART_Header" ColumnDefinitions="Auto,*"
+                                             Margin="{TemplateBinding Indent}">
+                            <c:FolderTreeChevron x:Name="PART_Chevron" />
+                            <c:FolderTreeRowPresenter x:Name="PART_ContentPresenter" Grid.Column="1"
+                                                      Background="Transparent"
+                                                      Content="{TemplateBinding Content}"
+                                                      ContentTemplate="{TemplateBinding ContentTemplate}"
+                                                      VerticalAlignment="Center"
+                                                      Margin="{TemplateBinding Padding}" />
+                        </c:FolderTreeRowGrid>
+                    </c:FolderTreeRowBorder>
+                </ControlTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="c|FolderTreeRow /template/ c|FolderTreeChevron">
+            <Setter Property="Width" Value="12" />
+            <Setter Property="Height" Value="12" />
+            <Setter Property="Margin" Value="12,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="Data" Value="{DynamicResource TreeViewItemCollapsedChevronPathData}" />
+            <Setter Property="Fill" Value="{DynamicResource TreeViewItemForeground}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:expanded /template/ c|FolderTreeChevron">
+            <Setter Property="Data" Value="{DynamicResource TreeViewItemExpandedChevronPathData}" />
+        </Style>
+        <!-- 子の無い行も幅は残して名前の位置を揃える。 -->
+        <Style Selector="c|FolderTreeRow:empty /template/ c|FolderTreeChevron">
+            <Setter Property="Opacity" Value="0" />
+        </Style>
+        <Style Selector="c|FolderTreeRow /template/ Border#PART_LayoutRoot:pointerover">
+            <Setter Property="Background" Value="{DynamicResource TreeViewItemBackgroundPointerOver}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItemBorderBrushPointerOver}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow /template/ Border#PART_LayoutRoot:pointerover > Grid > ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource TreeViewItemForegroundPointerOver}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:pressed /template/ Border#PART_LayoutRoot:pointerover">
+            <Setter Property="Background" Value="{DynamicResource TreeViewItemBackgroundPressed}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItemBorderBrushPressed}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:pressed /template/ Border#PART_LayoutRoot:pointerover > Grid > ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource TreeViewItemForegroundPressed}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:disabled /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="{DynamicResource TreeViewItemBackgroundDisabled}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItemBorderBrushDisabled}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:disabled /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource TreeViewItemForegroundDisabled}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:selected /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="{DynamicResource TreeViewItemBackgroundSelected}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItemBorderBrushSelected}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:selected /template/ Border#PART_LayoutRoot > Grid > ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource TreeViewItemForegroundSelected}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:selected /template/ Border#PART_LayoutRoot:pointerover">
+            <Setter Property="Background" Value="{DynamicResource TreeViewItemBackgroundSelectedPointerOver}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItemBorderBrushSelectedPointerOver}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:selected /template/ Border#PART_LayoutRoot:pointerover > Grid > ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource TreeViewItemForegroundSelectedPointerOver}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:pressed:selected /template/ Border#PART_LayoutRoot:pointerover">
+            <Setter Property="Background" Value="{DynamicResource TreeViewItemBackgroundSelectedPressed}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItemBorderBrushSelectedPressed}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:pressed:selected /template/ Border#PART_LayoutRoot:pointerover > Grid > ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource TreeViewItemForegroundSelectedPressed}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:disabled:selected /template/ Border#PART_LayoutRoot">
+            <Setter Property="Background" Value="{DynamicResource TreeViewItemBackgroundSelectedDisabled}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource TreeViewItemBorderBrushSelectedDisabled}" />
+        </Style>
+        <Style Selector="c|FolderTreeRow:disabled:selected /template/ Border#PART_LayoutRoot > Grid > ContentPresenter">
+            <Setter Property="Foreground" Value="{DynamicResource TreeViewItemForegroundSelectedDisabled}" />
+        </Style>
+        <!-- ドロップ先は上の選択・ホバーより後に置いて優先させる。 -->
+        <Style Selector="c|FolderTreeRow.filedroptarget /template/ Border#PART_LayoutRoot">
             <Setter Property="Background" Value="{DynamicResource AccentSelectionBrush}" />
             <Setter Property="BorderBrush" Value="{DynamicResource SystemAccentColor}" />
             <Setter Property="BorderThickness" Value="2" />

@@ -2377,6 +2377,9 @@ public partial class TabViewModel : ObservableObject
     /// </summary>
     private void ReconcileSelectionWithEntries()
     {
+        // 選択が無ければ照合する対象も無い。
+        if (SelectedEntry is null && _selection.Count == 0) return;
+
         var alive = new HashSet<FileSystemEntry>(_allEntries);
         if (SelectedEntry is { } anchor && !alive.Contains(anchor))
         {
@@ -2674,9 +2677,16 @@ public partial class TabViewModel : ObservableObject
     {
         ForgetRetainedThumbnail(entry);
         entry.DisposeThumbnail();
+        if (_thumbnailVisibleEntries.ContainsKey(entry)) RemoveViewportOwnersOf(entry);
+    }
+
+    // ラムダのキャプチャ用の割り当てを表示中の項目に限るため、別メソッドに分けている。
+    private void RemoveViewportOwnersOf(FileSystemEntry entry)
+    {
         foreach (var owner in _thumbnailViewportOwners.Where(pair => ReferenceEquals(pair.Value, entry)).Select(pair => pair.Key).ToArray())
             RemoveThumbnailViewportOwner(owner);
     }
+
     // 最大160論理pxを200% DPIでも等倍表示できる解像度。画質と一覧のメモリ使用量を両立する。
     private const int ThumbnailPixelSize = 320;
     // 1段目に出す低解像度。Exif 埋め込みサムネイルや Windows のサムネイルキャッシュがそのまま返る大きさ。
@@ -5632,11 +5642,11 @@ public partial class TabViewModel : ObservableObject
     [RelayCommand]
     private void ShowProperties()
     {
-        var target = _selection.Count > 0 ? _selection[0].FullPath : CurrentPath;
-        if (target != FileSystemService.ComputerPath)
-        {
-            FileOperationService.ShowProperties(target);
-        }
+        // 複数選択は全件を渡してまとめて表示する。「PC」で未選択のときは対象が無く何もしない。
+        IReadOnlyList<string> targets = _selection.Count > 0
+            ? [.. _selection.Select(entry => entry.FullPath)]
+            : [CurrentPath];
+        ShellContextMenuService.ShowProperties(0, targets);
     }
 
     [RelayCommand]

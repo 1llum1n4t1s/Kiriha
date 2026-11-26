@@ -1,6 +1,7 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using Avalonia;
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Kiriha.Models;
@@ -17,6 +18,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     private readonly AppSettings _settings;
     private readonly FolderViewSettingsService _folderViewSettings;
+    private DispatcherTimer? _videoVolumeSaveTimer;
 
     /// <summary>コンパクトビューの全タブ伝播中に PropertyChanged の再入で多重処理しないためのフラグ。</summary>
     private bool _isPropagatingCompactView;
@@ -211,9 +213,54 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>ツリー表示のルート（デスクトップ 1 ノード。子は展開時に遅延列挙）。</summary>
     public ObservableCollection<Models.FolderTreeNode> SidebarTreeRoots { get; } = [];
 
-    /// <summary>ツリービューの選択ノード（TreeView.SelectedItem と双方向。プログラム側からの現在地同期にも使う）。</summary>
-    [ObservableProperty]
+    /// <summary>ツリーに表示する行（展開状態どおりに <see cref="SidebarTreeRoots"/> を深さ優先で並べたもの）。</summary>
+    public FolderTreeRows SidebarTreeRows { get; } = [];
+
     private Models.FolderTreeNode? _sidebarTreeSelectedItem;
+
+    /// <summary>ツリービューの選択ノード（画面側の SelectedItem と双方向。プログラム側からの現在地同期にも使う）。
+    /// 画面側は選択中の行が一覧から消えると null を書き戻すため、null の代入は無視して選択を保つ。
+    /// 行が戻ったら画面側が <see cref="RestoreSidebarTreeSelection"/> で選び直す。</summary>
+    public Models.FolderTreeNode? SidebarTreeSelectedItem
+    {
+        get => _sidebarTreeSelectedItem;
+        set
+        {
+            if (value is not null)
+            {
+                SetProperty(ref _sidebarTreeSelectedItem, value);
+            }
+        }
+    }
+
+    /// <summary>保持している選択の行が一覧にあれば、同期中（<see cref="IsSyncingSidebarTree"/>）として
+    /// <paramref name="select"/> を呼ぶ。画面側が行の追加後や一覧の生成時に、選択を表示へ戻すために使う。</summary>
+    internal void RestoreSidebarTreeSelection(Action<Models.FolderTreeNode> select)
+    {
+        if (SidebarTreeSelectedItem is not { } node || !SidebarTreeRows.Contains(node))
+        {
+            return;
+        }
+
+        _sidebarTreeSyncDepth++;
+        try
+        {
+            select(node);
+        }
+        finally
+        {
+            _sidebarTreeSyncDepth--;
+        }
+    }
+
+    /// <summary>再列挙で外れたノードは選び直せないので、選択に残さない。</summary>
+    private void ClearDiscardedTreeSelection()
+    {
+        if (_sidebarTreeSelectedItem is { IsDiscarded: true })
+        {
+            SetProperty(ref _sidebarTreeSelectedItem, null, nameof(SidebarTreeSelectedItem));
+        }
+    }
 
     partial void OnSidebarModeChanged(Models.SidebarMode value)
     {
@@ -250,27 +297,13 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>「現在地同期」でアプリ側からツリー選択を動かしている間の入れ子数。
     /// TreeView.SelectionChanged はユーザーのクリックだけでなく、この同期やノード展開に伴う
     /// 再通知でも発火する。ユーザー操作と取り違えると選択中タブが別フォルダーへ移動し、
-    /// 固定タブでは「移動先を新しいタブで開く」規則が働いてタブが増えてしまう。</summary>
+    /// 固定タブでは「移動先を新しいタブで開く」規則が働いてタブが増えてしまう。
+    /// TreeView は SelectedItem の代入中に同期的に SelectionChanged を通知するため、
+    /// アプリ側の選択の折り返しはこの区間内かどうかだけで判定できる。</summary>
     private int _sidebarTreeSyncDepth;
 
     /// <summary>同期中（アプリ側がツリー選択を動かしている最中）かどうか。</summary>
     internal bool IsSyncingSidebarTree => _sidebarTreeSyncDepth > 0;
-
-    /// <summary>同期でアプリ側が選んだノード。同じノードの SelectionChanged が折り返し通知された
-    /// ときに 1 回だけ読み捨てるための引換券（同期完了後のレイアウトで届く分を拾う）。</summary>
-    private Models.FolderTreeNode? _syncedTreeNodeEcho;
-
-    /// <summary>アプリ側の選択に対する折り返し通知なら true を返して引換券を消費する。</summary>
-    internal bool TryConsumeSyncedTreeNodeEcho(Models.FolderTreeNode node)
-    {
-        if (!ReferenceEquals(node, _syncedTreeNodeEcho))
-        {
-            return false;
-        }
-
-        _syncedTreeNodeEcho = null;
-        return true;
-    }
 
     /// <summary>選択中タブの現在フォルダーまでツリーを展開して選択状態にする。
     /// 呼び出し元は「アクティブ ドキュメントとの同期」（<see cref="SidebarTreeSyncActive"/>）が
@@ -357,7 +390,6 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        _syncedTreeNodeEcho = node;
         SidebarTreeSelectedItem = node;
     }
 
@@ -381,6 +413,7 @@ public partial class MainWindowViewModel : ObservableObject
             Kind = Models.FolderTreeNode.NodeKind.Computer,
         };
         SidebarTreeRoots.Add(root);
+        SidebarTreeRows.SetRoot(root);
         // 既定でドライブ一覧まで開く（子はここで遅延ロードされる）
         root.IsExpanded = true;
     }
@@ -413,7 +446,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         CancelNewTreeItem();
-        if ((node ?? SidebarTreeSelectedItem) is not Models.FolderTreeNode { Path.Length: > 0 } target
+        if ((node ?? SidebarTreeSelectedItem) is not Models.FolderTreeNode { Path.Length: > 0, IsDiscarded: false } target
             || target is Models.NewTreeItemNode)
         {
             return;
@@ -469,9 +502,11 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         node.PropertyChanged -= TreeInputNode_PropertyChanged;
-        _treeInputParent?.Children.Remove(node);
+        var parent = _treeInputParent;
         _treeInputNode = null;
         _treeInputParent = null;
+        // 行を取り除くとその場で LostFocus の確定が呼ばれるため、先に入力状態を無効にする
+        parent?.Children.Remove(node);
     }
 
     /// <summary>
@@ -579,6 +614,7 @@ public partial class MainWindowViewModel : ObservableObject
                 }
 
                 SelectTreeNode(reveal);
+                ClearDiscardedTreeSelection();
             }
             finally
             {
@@ -651,6 +687,8 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         CancelNewTreeItem();
+        // Windows のフォルダー画像の変化も拾う
+        RefreshTreeIcons();
         var selectedPath = SidebarTreeSelectedItem?.Path;
         _sidebarTreeSyncDepth++;
         try
@@ -660,9 +698,10 @@ public partial class MainWindowViewModel : ObservableObject
             if (selectedPath is { Length: > 0 }
                 && FindLoadedNodeByPath(root, selectedPath) is { } node)
             {
-                _syncedTreeNodeEcho = node;
                 SidebarTreeSelectedItem = node;
             }
+
+            ClearDiscardedTreeSelection();
         }
         catch (Exception ex)
         {
@@ -759,14 +798,14 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>親から先に畳む（行の一覧は部分木を 1 回で外せて、隠れた子孫の変更を処理しない）。</summary>
     private static void CollapseRecursively(Models.FolderTreeNode node)
     {
+        node.IsExpanded = false;
         foreach (var child in node.Children)
         {
             CollapseRecursively(child);
         }
-
-        node.IsExpanded = false;
     }
 
     partial void OnPreviewWidthChanged(double value)
@@ -1544,10 +1583,11 @@ public partial class MainWindowViewModel : ObservableObject
             _settings.IconSet = Options.IconSet.ToString();
             _settings.UseMaterialIcons = false;
             SettingsService.Save(_settings);
-            // サイドバー（クイックアクセス等）とお気に入りのアイコンもセット設定に追従させる
+            // サイドバー（クイックアクセス・ツリー）とお気に入りのアイコンもセット設定に追従させる
             if (e.Kind == ShellOptionKind.IconSet)
             {
                 RefreshSidebar();
+                RefreshTreeIcons();
                 _ = RefreshBookmarkIconsAsync();
             }
         };
@@ -1584,9 +1624,20 @@ public partial class MainWindowViewModel : ObservableObject
         TabViewModel.LoadVideoPreferences(_settings.VideoVolume, _settings.VideoMuted, _settings.VideoRate);
         TabViewModel.VideoPreferencesChanged = (volume, muted, rate) =>
         {
+            var onlyVolume = muted == _settings.VideoMuted && rate.Equals(_settings.VideoRate);
             _settings.VideoVolume = volume;
             _settings.VideoMuted = muted;
             _settings.VideoRate = rate;
+            if (onlyVolume)
+            {
+                // 音量はスライダー操作中に連続して届くので、落ち着いてから 1 回だけ保存する。
+                _videoVolumeSaveTimer ??= CreateVideoVolumeSaveTimer();
+                _videoVolumeSaveTimer.Stop();
+                _videoVolumeSaveTimer.Start();
+                return;
+            }
+
+            _videoVolumeSaveTimer?.Stop();
             SettingsService.Save(_settings);
         };
         _showStatusBar = _settings.ShowStatusBar;
@@ -2319,19 +2370,29 @@ public partial class MainWindowViewModel : ObservableObject
                 ? ShellDisplayService.GetFolderDisplayName(path, name)
                 : null;
             var icon = FileSystemEntry.ResolveEmojiIcon(name, isDirectory);
-            Avalonia.Media.IImage? image = iconSet switch
-            {
-                FileIconSet.Windows => ShellThumbnailService.TryGetIcon(path, 32),
-                FileIconSet.Material => MaterialIconService.ResolveIconKey(name, isDirectory, preferLight) is { Length: > 0 } key
-                    ? MaterialIconService.GetImage(key)
-                    : null,
-                _ => null,
-            };
+            var image = ResolveIconImage(path, name, isDirectory, iconSet, preferLight);
             result.Add((displayName, icon, image, isDirectory));
         }
 
         return result;
     }
+
+    /// <summary>お気に入りとフォルダーツリーで共通の画像アイコン解決。絵文字セット、または対応する画像が
+    /// 無ければ null。Windows Shell アイコンは呼び出し側が所有し、Material はキャッシュ共有。</summary>
+    private static Avalonia.Media.IImage? ResolveIconImage(
+        string path,
+        string name,
+        bool isDirectory,
+        FileIconSet iconSet,
+        bool preferLight)
+        => iconSet switch
+        {
+            FileIconSet.Windows => ShellThumbnailService.TryGetIcon(path, 32),
+            FileIconSet.Material => MaterialIconService.ResolveIconKey(name, isDirectory, preferLight) is { Length: > 0 } key
+                ? MaterialIconService.GetImage(key)
+                : null,
+            _ => null,
+        };
 
     private static bool SafeIsDirectory(string path)
     {
@@ -2816,8 +2877,22 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private DispatcherTimer CreateVideoVolumeSaveTimer()
+    {
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+        timer.Tick += (_, _) =>
+        {
+            timer.Stop();
+            SettingsService.Save(_settings);
+        };
+        return timer;
+    }
+
     private void SaveOpenTabsAndSettings()
     {
+        // この後の全体保存に音量も含まれるので、保留中の遅延保存は取り消す。
+        _videoVolumeSaveTimer?.Stop();
+
         _settings.OpenTabPaths = Tabs
             .Where(t => !t.IsSettingsTab && !t.IsPinned)
             .Select(t => t.CurrentPath)

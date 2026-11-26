@@ -91,13 +91,38 @@ internal static class StorageLayout
         }
     }
 
-    internal static void EnsureSafeTree(string directory)
+    internal static bool IsWithin(string path, string root)
+        => path.Equals(root, StringComparison.OrdinalIgnoreCase)
+            || path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar,
+                StringComparison.OrdinalIgnoreCase);
+
+    internal static void EnsureSafeTree(string directory) => EnsureSafeTree(directory, EnsureSafePath);
+
+    // 自身、各エントリー、配下のフォルダーの順に検査する。検査方法は呼び出し側が渡し、再帰先にも引き継ぐ。
+    internal static void EnsureSafeTree(string directory, Action<string> ensure)
     {
-        EnsureSafePath(directory);
+        ensure(directory);
         foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
         {
-            EnsureSafePath(entry);
-            if ((File.GetAttributes(entry) & FileAttributes.Directory) != 0) EnsureSafeTree(entry);
+            ensure(entry);
+            if ((File.GetAttributes(entry) & FileAttributes.Directory) != 0) EnsureSafeTree(entry, ensure);
+        }
+    }
+
+    internal static void EnsureNoLink(string path, string linkMessage)
+    {
+        // 上位から検査し、ジャンクション・シンボリックリンクの先を列挙しない。
+        var chain = new Stack<string>();
+        for (string? current = Path.GetFullPath(path); current is not null; current = Path.GetDirectoryName(current))
+            chain.Push(current);
+        while (chain.TryPop(out var current))
+        {
+            FileAttributes attributes;
+            try { attributes = File.GetAttributes(current); }
+            catch (FileNotFoundException) { return; }
+            catch (DirectoryNotFoundException) { return; }
+            if ((attributes & FileAttributes.ReparsePoint) != 0)
+                throw new IOException($"{linkMessage}: {current}");
         }
     }
 

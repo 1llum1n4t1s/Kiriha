@@ -165,6 +165,12 @@ internal sealed class WindowsPathIdentity : IEqualityComparer<string>
             leading++;
         }
 
+        // 正規形の入力は割り当てずにそのまま返す。
+        if (leading <= 2 && path.AsSpan(leading).IndexOf(@"\\") < 0)
+        {
+            return path;
+        }
+
         // 先頭が区切り2つ以上なら UNC として \\ に正規化、1つならそのまま、0 なら無し。
         var prefix = leading >= 2 ? @"\\" : path[..leading];
         var builder = new System.Text.StringBuilder(path.Length);

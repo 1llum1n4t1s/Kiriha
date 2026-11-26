@@ -806,59 +806,56 @@
                                 </StackPanel>
 
                                 <!-- XP 風フォルダーツリー（デスクトップ > マイ ドキュメント / マイ コンピュータ） -->
-                                <TreeView Grid.Row="2" Margin="4,2,0,0"
+                                <!-- 表示中の行だけを実体化する（字下げ・開閉記号・読み上げは c:FolderTreeList 側） -->
+                                <c:FolderTreeList Grid.Row="2" Margin="4,2,0,0"
                                           DragDrop.AllowDrop="True"
                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSidebarTree}"
-                                          ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SidebarTreeRoots}"
+                                          ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SidebarTreeRows}"
                                           SelectedItem="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SidebarTreeSelectedItem, Mode=TwoWay}"
-                                          AutoScrollToSelectedItem="True"
+                                          IconGeneration="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).TreeIconGeneration}"
+                                          IconRequested="SidebarTree_IconRequested"
+                                          SelectionRestoreRequested="SidebarTree_SelectionRestoreRequested"
                                           SelectionChanged="SidebarTree_SelectionChanged"
                                           PointerReleased="SidebarTree_PointerReleased">
-                                    <TreeView.Resources>
-                                        <!-- Fluent テーマは Level × TreeViewItemIndent (DynamicResource、既定 16) でインデントを
-                                             計算するため、このツリーだけ半分の 8px に上書きする -->
-                                        <x:Double x:Key="TreeViewItemIndent">8</x:Double>
-                                    </TreeView.Resources>
-                                    <TreeView.Styles>
-                                        <Style Selector="TreeViewItem" x:DataType="m:FolderTreeNode">
-                                            <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
-                                            <Setter Property="MinHeight" Value="26" />
-                                        </Style>
-                                    </TreeView.Styles>
-                                    <TreeView.DataTemplates>
+                                    <ListBox.DataTemplates>
                                         <!-- インライン新規作成の入力行（VSCode と同じ方式）。
                                              サブクラス側のテンプレートを先に置く（先勝ちで解決されるため）。 -->
                                         <DataTemplate DataType="m:NewTreeItemNode">
-                                            <StackPanel Margin="0,2">
-                                                <StackPanel Orientation="Horizontal" Spacing="6">
-                                                    <TextBlock Text="{Binding Icon}" FontSize="13" VerticalAlignment="Center" />
+                                            <c:FolderTreeRowPanel Margin="0,2">
+                                                <c:FolderTreeRowPanel Orientation="Horizontal" Spacing="6">
+                                                    <c:FolderTreeRowText Text="{Binding Icon}" FontSize="13" VerticalAlignment="Center" />
                                                     <TextBox Text="{Binding EditText, Mode=TwoWay}"
                                                              MinWidth="130" MinHeight="0" Padding="4,2" FontSize="13"
                                                              Loaded="NewTreeItemBox_Loaded"
                                                              KeyDown="NewTreeItemBox_KeyDown"
                                                              LostFocus="NewTreeItemBox_LostFocus" />
-                                                </StackPanel>
+                                                </c:FolderTreeRowPanel>
                                                 <!-- VSCode と同じく、無効な名前や重複は入力欄の直下に出す -->
-                                                <Border Margin="21,2,4,0" Padding="6,3" BorderThickness="1"
+                                                <c:FolderTreeRowBorder Margin="21,2,4,0" Padding="6,3" BorderThickness="1"
                                                         Background="{DynamicResource TreeInputErrorBg}"
                                                         BorderBrush="{DynamicResource TreeInputErrorBorder}"
                                                         IsVisible="{Binding ValidationError, Converter={x:Static ObjectConverters.IsNotNull}}">
-                                                    <TextBlock Text="{Binding ValidationError}" FontSize="11.5"
+                                                    <c:FolderTreeRowText Text="{Binding ValidationError}" FontSize="11.5"
                                                                Foreground="{DynamicResource TreeInputErrorText}"
                                                                TextWrapping="Wrap" />
-                                                </Border>
-                                            </StackPanel>
+                                                </c:FolderTreeRowBorder>
+                                            </c:FolderTreeRowPanel>
                                         </DataTemplate>
-                                        <TreeDataTemplate DataType="m:FolderTreeNode" ItemsSource="{Binding Children}">
-                                            <StackPanel Orientation="Horizontal" Spacing="8" Background="Transparent">
-                                                <TextBlock Text="{Binding Icon}" FontSize="13" VerticalAlignment="Center" />
-                                                <TextBlock Text="{Binding Name}" FontSize="13"
+                                        <DataTemplate DataType="m:FolderTreeNode">
+                                            <c:FolderTreeRowPanel Orientation="Horizontal" Spacing="8" Background="Transparent">
+                                                <c:FolderTreeRowImage Source="{Binding IconImage}" Width="16" Height="16"
+                                                       IsVisible="{Binding HasIconImage}"
+                                                       VerticalAlignment="Center" />
+                                                <c:FolderTreeRowText Text="{Binding Icon}" FontSize="13"
+                                                           IsVisible="{Binding !HasIconImage}"
+                                                           VerticalAlignment="Center" />
+                                                <c:FolderTreeRowText Text="{Binding Name}" FontSize="13"
                                                            Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis" />
-                                            </StackPanel>
-                                        </TreeDataTemplate>
-                                    </TreeView.DataTemplates>
-                                </TreeView>
+                                            </c:FolderTreeRowPanel>
+                                        </DataTemplate>
+                                    </ListBox.DataTemplates>
+                                </c:FolderTreeList>
 
                                 <ListBox Grid.Row="2" Classes="sidebar"
                                          IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSidebarQuickAccess}"
@@ -931,7 +928,9 @@
                                                 <x:Double x:Key="TreeViewItemIndent">8</x:Double>
                                             </TreeView.Resources>
                                             <TreeView.Styles>
-                                                <Style Selector="TreeViewItem">
+                                                <Style Selector="TreeViewItem" x:DataType="m:BookmarkNode">
+                                                    <!-- 読み上げ名。付けないとモデルの型名になる。 -->
+                                                    <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
                                                     <Setter Property="MinHeight" Value="26" />
                                                     <!-- クイックアクセスの行と同じ位置から文字が始まるようにする（実測合わせ） -->
                                                     <Setter Property="Padding" Value="12,0,0,0" />
@@ -1047,7 +1046,7 @@
 
                                 <Panel Grid.Row="1" PointerPressed="FileListSurface_PointerPressed">
                                     <!-- 詳細表示 -->
-                                    <ListBox Classes="files details"
+                                    <c:FileListBox Classes="files details"
                                              Margin="0,0,8,0"
                                              ScrollViewer.HorizontalScrollBarVisibility="{Binding DetailHorizontalScrollBarVisibility}"
                                              ScrollViewer.ScrollChanged="DetailsList_ScrollChanged"
@@ -1076,61 +1075,84 @@
                                                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                                                     </ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
-                                                        <DataTemplate x:DataType="vm:DetailColumnViewModel">
-                                                            <Panel Width="{Binding DisplayWidth}" IsVisible="{Binding IsVisible}">
-                                                                <!-- 名前列だけを行の反応領域にする: 背景 Transparent で列幅全体をヒット対象にし、
-                                                                     ホバー / 選択色もこの Border（namecell）にだけ乗せる -->
-                                                                <Border Classes="namecell" IsVisible="{Binding IsName}"
-                                                                        Background="Transparent" CornerRadius="4">
-                                                                    <Panel>
-                                                                        <!-- 選択ハイライト（一覧・アイコン表示の既定選択と同じアクセント青の塗り）。
-                                                                             ListBoxItem 既定の全行ハイライトは無効化してあるため、名前列にだけこの層で描く -->
-                                                                        <Border IsVisible="{Binding $parent[ListBoxItem].IsSelected}"
-                                                                                Background="{DynamicResource SystemControlHighlightListAccentLowBrush}"
-                                                                                CornerRadius="4" />
-                                                                        <Grid ColumnDefinitions="Auto,Auto,*" Margin="4,0">
-                                                                            <CheckBox Grid.Column="0" MinWidth="0" Padding="0" Margin="0,0,6,0"
-                                                                                      IsVisible="{Binding Owner.ShowCheckBoxes}"
-                                                                                      IsChecked="{Binding $parent[ListBoxItem].IsSelected, Mode=TwoWay}" />
-                                                                            <c:FileIconPresenter Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center"
-                                                                                                 Entry="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext)}"
-                                                                                                 Owner="{Binding Owner}" />
-                                                                            <TextBlock Grid.Column="2" Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).DisplayName}" FontSize="13"
-                                                                                       Foreground="{DynamicResource TextPrimary}"
-                                                                                       VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                                        </Grid>
-                                                                    </Panel>
-                                                                </Border>
-                                                                <Grid IsVisible="{Binding IsModified}" IsHitTestVisible="False" ClipToBounds="True">
-                                                                    <TextBlock Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).ModifiedText}" FontSize="12.5" Padding="6,0,0,0"
-                                                                               IsVisible="{Binding !$parent[ItemsControl].((m:FileSystemEntry)DataContext).IsDrive}"
+                                                        <!-- 列の種類ごとに必要な要素だけを作る。キーは DetailColumnViewModel.Key -->
+                                                        <c:DetailCellTemplateSelector>
+                                                            <DataTemplate x:Key="Name" x:DataType="vm:DetailColumnViewModel">
+                                                                <Panel Width="{Binding DisplayWidth}" IsVisible="{Binding IsVisible}">
+                                                                    <!-- 名前列だけを行の反応領域にする: 背景 Transparent で列幅全体をヒット対象にし、
+                                                                         ホバー / 選択色もこの Border（namecell）にだけ乗せる -->
+                                                                    <Border Classes="namecell"
+                                                                            Background="Transparent" CornerRadius="4">
+                                                                        <Panel>
+                                                                            <!-- 選択ハイライト（一覧・アイコン表示の既定選択と同じアクセント青の塗り）。
+                                                                                 ListBoxItem 既定の全行ハイライトは無効化してあるため、名前列にだけこの層で描く -->
+                                                                            <Border IsVisible="{Binding $parent[ListBoxItem].IsSelected}"
+                                                                                    Background="{DynamicResource SystemControlHighlightListAccentLowBrush}"
+                                                                                    CornerRadius="4" />
+                                                                            <Grid ColumnDefinitions="Auto,Auto,*" Margin="4,0">
+                                                                                <CheckBox Grid.Column="0" MinWidth="0" Padding="0" Margin="0,0,6,0"
+                                                                                          IsVisible="{Binding Owner.ShowCheckBoxes}"
+                                                                                          IsChecked="{Binding $parent[ListBoxItem].IsSelected, Mode=TwoWay}" />
+                                                                                <c:FileIconPresenter Grid.Column="1" Margin="0,0,10,0" VerticalAlignment="Center"
+                                                                                                     Entry="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext)}"
+                                                                                                     Owner="{Binding Owner}" />
+                                                                                <TextBlock Grid.Column="2" Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).DisplayName}" FontSize="13"
+                                                                                           Foreground="{DynamicResource TextPrimary}"
+                                                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                            </Grid>
+                                                                        </Panel>
+                                                                    </Border>
+                                                                </Panel>
+                                                            </DataTemplate>
+                                                            <DataTemplate x:Key="Modified" x:DataType="vm:DetailColumnViewModel">
+                                                                <Panel Width="{Binding DisplayWidth}" IsVisible="{Binding IsVisible}">
+                                                                    <Grid IsHitTestVisible="False" ClipToBounds="True">
+                                                                        <TextBlock Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).ModifiedText}" FontSize="12.5" Padding="6,0,0,0"
+                                                                                   IsVisible="{Binding !$parent[ItemsControl].((m:FileSystemEntry)DataContext).IsDrive}"
+                                                                                   Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                                                                        <ProgressBar IsVisible="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).IsDrive}"
+                                                                                     Minimum="0" Maximum="100"
+                                                                                     Value="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).DriveUsedPercent}"
+                                                                                     MinWidth="0" HorizontalAlignment="Stretch"
+                                                                                     Height="10" Margin="6,0,12,0" VerticalAlignment="Center" />
+                                                                    </Grid>
+                                                                </Panel>
+                                                            </DataTemplate>
+                                                            <DataTemplate x:Key="Created" x:DataType="vm:DetailColumnViewModel">
+                                                                <Panel Width="{Binding DisplayWidth}" IsVisible="{Binding IsVisible}">
+                                                                    <TextBlock IsHitTestVisible="False"
+                                                                               Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).CreatedText}" FontSize="12.5" Padding="6,0,0,0"
                                                                                Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
-                                                                    <ProgressBar IsVisible="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).IsDrive}"
-                                                                                 Minimum="0" Maximum="100"
-                                                                                 Value="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).DriveUsedPercent}"
-                                                                                 MinWidth="0" HorizontalAlignment="Stretch"
-                                                                                 Height="10" Margin="6,0,12,0" VerticalAlignment="Center" />
-                                                                </Grid>
-                                                                <TextBlock IsVisible="{Binding IsCreated}" IsHitTestVisible="False"
-                                                                           Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).CreatedText}" FontSize="12.5" Padding="6,0,0,0"
-                                                                           Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
-                                                                <TextBlock IsVisible="{Binding IsType}" IsHitTestVisible="False"
-                                                                           Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).TypeText}" FontSize="12.5" Padding="6,0,0,0"
-                                                                           Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                                <TextBlock IsVisible="{Binding IsSize}" IsHitTestVisible="False"
-                                                                           Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).SizeText}" FontSize="12.5" Padding="6,0,6,0"
-                                                                           Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"
-                                                                           TextAlignment="Right" TextTrimming="CharacterEllipsis" />
-                                                                <TextBlock IsVisible="{Binding IsLocation}" IsHitTestVisible="False"
-                                                                           Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).Location}" FontSize="12.5" Padding="6,0,0,0"
-                                                                           Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                            </Panel>
-                                                        </DataTemplate>
+                                                                </Panel>
+                                                            </DataTemplate>
+                                                            <DataTemplate x:Key="Type" x:DataType="vm:DetailColumnViewModel">
+                                                                <Panel Width="{Binding DisplayWidth}" IsVisible="{Binding IsVisible}">
+                                                                    <TextBlock IsHitTestVisible="False"
+                                                                               Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).TypeText}" FontSize="12.5" Padding="6,0,0,0"
+                                                                               Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                </Panel>
+                                                            </DataTemplate>
+                                                            <DataTemplate x:Key="Size" x:DataType="vm:DetailColumnViewModel">
+                                                                <Panel Width="{Binding DisplayWidth}" IsVisible="{Binding IsVisible}">
+                                                                    <TextBlock IsHitTestVisible="False"
+                                                                               Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).SizeText}" FontSize="12.5" Padding="6,0,6,0"
+                                                                               Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center"
+                                                                               TextAlignment="Right" TextTrimming="CharacterEllipsis" />
+                                                                </Panel>
+                                                            </DataTemplate>
+                                                            <DataTemplate x:Key="Location" x:DataType="vm:DetailColumnViewModel">
+                                                                <Panel Width="{Binding DisplayWidth}" IsVisible="{Binding IsVisible}">
+                                                                    <TextBlock IsHitTestVisible="False"
+                                                                               Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).Location}" FontSize="12.5" Padding="6,0,0,0"
+                                                                               Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                                </Panel>
+                                                            </DataTemplate>
+                                                        </c:DetailCellTemplateSelector>
                                                     </ItemsControl.ItemTemplate>
                                                 </ItemsControl>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
-                                    </ListBox>
+                                    </c:FileListBox>
                                     <!-- 選択解除の右端ストリップ。上の ListBox と同じ Panel に後から重なるので、
                                          幅は一覧が空けている右マージン 8px ぴったりに収める。ここを広げると
                                          一覧の内側にある縦スクロールバー（Fluent 既定 20px）まで覆ってしまい、
@@ -1144,7 +1166,7 @@
                                             ToolTip.Tip="{DynamicResource Text.Status.ClearSelectionTip}" />
 
                                     <!-- 一覧 / 小アイコン表示 -->
-                                    <ListBox Classes="files list"
+                                    <c:FileListBox Classes="files list"
                                              Classes.smallicons="{Binding IsViewSmall}"
                                              Classes.listview="{Binding IsViewList}"
                                              IsVisible="{Binding IsListView}"
@@ -1188,13 +1210,13 @@
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
-                                    </ListBox>
+                                    </c:FileListBox>
 
                                     <!-- 並べて表示（エクスプローラーの「並べて表示」）。
                                          実機を UI Automation とキャプチャで実測した値に合わせてある:
                                          タイル 250x55dip・左右の間隔 4・48px アイコン・行送り 16・
                                          左から右へ流して折り返す。アイコンサイズのスライダーには追従しない（本家も固定）。 -->
-                                    <ListBox Classes="files tiles"
+                                    <c:FileListBox Classes="files tiles"
                                              IsVisible="{Binding IsTilesView}"
                                              ItemsSource="{Binding Entries}"
                                              SelectedItem="{Binding SelectedEntry}"
@@ -1271,10 +1293,10 @@
                                                 </Grid>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
-                                    </ListBox>
+                                    </c:FileListBox>
 
                                     <!-- アイコン表示（特大 / 大 / 中）。スライダー最大時はギャラリー表示に譲る -->
-                                    <ListBox Classes="icons"
+                                    <c:FileListBox Classes="icons"
                                              ItemsSource="{Binding Entries}"
                                              SelectedItem="{Binding SelectedEntry}"
                                              SelectionMode="Multiple"
@@ -1322,7 +1344,7 @@
                                                 </StackPanel>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
-                                    </ListBox>
+                                    </c:FileListBox>
                                     <!-- ギャラリー表示（ステータスバー / 表示メニューから選ぶ独立した表示モード）:
                                          1 枚を大きく表示し、下部フィルムストリップで送る。Esc / ✕ で直前の表示へ復帰。
                                          ストリップの高さは境界 Thumb で変更でき、全タブ共通で永続化する。 -->
@@ -1596,7 +1618,7 @@
                                         <Thumb Grid.Row="1" Classes="rowsplit"
                                                IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}"
                                                DragDelta="GalleryStripThumb_DragDelta" />
-                                        <ListBox Grid.Row="2" Classes="files gallerystrip"
+                                        <c:FileListBox Grid.Row="2" Classes="files gallerystrip"
                                                  IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}"
                                                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).GalleryStripHeight}"
                                                  ItemsSource="{Binding Entries}"
@@ -1638,7 +1660,7 @@
                                                     </Panel>
                                                 </DataTemplate>
                                             </ListBox.ItemTemplate>
-                                        </ListBox>
+                                        </c:FileListBox>
                                     </Grid>
 
                                     <!-- 空フォルダー表示 -->

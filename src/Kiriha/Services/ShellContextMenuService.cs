@@ -157,8 +157,12 @@ internal static partial class ShellContextMenuService
 
     /// <summary>仮想名前空間上の項目を、その絶対 PIDL の親フォルダー経由で実行する。</summary>
     internal static bool InvokeVerbForPidl(nint hwnd, nint pidl, string verb, string pathForLog)
+        => InvokeVerbForPidls(hwnd, [pidl], verb, pathForLog);
+
+    /// <summary>同じ親を持つ複数の絶対 PIDL をまとめて対象にし、その親フォルダー経由で verb を実行する。</summary>
+    private static bool InvokeVerbForPidls(nint hwnd, IReadOnlyList<nint> pidls, string verb, string pathForLog)
     {
-        if (GetContextMenu(hwnd, pidl) is not { } menu)
+        if (!TryBindContextMenu(hwnd, pidls, isBackground: false, out var folder, out var menu, out _))
         {
             LogVerbFailure(verb, pathForLog, "GetUIObjectOf(IContextMenu)");
             return false;
@@ -208,6 +212,7 @@ internal static partial class ShellContextMenuService
         finally
         {
             ComRelease.Release(menu);
+            ComRelease.Release(folder);
         }
     }
 
@@ -308,37 +313,6 @@ internal static partial class ShellContextMenuService
 
     private static void LogVerbFailure(string verb, string path, string step)
         => Logger.Log($"Shell verb \"{verb}\" の実行失敗: {step}, path={path}", LogLevel.Warning);
-
-    /// <summary>pidl の親フォルダー経由で IContextMenu を取得する。</summary>
-    private static IContextMenu? GetContextMenu(nint hwnd, nint pidl)
-    {
-        if (SHBindToParent(pidl, IidIShellFolder, out var folderPtr, out var childPidl) < 0 || folderPtr == 0)
-        {
-            return null;
-        }
-
-        var folder = ComRelease.Wrap<IShellFolder>(folderPtr);
-
-        // 返した IContextMenu は呼び出し側が ComRelease.Release する
-        try
-        {
-            nint ctxPtr;
-            unsafe
-            {
-                var child = childPidl;
-                if (folder.GetUIObjectOf(hwnd, 1, (nint)(&child), IidIContextMenu, 0, out ctxPtr) < 0 || ctxPtr == 0)
-                {
-                    return null;
-                }
-            }
-
-            return ComRelease.Wrap<IContextMenu>(ctxPtr);
-        }
-        finally
-        {
-            ComRelease.Release(folder);
-        }
-    }
 
     /// <summary>指定パスのシェルコンテキストメニューをスクリーン座標 (x, y) に表示する。コマンド実行時 true。</summary>
     public static bool Show(nint hwnd, string path, int x, int y, params ShellMenuExtraItem?[] extraItems)

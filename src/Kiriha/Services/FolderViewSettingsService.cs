@@ -41,6 +41,8 @@ internal sealed partial class FolderViewSettingsJsonContext : JsonSerializerCont
 internal sealed class FolderViewSettingsService : IDisposable
 {
     private const int MaxEntries = 4096;
+    private const int ReadRetryCount = 3;
+    private const int ReadRetryDelayMilliseconds = 30;
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(750);
     // 置き場は AppStoragePaths が正本（テストが実ユーザーの設定を壊さないよう差し替え可能）。
     private static string SettingsDirectory => AppStoragePaths.Directory;
@@ -55,8 +57,14 @@ internal sealed class FolderViewSettingsService : IDisposable
     private bool _disposed;
 
     public FolderViewSettingsService()
+        : this(File.ReadAllText)
     {
-        Load();
+    }
+
+    /// <summary>テストが一時的な読み取り失敗を時間差に頼らず再現できるよう、読み取り処理を差し替える入口。</summary>
+    internal FolderViewSettingsService(Func<string, string> readText)
+    {
+        Load(readText);
         _saveTimer = new Timer(static state => ((FolderViewSettingsService)state!).SavePending(), this,
             Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         if (_dirty)
@@ -204,9 +212,9 @@ internal sealed class FolderViewSettingsService : IDisposable
         _saveTimer.Dispose();
     }
 
-    private void Load()
+    private void Load(Func<string, string> readText)
     {
-        var store = TryLoad(SettingsPath) ?? TryLoad(BackupPath);
+        var store = TryLoad(SettingsPath, readText) ?? TryLoad(BackupPath, readText);
         if (store is null)
         {
             return;
@@ -257,37 +265,46 @@ internal sealed class FolderViewSettingsService : IDisposable
         }
     }
 
-    private static FolderViewSettingsStore? TryLoad(string path)
+    private static FolderViewSettingsStore? TryLoad(string path, Func<string, string> readText)
     {
-        if (!File.Exists(path))
+        for (var attempt = 0; ; attempt++)
         {
-            return null;
-        }
-
-        try
-        {
-            var store = JsonSerializer.Deserialize(
-                File.ReadAllText(path),
-                FolderViewSettingsJsonContext.Default.FolderViewSettingsStore);
-            if (store?.Folders is null)
+            if (!File.Exists(path))
             {
-                throw new JsonException("Folders が null のフォルダー別表示設定は読み込めません。");
+                return null;
             }
 
-            // 旧世代は Load で全件破棄する。現行世代の壊れた項目は本体全体の読込失敗とし、
-            // 辞書へ取り込む前にバックアップの読込へ戻せるようにする。
-            if (store.SchemaVersion >= FolderViewSettingsStore.CurrentSchemaVersion
-                && store.Folders.Any(entry => entry is null || string.IsNullOrWhiteSpace(entry.Path)))
+            try
             {
-                throw new JsonException("項目または Path が空のフォルダー別表示設定は読み込めません。");
-            }
+                var store = JsonSerializer.Deserialize(
+                    readText(path),
+                    FolderViewSettingsJsonContext.Default.FolderViewSettingsStore);
+                if (store?.Folders is null)
+                {
+                    throw new JsonException("Folders が null のフォルダー別表示設定は読み込めません。");
+                }
 
-            return store;
-        }
-        catch (Exception ex)
-        {
-            Logger.LogException($"フォルダー別表示設定を読み込めませんでした: {path}", ex);
-            return null;
+                // 旧世代は Load で全件破棄する。現行世代の壊れた項目は本体全体の読込失敗とし、
+                // 辞書へ取り込む前にバックアップの読込へ戻せるようにする。
+                if (store.SchemaVersion >= FolderViewSettingsStore.CurrentSchemaVersion
+                    && store.Folders.Any(entry => entry is null || string.IsNullOrWhiteSpace(entry.Path)))
+                {
+                    throw new JsonException("項目または Path が空のフォルダー別表示設定は読み込めません。");
+                }
+
+                return store;
+            }
+            catch (IOException ex) when (attempt < ReadRetryCount)
+            {
+                // 保存処理との競合による一時的な共有違反。古いバックアップへ戻らず読み直す。
+                Logger.Log($"フォルダー別表示設定を読み込めませんでした（再試行します）: {ex.Message}", LogLevel.Debug);
+                Thread.Sleep(ReadRetryDelayMilliseconds);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogException($"フォルダー別表示設定を読み込めませんでした: {path}", ex);
+                return null;
+            }
         }
     }
 

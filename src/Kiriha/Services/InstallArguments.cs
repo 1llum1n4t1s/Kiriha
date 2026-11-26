@@ -63,29 +63,24 @@ internal static class InstallArguments
         root = Path.TrimEndingDirectorySeparator(Path.GetFullPath(root));
         if (root.Equals(StorageLayout.Root(localAppData), StringComparison.OrdinalIgnoreCase)) root = StorageLayout.App(localAppData);
         var data = Path.Combine(StorageLayout.Root(localAppData), "UserData");
-        if (IsWithin(data, root) || IsWithin(root, data))
+        if (StorageLayout.IsWithin(data, root) || StorageLayout.IsWithin(root, data))
             throw new IOException("インストール先がユーザーデータの保存先と重なっています。");
         var backups = Path.GetFullPath(Path.Combine(localAppData, "Kiriha.SetupData"));
-        if (IsWithin(backups, root) || IsWithin(root, backups))
+        if (StorageLayout.IsWithin(backups, root) || StorageLayout.IsWithin(root, backups))
             throw new IOException("インストール先がセットアップ保全の保存先と重なっています。");
         var nestedBackups = Path.Combine(StorageLayout.Root(localAppData), "SetupData");
         var flatData = Path.Combine(localAppData, "Kiriha.UserData");
         var staging = StorageLayout.Staging(localAppData);
-        if (IsWithin(nestedBackups, root) || IsWithin(root, nestedBackups) || IsWithin(flatData, root) || IsWithin(root, flatData)
-            || IsWithin(staging, root) || IsWithin(root, staging))
+        if (StorageLayout.IsWithin(nestedBackups, root) || StorageLayout.IsWithin(root, nestedBackups)
+            || StorageLayout.IsWithin(flatData, root) || StorageLayout.IsWithin(root, flatData)
+            || StorageLayout.IsWithin(staging, root) || StorageLayout.IsWithin(root, staging))
             throw new IOException("インストール先がユーザーデータまたは保全先と重なっています。");
         var oldData = Path.GetFullPath(Path.Combine(localAppData, "Kagayoi", "Kiriha"));
         var oldBackups = Path.GetFullPath(Path.Combine(localAppData, "Kagayoi", "Kiriha.SetupData"));
-        if (IsWithin(oldData, root) || IsWithin(root, oldData)
-            || IsWithin(oldBackups, root) || IsWithin(root, oldBackups))
+        if (StorageLayout.IsWithin(oldData, root) || StorageLayout.IsWithin(root, oldData)
+            || StorageLayout.IsWithin(oldBackups, root) || StorageLayout.IsWithin(root, oldBackups))
             throw new IOException("インストール先が移行前のユーザーデータや保全先と重なっています。");
         StorageLayout.EnsureSafePath(root);
         return root;
     }
-
-    private static bool IsWithin(string path, string root)
-        => path.Equals(root, StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase);
-
 }

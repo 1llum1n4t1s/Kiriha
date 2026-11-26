@@ -11,12 +11,17 @@ internal static class AppStoragePaths
 {
     private static string? _directoryOverride;
     private static string _registryPrefix = "";
+    private static string? _defaultDirectory;
     internal static bool IsOverriddenForTests => _directoryOverride is not null;
 
-    /// <summary>設定・ライセンス等の永続ファイルを置くディレクトリ。</summary>
+    /// <summary>
+    /// 設定・ライセンス等の永続ファイルを置くディレクトリ。
+    /// 既定の保存先の構成を変える処理はアプリ停止中の Setup だけなので、
+    /// 一度解決した結果はプロセス内で固定する（解決に失敗した例外は保持せず、次の参照で解決し直す）。
+    /// </summary>
     public static string Directory
-        => _directoryOverride ?? UserDataMigration.GetDataDirectory(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData));
+        => _directoryOverride ?? (_defaultDirectory ??= UserDataMigration.GetDataDirectory(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)));
 
     /// <summary>設定やログを開く前に旧インストール先からデータを保全する。</summary>
     internal static void Initialize()

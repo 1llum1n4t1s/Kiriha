@@ -226,16 +226,7 @@ internal static class SetupUserDataBackup
         catch (UnauthorizedAccessException) { /* 空でも削除できない場合は保持する。 */ }
     }
 
-    private static void EnsureSafeTree(string directory)
-    {
-        EnsureSafePath(directory);
-        foreach (var entry in Directory.EnumerateFileSystemEntries(directory))
-        {
-            EnsureSafePath(entry);
-            if ((File.GetAttributes(entry) & FileAttributes.Directory) != 0)
-                EnsureSafeTree(entry);
-        }
-    }
+    private static void EnsureSafeTree(string directory) => StorageLayout.EnsureSafeTree(directory, EnsureSafePath);
 
     private static void WithLock(string root, Action action)
     {
@@ -312,18 +303,5 @@ internal static class SetupUserDataBackup
     }
 
     private static void EnsureSafePath(string path)
-    {
-        var chain = new Stack<string>();
-        for (string? current = Path.GetFullPath(path); current is not null; current = Path.GetDirectoryName(current))
-            chain.Push(current);
-        while (chain.TryPop(out var current))
-        {
-            FileAttributes attributes;
-            try { attributes = File.GetAttributes(current); }
-            catch (FileNotFoundException) { return; }
-            catch (DirectoryNotFoundException) { return; }
-            if ((attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException($"リンクを経由する保存先はセットアップ保全に使用できません: {current}");
-        }
-    }
+        => StorageLayout.EnsureNoLink(path, "リンクを経由する保存先はセットアップ保全に使用できません");
 }

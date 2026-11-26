@@ -1,5 +1,6 @@
 using System.Collections.Specialized;
 using System.Globalization;
+using System.Windows.Input;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Controls.Primitives;
@@ -174,6 +175,10 @@ public partial class MainWindow : Window
         // Slider が矢印キーを値の増減として消費してしまい、
         // バブル段階の GalleryImage_KeyDown / FileList_KeyDown まで届かないため。
         AddHandler(KeyDownEvent, GalleryArrows_KeyDown, RoutingStrategies.Tunnel);
+
+        // 一覧とツリーは Alt 付きでも方向キーと Home を標準の移動・開閉として消費するため、
+        // 履歴の戻る / 進む、上へ、ホームへはトンネル段階で先に拾う。
+        AddHandler(KeyDownEvent, ListAltNavigation_KeyDown, RoutingStrategies.Tunnel);
 
         // ListBoxItem が選択処理で PointerPressed を Handled 済みにするため、
         // 通常のバブル購読（XAML の PointerPressed="..."）ではタブの並べ替え開始を検知できない。
@@ -492,6 +497,21 @@ public partial class MainWindow : Window
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
 
+        // ファイル一覧にフォーカスがある時は FileList_KeyDown が先に処理して消費するため、ここは
+        // アドレスバーやサイドバー等フォーカスが別の場所にある時のフォールバック（エクスプローラーは
+        // どこにフォーカスがあってもウィンドウ内であれば効く）。
+        if (TryHandleFileOperationKey(tab, e))
+        {
+            e.Handled = true;
+            return;
+        }
+
+        if (TryHandleAltNavigationKey(tab, e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         var handled = true;
         switch (e.Key)
         {
@@ -507,24 +527,8 @@ public partial class MainWindow : Window
             case Key.C when ctrl && shift:
                 CopySelectedPaths(tab);
                 break;
-            // ファイル一覧にフォーカスがある時は FileList_KeyDown が先に処理して消費するため、ここは
-            // アドレスバーやサイドバー等フォーカスが別の場所にある時のフォールバック（エクスプローラーは
-            // どこにフォーカスがあってもウィンドウ内であれば効く）。CanExecute を通していない場合は
-            // 何もしない（選択なしで Ctrl+C を押しても何も起きないのと同じ挙動）。
-            case Key.X when ctrl:
-                if (tab is { IsSettingsTab: false } && tab.CutCommand.CanExecute(null)) tab.CutCommand.Execute(null);
-                break;
-            case Key.C when ctrl:
-                if (tab is { IsSettingsTab: false } && tab.CopyCommand.CanExecute(null)) tab.CopyCommand.Execute(null);
-                break;
             case Key.V when ctrl:
                 if (tab is { IsSettingsTab: false } && tab.PasteCommand.CanExecute(null)) tab.PasteCommand.Execute(null);
-                break;
-            case Key.Z when ctrl:
-                if (tab is { IsSettingsTab: false }) _ = tab.UndoLastOperationAsync();
-                break;
-            case Key.Y when ctrl:
-                if (tab is { IsSettingsTab: false }) _ = tab.RedoLastOperationAsync();
                 break;
             case Key.A when ctrl:
                 // ファイル一覧の外（背景クリック後やツールバー操作後など）にフォーカスがあっても
@@ -534,15 +538,6 @@ public partial class MainWindow : Window
                     FindActiveFileList()?.SelectAll();
                 }
 
-                break;
-            case Key.Delete when shift:
-                if (tab is { IsSettingsTab: false } && tab.DeletePermanentCommand.CanExecute(null)) tab.DeletePermanentCommand.Execute(null);
-                break;
-            case Key.Delete:
-                if (tab is { IsSettingsTab: false } && tab.DeleteCommand.CanExecute(null)) tab.DeleteCommand.Execute(null);
-                break;
-            case Key.F2:
-                if (tab is { IsSettingsTab: false } && tab.RenameCommand.CanExecute(null)) tab.RenameCommand.Execute(null);
                 break;
             case Key.F11:
                 // ギャラリー表示中はギャラリーの全画面（コントロールをオーバーレイに畳む）を切り替える。
@@ -634,9 +629,6 @@ public partial class MainWindow : Window
             case Key.P when alt:
                 vm.TogglePreviewPaneCommand.Execute(null);
                 break;
-            case Key.Home when alt:
-                tab?.NavigateTo(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-                break;
             case Key.F4 when !alt:
                 FocusPathBox(tab);
                 break;
@@ -658,15 +650,6 @@ public partial class MainWindow : Window
             case Key.F5:
                 tab?.RefreshCommand.Execute(null);
                 break;
-            case Key.Left when alt:
-                tab?.GoBackCommand.Execute(null);
-                break;
-            case Key.Right when alt:
-                tab?.GoForwardCommand.Execute(null);
-                break;
-            case Key.Up when alt:
-                tab?.GoUpCommand.Execute(null);
-                break;
             default:
                 handled = false;
                 break;
@@ -679,6 +662,103 @@ public partial class MainWindow : Window
         }
 
         base.OnKeyDown(e);
+    }
+
+    /// <summary>
+    /// 一覧・ツリー（サイドバー、お気に入り、縦タブ）にフォーカスがあるときの Alt+← / → / ↑ / Home。
+    /// TreeViewItem と ListBox は修飾キーを見ずに ← / → などを消費し得るので、派生クラスではなくここで
+    /// 先に確定させる。ツリー内の入力欄（インライン新規作成）は対象外。
+    /// </summary>
+    private void ListAltNavigation_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (ViewModel is not { IsLicenseLocked: false } vm
+            || e.Source is not Visual source
+            || source is TextBox
+            || (source.FindAncestorOfType<ListBox>(true) is null
+                && source.FindAncestorOfType<TreeView>(true) is null))
+        {
+            return;
+        }
+
+        if (TryHandleAltNavigationKey(vm.SelectedTab, e))
+        {
+            e.Handled = true;
+        }
+    }
+
+    /// <summary>場所を移動する Alt ショートカット。該当するキーなら true を返し、呼び出し側で消費する。</summary>
+    private static bool TryHandleAltNavigationKey(TabViewModel? tab, KeyEventArgs e)
+    {
+        if (!e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        {
+            return false;
+        }
+
+        switch (e.Key)
+        {
+            case Key.Home:
+                tab?.NavigateTo(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
+                return true;
+            case Key.Left:
+                tab?.GoBackCommand.Execute(null);
+                return true;
+            case Key.Right:
+                tab?.GoForwardCommand.Execute(null);
+                return true;
+            case Key.Up:
+                tab?.GoUpCommand.Execute(null);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    /// <summary>
+    /// ファイル操作キー（切り取り / コピー / 元に戻す / やり直し / 削除 / 完全削除 / 名前変更）の共通処理。
+    /// 該当するキーなら実行できなくても true を返し、呼び出し側で消費する。貼り付けは呼び出し側ごとに扱う。
+    /// </summary>
+    private static bool TryHandleFileOperationKey(TabViewModel? tab, KeyEventArgs e)
+    {
+        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
+        var target = tab is { IsSettingsTab: false } ? tab : null;
+
+        // RelayCommand.Execute は CanExecute を見ないので、破壊的な操作はここで活性を確かめる。
+        // ドライブ選択中（PC ビュー）の切り取り / 削除 / 名前変更を素通りさせないため。
+        switch (e.Key)
+        {
+            case Key.X when ctrl:
+                ExecuteIfEnabled(target?.CutCommand);
+                return true;
+            // Ctrl+Shift+C は「パスのコピー」。ここで消費すると Window.OnKeyDown の CopySelectedPaths まで
+            // 届かず、一覧にフォーカスがある間だけ通常のコピーになってしまうため Shift 付きは通す。
+            case Key.C when ctrl && !shift:
+                ExecuteIfEnabled(target?.CopyCommand);
+                return true;
+            case Key.Z when ctrl:
+                _ = target?.UndoLastOperationAsync();
+                return true;
+            case Key.Y when ctrl:
+                _ = target?.RedoLastOperationAsync();
+                return true;
+            // Shift+Delete で完全削除（エクスプローラー互換）
+            case Key.Delete when shift:
+                ExecuteIfEnabled(target?.DeletePermanentCommand);
+                return true;
+            case Key.Delete:
+                ExecuteIfEnabled(target?.DeleteCommand);
+                return true;
+            case Key.F2:
+                ExecuteIfEnabled(target?.RenameCommand);
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static void ExecuteIfEnabled(ICommand? command)
+    {
+        if (command?.CanExecute(null) == true) command.Execute(null);
     }
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
@@ -1095,7 +1175,7 @@ public partial class MainWindow : Window
         if (sender is TextBox box)
         {
             box.Focus();
-            (box.FindAncestorOfType<TreeViewItem>() ?? (Control)box).BringIntoView();
+            (box.FindAncestorOfType<FolderTreeRow>() ?? (Control)box).BringIntoView();
         }
     }
 
@@ -1108,7 +1188,7 @@ public partial class MainWindow : Window
 
         // 確定・取り消しのどちらでも入力欄は視覚ツリーから消え、フォーカスの行き先が無くなる。
         // 消える前に所属ツリーを控えておき、あとで選択ノードへ戻す（控えないと祖先をたどれない）。
-        var tree = (sender as Visual)?.FindAncestorOfType<TreeView>();
+        var tree = (sender as Visual)?.FindAncestorOfType<FolderTreeList>();
 
         if (e.Key is Key.Enter)
         {
@@ -1128,8 +1208,8 @@ public partial class MainWindow : Window
     }
 
     /// <summary>フォルダーツリーの選択ノードへキーボードフォーカスを戻す
-    /// （ノードが未実体化ならツリー自体へ）。行の実体化を待つため 1 巡遅らせる。</summary>
-    private void FocusTreeSelection(TreeView? tree)
+    /// （ノードが行に無ければツリー自体へ）。行の増減を待つため 1 巡遅らせる。</summary>
+    private void FocusTreeSelection(FolderTreeList? tree)
     {
         if (tree is null)
         {
@@ -1139,15 +1219,10 @@ public partial class MainWindow : Window
         Dispatcher.UIThread.Post(
             () =>
             {
-                var selected = ViewModel?.SidebarTreeSelectedItem;
-                var container = selected is null
-                    ? null
-                    : tree.GetVisualDescendants()
-                        .OfType<TreeViewItem>()
-                        .FirstOrDefault(item => ReferenceEquals(item.DataContext, selected));
-                if (container is not null)
+                if (ViewModel is { SidebarTreeSelectedItem: { } selected } vm
+                    && vm.SidebarTreeRows.Contains(selected))
                 {
-                    container.Focus();
+                    tree.FocusNode(selected);
                 }
                 else
                 {
@@ -1171,17 +1246,30 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>実体化した行のアイコンを要求する。</summary>
+    private void SidebarTree_IconRequested(object? sender, FolderTreeNodeEventArgs e)
+        => ViewModel?.RequestTreeIcon(e.Node);
+
+    /// <summary>行が戻ったときと一覧を作り直したときに、保持している選択を表示へ戻す。</summary>
+    private void SidebarTree_SelectionRestoreRequested(object? sender, EventArgs e)
+    {
+        if (sender is FolderTreeList tree)
+        {
+            ViewModel?.RestoreSidebarTreeSelection(tree.RestoreSelection);
+        }
+    }
+
     /// <summary>ツリービューの選択で選択中タブを該当フォルダーへ移動する（XP のツリーと同じ操作感）。</summary>
     private void SidebarTree_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
         // ツリーはタブごとのテンプレート内にあるため、選択タブが変わるたびに作り直される。
-        // 生成直後は SelectedItem の双方向バインディングが保存済みノードを新しい TreeView へ
+        // 生成直後は SelectedItem の双方向バインディングが保存済みノードを新しいツリーへ
         // 流し込み、その初期プッシュでも SelectionChanged が発火する（実測: set_SelectedTab →
         // ContentPresenter.UpdateChild → 論理ツリー接続 → バインディング購読 → SelectSingleItem）。
         // ユーザー操作と取り違えると、切り替え先のタブが前のタブのフォルダーへ飛ばされ、
         // 固定タブなら「移動先を新しいタブで開く」規則でタブが増えてしまう。
         // 実際のクリックは Loaded 後に来るため、読み込み前の通知は無視する。
-        if (sender is not TreeView { IsLoaded: true })
+        if (sender is not FolderTreeList { IsLoaded: true })
         {
             return;
         }
@@ -1203,7 +1291,9 @@ public partial class MainWindow : Window
         // その選択が双方向バインディング経由で折り返し通知されたとき、展開でコンテナが生成されたとき。
         // これらをユーザー操作と取り違えると、選択中タブが同期先のフォルダーへ勝手に移動し、
         // 固定タブなら「移動先を新しいタブで開く」規則が働いて一番下にタブが増えてしまう。
-        if (vm.IsSyncingSidebarTree || vm.TryConsumeSyncedTreeNodeEcho(node))
+        // 折り返しは SelectedItem の代入中に同期的に届くので、同期区間の判定だけで足りる。
+        // 区間の後まで同じノードを読み捨てると、利用者が次にそのノードを選んでも移動しなくなる。
+        if (vm.IsSyncingSidebarTree)
         {
             return;
         }
@@ -1239,20 +1329,22 @@ public partial class MainWindow : Window
 
     private void Tabs_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
+        // 解除を先に行う。Move では同じタブが OldItems と NewItems の両方に入るため、
+        // 購読を先に付けると直後の解除で外れ、名前変更の入力欄が出なくなる。
+        if (e.OldItems is not null)
+        {
+            foreach (var item in e.OldItems.OfType<TabViewModel>())
+            {
+                item.RenameRequested -= Tab_RenameRequested;
+            }
+        }
+
         if (e.NewItems is not null)
         {
             foreach (var item in e.NewItems.OfType<TabViewModel>())
             {
                 item.RenameRequested -= Tab_RenameRequested;
                 item.RenameRequested += Tab_RenameRequested;
-            }
-        }
-
-        if (e.OldItems is not null)
-        {
-            foreach (var item in e.OldItems.OfType<TabViewModel>())
-            {
-                item.RenameRequested -= Tab_RenameRequested;
             }
         }
     }
@@ -3369,6 +3461,12 @@ public partial class MainWindow : Window
 
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        if (TryHandleFileOperationKey(tab, e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         switch (e.Key)
         {
             // 左右キーでの画像送り。フォーカスがストリップにあるときは ListBox 標準のキーナビが
@@ -3397,31 +3495,8 @@ public partial class MainWindow : Window
             case Key.Right when !alt:
                 tab.MoveGallerySelection(1);
                 break;
-            case Key.Delete when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
-                if (tab.DeletePermanentCommand.CanExecute(null)) tab.DeletePermanentCommand.Execute(null);
-                break;
-            case Key.Delete:
-                if (tab.DeleteCommand.CanExecute(null)) tab.DeleteCommand.Execute(null);
-                break;
-            case Key.F2:
-                if (tab.RenameCommand.CanExecute(null)) tab.RenameCommand.Execute(null);
-                break;
-            case Key.X when ctrl:
-                if (tab.CutCommand.CanExecute(null)) tab.CutCommand.Execute(null);
-                break;
-            // Ctrl+Shift+C は「パスのコピー」。FileList_KeyDown と同じく Shift 付きはここで消費せず、
-            // Window.OnKeyDown のフォールバック（CopySelectedPaths）まで通す。
-            case Key.C when ctrl && !e.KeyModifiers.HasFlag(KeyModifiers.Shift):
-                if (tab.CopyCommand.CanExecute(null)) tab.CopyCommand.Execute(null);
-                break;
             case Key.V when ctrl:
                 if (tab.PasteCommand.CanExecute(null)) tab.PasteCommand.Execute(null);
-                break;
-            case Key.Z when ctrl:
-                _ = tab.UndoLastOperationAsync();
-                break;
-            case Key.Y when ctrl:
-                _ = tab.RedoLastOperationAsync();
                 break;
             case Key.Apps:
             case Key.F10 when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
@@ -3481,6 +3556,12 @@ public partial class MainWindow : Window
         }
 
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        if (TryHandleFileOperationKey(tab, e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         switch (e.Key)
         {
             // ギャラリー中の通常の矢印キーと Ctrl+← / Ctrl+→（ファイル送り）は
@@ -3494,45 +3575,12 @@ public partial class MainWindow : Window
                                             && TryHandleGalleryVideoArrow(tab, e.Key == Key.Left ? -1 : 1):
                 e.Handled = true;
                 break;
-            // RelayCommand.Execute は CanExecute を見ないので、破壊的な操作はここで活性を確かめる。
-            // ドライブ選択中（PC ビュー）の切り取り / 削除 / 名前変更を素通りさせないため。
-            case Key.X when ctrl:
-                if (tab.CutCommand.CanExecute(null)) tab.CutCommand.Execute(null);
-                e.Handled = true;
-                break;
-            // Ctrl+Shift+C は「パスのコピー」。ここで消費すると Window.OnKeyDown のフォールバックまで
-            // 届かず、一覧にフォーカスがある間だけ通常のコピーになってしまうため Shift 付きは通す。
-            case Key.C when ctrl && !e.KeyModifiers.HasFlag(KeyModifiers.Shift):
-                if (tab.CopyCommand.CanExecute(null)) tab.CopyCommand.Execute(null);
-                e.Handled = true;
-                break;
             case Key.V when ctrl:
                 tab.PasteCommand.Execute(null);
                 e.Handled = true;
                 break;
-            case Key.Z when ctrl:
-                _ = tab.UndoLastOperationAsync();
-                e.Handled = true;
-                break;
-            case Key.Y when ctrl:
-                _ = tab.RedoLastOperationAsync();
-                e.Handled = true;
-                break;
             case Key.A when ctrl:
                 listBox.SelectAll();
-                e.Handled = true;
-                break;
-            case Key.Delete when e.KeyModifiers.HasFlag(KeyModifiers.Shift):
-                // Shift+Delete で完全削除（エクスプローラー互換）
-                if (tab.DeletePermanentCommand.CanExecute(null)) tab.DeletePermanentCommand.Execute(null);
-                e.Handled = true;
-                break;
-            case Key.Delete:
-                if (tab.DeleteCommand.CanExecute(null)) tab.DeleteCommand.Execute(null);
-                e.Handled = true;
-                break;
-            case Key.F2:
-                if (tab.RenameCommand.CanExecute(null)) tab.RenameCommand.Execute(null);
                 e.Handled = true;
                 break;
             case Key.Enter when e.KeyModifiers.HasFlag(KeyModifiers.Alt):
@@ -3561,7 +3609,12 @@ public partial class MainWindow : Window
                         : [], listBox);
                 break;
             case Key.Enter:
-                if (GetListSelection(listBox).Count > 0)
+                if (listBox.Classes.Contains("gallerystrip"))
+                {
+                    // フィルムストリップの Enter は何もしない（表示中の画像を外部アプリで開かない）
+                    e.Handled = true;
+                }
+                else if (GetListSelection(listBox).Count > 0)
                 {
                     OpenFileListSelection(tab, listBox);
                     e.Handled = true;
@@ -3776,8 +3829,7 @@ public partial class MainWindow : Window
 
         // フォルダーツリーのノード（実パスを持つものだけ）。設定で禁止できる。
         if (ViewModel?.OptSidebarTreeDragDisabled != true
-            && source?.FindAncestorOfType<TreeViewItem>()?.DataContext
-                is FolderTreeNode { Path.Length: > 0 } treeNode
+            && source?.FindAncestorOfType<FolderTreeRow>(true)?.Node is { Path.Length: > 0 } treeNode
             && treeNode.Path != FileSystemService.ComputerPath)
         {
             _dragPressArgs = e;
@@ -4689,15 +4741,16 @@ public partial class MainWindow : Window
     {
         refreshTab = null;
         pendingLink = null;
-        var listBox = (e.Source as Visual)?.FindAncestorOfType<ListBox>();
+        var source = e.Source as Visual;
 
-        // フォルダーツリーのノードへのドロップ = そのフォルダーへ（設定で禁止できる）
-        if (listBox is null
-            && (e.Source as Visual)?.FindAncestorOfType<TreeViewItem>()?.DataContext
-                is FolderTreeNode { Path.Length: > 0 } treeNode
-            && treeNode.Path != FileSystemService.ComputerPath)
+        // フォルダーツリーのノードへのドロップ = そのフォルダーへ（設定で禁止できる）。
+        // ツリーは ListBox で DataContext はタブなので、余白を含めここで確定させる
+        // （下のファイル一覧の分岐へ流すと、表示中のフォルダーが宛先になる）。
+        if (source?.FindAncestorOfType<FolderTreeList>(true) is not null)
         {
-            if (ViewModel?.OptSidebarTreeDropDisabled == true)
+            if (source.FindAncestorOfType<FolderTreeRow>(true)?.Node is not { Path.Length: > 0 } treeNode
+                || treeNode.Path == FileSystemService.ComputerPath
+                || ViewModel?.OptSidebarTreeDropDisabled == true)
             {
                 return null;
             }
@@ -4705,6 +4758,8 @@ public partial class MainWindow : Window
             refreshTab = ViewModel?.SelectedTab;
             return treeNode.Path;
         }
+
+        var listBox = source?.FindAncestorOfType<ListBox>();
 
         // タブバーへのドロップ = そのタブのフォルダーへ
         // サイドバーのフォルダー項目へのドロップ。
@@ -5390,11 +5445,11 @@ public partial class MainWindow : Window
         }
 
         var item = source as ListBoxItem ?? source?.FindAncestorOfType<ListBoxItem>();
-        if (item is null
-            && source?.FindAncestorOfType<TreeViewItem>() is { DataContext: FolderTreeNode { Path.Length: > 0 } node } treeItem
-            && node.Path != FileSystemService.ComputerPath)
+        if (item is FolderTreeRow treeRow)
         {
-            return treeItem;
+            return treeRow.Node is { Path.Length: > 0 } node && node.Path != FileSystemService.ComputerPath
+                ? treeRow
+                : null;
         }
 
         return item?.DataContext switch

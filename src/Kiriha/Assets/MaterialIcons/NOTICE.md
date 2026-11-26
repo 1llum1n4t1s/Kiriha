@@ -14,6 +14,7 @@
   Avalonia.Svg.Skia（Avalonia 11 系向けビルドしか存在しない）を
   Avalonia 12 の Kiriha で使うと実機でウィンドウが描画されなくなる致命的な非互換があったため、
   実績のある Bitmap 読み込み経路に統一する目的でビルド時変換に切り替えた。
+- 展開状態用アイコン（`*-open.png` / `*-open_light.png` / `*-open.clone.png`）は参照されないため、ファイルは残したまま `Kiriha.csproj` の `Exclude` でアプリへの取り込みから外している。
 
 # Material Icons（UI アイコン）
 

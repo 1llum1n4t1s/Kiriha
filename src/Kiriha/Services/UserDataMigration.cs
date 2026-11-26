@@ -39,7 +39,7 @@ internal static class UserDataMigration
             throw new ArgumentException("ユーザーデータの移行には絶対パスが必要です。");
         var source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(legacyDirectory));
         var destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDirectory));
-        if (IsWithin(source, destination) || (IsWithin(destination, source) && !allowChild))
+        if (StorageLayout.IsWithin(source, destination) || (StorageLayout.IsWithin(destination, source) && !allowChild))
             throw new IOException("旧データと新データの保存先が同じ、または入れ子になっています。");
 
         var identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(destination.ToUpperInvariant())));
@@ -195,11 +195,6 @@ internal static class UserDataMigration
             throw new IOException($"旧データファイルがフォルダーになっています: {path}");
     }
 
-    private static bool IsWithin(string path, string root)
-        => path.Equals(root, StringComparison.OrdinalIgnoreCase)
-            || path.StartsWith(Path.EndsInDirectorySeparator(root) ? root : root + Path.DirectorySeparatorChar,
-                StringComparison.OrdinalIgnoreCase);
-
     private static FileAttributes? GetAttributesOrNull(string path)
     {
         try { return File.GetAttributes(path); }
@@ -208,17 +203,5 @@ internal static class UserDataMigration
     }
 
     private static void EnsureSafePath(string path)
-    {
-        // 上位から検査し、ジャンクション・シンボリックリンクの先を列挙しない。
-        var chain = new Stack<string>();
-        for (string? current = Path.GetFullPath(path); current is not null; current = Path.GetDirectoryName(current))
-            chain.Push(current);
-        while (chain.TryPop(out var current))
-        {
-            var attributes = GetAttributesOrNull(current);
-            if (attributes is null) return;
-            if ((attributes.Value & FileAttributes.ReparsePoint) != 0)
-                throw new IOException($"リンクを経由するユーザーデータは自動移行できません: {current}");
-        }
-    }
+        => StorageLayout.EnsureNoLink(path, "リンクを経由するユーザーデータは自動移行できません");
 }

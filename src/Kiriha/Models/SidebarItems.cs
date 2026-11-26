@@ -2,10 +2,19 @@ using CommunityToolkit.Mvvm.ComponentModel;
 
 namespace Kiriha.Models;
 
+/// <summary>左ペインの一覧に並ぶ要素（見出しと項目）の共通部分。</summary>
+public interface ISidebarItem
+{
+    /// <summary>画面の表示名と同じ、UI オートメーション向けの名前。</summary>
+    string AccessibleName { get; }
+}
+
 /// <summary>左ペインのセクション見出し（クイックアクセス / PC）。</summary>
-public sealed partial class SidebarHeader : ObservableObject
+public sealed partial class SidebarHeader : ObservableObject, ISidebarItem
 {
     public required string Title { get; init; }
+
+    public string AccessibleName => Title;
 
     /// <summary>ピンが0件のクイックアクセスへドロップするとき、見出し直下へ出す挿入線。</summary>
     [ObservableProperty]
@@ -13,9 +22,11 @@ public sealed partial class SidebarHeader : ObservableObject
 }
 
 /// <summary>左ペインのナビゲーション項目。</summary>
-public sealed partial class SidebarLink : ObservableObject
+public sealed partial class SidebarLink : ObservableObject, ISidebarItem
 {
     public required string Name { get; init; }
+
+    public string AccessibleName => Name;
 
     public required string Path { get; init; }
 

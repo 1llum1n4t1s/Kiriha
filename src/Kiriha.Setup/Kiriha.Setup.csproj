@@ -18,6 +18,7 @@
     <Compile Include="..\Kiriha\Services\InstallArguments.cs" Link="Services\InstallArguments.cs" />
     <Compile Include="..\Kiriha\Services\SetupUserDataBackup.cs" Link="Services\SetupUserDataBackup.cs" />
     <Compile Include="..\Kiriha\Services\StartupErrorReporter.cs" Link="Services\StartupErrorReporter.cs" />
+    <Compile Include="..\Kiriha\Models\Locale.cs" Link="Models\Locale.cs" />
     <EmbeddedResource Include="$(SetupPayloadPath)" LogicalName="Kiriha.Setup.Payload.exe" Condition="Exists('$(SetupPayloadPath)')" />
   </ItemGroup>
   <Target Name="RequireSetupPayload" BeforeTargets="PrepareForPublish">

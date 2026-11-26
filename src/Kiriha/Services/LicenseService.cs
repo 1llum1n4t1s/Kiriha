@@ -358,17 +358,6 @@ public static class LicenseService
         }
     }
 
-    internal static string? PersistedKeyForTests
-    {
-        get
-        {
-            lock (Gate)
-            {
-                return _persisted.Key;
-            }
-        }
-    }
-
     /// <summary>
     /// この PC のライセンス認証を解除して未認証へ戻す（購入自体は無効にならない）。
     ///
