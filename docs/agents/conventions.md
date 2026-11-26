@@ -12,7 +12,7 @@
 
 ## ウィンドウ装飾
 
-[DESIGN.md](../design/section-06.md) の状態分岐を維持する。
+[DESIGN.md](../design/window-decorations.md) の状態分岐を維持する。
 
 - `ApplyWindowDecorations` は `Opened` からも再適用する（プラットフォームウィンドウの生成前の設定だけでは反映されない）。
 - 最大化での起動、復元後のリサイズ、タスクバー領域の保持を実画面で確認する。

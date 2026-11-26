@@ -12,14 +12,14 @@ Chrome ライクな見た目のタブ型ファイラー（Windows 用）。エ�
 
 ## 詳細
 
-- [タブとナビゲーション](docs/readme/section-01.md): 垂直タブ、アドレスバー、パンくず、クイックアクセス、ツリー、お気に入り。
-- [ファイル操作](docs/readme/section-02.md): エクスプローラー互換の操作、右クリックメニュー、DnD、ターミナル連携。
-- [表示とカスタマイズ](docs/readme/section-03.md): 表示モード、並べ替え、サムネイル、アイコン、テーマ、プレビュー。
-- [ギャラリー表示](docs/readme/section-04.md): 画像・動画の大きな表示、回転、動画再生、ML超解像。
-- [検索と表示言語](docs/readme/section-05.md): サブフォルダー検索、17 言語対応、お問い合わせ。
+- [タブとナビゲーション](docs/readme/tabs-and-navigation.md): 垂直タブ、アドレスバー、パンくず、クイックアクセス、ツリー、お気に入り。
+- [ファイル操作](docs/readme/file-operations.md): エクスプローラー互換の操作、右クリックメニュー、DnD、ターミナル連携。
+- [表示とカスタマイズ](docs/readme/view-and-customization.md): 表示モード、並べ替え、サムネイル、アイコン、テーマ、プレビュー。
+- [ギャラリー表示](docs/readme/gallery-view.md): 画像・動画の大きな表示、回転、動画再生、ML超解像。
+- [検索と表示言語](docs/readme/search-and-languages.md): サブフォルダー検索、17 言語対応、お問い合わせ。
 - [設定](docs/readme/configuration.md): 設定タブの 8 カテゴリと Steam 連携。
 - [主なキーボードショートカット](docs/readme/commands.md): タブ・移動・ファイル操作・ギャラリーのキー一覧。
-- [購入とライセンス認証](docs/readme/section-06.md): 14 日間の無料試用、¥1,980 買い切り、台数制限なし。
+- [購入とライセンス認証](docs/readme/purchase-and-license.md): 14 日間の無料試用、¥1,980 買い切り、台数制限なし。
 - [トラブルシューティング](docs/readme/troubleshooting.md): 起動・更新・削除・リセット・保存先・ログ。
 
 ## ライセンス

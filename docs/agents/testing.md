@@ -33,7 +33,7 @@ dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj --filter "FullyQual
 
 ## 領域別の確認
 
-アイコン・Shell 削除・ギャラリー・DnD・管理者実行・Steam・データ移行を変えたときの追加確認は [section-06.md](section-06.md) を参照する。
+アイコン・Shell 削除・ギャラリー・DnD・管理者実行・Steam・データ移行を変えたときの追加確認は [area-checks.md](area-checks.md) を参照する。
 
 ## 画面の検証手順
 

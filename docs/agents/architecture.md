@@ -17,4 +17,4 @@
 | テーマ、アクセント、アクリル、コンテンツアイランド | テーマ |
 | 自動更新、アイコン | Velopack |
 
-ウィンドウ装飾とギャラリーの余白の設計は [docs/design/section-06.md](../design/section-06.md) を参照する。
+ウィンドウ装飾とギャラリーの余白の設計は [docs/design/window-decorations.md](../design/window-decorations.md) を参照する。

@@ -48,5 +48,5 @@ export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/Installer"
 
 ## 兄弟リポジトリ
 
-- ML 超解像のビルドには `../LlmChamber/src/LlmChamber.SuperResolution/` が必須。別の場所にあるときは `LlmChamberSuperResolutionProject` に csproj の絶対パスを指定する。未配置だと AI 機能の ON/OFF に関係なく restore・build が失敗する。未公開モジュールの架空の NuGet 代替参照は設けない。依存検証 CI は LlmChamber の `main` を `.ci/LlmChamber` へ取得してこのプロパティを指定するため、Kiriha の CI 実行前に、対応するモジュールを LlmChamber 側へ公開しておく。責務の境界は [DESIGN.md](../design/section-05.md#ギャラリーとメディア) を参照する。
+- ML 超解像のビルドには `../LlmChamber/src/LlmChamber.SuperResolution/` が必須。別の場所にあるときは `LlmChamberSuperResolutionProject` に csproj の絶対パスを指定する。未配置だと AI 機能の ON/OFF に関係なく restore・build が失敗する。未公開モジュールの架空の NuGet 代替参照は設けない。依存検証 CI は LlmChamber の `main` を `.ci/LlmChamber` へ取得してこのプロパティを指定するため、Kiriha の CI 実行前に、対応するモジュールを LlmChamber 側へ公開しておく。責務の境界は [DESIGN.md](../design/gallery-and-media.md#ギャラリーとメディア) を参照する。
 - 問い合わせ API の認証・検証・送信契約の正本は `Kagayoi.Support.Client`。兄弟リポジトリ `Kagayoi.Support` があれば `Kiriha.csproj` がそのプロジェクトを参照し、なければ `KagayoiSupportClientVersion` で固定した NuGet パッケージを使う。`KagayoiSupportClientUsePackage=true` でパッケージ経路を明示できる。共通処理を Kiriha へ複製せず、UI とローカライズだけをここに置く。

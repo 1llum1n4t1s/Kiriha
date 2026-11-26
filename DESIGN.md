@@ -18,31 +18,31 @@ Explorer/Chrome基準、Native AOT境界、スレッド規則、Undo/Redo、Atom
 
 ### Windows連携とSteamからのフォルダー表示
 
-既定verbの登録とSteam補完Bridgeの責務は [section-01.md](docs/design/section-01.md#windows連携とsteamからのフォルダー表示) にあります。
+既定verbの登録とSteam補完Bridgeの責務は [windows-steam-integration.md](docs/design/windows-steam-integration.md#windows連携とsteamからのフォルダー表示) にあります。
 
 ### フォルダーの表示
 
-列挙・仮想化・サムネイル・監視の流れは [section-02.md](docs/design/section-02.md#フォルダーの表示) にあります。
+列挙・仮想化・サムネイル・監視の流れは [folder-view.md](docs/design/folder-view.md#フォルダーの表示) にあります。
 
 ### ファイル操作
 
-IFileOperation・Undo・ロック解除・DnDは [section-03.md](docs/design/section-03.md#ファイル操作) にあります。
+IFileOperation・Undo・ロック解除・DnDは [file-operations.md](docs/design/file-operations.md#ファイル操作) にあります。
 
 ### 管理者としての起動
 
-昇格は起動先だけで、Kirihaは通常権限のままです。詳細は [section-04.md](docs/design/section-04.md#管理者としての起動) にあります。
+昇格は起動先だけで、Kirihaは通常権限のままです。詳細は [elevation-and-bookmarks.md](docs/design/elevation-and-bookmarks.md#管理者としての起動) にあります。
 
 ### お気に入りの選択と起動
 
-選択変更からの起動規則は [section-04.md](docs/design/section-04.md#お気に入りの選択と起動) にあります。
+選択変更からの起動規則は [elevation-and-bookmarks.md](docs/design/elevation-and-bookmarks.md#お気に入りの選択と起動) にあります。
 
 ### ギャラリーとメディア
 
-画像・PDF・動画・ML超解像は [section-05.md](docs/design/section-05.md#ギャラリーとメディア) にあります。
+画像・PDF・動画・ML超解像は [gallery-and-media.md](docs/design/gallery-and-media.md#ギャラリーとメディア) にあります。
 
 ### ウィンドウ装飾とギャラリーの余白
 
-装飾と余白の状態分岐は [section-06.md](docs/design/section-06.md#ウィンドウ装飾とギャラリーの余白) にあります。
+装飾と余白の状態分岐は [window-decorations.md](docs/design/window-decorations.md#ウィンドウ装飾とギャラリーの余白) にあります。
 
 ### 更新と配信
 
