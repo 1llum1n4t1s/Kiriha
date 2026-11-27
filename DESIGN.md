@@ -28,6 +28,11 @@ Explorer/Chrome基準、Native AOT境界、スレッド規則、Undo/Redo、Atom
 
 IFileOperation・Undo・ロック解除・DnDは [file-operations.md](docs/design/file-operations.md#ファイル操作) にあります。
 
+- 削除の失敗の通知: [delete-failure-handling.md](docs/design/delete-failure-handling.md)
+- 完全削除の安全策: [permanent-delete-safety.md](docs/design/permanent-delete-safety.md)
+- 名前が NUL の項目の完全削除: [nul-permanent-delete.md](docs/design/nul-permanent-delete.md)
+- ファイルのドラッグ＆ドロップ: [file-drag-and-drop.md](docs/design/file-drag-and-drop.md)
+
 ### 管理者としての起動
 
 昇格は起動先だけで、Kirihaは通常権限のままです。詳細は [elevation-and-bookmarks.md](docs/design/elevation-and-bookmarks.md#管理者としての起動) にあります。
@@ -51,3 +56,7 @@ Velopack更新・署名・R2配信は [release-process.md](docs/design/release-p
 ## 製品ページの配信先
 
 配信HTMLとCloudflare中継の配置は [release-process.md](docs/design/release-process.md#製品ページの配信先) にあります。
+
+## ライセンスの期限監視
+
+試用残日数とオフライン猶予のローカル監視は [security.md](docs/design/security.md) にあります。

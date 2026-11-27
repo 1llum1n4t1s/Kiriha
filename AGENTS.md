@@ -21,6 +21,8 @@ Kiriha は Windows 向けのファイルマネージャー（Avalonia UI、.NET 
 - 概要・CI・R2 転送の確認: [docs/agents/overview.md](docs/agents/overview.md) を読む。
 - ビルド・SDK・lock file・publish・兄弟リポジトリ: [docs/agents/build-run.md](docs/agents/build-run.md) を読む。
 - テスト・隔離・領域別の実画面確認・UI 自動操作: [docs/agents/testing.md](docs/agents/testing.md) を読む。
+- 領域を変えたときの追加の確認: [docs/agents/area-checks.md](docs/agents/area-checks.md) を読む。
+- Debug exe の画面の撮影・自動操作: [docs/agents/workflow.md](docs/agents/workflow.md) を読む。
 - リリース・配信・CHANGELOG・製品ページ: [docs/agents/release-process.md](docs/agents/release-process.md) を読む。
 - タブ・メニュー・ファイル一覧・ギャラリーなど領域別の実装詳細: [docs/agents/architecture.md](docs/agents/architecture.md) を読む。
 - コード規約・ウィンドウ装飾・アイコン: [docs/agents/conventions.md](docs/agents/conventions.md) を読む。
