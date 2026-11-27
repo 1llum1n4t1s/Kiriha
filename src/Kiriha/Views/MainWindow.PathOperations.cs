@@ -233,18 +233,10 @@ public partial class MainWindow
 
         var recycled = new List<RecycledItem>();
         var targets = paths.ToList();
-        var result = await Task.Run(() => FileOperationService.DeleteToRecycleBin(targets, permanent: false, recycled));
-        if (!result.IsSuccess)
-        {
-            // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じく、使用中エラーならロック中プロセスを
-            // 閉じてからの再試行を試みる。ツリー / お気に入り経由には選択中タブが無いこともあるため
-            // MainWindowViewModel.SelectedTab（null 許容）をそのまま渡す。
-            result = await TabViewModel.RetryAfterClosingLockingProcessesAsync(
-                vm.SelectedTab, targets, permanent: false, recycled, result);
-            // まだ失敗している場合（独自フローで扱えなかった使用中ファイルを含む）は、残りをシェル標準 UI 付きで
-            // 続ける（一覧の削除と同じ）。独自の確認で拒否された場合は取消になっているので続けない。
-            result = await TabViewModel.ContinueDeleteWithShellUiAsync(targets, permanent: false, recycled, result);
-        }
+        // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じ流れ。ツリー / お気に入り経由には選択中タブが無いこともあるため
+        // MainWindowViewModel.SelectedTab（null 許容）をそのまま渡す。
+        var (result, permanentlyDeleted) = await TabViewModel.DeleteWithPermanentFallbackAsync(
+            vm.SelectedTab, targets, permanent: false, recycled);
 
         // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じく、失敗時でも部分成功分は Ctrl+Z で戻せるように
         // 積んでおく（複数指定の一部だけ消えて中断した分も実際に戻せるようにする）。
@@ -257,13 +249,33 @@ public partial class MainWindow
             await AfterPathMutationAsync(vm);
             if (!result.IsCancelled)
             {
-                SetPathErrorStatus(vm, "Text.Op.DeleteFailed", result.NativeErrorCode);
+                // 完全削除した分がある（元に戻せない）ときは、失敗と件数を 1 つのエラー文にまとめる。
+                if (permanentlyDeleted > 0)
+                {
+                    SetPathErrorStatus(vm, "Text.Op.PermanentDeletedPartial", permanentlyDeleted, result.NativeErrorCode);
+                }
+                else
+                {
+                    SetPathErrorStatus(vm, "Text.Op.DeleteFailed", result.NativeErrorCode);
+                }
+
+                // ステータスバーは設定タブ選択中などで見えないため、ウィンドウ単位のダイアログでも知らせる
+                await TabViewModel.ReportDeleteFailureAsync(targets, result);
+            }
+            else if (permanentlyDeleted > 0)
+            {
+                // 取消でも、承認して完全削除した分は消えている。件数を残す。
+                SetPathStatus(vm, "Text.Op.PermanentDeleted", permanentlyDeleted);
             }
 
             return;
         }
 
         await AfterPathMutationAsync(vm);
+        if (permanentlyDeleted > 0)
+        {
+            SetPathStatus(vm, "Text.Op.PermanentDeleted", permanentlyDeleted);
+        }
     }
 
     /// <summary>
@@ -292,6 +304,14 @@ public partial class MainWindow
         if (vm.SelectedTab is { IsSettingsTab: false } tab)
         {
             tab.SetStatusError(key, code);
+        }
+    }
+
+    private static void SetPathErrorStatus(MainWindowViewModel vm, string key, int count, int code)
+    {
+        if (vm.SelectedTab is { IsSettingsTab: false } tab)
+        {
+            tab.SetStatusError(key, count, code);
         }
     }
 

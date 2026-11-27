@@ -42,11 +42,8 @@ public sealed partial class ShellFileSystemItemTests
                     }
                 }
 
-                // テスト専用データのため、確認と進捗 UI を表示しない。
-                const uint noConfirmation = 0x10;
-                const uint silent = 0x04;
-                Marshal.ThrowExceptionForHR(operation.SetOperationFlags(
-                    FileOperationService.GetDeleteOperationFlags(permanent: true) | noConfirmation | silent));
+                // テスト専用データのため、確認・進捗・昇格の UI を表示しない。
+                Marshal.ThrowExceptionForHR(operation.SetOperationFlags(SilentShellFlags.For(permanent: true)));
                 item = FileOperationService.ResolvePhysicalShellItem(target);
                 Marshal.ThrowExceptionForHR(operation.DeleteItem(item, 0));
                 Marshal.ThrowExceptionForHR(operation.PerformOperations());

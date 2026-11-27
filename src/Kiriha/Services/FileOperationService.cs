@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.Runtime.InteropServices.Marshalling;
 
@@ -11,11 +12,19 @@ internal enum FileOperationOutcome
 }
 
 /// <summary>ファイル操作の結果。<paramref name="FailedPath"/> は項目別の失敗が起きた実パス
-/// （フォルダーを削除したときは配下の使用中ファイル）。ロック元プロセスの検出に使う。</summary>
+/// （フォルダーを削除したときは配下の使用中ファイル）。ロック元プロセスの検出に使う。
+/// <paramref name="ShellShowedErrorUi"/> は、利用者がすでに理由を見たため失敗ダイアログを重ねない印
+/// （Shell が標準のエラー UI を出した場合）。
+/// <paramref name="FailureDetail"/> は、完全削除で消せなかった項目の「パス（エラー）」の一覧（表示済みの文字列）。
+/// <paramref name="ItemFailurePaths"/> は、IFileOperation が項目別に報告した失敗の元パスの全件（項目名を取れなかった失敗は空文字）。
+/// 項目別の失敗が無い失敗では空、IFileOperation を経由しない結果では null。</summary>
 internal readonly record struct FileOperationResult(
     FileOperationOutcome Outcome,
     int NativeErrorCode,
-    string? FailedPath = null)
+    string? FailedPath = null,
+    bool ShellShowedErrorUi = false,
+    string? FailureDetail = null,
+    IReadOnlyList<string>? ItemFailurePaths = null)
 {
     public bool IsSuccess => Outcome == FileOperationOutcome.Success;
     public bool IsCancelled => Outcome == FileOperationOutcome.Cancelled;
@@ -150,6 +159,8 @@ internal static partial class FileOperationService
                 {
                     var item = ResolvePhysicalShellItem(source);
                     (t_shellItems ??= []).Add(item);
+                    // 失敗時の診断用に、キューへ積む STA スレッド上で Shell 情報を控える（失敗しても削除は続ける）。
+                    FileOperationDiagnostics.Track(source, item);
                     var hr = operation.DeleteItem(item, 0);
                     if (hr < 0)
                     {
@@ -364,6 +375,8 @@ internal static partial class FileOperationService
         {
             740 or unchecked((int)0x80270002)
                 => LocalizationService.Text("Text.Error.ElevationRequired"),     // Win32 / Copy Engine の昇格要求
+            1 or unchecked((int)0x80070001)
+                => LocalizationService.Text("Text.Error.InvalidFunction"),      // ERROR_INVALID_FUNCTION / HRESULT_FROM_WIN32(1)
             2 or 3 => LocalizationService.Text("Text.Error.PathNotFound"),      // ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND
             5 or unchecked((int)0x80270021) or unchecked((int)0x80270022)
                 => LocalizationService.Text("Text.Error.AccessDenied"),         // Win32 / Copy Engine のアクセス拒否
@@ -494,7 +507,9 @@ internal static partial class FileOperationService
                 return Fail(operationName, hr, destination);
             }
 
+            var performTimer = Stopwatch.StartNew();
             hr = operation.PerformOperations();
+            performTimer.Stop();
             var getAbortedResult = operation.GetAnyOperationsAborted(out var aborted);
             var completion = ClassifyCompletion(
                 hr,
@@ -505,10 +520,22 @@ internal static partial class FileOperationService
             {
                 // フォルダー削除では選択したパスではなく配下のファイルが使用中になる。
                 // Restart Manager はフォルダーを登録しても使用元を返さないため、実際に失敗した項目を持たせる。
-                completion = completion with { FailedPath = (sink as FileOperationTrackingSink)?.FirstFailurePath };
+                var trackingSink = sink as FileOperationTrackingSink;
+                var summary = trackingSink?.Snapshot();
+                completion = completion with
+                {
+                    FailedPath = trackingSink?.FirstFailurePath,
+                    ShellShowedErrorUi = ShellShowedErrorUiFor(flags, summary?.Failures.Count ?? 0),
+                    ItemFailurePaths = summary?.Failures.Select(failure => failure.Path ?? string.Empty).ToList(),
+                };
                 Logger.Log(
-                    $"IFileOperation 失敗: 操作={operationName}, code={completion.NativeErrorCode}（{DescribeError(completion.NativeErrorCode)}）, perform=0x{hr:X8}, aborted={aborted}, from={(sink as FileOperationTrackingSink)?.FirstFailurePath}, to={destination}",
+                    $"IFileOperation 失敗: 操作={operationName}, code={completion.NativeErrorCode}（{DescribeError(completion.NativeErrorCode)}）, perform=0x{hr:X8}, aborted={aborted}, from={trackingSink?.FirstFailurePath}, to={destination}",
                     LogLevel.Warning);
+                // 診断は削除（Track した操作）だけ。コピー・移動では項目情報が無く、項目数=不明の記録になるため出さない。
+                if (summary is not null && FileOperationDiagnostics.HasTracked)
+                {
+                    LogDiagnostics(flags, ownerWindow, performTimer.ElapsedMilliseconds, summary);
+                }
             }
 
             return completion;
@@ -524,6 +551,7 @@ internal static partial class FileOperationService
             }
 
             ReleaseShellItems();
+            FileOperationDiagnostics.ClearTracked();
             ComRelease.Release(operation);
             if (shouldUninitialize)
             {
@@ -531,6 +559,28 @@ internal static partial class FileOperationService
             }
         }
     }
+
+    /// <summary>失敗時の診断を WARN として 1 回の書き出しで残す。診断の収集で例外を外へ出さない。</summary>
+    private static void LogDiagnostics(uint flags, nint ownerWindow, long performMilliseconds, FileOperationSinkSummary summary)
+    {
+        try
+        {
+            var diagnostics = FileOperationDiagnostics.Collect(flags, ownerWindow != 0, performMilliseconds, summary);
+            Logger.Log(FileOperationDiagnostics.Format(diagnostics), LogLevel.Warning);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException("IFileOperation 診断を収集できませんでした", ex);
+        }
+    }
+
+    /// <summary>シェルがすでにエラー UI を出したか。FOF_NOERRORUI が無く、項目別の失敗が 1 件以上ある場合。</summary>
+    internal static bool ShellShowedErrorUiFor(uint flags, int itemFailureCount)
+        => (flags & FofNoErrorUi) == 0 && itemFailureCount > 0;
+
+    /// <summary>エラーコードの表示用整形。負の値（HRESULT）は <c>0x{X8}</c>、それ以外は 10 進数。</summary>
+    internal static string FormatHResult(int code)
+        => code < 0 ? $"0x{code:X8}" : code.ToString(System.Globalization.CultureInfo.InvariantCulture);
 
     private static FileOperationResult Fail(string operationName, int hr, string? destination)
     {

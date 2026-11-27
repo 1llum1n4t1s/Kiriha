@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Creatio plicae novae revocari non potuit: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">Res {0} exscriptae</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Deletio defecit ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} alii)</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">Deleri non potuit</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">"{0}" deleri non potuit.&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">Haec operatio in hoc elemento vel loco fieri non potest.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Sequentes processus hoc fasciculo utuntur: {0}&#10;Visne eos claudere et deletionem continuare?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Fasciculus in usu est</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">In perpetuum deleri?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">{0} elementa nomine "NUL" modo solito Windows deleri non possunt. Visne haec sola in perpetuum delere?&#10;Haec actio retrahi non potest. Cetera elementa ut solet delebuntur.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">In perpetuum delere</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">Quaedam elementa in perpetuum deleri non potuerunt.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">et {0} alii</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">Elementa nomine "NUL" modo solito Windows deleri non possunt. Elementa NUL: {0} (tabellaria: {1}). Visne ea cum contentis tabellariorum ({2} res) in perpetuum delere?&#10;Haec actio retrahi non potest. Cetera elementa ut solet delebuntur.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">Elementa nomine "NUL" modo solito Windows deleri non possunt. Elementa NUL: {0} (tabellaria: {1}). Visne ea cum contentis tabellariorum (saltem {2} res) in perpetuum delere?&#10;Haec actio retrahi non potest. Cetera elementa ut solet delebuntur.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">In perpetuum deleta: {0}. Reliqua deleri non potuerunt ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">{0} elementa in perpetuum deleta sunt</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Operatio fasciculorum defecit ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">Res {0} motae</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Agglutinatio defecit ({0})</x:String>

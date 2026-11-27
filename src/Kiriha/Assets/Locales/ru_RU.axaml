@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Не удалось отменить создание новой папки: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">Скопировано объектов: {0}</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Не удалось удалить ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (и ещё {1})</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">Не удалось удалить</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">Не удалось удалить «{0}».&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">Эту операцию нельзя выполнить для этого элемента или расположения.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Следующие процессы используют этот файл: {0}&#10;Закрыть их и продолжить удаление?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Файл используется</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">Удалить навсегда?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">Элементы с именем «NUL» (всего: {0}) нельзя удалить обычным способом Windows. Удалить навсегда только их?&#10;Это действие нельзя отменить. Остальные элементы будут удалены как обычно.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">Удалить навсегда</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">Некоторые элементы не удалось удалить навсегда.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">и ещё {0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">Элементы с именем «NUL» нельзя удалить обычным способом Windows. Элементов NUL: {0} (папок: {1}). Удалить их навсегда вместе с содержимым папок (элементов: {2})?&#10;Это действие нельзя отменить. Остальные элементы будут удалены как обычно.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">Элементы с именем «NUL» нельзя удалить обычным способом Windows. Элементов NUL: {0} (папок: {1}). Удалить их навсегда вместе с содержимым папок (элементов: не менее {2})?&#10;Это действие нельзя отменить. Остальные элементы будут удалены как обычно.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">Удалено навсегда: {0}. Не удалось удалить остальные элементы ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">Элементов удалено навсегда: {0}</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Не удалось выполнить файловую операцию ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">Перемещено объектов: {0}</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Не удалось вставить ({0})</x:String>

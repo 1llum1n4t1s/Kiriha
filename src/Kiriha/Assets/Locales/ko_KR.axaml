@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">새 폴더 만들기를 취소하지 못했습니다: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0}개 항목을 복사했습니다</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">삭제하지 못했습니다({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} 외 {1}개</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">삭제할 수 없습니다</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">"{0}"을(를) 삭제하지 못했습니다.&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">이 항목 또는 위치에서는 이 작업을 수행할 수 없습니다.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">다음 프로세스가 이 파일을 사용하고 있습니다: {0}&#10;종료하고 삭제를 계속할까요?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">파일이 사용 중입니다</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">완전히 삭제할까요?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">이름이 "NUL"인 항목 {0}개는 Windows의 일반적인 방법으로 삭제할 수 없습니다. 이 항목만 완전히 삭제할까요?&#10;이 작업은 되돌릴 수 없습니다. 나머지 항목은 평소처럼 삭제됩니다.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">완전히 삭제</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">완전히 삭제하지 못한 항목이 있습니다.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">외 {0}개</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">이름이 "NUL"인 항목은 Windows의 일반적인 방법으로 삭제할 수 없습니다. NUL 항목 {0}개(폴더 {1}개). 폴더 안의 항목({2}개)까지 함께 완전히 삭제할까요?&#10;이 작업은 되돌릴 수 없습니다. 나머지 항목은 평소처럼 삭제됩니다.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">이름이 "NUL"인 항목은 Windows의 일반적인 방법으로 삭제할 수 없습니다. NUL 항목 {0}개(폴더 {1}개). 폴더 안의 항목({2}개 이상)까지 함께 완전히 삭제할까요?&#10;이 작업은 되돌릴 수 없습니다. 나머지 항목은 평소처럼 삭제됩니다.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">{0}개를 완전히 삭제했습니다. 나머지 삭제에 실패했습니다({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">항목 {0}개를 완전히 삭제했습니다</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">파일 작업에 실패했습니다({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0}개 항목을 이동했습니다</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">붙여넣지 못했습니다({0})</x:String>

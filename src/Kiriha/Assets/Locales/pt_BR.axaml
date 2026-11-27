@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Não foi possível desfazer a criação da nova pasta: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item(ns) copiado(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Falha ao excluir ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} outros)</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">Não foi possível excluir</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">Não foi possível excluir "{0}".&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">Esta operação não pode ser realizada neste item ou local.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Os seguintes processos estão usando este arquivo: {0}&#10;Deseja encerrá-los e continuar a exclusão?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Arquivo em uso</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">Excluir permanentemente?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">{0} item(ns) com o nome "NUL" não podem ser excluídos da forma habitual do Windows. Excluir permanentemente somente estes?&#10;Esta ação não pode ser desfeita. Os demais itens serão excluídos normalmente.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">Excluir permanentemente</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">Alguns itens não puderam ser excluídos permanentemente.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">e mais {0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">Itens com o nome "NUL" não podem ser excluídos da forma habitual do Windows. Itens NUL: {0} (pastas: {1}). Excluí-los permanentemente junto com o conteúdo das pastas ({2} itens)?&#10;Esta ação não pode ser desfeita. Os demais itens serão excluídos normalmente.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">Itens com o nome "NUL" não podem ser excluídos da forma habitual do Windows. Itens NUL: {0} (pastas: {1}). Excluí-los permanentemente junto com o conteúdo das pastas (pelo menos {2} itens)?&#10;Esta ação não pode ser desfeita. Os demais itens serão excluídos normalmente.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">Excluídos permanentemente: {0}. Falha ao excluir o restante ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">{0} item(ns) excluído(s) permanentemente</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Falha na operação de arquivos ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} item(ns) movido(s)</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Falha ao colar ({0})</x:String>

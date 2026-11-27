@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Hindi ma-undo ang paggawa ng bagong folder: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item ang nakopya</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Nabigo ang pagtanggal ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} pa)</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">Hindi matanggal</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">Hindi matanggal ang "{0}".&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">Hindi maisasagawa ang operasyong ito sa item o lokasyong ito.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Ginagamit ng mga sumusunod na proseso ang file na ito: {0}&#10;Isara ang mga ito at ipagpatuloy ang pagtanggal?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Ginagamit ang File</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">Permanenteng burahin?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">Hindi mabubura sa karaniwang paraan ng Windows ang {0} item na may pangalang "NUL". Ang mga ito lang ba ang permanenteng buburahin?&#10;Hindi na ito maaaring ibalik. Ang iba pang item ay buburahin gaya ng dati.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">Permanenteng burahin</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">May mga item na hindi napermanenteng nabura.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">at {0} pa</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">Hindi mabubura sa karaniwang paraan ng Windows ang mga item na may pangalang "NUL". Mga NUL item: {0} (mga folder: {1}). Permanenteng buburahin ba ang mga ito kasama ang laman ng mga folder ({2} item)?&#10;Hindi na ito maaaring ibalik. Ang iba pang item ay buburahin gaya ng dati.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">Hindi mabubura sa karaniwang paraan ng Windows ang mga item na may pangalang "NUL". Mga NUL item: {0} (mga folder: {1}). Permanenteng buburahin ba ang mga ito kasama ang laman ng mga folder (hindi bababa sa {2} item)?&#10;Hindi na ito maaaring ibalik. Ang iba pang item ay buburahin gaya ng dati.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">Permanenteng nabura: {0}. Nabigo ang pagbura sa natitira ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">Permanenteng nabura ang {0} item</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Nabigo ang operasyon sa file ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} item ang nailipat</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Nabigo ang pag-paste ({0})</x:String>

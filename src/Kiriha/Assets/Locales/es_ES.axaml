@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">No se pudo deshacer la creación de la carpeta nueva: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} elemento(s) copiado(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Error al eliminar ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} más)</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">No se pudo eliminar</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">No se pudo eliminar "{0}".&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">Esta operación no se puede realizar en este elemento o ubicación.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Los siguientes procesos están usando este archivo: {0}&#10;¿Deseas cerrarlos y continuar con la eliminación?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">El archivo está en uso</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">¿Eliminar de forma permanente?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">{0} elemento(s) llamados "NUL" no se pueden eliminar de la forma habitual de Windows. ¿Eliminar de forma permanente solo estos?&#10;Esta acción no se puede deshacer. El resto de los elementos se eliminará como de costumbre.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">Eliminar permanentemente</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">No se pudieron eliminar de forma permanente algunos elementos.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">y {0} más</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">Los elementos llamados "NUL" no se pueden eliminar de la forma habitual de Windows. Elementos NUL: {0} (carpetas: {1}). ¿Eliminarlos de forma permanente junto con el contenido de las carpetas ({2} elementos)?&#10;Esta acción no se puede deshacer. El resto de los elementos se eliminará como de costumbre.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">Los elementos llamados "NUL" no se pueden eliminar de la forma habitual de Windows. Elementos NUL: {0} (carpetas: {1}). ¿Eliminarlos de forma permanente junto con el contenido de las carpetas (al menos {2} elementos)?&#10;Esta acción no se puede deshacer. El resto de los elementos se eliminará como de costumbre.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">Eliminados de forma permanente: {0}. No se pudo eliminar el resto ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">Se eliminaron de forma permanente {0} elemento(s)</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Error en la operación de archivos ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} elemento(s) movido(s)</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Error al pegar ({0})</x:String>

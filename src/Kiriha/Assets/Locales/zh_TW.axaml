@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">無法復原新增資料夾: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">已複製 {0} 個項目</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">刪除失敗（{0}）</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} 等另外 {1} 項</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">無法刪除</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">無法刪除「{0}」。&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">無法對此項目或位置執行此操作。</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">下列處理程序正在使用此檔案: {0}&#10;是否關閉這些處理程序並繼續刪除？</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">檔案使用中</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">要永久刪除嗎？</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">名為「NUL」的 {0} 個項目無法以 Windows 的一般方式刪除。要僅永久刪除這些項目嗎？&#10;此操作無法復原。其餘項目將照常刪除。</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">永久刪除</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">部分項目無法永久刪除。&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">另有 {0} 項</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">名為「NUL」的項目無法以 Windows 的一般方式刪除。NUL 項目共 {0} 個（其中資料夾 {1} 個）。要連同資料夾中的內容（{2} 項）一併永久刪除嗎？&#10;此操作無法復原。其餘項目將照常刪除。</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">名為「NUL」的項目無法以 Windows 的一般方式刪除。NUL 項目共 {0} 個（其中資料夾 {1} 個）。要連同資料夾中的內容（至少 {2} 項）一併永久刪除嗎？&#10;此操作無法復原。其餘項目將照常刪除。</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">已永久刪除 {0} 個項目，其餘項目刪除失敗（{1}）</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">已永久刪除 {0} 個項目</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">檔案操作失敗（{0}）</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">已移動 {0} 個項目</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">貼上失敗（{0}）</x:String>

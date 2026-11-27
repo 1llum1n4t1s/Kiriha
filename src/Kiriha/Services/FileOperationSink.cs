@@ -12,6 +12,19 @@ internal sealed record RecycledItem(string OriginalPath, string RecycledParsingN
 /// 元に戻す / やり直す履歴は要求時の推測パスではなくこちらを正本にする。</summary>
 internal sealed record FileOperationTransfer(string SourcePath, string DestinationPath);
 
+/// <summary>項目別の失敗 1 件。<see cref="Path"/> が null のときは、項目名を取れなかった通知の失敗。</summary>
+internal sealed record FileOperationItemFailure(string? Path, int HResult);
+
+/// <summary>シンクが受けた通知の集計（診断ログ用）。<see cref="Started"/> は StartOperations が呼ばれたか、
+/// <see cref="FinishHResult"/> は FinishOperations が失敗 HRESULT を渡したときだけ値を持つ。</summary>
+internal sealed record FileOperationSinkSummary(
+    bool Started,
+    int PreDeleteCount,
+    int PostDeleteSucceeded,
+    int PostDeleteFailed,
+    IReadOnlyList<FileOperationItemFailure> Failures,
+    int? FinishHResult);
+
 /// <summary>
 /// IFileOperation の項目別完了通知を記録するシンク。成功した実パスは操作履歴に、失敗した HRESULT は
 /// 呼び出し側のエラー判定に渡す。PerformOperations の全体 HRESULT だけでは、FOF_NOERRORUI 中の
@@ -31,11 +44,19 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
 
     public List<FileOperationTransfer> Renamed { get; } = [];
 
+    /// <summary>項目名を取れなかった失敗を内部で区別するキー。実パスには現れない NUL 文字を使い、
+    /// 空文字（取れなかった）と「失敗通知が無い」を外へ見せる値では混同させない（<see cref="Snapshot"/> で null に写す）。</summary>
+    private const string UnnamedKey = "\0";
+
     private readonly Lock _failureGate = new();
     private readonly Dictionary<string, int> _itemFailures = new(WindowsPathIdentity.Instance);
     private int? _finishFailureHResult;
+    private bool _started;
+    private int _preDeleteCount;
+    private int _postDeleteSucceeded;
+    private int _postDeleteFailed;
 
-    /// <summary>項目別の失敗が発生した元パス。全体完了通知だけの失敗では空。</summary>
+    /// <summary>項目別の失敗が発生した元パス。全体完了通知だけの失敗、または項目名を取れなかった失敗では空。</summary>
     public string? FirstFailurePath
     {
         get
@@ -43,8 +64,25 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
             lock (_failureGate)
             {
                 var path = _itemFailures.Keys.FirstOrDefault();
-                return string.IsNullOrEmpty(path) ? null : path;
+                return string.IsNullOrEmpty(path) || path == UnnamedKey ? null : path;
             }
+        }
+    }
+
+    /// <summary>診断ログ用に、これまでの通知の集計を取り出す。</summary>
+    public FileOperationSinkSummary Snapshot()
+    {
+        lock (_failureGate)
+        {
+            return new FileOperationSinkSummary(
+                _started,
+                _preDeleteCount,
+                _postDeleteSucceeded,
+                _postDeleteFailed,
+                [.. _itemFailures.Select(pair => new FileOperationItemFailure(
+                    pair.Key == UnnamedKey ? null : pair.Key,
+                    pair.Value))],
+                _finishFailureHResult);
         }
     }
 
@@ -66,6 +104,18 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
     // 使い終えたら自分が AddRef した分だけを FinalRelease する（生ポインターは Release しない）。
     public int PostDeleteItem(uint flags, nint item, int deleteResult, nint newlyCreated)
     {
+        lock (_failureGate)
+        {
+            if (deleteResult < 0)
+            {
+                _postDeleteFailed++;
+            }
+            else
+            {
+                _postDeleteSucceeded++;
+            }
+        }
+
         WithBorrowedItems(item, newlyCreated, (shellItem, created) =>
         {
             RememberItemResult(deleteResult, shellItem, created);
@@ -154,7 +204,8 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
                 if (path.Length == 0)
                 {
                     // 元項目を特定できない通知は、別項目の失敗で上書きしない。
-                    _itemFailures.TryAdd(path, result);
+                    // 空のキーでは「名前を取れなかった」を区別できないため、専用キーで記録する。
+                    _itemFailures.TryAdd(UnnamedKey, result);
                 }
                 else
                 {
@@ -189,7 +240,14 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
     }
 
     // ここから下は使わないが、vtable の並びを保つために実装は省略できない。
-    public int StartOperations() => 0;
+    public int StartOperations()
+    {
+        lock (_failureGate)
+        {
+            _started = true;
+        }
+        return 0;
+    }
 
     public int FinishOperations(int result)
     {
@@ -206,7 +264,14 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
 
     public int PreCopyItem(uint flags, nint item, nint destinationFolder, string? newName) => 0;
 
-    public int PreDeleteItem(uint flags, nint item) => 0;
+    public int PreDeleteItem(uint flags, nint item)
+    {
+        lock (_failureGate)
+        {
+            _preDeleteCount++;
+        }
+        return 0;
+    }
 
     public int PreNewItem(uint flags, nint destinationFolder, string? newName) => 0;
 

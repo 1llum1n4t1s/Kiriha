@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Das Erstellen des neuen Ordners konnte nicht rückgängig gemacht werden: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} Element(e) kopiert</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Löschen fehlgeschlagen ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} weitere)</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">Löschen nicht möglich</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">„{0}“ konnte nicht gelöscht werden.&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">Dieser Vorgang kann für dieses Element oder diesen Speicherort nicht ausgeführt werden.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Die folgenden Prozesse verwenden diese Datei: {0}&#10;Sollen sie beendet werden, um mit dem Löschen fortzufahren?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Datei wird verwendet</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">Endgültig löschen?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">{0} Element(e) mit dem Namen „NUL“ können nicht auf dem üblichen Windows-Weg gelöscht werden. Nur diese endgültig löschen?&#10;Dieser Vorgang kann nicht rückgängig gemacht werden. Alle anderen Elemente werden wie gewohnt gelöscht.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">Endgültig löschen</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">Einige Elemente konnten nicht endgültig gelöscht werden.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">und {0} weitere</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">Elemente mit dem Namen „NUL“ können nicht auf dem üblichen Windows-Weg gelöscht werden. NUL-Elemente: {0} (davon Ordner: {1}). Diese samt Ordnerinhalt ({2} Elemente) endgültig löschen?&#10;Dieser Vorgang kann nicht rückgängig gemacht werden. Alle anderen Elemente werden wie gewohnt gelöscht.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">Elemente mit dem Namen „NUL“ können nicht auf dem üblichen Windows-Weg gelöscht werden. NUL-Elemente: {0} (davon Ordner: {1}). Diese samt Ordnerinhalt (mindestens {2} Elemente) endgültig löschen?&#10;Dieser Vorgang kann nicht rückgängig gemacht werden. Alle anderen Elemente werden wie gewohnt gelöscht.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">Endgültig gelöscht: {0}. Das Löschen der übrigen Elemente ist fehlgeschlagen ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">{0} Element(e) endgültig gelöscht</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Der Dateivorgang ist fehlgeschlagen ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} Element(e) verschoben</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Einfügen fehlgeschlagen ({0})</x:String>

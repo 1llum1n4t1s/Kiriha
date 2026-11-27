@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Impossible d'annuler la création du nouveau dossier : {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} élément(s) copié(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Échec de la suppression ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} autres)</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">Suppression impossible</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">Impossible de supprimer « {0} ».&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">Cette opération ne peut pas être effectuée sur cet élément ou cet emplacement.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Les processus suivants utilisent ce fichier : {0}&#10;Voulez-vous les fermer et continuer la suppression ?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Fichier en cours d'utilisation</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">Supprimer définitivement ?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">{0} élément(s) nommés « NUL » ne peuvent pas être supprimés de la manière habituelle de Windows. Supprimer définitivement uniquement ceux-ci ?&#10;Cette action est irréversible. Les autres éléments seront supprimés normalement.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">Supprimer définitivement</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">Certains éléments n'ont pas pu être supprimés définitivement.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">et {0} autre(s)</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">Les éléments nommés « NUL » ne peuvent pas être supprimés de la manière habituelle de Windows. Éléments NUL : {0} (dossiers : {1}). Les supprimer définitivement avec le contenu des dossiers ({2} éléments) ?&#10;Cette action est irréversible. Les autres éléments seront supprimés normalement.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">Les éléments nommés « NUL » ne peuvent pas être supprimés de la manière habituelle de Windows. Éléments NUL : {0} (dossiers : {1}). Les supprimer définitivement avec le contenu des dossiers (au moins {2} éléments) ?&#10;Cette action est irréversible. Les autres éléments seront supprimés normalement.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">Supprimés définitivement : {0}. La suppression du reste a échoué ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">{0} élément(s) supprimé(s) définitivement</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Échec de l'opération sur les fichiers ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} élément(s) déplacé(s)</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Échec du collage ({0})</x:String>

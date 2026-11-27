@@ -158,6 +158,12 @@ public partial class MainWindow : Window
         // 削除が使用中エラーで失敗したとき、ロック中プロセスを閉じて続行するかの確認
         TabViewModel.DeleteLockedByProcessRequested += OnTabDeleteLockedByProcessRequested;
 
+        // 削除が最終的に失敗し、シェルも理由を出していないときの通知ダイアログ
+        TabViewModel.DeleteFailureReported += OnTabDeleteFailureReported;
+
+        // Shell で削除できない名前が NUL の項目を、Shell へ渡す前に確認して完全削除へ進めるか
+        TabViewModel.PermanentDeleteRequested += OnTabPermanentDeleteRequested;
+
         // 移動で一覧を作り直したあとのキーボードフォーカス復帰
         TabViewModel.NavigationCompleted += OnTabNavigationCompleted;
         TabViewModel.DisplayRefreshStarting += OnDisplayRefreshStarting;
@@ -2526,57 +2532,15 @@ public partial class MainWindow : Window
         }
     }
 
-    /// <summary>OK / キャンセルの確認ダイアログ。OK を押したときだけ true。</summary>
-    private async Task<bool> ConfirmAsync(string title, string message, string? confirmText = null, bool cancelByDefault = false)
+    /// <summary>OK / キャンセルの確認ダイアログ。OK を押したときだけ true。
+    /// <paramref name="showCancel"/> が false なら OK だけの通知ダイアログになり（Esc でも閉じる）、
+    /// 戻り値は意味を持たない。</summary>
+    private async Task<bool> ConfirmAsync(string title, string message, string? confirmText = null, bool cancelByDefault = false, bool showCancel = true)
     {
-        var confirmed = false;
-        var ok = new Button
-        {
-            Content = confirmText ?? "OK",
-            IsDefault = !cancelByDefault,
-            MinWidth = 100,
-            Padding = new Thickness(16, 8),
-            CornerRadius = new CornerRadius(10),
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-        };
-        var cancel = new Button
-        {
-            Content = LocalizationService.Text("Text.Common.Cancel"),
-            IsCancel = true,
-            IsDefault = cancelByDefault,
-            MinWidth = 100,
-            Padding = new Thickness(16, 8),
-            CornerRadius = new CornerRadius(10),
-            HorizontalContentAlignment = HorizontalAlignment.Center,
-        };
-        var dialog = new ThemedDialogWindow(ViewModel?.OptUseAcrylicBackground ?? false)
-        {
-            Title = title,
-            SizeToContent = SizeToContent.WidthAndHeight,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
-            CanResize = false,
-            DialogContent = new StackPanel
-            {
-                Margin = new Thickness(20),
-                Spacing = 16,
-                MaxWidth = 420,
-                Children =
-                {
-                    new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                    new StackPanel
-                    {
-                        Orientation = Avalonia.Layout.Orientation.Horizontal,
-                        HorizontalAlignment = HorizontalAlignment.Right,
-                        Spacing = 10,
-                        Children = { ok, cancel },
-                    },
-                },
-            },
-        };
-        ok.Click += (_, _) => { confirmed = true; dialog.Close(); };
-        cancel.Click += (_, _) => dialog.Close();
-        await dialog.ShowDialog(this);
-        return confirmed;
+        var parts = ConfirmDialog.Build(
+            title, message, ViewModel?.OptUseAcrylicBackground ?? false, confirmText, cancelByDefault, showCancel);
+        await parts.Dialog.ShowDialog(this);
+        return parts.Confirmed;
     }
 
     /// <summary>お気に入りに登録されたファイルを関連付けアプリで開く（サイドバーの最近使用したファイルと同じ扱い）。</summary>
@@ -5961,6 +5925,23 @@ public partial class MainWindow : Window
             LocalizationService.Text("Text.Op.DeleteLockedTitle"),
             LocalizationService.Text("Text.Op.DeleteLockedMessage", names));
     }
+
+    /// <summary>削除が最終的に失敗し、シェルもエラー UI を出していないとき、理由を OK だけのダイアログで知らせる。
+    /// 設定タブ選択中などでステータスバーが見えなくても、失敗が黙って終わらないようにする。</summary>
+    private async Task OnTabDeleteFailureReported(string message)
+        => await ConfirmAsync(
+            LocalizationService.Text("Text.Op.DeleteFailedTitle"),
+            message,
+            showCancel: false);
+
+    /// <summary>Shell で削除できない名前が NUL の項目を、Shell へ渡す前に、元に戻せない完全削除へ進めるかの確認。
+    /// 既定ボタンはキャンセル（Enter で誤って消さない）。「完全に削除」を押したときだけ true。</summary>
+    private async Task<bool> OnTabPermanentDeleteRequested(string message)
+        => await ConfirmAsync(
+            LocalizationService.Text("Text.Op.PermanentDeleteTitle"),
+            message,
+            confirmText: LocalizationService.Text("Text.Op.PermanentDeleteButton"),
+            cancelByDefault: true);
 
     /// <summary>移動・再読み込みで一覧を作り直したあと、宙に浮いたキーボードフォーカスを一覧へ戻す。
     /// ギャラリー表示中は一覧が出ていないので触らない（ギャラリー側は

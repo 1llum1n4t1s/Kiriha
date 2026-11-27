@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Tidak dapat membatalkan pembuatan folder baru: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item disalin</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Gagal menghapus ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} lainnya)</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">Tidak dapat menghapus</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">Tidak dapat menghapus "{0}".&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">Operasi ini tidak dapat dilakukan pada item atau lokasi ini.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">Proses berikut sedang menggunakan berkas ini: {0}&#10;Tutup proses tersebut dan lanjutkan penghapusan?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">Berkas Sedang Digunakan</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">Hapus permanen?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">{0} item bernama "NUL" tidak dapat dihapus dengan cara biasa Windows. Hapus hanya item ini secara permanen?&#10;Tindakan ini tidak dapat dibatalkan. Item lainnya akan dihapus seperti biasa.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">Hapus permanen</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">Beberapa item tidak dapat dihapus secara permanen.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">dan {0} lainnya</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">Item bernama "NUL" tidak dapat dihapus dengan cara biasa Windows. Item NUL: {0} (folder: {1}). Hapus permanen beserta isi folder ({2} item)?&#10;Tindakan ini tidak dapat dibatalkan. Item lainnya akan dihapus seperti biasa.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">Item bernama "NUL" tidak dapat dihapus dengan cara biasa Windows. Item NUL: {0} (folder: {1}). Hapus permanen beserta isi folder (setidaknya {2} item)?&#10;Tindakan ini tidak dapat dibatalkan. Item lainnya akan dihapus seperti biasa.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">Dihapus permanen: {0}. Penghapusan sisanya gagal ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">{0} item dihapus permanen</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">Operasi berkas gagal ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} item dipindahkan</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Gagal menempel ({0})</x:String>

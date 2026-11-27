@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">新規フォルダーの作成を取り消せませんでした: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} 個の項目をコピーしました</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">削除に失敗しました（{0}）</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} ほか {1} 件</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">削除できませんでした</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">「{0}」を削除できませんでした。&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">この項目または場所では、この操作を実行できません。</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">次のプロセスがファイルを使用中です: {0}&#10;終了して削除を続行しますか？</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">ファイルは使用中です</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">完全に削除しますか？</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">名前が "NUL" の項目（{0} 件）は Windows の通常の方法では削除できません。これらだけを完全に削除しますか？&#10;この操作は元に戻せません。残りの項目は通常どおり削除します。</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">完全に削除</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">完全に削除できなかった項目があります。&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">ほか {0} 件</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">名前が "NUL" の項目が {0} 件あり（うちフォルダー {1} 個）、Windows の通常の方法では削除できません。これらをフォルダーの中身（{2} 件）ごと完全に削除しますか？&#10;この操作は元に戻せません。残りの項目は通常どおり削除します。</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">名前が "NUL" の項目が {0} 件あり（うちフォルダー {1} 個）、Windows の通常の方法では削除できません。これらをフォルダーの中身（{2} 件以上）ごと完全に削除しますか？&#10;この操作は元に戻せません。残りの項目は通常どおり削除します。</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">{0} 件を完全に削除しました。残りの削除に失敗しました（{1}）</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">{0} 件の項目を完全に削除しました</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">ファイル操作に失敗しました（{0}）</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} 個の項目を移動しました</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">貼り付けに失敗しました（{0}）</x:String>

@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">无法撤销新建文件夹: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">已复制 {0} 个项目</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">删除失败（{0}）</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} 等另外 {1} 项</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">无法删除</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">无法删除“{0}”。&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">无法对此项目或位置执行此操作。</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">以下进程正在使用此文件: {0}&#10;是否关闭它们并继续删除？</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">文件正在使用中</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">要永久删除吗？</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">名为“NUL”的 {0} 个项目无法用 Windows 的常规方式删除。要仅永久删除这些项目吗？&#10;此操作无法撤销。其余项目将照常删除。</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">永久删除</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">部分项目无法永久删除。&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">另有 {0} 项</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">名为“NUL”的项目无法用 Windows 的常规方式删除。NUL 项目共 {0} 个（其中文件夹 {1} 个）。要连同文件夹中的内容（{2} 项）一并永久删除吗？&#10;此操作无法撤销。其余项目将照常删除。</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">名为“NUL”的项目无法用 Windows 的常规方式删除。NUL 项目共 {0} 个（其中文件夹 {1} 个）。要连同文件夹中的内容（至少 {2} 项）一并永久删除吗？&#10;此操作无法撤销。其余项目将照常删除。</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">已永久删除 {0} 个项目，其余项目删除失败（{1}）</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">已永久删除 {0} 个项目</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">文件操作失败（{0}）</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">已移动 {0} 个项目</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">粘贴失败（{0}）</x:String>

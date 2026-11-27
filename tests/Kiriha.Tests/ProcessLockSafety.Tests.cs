@@ -172,7 +172,7 @@ public sealed class ProcessLockSafetyTests
         // （借用ポインターの RCW 化を含む）から、使用中ファイルの実パスと共有違反コードが届き、
         // それを Restart Manager の問い合わせに使えることを固定する。
         // ごみ箱が無効なドライブでは、ごみ箱経路でもシェルが完全削除の確認を出して待ち続ける。
-        // そのため確認と進捗 UI を抑えるフラグを、テストの呼び出しにだけ足す。
+        // そのため確認・進捗・昇格の UI を出さないフラグ（SilentShellFlags）を、テストの呼び出しにだけ使う。
         // 中のファイルが使用中のフォルダーは削除できないので、ごみ箱には何も入らない。
         using var temp = new TempDirectory("locked-folder-real");
         var folder = temp.CreateSubDirectory("app");
@@ -183,9 +183,7 @@ public sealed class ProcessLockSafetyTests
         var recycled = new List<RecycledItem>();
         var result = FileOperationService.Delete(
             [folder],
-            FileOperationService.GetDeleteOperationFlags(permanent: false)
-                | 0x0010u // FOF_NOCONFIRMATION
-                | 0x0004u, // FOF_SILENT
+            SilentShellFlags.For(permanent: false),
             "削除",
             recycled);
         Assert.Empty(recycled);

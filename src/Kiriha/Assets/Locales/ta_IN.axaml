@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">புதிய கோப்புறை உருவாக்கத்தை மீளமைக்க முடியவில்லை: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} உருப்படிகள் நகலெடுக்கப்பட்டன</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">நீக்குதல் தோல்வியடைந்தது ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} மேலும்)</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">நீக்க முடியவில்லை</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">"{0}" ஐ நீக்க முடியவில்லை.&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">இந்த உருப்படி அல்லது இடத்தில் இந்தச் செயலைச் செய்ய இயலாது.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">பின்வரும் செயல்முறைகள் இந்தக் கோப்பைப் பயன்படுத்துகின்றன: {0}&#10;அவற்றை மூடிவிட்டு நீக்குதலைத் தொடரவா?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">கோப்பு பயன்பாட்டில் உள்ளது</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">நிரந்தரமாக நீக்கவா?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">"NUL" என்ற பெயருடைய {0} உருப்படிகளை Windows-இன் வழக்கமான முறையில் நீக்க முடியாது. இவற்றை மட்டும் நிரந்தரமாக நீக்கவா?&#10;இந்தச் செயலைச் செயல்தவிர்க்க முடியாது. மற்ற உருப்படிகள் வழக்கம்போல் நீக்கப்படும்.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">நிரந்தரமாக நீக்கு</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">சில உருப்படிகளை நிரந்தரமாக நீக்க முடியவில்லை.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">மேலும் {0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">"NUL" என்ற பெயருடைய உருப்படிகளை Windows-இன் வழக்கமான முறையில் நீக்க முடியாது. NUL உருப்படிகள்: {0} (கோப்புறைகள்: {1}). இவற்றை கோப்புறைகளின் உள்ளடக்கத்துடன் ({2} உருப்படிகள்) நிரந்தரமாக நீக்கவா?&#10;இந்தச் செயலைச் செயல்தவிர்க்க முடியாது. மற்ற உருப்படிகள் வழக்கம்போல் நீக்கப்படும்.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">"NUL" என்ற பெயருடைய உருப்படிகளை Windows-இன் வழக்கமான முறையில் நீக்க முடியாது. NUL உருப்படிகள்: {0} (கோப்புறைகள்: {1}). இவற்றை கோப்புறைகளின் உள்ளடக்கத்துடன் (குறைந்தது {2} உருப்படிகள்) நிரந்தரமாக நீக்கவா?&#10;இந்தச் செயலைச் செயல்தவிர்க்க முடியாது. மற்ற உருப்படிகள் வழக்கம்போல் நீக்கப்படும்.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">நிரந்தரமாக நீக்கப்பட்டவை: {0}. மீதமுள்ளவற்றை நீக்க முடியவில்லை ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">{0} உருப்படிகள் நிரந்தரமாக நீக்கப்பட்டன</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">கோப்புச் செயல்பாடு தோல்வியடைந்தது ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} உருப்படிகள் நகர்த்தப்பட்டன</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">ஒட்டுதல் தோல்வியடைந்தது ({0})</x:String>

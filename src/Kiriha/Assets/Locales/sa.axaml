@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">नवीनकोष्ठरचनायाः निवर्तनं न शक्यते: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} वस्तूनि प्रतिलिखितानि</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">अपनयनं विफलम् ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} अन्ये)</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">अपनेतुं न शक्यते</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">"{0}" अपनेतुं न शक्तम्।&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">एतस्मिन् पदार्थे स्थाने वा इयं क्रिया कर्तुं न शक्यते।</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">एताः प्रक्रियाः इमां सञ्चिकां उपयुञ्जते: {0}&#10;किं ताः पिधाय अपनयनं अनुवर्तयितुम् इच्छसि?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">सञ्चिका उपयोगे अस्ति</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">शाश्वतम् अपनेतव्यम्?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">"NUL" नामकाः {0} पदार्थाः Windows-सामान्यरीत्या अपनेतुं न शक्याः। किम् एतान् एव शाश्वतम् अपनेतव्यम्?&#10;इयं क्रिया प्रत्यावर्तयितुं न शक्यते। अन्ये पदार्थाः यथापूर्वम् अपनीयन्ते।</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">शाश्वतम् अपनय</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">केचन पदार्थाः शाश्वतम् अपनेतुं न शक्ताः।&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">अपरे {0} च</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">"NUL" नामकाः पदार्थाः Windows-सामान्यरीत्या अपनेतुं न शक्याः। NUL-पदार्थाः: {0} (सञ्चिकाकोशाः: {1})। किम् एतान् सञ्चिकाकोशानाम् अन्तर्गतैः ({2} वस्तूनि) सह शाश्वतम् अपनेतव्यम्?&#10;इयं क्रिया प्रत्यावर्तयितुं न शक्यते। अन्ये पदार्थाः यथापूर्वम् अपनीयन्ते।</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">"NUL" नामकाः पदार्थाः Windows-सामान्यरीत्या अपनेतुं न शक्याः। NUL-पदार्थाः: {0} (सञ्चिकाकोशाः: {1})। किम् एतान् सञ्चिकाकोशानाम् अन्तर्गतैः (न्यूनातिन्यूनं {2} वस्तूनि) सह शाश्वतम् अपनेतव्यम्?&#10;इयं क्रिया प्रत्यावर्तयितुं न शक्यते। अन्ये पदार्थाः यथापूर्वम् अपनीयन्ते।</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">शाश्वतम् अपनीताः: {0}। शेषाणाम् अपनयनं विफलम् ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">{0} पदार्थाः शाश्वतम् अपनीताः</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">सञ्चिकाकर्म विफलम् ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">{0} वस्तूनि स्थानान्तरितानि</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">लेपनं विफलम् ({0})</x:String>

@@ -213,8 +213,21 @@
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Could not undo creating the new folder: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">Copied {0} item(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Delete failed ({0})</x:String>
+  <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} more)</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedTitle" xml:space="preserve">Couldn't delete</x:String>
+  <x:String x:Key="Text.Op.DeleteFailedMessage" xml:space="preserve">Couldn't delete "{0}".&#10;{1}</x:String>
+  <x:String x:Key="Text.Error.InvalidFunction" xml:space="preserve">This operation can't be performed on this item or location.</x:String>
   <x:String x:Key="Text.Op.DeleteLockedMessage" xml:space="preserve">The following processes are using this file: {0}&#10;Close them and continue deleting?</x:String>
   <x:String x:Key="Text.Op.DeleteLockedTitle" xml:space="preserve">File In Use</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteTitle" xml:space="preserve">Delete permanently?</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessage" xml:space="preserve">{0} item(s) named "NUL" can't be deleted the usual Windows way. Delete only these permanently?&#10;This can't be undone. All other items will be deleted as usual.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteButton" xml:space="preserve">Delete permanently</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteFailedMessage" xml:space="preserve">Some items couldn't be deleted permanently.&#10;{0}</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMore" xml:space="preserve">and {0} more</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFolders" xml:space="preserve">Items named "NUL" can't be deleted the usual Windows way. NUL items: {0} (folders: {1}). Delete them permanently, including everything inside the folders ({2} items)?&#10;This can't be undone. All other items will be deleted as usual.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleteMessageFoldersAtLeast" xml:space="preserve">Items named "NUL" can't be deleted the usual Windows way. NUL items: {0} (folders: {1}). Delete them permanently, including everything inside the folders (at least {2} items)?&#10;This can't be undone. All other items will be deleted as usual.</x:String>
+  <x:String x:Key="Text.Op.PermanentDeletedPartial" xml:space="preserve">Permanently deleted {0} item(s), but deleting the rest failed ({1})</x:String>
+  <x:String x:Key="Text.Op.PermanentDeleted" xml:space="preserve">Permanently deleted {0} item(s)</x:String>
   <x:String x:Key="Text.Op.Failed" xml:space="preserve">The file operation failed ({0})</x:String>
   <x:String x:Key="Text.Op.Moved" xml:space="preserve">Moved {0} item(s)</x:String>
   <x:String x:Key="Text.Op.PasteFailed" xml:space="preserve">Paste failed ({0})</x:String>
