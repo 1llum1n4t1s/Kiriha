@@ -35,7 +35,7 @@ IFileOperation・Undo・ロック解除・DnDは [file-operations.md](docs/desig
 
 ### 管理者としての起動
 
-昇格は起動先だけで、Kirihaは通常権限のままです。詳細は [elevation-and-bookmarks.md](docs/design/elevation-and-bookmarks.md#管理者としての起動) にあります。
+昇格は起動先だけで、Kirihaは通常権限のままです。詳細は [elevation-and-bookmarks.md](docs/design/elevation-and-bookmarks.md#管理者としての起動) にあります。アクセス拒否のフォルダーは、利用者が明示的に開いたときだけ確認のうえ、昇格した icacls でそのフォルダーと継承する配下に現在の利用者の読み取り権限を足して開きます。再解析ポイント・ネットワークドライブ・UNC・ドライブ直下は対象外です。subst のドライブは昇格側から見えないことがあり、UAC の承認後に付与が失敗して従来の失敗表示になります（Explorer と同じ方式。[詳細](docs/design/elevation-and-bookmarks.md#アクセス拒否のフォルダーを開く)）。
 
 ### お気に入りの選択と起動
 

@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Nessuno)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Esegui con PowerShell come amministratore</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Mostra altre opzioni</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">Continua</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">Al momento non hai l'autorizzazione per accedere a questa cartella. Fai clic su Continua per ottenere l'accesso permanente a questa cartella.</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">Accesso alla cartella negato</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Indietro</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Indietro (clic destro per la cronologia)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">Cartelle che non entrano (fai clic per elencarle)</x:String>

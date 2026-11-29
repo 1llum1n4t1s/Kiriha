@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Keine)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Mit PowerShell als Administrator ausführen</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Weitere Optionen anzeigen</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">Weiter</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">Sie haben derzeit keine Berechtigung für den Zugriff auf diesen Ordner. Klicken Sie auf „Weiter“, um dauerhaft Zugriff auf diesen Ordner zu erhalten.</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">Ordnerzugriff verweigert</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Zurück</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Zurück (Rechtsklick für Verlauf)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">Ordner, die nicht mehr passen (zum Auflisten klicken)</x:String>

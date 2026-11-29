@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Nihil)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Per PowerShell ut administrator exsequi</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Plures optiones monstrare</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">Perge</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">Nunc non habes veniam ad hoc folium accedendi. Preme Perge ut perpetuum aditum ad hoc folium obtineas.</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">Aditus ad folium negatus est</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Retro</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Retro (dextro clicu pro historia)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">Scrinia quae non capiuntur (preme ut enumerentur)</x:String>

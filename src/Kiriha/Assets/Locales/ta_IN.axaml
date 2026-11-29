@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(எதுவும் இல்லை)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">நிர்வாகியாக PowerShell மூலம் இயக்கவும்</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">மேலும் விருப்பங்களைக் காட்டு</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">தொடரவும்</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">இந்தக் கோப்புறையை அணுக உங்களுக்கு தற்போது அனுமதி இல்லை. இந்தக் கோப்புறைக்கு நிரந்தர அணுகலைப் பெற, தொடரவும் என்பதைக் கிளிக் செய்யவும்.</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">கோப்புறை அணுகல் மறுக்கப்பட்டது</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">பின்</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">பின் (வரலாற்றுக்கு வலது கிளிக்)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">இடம் போதாத கோப்புறைகள் (சொடுக்கினால் பட்டியல்)</x:String>

@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(なし)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">管理者としてPowerShellで実行</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">その他のオプションを確認</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">続行</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">このフォルダーにアクセスする許可がありません。[続行] をクリックすると、このフォルダーへの永続的なアクセスを取得します。</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">フォルダー アクセスが拒否されました</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">戻る</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">戻る (右クリックで履歴)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">表示しきれないフォルダー（クリックで一覧）</x:String>

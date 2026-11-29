@@ -55,6 +55,9 @@ public partial class TabViewModel : ObservableObject
     /// <summary>起動引数のファイルを親フォルダーへ解決し終えるまで、「上へ」が一時的なファイルパスを
     /// 現在地と誤認しないよう待ち合わせる初回ナビゲーション。</summary>
     private readonly Task _initialNavigationTask = Task.CompletedTask;
+
+    /// <summary>初回読み込みの完了を待つための公開口（テスト用）。</summary>
+    internal Task InitialNavigationTask => _initialNavigationTask;
     private long _tabIconGeneration;
     private string? _tabIconPath;
     private FileIconSet? _tabIconSet;
@@ -245,6 +248,21 @@ public partial class TabViewModel : ObservableObject
     /// true を返す（既定はキャンセル）。購読者がいなければ確認できないので、何も消さず Shell にも渡さず、
     /// 失敗（<see cref="PermanentDeleteFlow.NulNotDeletedCode"/>）として返す。</summary>
     public static event Func<string, Task<bool>>? PermanentDeleteRequested;
+
+    /// <summary>アクセス拒否のフォルダーを、Explorer と同じく権限を取得して開いてよいかの確認要求
+    /// （購読者は MainWindow 1 つ）。引数は対象フォルダーのパス。購読者が「続行」を選んだときだけ true を返す。
+    /// 購読者がいなければ確認できないので、従来どおり失敗として表示する。</summary>
+    public static event Func<string, Task<bool>>? FolderAccessRequested;
+
+    /// <summary>確認中のフォルダー。同じフォルダーへ確認を重ねて出さないために使う（比較は Windows のパス規則）。</summary>
+    private static readonly HashSet<string> FolderAccessPending = new(WindowsPathIdentity.Instance);
+
+    /// <summary>確認の差し替え口（テスト用）。null なら <see cref="FolderAccessRequested"/> を使う。</summary>
+    internal Func<string, Task<bool>>? FolderAccessConfirm { get; set; }
+
+    /// <summary>権限付与の差し替え口（テスト用に、UAC・実 ACL 変更を起こさないため）。</summary>
+    internal Func<string, Task<FolderAccessGrantResult>> FolderAccessGranter { get; set; }
+        = FolderAccessGrant.GrantReadAsync;
 
     /// <summary>一覧の行を見せる要求。Center が true なら画面中央へ、false なら最小移動で収める。</summary>
     /// <param name="Entry">見せたい行。</param>
@@ -3445,7 +3463,8 @@ public partial class TabViewModel : ObservableObject
         bool isDropPreview = false,
         Func<FolderViewSettings>? defaultViewSettings = null,
         bool initiallyPinned = false,
-        TabNavigationRequest? navigationRequest = null)
+        TabNavigationRequest? navigationRequest = null,
+        bool openedByUser = false)
     {
         // 起動引数・ショートカット・セッション復元などから `C:/Users` のような表記が渡ることがある。
         // エクスプローラーのアドレスバーは常に `\` で表示するので、入口で正規形へ直しておく。
@@ -3510,7 +3529,8 @@ public partial class TabViewModel : ObservableObject
             {
                 RestoreNavigationHistory(navigationRequest.BackHistory, navigationRequest.ForwardHistory);
             }
-            _initialNavigationTask = NavigateToAsync(initialPath, record: false);
+            _initialNavigationTask = NavigateToCoreAsync(initialPath, record: false, allowPinnedPathUpdate: false,
+                forceRefresh: false, userInitiated: openedByUser);
         }
     }
 
@@ -3638,6 +3658,34 @@ public partial class TabViewModel : ObservableObject
         => _ = NavigateToCoreAsync(CurrentPath, record: false, allowPinnedPathUpdate: false, forceRefresh: false,
             externalChange: true);
 
+    /// <summary>「開けませんでした」のステータスに入れる理由。アクセス拒否は OS の英文でなくロケールの文言にする。</summary>
+    private static string OpenFailedMessage(Exception ex)
+        => ex is UnauthorizedAccessException
+            ? LocalizationService.Text("Text.Error.AccessDenied")
+            : ex.Message;
+
+    /// <summary>権限の取得中に飛ばした <c>record: false</c> の要求を再現する引数。</summary>
+    private sealed record SkippedNavigation(string Path, bool AllowPinnedPathUpdate, bool ForceRefresh, bool ExternalChange);
+
+    /// <summary>権限の取得中に飛ばした最後の要求。取得の結果が出たら必ず下ろす。</summary>
+    private SkippedNavigation? _skippedDuringFolderAccess;
+
+    /// <summary>権限の取得が失敗に終わったあと、取得中に飛ばした要求を 1 回だけ再実行する。成功した読み直しは件数で
+    /// ステータスを上書きするため、再実行が別の移動を挟まず、取得を試みた元のフォルダーに留まっている場合だけ
+    /// 失敗表示を（ステータスだけ）出し直す。別のパスへ移ったときは「開けませんでした」を残さない。</summary>
+    private async Task ReplaySkippedNavigationAsync(SkippedNavigation skipped, string origin, Exception ex)
+    {
+        var before = Volatile.Read(ref _navigationGeneration);
+        await NavigateToCoreAsync(skipped.Path, record: false, skipped.AllowPinnedPathUpdate, skipped.ForceRefresh,
+            externalChange: skipped.ExternalChange);
+        if (!_isDetached
+            && Volatile.Read(ref _navigationGeneration) == before + 1
+            && WindowsPathIdentity.Instance.Equals(CurrentPath, origin))
+        {
+            SetStatus("Text.Nav.OpenFailed", OpenFailedMessage(ex));
+        }
+    }
+
     /// <summary>タブが選択された時点で、表示中の実フォルダーが引き続き存在するか確認する。</summary>
     public void EnsureCurrentPathAvailable()
         => _ = EnsureCurrentPathAvailableAsync();
@@ -3677,6 +3725,75 @@ public partial class TabViewModel : ObservableObject
         bool forceRefresh = false)
         => NavigateToCoreAsync(path, record, allowPinnedPathUpdate, forceRefresh);
 
+    private static bool IsFolderAccessPending(string path)
+    {
+        lock (FolderAccessPending)
+        {
+            return FolderAccessPending.Contains(path);
+        }
+    }
+
+    private enum FolderAccessOutcome { NotApplicable, Denied, Granted }
+
+    /// <summary>権限の取得中。確認から付与の完了までの間、確認を伴わない読み直しを飛ばすための印。</summary>
+    private bool _folderAccessInProgress;
+
+    /// <summary>アクセス拒否のフォルダーの権限取得。対象外（再解析ポイント・ネットワーク・ドライブ直下・
+    /// UNC・ディレクトリでない）は <see cref="FolderAccessOutcome.NotApplicable"/>、確認の取消・UAC の取消・
+    /// icacls の失敗・購読者なしは <see cref="FolderAccessOutcome.Denied"/>。どちらも呼び出し側が失敗として表示する。</summary>
+    private async Task<FolderAccessOutcome> ObtainFolderAccessAsync(string path)
+    {
+        _folderAccessInProgress = true;
+        // 前回の取得で想定外の例外が出ても、古い印を持ち越さない。
+        _skippedDuringFolderAccess = null;
+        try
+        {
+            // ファイルシステムへの問い合わせはネットワークパスでブロックしうるため背景で行う。
+            var eligible = await Task.Run(() => FolderAccessGrant.IsGrantableDirectory(path), _lifetimeCts.Token);
+            if (!eligible) return FolderAccessOutcome.NotApplicable;
+            return await RequestFolderAccessAsync(path)
+                ? FolderAccessOutcome.Granted
+                : FolderAccessOutcome.Denied;
+        }
+        finally
+        {
+            _folderAccessInProgress = false;
+        }
+    }
+
+    /// <summary>アクセス拒否のフォルダーについて、確認を出し、「続行」なら昇格した icacls で権限を付与する。
+    /// 確認の取消・UAC の取消・icacls の失敗・購読者なしはすべて false（呼び出し側が失敗として表示する）。</summary>
+    private async Task<bool> RequestFolderAccessAsync(string path)
+    {
+        var confirm = FolderAccessConfirm ?? FolderAccessRequested;
+        if (confirm is null) return false;
+
+        lock (FolderAccessPending)
+        {
+            // 別のタブが同じフォルダーを確認中なら重ねて出さない。
+            if (!FolderAccessPending.Add(path)) return false;
+        }
+
+        try
+        {
+            if (!await confirm(path)) return false;
+            if (_isDetached) return false;
+            return await FolderAccessGranter(path) == FolderAccessGrantResult.Granted;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException($"フォルダーのアクセス権の取得に失敗しました: {path}", ex);
+            return false;
+        }
+        finally
+        {
+            lock (FolderAccessPending)
+            {
+                FolderAccessPending.Remove(path);
+            }
+        }
+    }
+
     private async Task NavigateToCoreAsync(
         string path,
         bool record,
@@ -3684,7 +3801,8 @@ public partial class TabViewModel : ObservableObject
         bool forceRefresh,
         Action? onNavigationCommitted = null,
         object? historyNavigationOwner = null,
-        bool externalChange = false)
+        bool externalChange = false,
+        bool userInitiated = false)
     {
         if (_isDetached) return;
 
@@ -3705,6 +3823,21 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
+        // 利用者が明示的に開こうとした移動（クリック・アドレス・パンくず・上へ・お気に入り・履歴メニュー、
+        // および利用者が新しいタブで開いたときの初回読み込み）だけが、record: true・履歴移動・userInitiated。
+        // 再読み込み・タブ切り替え時の確認・起動時の復元は record: false で、アクセス拒否の確認は出さない。
+        var explicitOpen = record || historyNavigationOwner is not null || userInitiated;
+        // 同じフォルダーの確認が表示中なら、重ねて移動せずその結果を待つ。
+        if (explicitOpen && IsFolderAccessPending(path)) return;
+        // 権限の取得中は、確認を伴わない読み直しが世代を進めて、付与後の移動を打ち消さないよう飛ばす。
+        if (!explicitOpen && _folderAccessInProgress)
+        {
+            // 取得が失敗に終わったときだけ、失敗の表示のあとでやり直す（成功時は付与後の移動が読み直しを兼ねる）。
+            // 読み直しとは限らない（移動後に移動先を開く要求など）ため、再現に要る引数を最後の 1 件だけ保持する。
+            _skippedDuringFolderAccess = new SkippedNavigation(path, allowPinnedPathUpdate, forceRefresh, externalChange);
+            return;
+        }
+
         var generation = Interlocked.Increment(ref _navigationGeneration);
         // 通常移動が履歴移動を置き換えたら、古い列挙の完了を待たず履歴操作を戻す。
         if (!ReferenceEquals(_historyNavigationOwner, historyNavigationOwner))
@@ -3721,6 +3854,7 @@ public partial class TabViewModel : ObservableObject
         List<FileSystemEntry> entries;
         string folderDisplayName;
         string? requestedSelectionPath = null;
+        var folderAccessAsked = false;
         while (true)
         {
             try
@@ -3791,19 +3925,57 @@ public partial class TabViewModel : ObservableObject
                 preserveSelection = null;
                 requestedSelectionPath = null;
             }
+            catch (UnauthorizedAccessException ex)
+                when (explicitOpen && !folderAccessAsked && FolderAccessGrant.IsLocalDrivePath(path))
+            {
+                if (_isDetached || generation != _navigationGeneration) return;
+                // Explorer と同じ方式: 確認のうえ、昇格した icacls で読み取り権限を足し、同じパスを開き直す。
+                // 確認は 1 回の移動につき 1 回だけ。付与後も拒否される場合は繰り返さず失敗として表示する。
+                folderAccessAsked = true;
+                // 取得を試みる前に表示していたフォルダー（失敗後に留まる場所）。
+                var origin = CurrentPath;
+                FolderAccessOutcome outcome;
+                try
+                {
+                    outcome = await ObtainFolderAccessAsync(path);
+                }
+                catch (OperationCanceledException)
+                {
+                    _skippedDuringFolderAccess = null;
+                    return;
+                }
+
+                // 印は結果が出たら必ず下ろす（以降の分岐のどれでも残さない）。
+                var skipped = _skippedDuringFolderAccess;
+                _skippedDuringFolderAccess = null;
+                if (_isDetached || generation != _navigationGeneration) return;
+                if (outcome == FolderAccessOutcome.Granted) continue;
+                FailOpenFolder(ex);
+                if (skipped is not null)
+                {
+                    await ReplaySkippedNavigationAsync(skipped, origin, ex);
+                }
+                return;
+            }
             catch (Exception ex)
             {
                 if (_isDetached || generation != _navigationGeneration) return;
-                Logger.LogException($"フォルダーを開けませんでした: {path}", ex);
-                if (IsPinned)
-                {
-                    // 切断ドライブはプロバイダーによって DirectoryNotFoundException 以外の I/O 例外も返す。
-                    // 固定先を保持する場合は、例外種別にかかわらず切断前の一覧を操作対象から外す。
-                    ClearEntriesForUnavailablePath();
-                }
-                FailNavigation(ex);
+                FailOpenFolder(ex);
                 return;
             }
+        }
+
+        // 汎用の失敗（ログ・固定タブの一覧消去・ステータス表示）。
+        void FailOpenFolder(Exception ex)
+        {
+            Logger.LogException($"フォルダーを開けませんでした: {path}", ex);
+            if (IsPinned)
+            {
+                // 切断ドライブはプロバイダーによって DirectoryNotFoundException 以外の I/O 例外も返す。
+                // 固定先を保持する場合は、例外種別にかかわらず切断前の一覧を操作対象から外す。
+                ClearEntriesForUnavailablePath();
+            }
+            FailNavigation(ex);
         }
 
         // 一覧の読み込み失敗時に各 catch で共通する後処理（ステータス表示・アドレス欄の復元・失敗状態の反映）。
@@ -3813,7 +3985,8 @@ public partial class TabViewModel : ObservableObject
         // PathText は従来どおり CurrentPath をそのまま入れる（"PC" への変換はしない）。
         void FailNavigation(Exception ex)
         {
-            SetStatus("Text.Nav.OpenFailed", ex.Message);
+            // アクセス拒否は OS の英文メッセージでなく、ロケールの「アクセスが拒否されました」で示す。
+            SetStatus("Text.Nav.OpenFailed", OpenFailedMessage(ex));
             PathText = CurrentPath;
             if (generation == _navigationGeneration)
             {

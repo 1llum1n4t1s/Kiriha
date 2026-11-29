@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Wala)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Patakbuhin sa PowerShell bilang administrator</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Ipakita ang iba pang mga opsyon</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">Magpatuloy</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">Wala kang pahintulot na ma-access ang folder na ito sa ngayon. I-click ang Magpatuloy para permanenteng makakuha ng access sa folder na ito.</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">Tinanggihan ang access sa folder</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Bumalik</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Bumalik (i-right click para sa history)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">Mga folder na hindi kasya (i-click para makita)</x:String>

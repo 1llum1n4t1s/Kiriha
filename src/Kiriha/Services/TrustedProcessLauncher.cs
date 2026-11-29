@@ -18,6 +18,26 @@ internal static class TrustedProcessLauncher
     public static void Start(
         string fileName, IEnumerable<string> arguments, string workingDirectory, bool runAsAdmin = false)
     {
+        Process.Start(CreateStartInfo(fileName, arguments, workingDirectory, runAsAdmin, hidden: false))?.Dispose();
+    }
+
+    /// <summary>起動して終了を待ち、終了コードを返す。窓は出さない。
+    /// <paramref name="runAsAdmin"/> と UAC 取消（<see cref="System.ComponentModel.Win32Exception"/>、
+    /// <c>NativeErrorCode</c> = 1223）の扱いは <see cref="Start"/> と同じ。</summary>
+    public static async Task<int> RunAndWaitAsync(
+        string fileName, IEnumerable<string> arguments, string workingDirectory, bool runAsAdmin,
+        CancellationToken cancellationToken = default)
+    {
+        using var process = Process.Start(
+                CreateStartInfo(fileName, arguments, workingDirectory, runAsAdmin, hidden: true))
+            ?? throw new InvalidOperationException($"プロセスを起動できませんでした: {fileName}");
+        await process.WaitForExitAsync(cancellationToken);
+        return process.ExitCode;
+    }
+
+    private static ProcessStartInfo CreateStartInfo(
+        string fileName, IEnumerable<string> arguments, string workingDirectory, bool runAsAdmin, bool hidden)
+    {
         var executable = ResolveExecutable(fileName);
         var args = arguments.ToArray();
 
@@ -38,12 +58,16 @@ internal static class TrustedProcessLauncher
             // Verb は UseShellExecute = true が前提。空文字は「既定の verb」で従来どおりの起動になる。
             Verb = runAsAdmin ? "runas" : string.Empty,
         };
+        if (hidden)
+        {
+            info.WindowStyle = ProcessWindowStyle.Hidden;
+        }
         foreach (var argument in args)
         {
             info.ArgumentList.Add(argument);
         }
 
-        Process.Start(info)?.Dispose();
+        return info;
     }
 
     private static string ResolveExecutable(string fileName)
@@ -55,6 +79,7 @@ internal static class TrustedProcessLauncher
             "cmd.exe" => Path.Combine(systemDirectory, "cmd.exe"),
             "notepad.exe" => Path.Combine(systemDirectory, "notepad.exe"),
             "powershell.exe" => Path.Combine(systemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
+            "icacls.exe" => Path.Combine(systemDirectory, "icacls.exe"),
             "explorer.exe" => Path.Combine(windowsDirectory, "explorer.exe"),
             // Windows Terminal はストアアプリのため、ユーザーごとの実行エイリアス置き場を正とする
             // （PATH 走査より先に解決し、PATH 先頭に置かれた同名の偽実行ファイルを避ける）

@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Tidak ada)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Jalankan dengan PowerShell sebagai administrator</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Tampilkan opsi lainnya</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">Lanjutkan</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">Saat ini Anda tidak memiliki izin untuk mengakses folder ini. Klik Lanjutkan untuk mendapatkan akses permanen ke folder ini.</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">Akses folder ditolak</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Kembali</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Kembali (klik kanan untuk riwayat)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">Folder yang tidak muat (klik untuk melihatnya)</x:String>

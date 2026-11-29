@@ -1942,14 +1942,15 @@ public partial class MainWindowViewModel : ObservableObject
     // savePinned: 固定タブとして足したときに固定タブ一覧を保存するか。既定は保存する。
     // 起動時の復元など複数をまとめて足す呼び出し側は false にし、ループ後に SavePinned を 1 回だけ呼ぶ
     // （ウィンドウ表示前に同期保存が N 回走るのを避けるため）。並べ替え（ReorderPinned）は毎回行う。
-    private TabViewModel AddTab(string path, bool pinned, TabNavigationRequest? navigationRequest = null, bool savePinned = true)
+    private TabViewModel AddTab(string path, bool pinned, TabNavigationRequest? navigationRequest = null, bool savePinned = true,
+        bool openedByUser = false)
     {
         var initialViewSettings = _folderViewSettings.TryGet(path, out var savedViewSettings)
             ? savedViewSettings
             : CreateDefaultFolderViewSettings(path);
         var tab = new TabViewModel(path, Options, _folderViewSettings, initialViewSettings,
             defaultViewSettings: () => CreateDefaultFolderViewSettings(""), initiallyPinned: pinned,
-            navigationRequest: navigationRequest)
+            navigationRequest: navigationRequest, openedByUser: openedByUser)
         {
             ColNameWidth = _settings.ColNameWidth,
             ColModifiedWidth = _settings.ColModifiedWidth,
@@ -2935,14 +2936,15 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>指定パスを新しいタブで開く（サイドバー / お気に入りの中クリックなど）。</summary>
     public void OpenInNewTab(string path)
     {
-        var tab = AddTab(path, pinned: false);
+        // 利用者が開いたタブなので、アクセス拒否の確認を出せるよう印を付ける（復元・背景のタブは付けない）。
+        var tab = AddTab(path, pinned: false, openedByUser: true);
         SelectedTab = tab;
     }
 
     /// <summary>固定タブの階層を維持したまま、移動先を選択状態の通常タブとして開く。</summary>
     private void OpenPinnedNavigationInNewTab(TabNavigationRequest request)
     {
-        var tab = AddTab(request.Path, pinned: false, navigationRequest: request);
+        var tab = AddTab(request.Path, pinned: false, navigationRequest: request, openedByUser: true);
         SelectedTab = tab;
     }
 

@@ -164,6 +164,9 @@ public partial class MainWindow : Window
         // Shell で削除できない名前が NUL の項目を、Shell へ渡す前に確認して完全削除へ進めるか
         TabViewModel.PermanentDeleteRequested += OnTabPermanentDeleteRequested;
 
+        // アクセス拒否のフォルダーを、Explorer と同じく確認のうえ権限を取得して開く
+        TabViewModel.FolderAccessRequested += OnTabFolderAccessRequested;
+
         // 移動で一覧を作り直したあとのキーボードフォーカス復帰
         TabViewModel.NavigationCompleted += OnTabNavigationCompleted;
         TabViewModel.DisplayRefreshStarting += OnDisplayRefreshStarting;
@@ -5942,6 +5945,14 @@ public partial class MainWindow : Window
             message,
             confirmText: LocalizationService.Text("Text.Op.PermanentDeleteButton"),
             cancelByDefault: true);
+
+    /// <summary>アクセス拒否のフォルダーを開くとき、Explorer と同じ文言で権限の取得を確認する。
+    /// 「続行」を押したときだけ true（この後に UAC の昇格が続く）。</summary>
+    private async Task<bool> OnTabFolderAccessRequested(string path)
+        => await ConfirmAsync(
+            LocalizationService.Text("Text.Nav.AccessDeniedTitle"),
+            LocalizationService.Text("Text.Nav.AccessDeniedMessage"),
+            confirmText: LocalizationService.Text("Text.Nav.AccessDeniedContinue"));
 
     /// <summary>移動・再読み込みで一覧を作り直したあと、宙に浮いたキーボードフォーカスを一覧へ戻す。
     /// ギャラリー表示中は一覧が出ていないので触らない（ギャラリー側は

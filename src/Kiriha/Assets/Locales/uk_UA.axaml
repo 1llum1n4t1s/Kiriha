@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Немає)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Запустити за допомогою PowerShell від імені адміністратора</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Показати додаткові параметри</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">Продовжити</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">Наразі у вас немає дозволу на доступ до цієї папки. Натисніть «Продовжити», щоб отримати постійний доступ до цієї папки.</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">У доступі до папки відмовлено</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Назад</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Назад (правий клік — журнал)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">Теки, які не вмістилися (натисніть, щоб показати)</x:String>

@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Aucun)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Exécuter avec PowerShell en tant qu’administrateur</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Afficher plus d'options</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">Continuer</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">Vous n’avez actuellement pas l’autorisation d’accéder à ce dossier. Cliquez sur Continuer pour obtenir définitivement l’accès à ce dossier.</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">Accès au dossier refusé</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Précédent</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Précédent (clic droit pour l'historique)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">Dossiers qui ne tiennent pas (cliquez pour les afficher)</x:String>

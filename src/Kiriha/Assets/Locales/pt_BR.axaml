@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(Nenhum)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">Executar com PowerShell como administrador</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">Mostrar mais opções</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">Continuar</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">No momento, você não tem permissão para acessar esta pasta. Clique em Continuar para obter acesso permanente a esta pasta.</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">Acesso à pasta negado</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Voltar</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Voltar (clique com o botão direito para o histórico)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">Pastas que não cabem (clique para listá-las)</x:String>

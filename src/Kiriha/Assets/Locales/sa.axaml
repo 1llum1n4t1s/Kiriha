@@ -193,6 +193,9 @@
   <x:String x:Key="Text.Menu.NoneItem" xml:space="preserve">(किमपि नास्ति)</x:String>
   <x:String x:Key="Text.Menu.RunPowerShellAsAdmin" xml:space="preserve">प्रशासकरूपेण PowerShell द्वारा चालयतु</x:String>
   <x:String x:Key="Text.Menu.ShowMoreOptions" xml:space="preserve">अधिकविकल्पान् दर्शय</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedContinue" xml:space="preserve">अनुवर्तताम्</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedMessage" xml:space="preserve">अधुना भवतः अस्य सञ्चिकाकोशस्य प्रवेशानुमतिः नास्ति। अस्य स्थायिप्रवेशं प्राप्तुम् अनुवर्तताम् इत्यत्र नुदतु।</x:String>
+  <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">सञ्चिकाकोशप्रवेशः निषिद्धः</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">पश्चात्</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">पश्चात् (इतिहासाय दक्षिणनुदनम्)</x:String>
   <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">ये सञ्चिकाकोशाः न दृश्यन्ते (नुदतु सूचीदर्शनाय)</x:String>
