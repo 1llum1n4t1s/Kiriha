@@ -3951,7 +3951,8 @@ public partial class TabViewModel : ObservableObject
                 if (_isDetached || generation != _navigationGeneration) return;
                 if (outcome == FolderAccessOutcome.Granted) continue;
                 FailOpenFolder(ex);
-                if (skipped is not null)
+                // 失敗表示の通知から別の移動が再入していたら、古い要求で上書きしない。
+                if (skipped is not null && generation == _navigationGeneration)
                 {
                     await ReplaySkippedNavigationAsync(skipped, origin, ex);
                 }
