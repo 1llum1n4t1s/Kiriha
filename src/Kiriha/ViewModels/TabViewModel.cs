@@ -4046,7 +4046,9 @@ public partial class TabViewModel : ObservableObject
         _suppressSearchFilter = true;
         SearchText = "";
         _suppressSearchFilter = false;
-        ApplyFilter(forceReset: forceRefresh, keepOperationError: externalChange && isReload && !forceRefresh);
+        // 別フォルダーへの移動は旧行が1件も残らないので、差分ではなく Reset 1 回で置き換える
+        // （差分だと選択中の旧行コンテナーが残像として残ることがある）。
+        ApplyFilter(forceReset: forceRefresh || !isReload, keepOperationError: externalChange && isReload && !forceRefresh);
         SetListLoadState(loading: false, failed: false);
 
         // 読み直しではパンくずも選択の内訳も変わらない。作り直すとパンくずが毎回組み直されて
@@ -4463,6 +4465,12 @@ public partial class TabViewModel : ObservableObject
         var removed = _entries.Count(entry => !nextSet.Contains(entry));
         var added = next.Count(entry => !currentSet.Contains(entry));
         if (removed + added == 0 || removed + added > MaxPatchedEntryChanges)
+        {
+            return false;
+        }
+
+        // 共通する行が 1 件もなければ「差分」ではなく別の一覧への置換なので Reset に任せる
+        if (removed == _entries.Count)
         {
             return false;
         }
