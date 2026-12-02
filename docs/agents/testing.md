@@ -11,7 +11,7 @@ dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj
 dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj --filter "FullyQualifiedName~LocaleDetectionTests"
 ```
 
-- PATH 上に PowerShell 7 の `pwsh.exe` が必要。`ProcessLockSafetyTests` がファイルをロックする独立プロセスとして起動する。アプリ利用者の必須環境ではない。
+- PATH 上に PowerShell 7 の `pwsh.exe` が必要。`tests/Kiriha.Tests/Support/FileLockHolder.cs` がファイルをロックする独立プロセスとして起動する（`ProcessLockServiceTests` などが使う）。アプリ利用者の必須環境ではない。
 - ビルド出力先の違いで古いアセンブリを実行しないよう、`dotnet test` にビルドさせる（詳細は [build-run.md](build-run.md)）。
 - `xUnit1051` はテスト csproj で意図的に抑制している。並行性のテストは `Barrier` / `CountdownEvent` で同期するため、キャンセルトークンを尊重すると失敗がハングに変わる。
 
@@ -25,7 +25,7 @@ dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj --filter "FullyQual
 
 隔離の仕組みは次のとおり。
 
-- `AppStoragePaths.OverrideForTests` がファイルとレジストリの保存先を差し替え、実データの移行を省く。`using` で囲うラッパーが `tests/Kiriha.Tests/TestSupport.cs` の `AppStorageScope`。
+- `AppStoragePaths.OverrideForTests` がファイルとレジストリの保存先を差し替え、実データの移行を省く。`using` で囲うラッパーが `tests/Kiriha.Tests/Support/AppStorageScope.cs` の `AppStorageScope`。
 - この差し替えは static なので、永続化に触れるテストは必ず xUnit コレクション `AppStorageCollection` に入れて直列で実行する（並列だと競合し、開発者の実設定へ書く恐れがある）。
 - `FileUndoService` はグローバルな変更可能履歴を持つため、直接使うテストは `FileHistoryCollection` に入れて直列にする。
 - `TempDirectory` は使い捨てのツリーを作り、片付け時に Hidden / System / ReadOnly を外す。`CultureScope.With` は専用スレッドでカルチャーを固定し、async の流れで他のテストへ漏れないようにする。
