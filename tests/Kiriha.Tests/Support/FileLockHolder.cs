@@ -14,15 +14,24 @@ namespace Kiriha.Tests;
 /// </summary>
 public sealed class FileLockHolder : IDisposable
 {
-    /// <summary>準備完了と終了の待ち上限。pwsh の起動が遅い CI でも足りる既存の最大値にそろえる。</summary>
-    private static readonly TimeSpan WaitLimit = TimeSpan.FromSeconds(10);
+    /// <summary>
+    /// 準備完了の待ち上限。全件の並列実行では pwsh の起動が 10 秒を超えることがあったため、
+    /// 失敗の判定にだけ使う長めの上限にする（正常時は合図を受け取った時点で戻る）。
+    /// </summary>
+    private static readonly TimeSpan ReadyLimit = TimeSpan.FromSeconds(60);
 
-    private readonly string _readyPath;
+    /// <summary>終了の待ち上限。応答しなければ強制終了する。</summary>
+    private static readonly TimeSpan ExitLimit = TimeSpan.FromSeconds(10);
 
-    private FileLockHolder(Process process, string readyPath)
+    /// <summary>
+    /// pwsh の同時起動数。並列のテストが一斉に起動すると CPU を奪い合って全部が遅れるため、
+    /// 起動から準備完了までだけ数を絞る（ファイルを掴んだ後の待機は制限しない）。
+    /// </summary>
+    private static readonly SemaphoreSlim StartGate = new(2);
+
+    private FileLockHolder(Process process)
     {
         Process = process;
-        _readyPath = readyPath;
     }
 
     /// <summary>ファイルを掴んでいる補助プロセス。PID・開始時刻・終了状態の照合に使う。</summary>
@@ -38,35 +47,47 @@ public sealed class FileLockHolder : IDisposable
     /// </summary>
     public static FileLockHolder Start(string lockedPath)
     {
-        // 準備完了の合図は対象と別の場所に置く。フォルダー削除の検証で対象フォルダーへ余分なファイルを混ぜない。
-        var readyDirectory = Path.Combine(Path.GetTempPath(), "Kiriha.Tests");
-        Directory.CreateDirectory(readyDirectory);
-        var readyPath = Path.Combine(readyDirectory, $"lock-ready-{Guid.NewGuid():N}.txt");
-
         var start = new ProcessStartInfo("pwsh.exe")
         {
             UseShellExecute = false,
             CreateNoWindow = true,
             RedirectStandardInput = true,
+            RedirectStandardOutput = true,
         };
         // パスは環境変数で渡し、コマンド文字列へ連結しない（引用符やスペースを含む一時パスでも壊れない）。
         start.Environment["KIRIHA_TEST_LOCK_PATH"] = lockedPath;
-        start.Environment["KIRIHA_TEST_LOCK_READY"] = readyPath;
+        start.ArgumentList.Add("-NoLogo");
         start.ArgumentList.Add("-NoProfile");
         start.ArgumentList.Add("-NonInteractive");
         start.ArgumentList.Add("-Command");
+        // 準備完了は標準出力の 1 行で知らせる。ファイルの有無を回し見る待ち方は CPU を使い続け、
+        // 並列実行では pwsh 自身の起動をさらに遅らせていた。
         start.ArgumentList.Add(
             "$f=[IO.File]::Open($env:KIRIHA_TEST_LOCK_PATH,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None);" +
-            "try{[IO.File]::WriteAllText($env:KIRIHA_TEST_LOCK_READY,'ready');[Console]::ReadLine()|Out-Null}finally{$f.Dispose()}");
+            "try{[Console]::Out.WriteLine('ready');[Console]::Out.Flush();[Console]::ReadLine()|Out-Null}finally{$f.Dispose()}");
 
-        var process = Process.Start(start) ?? throw new IOException("ロック用プロセスを起動できませんでした。");
-        var holder = new FileLockHolder(process, readyPath);
-        if (SpinWait.SpinUntil(() => File.Exists(readyPath) || process.HasExited, WaitLimit) && File.Exists(readyPath))
+        StartGate.Wait();
+        FileLockHolder? holder = null;
+        try
         {
-            return holder;
+            var process = Process.Start(start) ?? throw new IOException("ロック用プロセスを起動できませんでした。");
+            holder = new FileLockHolder(process);
+            var ready = process.StandardOutput.ReadLineAsync();
+            if (ready.Wait(ReadyLimit) && ready.Result == "ready")
+            {
+                return holder;
+            }
+        }
+        catch (AggregateException ex) when (ex.InnerException is IOException or ObjectDisposedException)
+        {
+            // 合図の前に補助プロセスが終了して標準出力が閉じた場合。下で失敗として扱う。
+        }
+        finally
+        {
+            StartGate.Release();
         }
 
-        holder.Dispose();
+        holder?.Dispose();
         throw new IOException("ロック用プロセスが準備完了になりませんでした。");
     }
 
@@ -86,17 +107,16 @@ public sealed class FileLockHolder : IDisposable
                     // 書き込み直前に終了してパイプが閉じた場合。下の待機で終了を確認する。
                 }
 
-                if (!Process.WaitForExit(WaitLimit))
+                if (!Process.WaitForExit(ExitLimit))
                 {
                     Process.Kill(entireProcessTree: true);
-                    Process.WaitForExit(WaitLimit);
+                    Process.WaitForExit(ExitLimit);
                 }
             }
         }
         finally
         {
             Process.Dispose();
-            try { File.Delete(_readyPath); } catch (IOException) { } catch (UnauthorizedAccessException) { }
         }
     }
 }
