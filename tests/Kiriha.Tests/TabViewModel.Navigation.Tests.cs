@@ -1,0 +1,862 @@
+using System.Collections.Specialized;
+using Kiriha.Models;
+using Kiriha.Services;
+using Kiriha.ViewModels;
+using Xunit;
+
+namespace Kiriha.Tests;
+
+/// <summary>
+/// タブの ViewModel（<see cref="TabViewModel"/>）の表示系以外。履歴つきの移動・先頭一致ジャンプ・選択の表示・
+/// フォルダー監視の差分反映・絞り込みと再帰検索・名前の変更・新規フォルダー・ドロップ・ショートカット作成。
+/// 一覧の差分更新は NavigationEntriesReset.Tests.cs、削除は PermanentDeleteFlow.Tests.cs、
+/// アクセス権の取得は FolderAccessNavigationTests.cs、固定タブの利用不能は PinnedTabUnavailablePathTests.cs が担当する。
+/// </summary>
+[Collection(AppStorageCollection.Name)]
+public sealed class TabViewModelNavigationTests : IDisposable
+{
+    public TabViewModelNavigationTests() => FileUndoService.ClearForTests();
+
+    public void Dispose() => FileUndoService.ClearForTests();
+
+    private static async Task<TabViewModel> OpenAsync(string folder)
+    {
+        var tab = new TabViewModel(folder, new ShellOptions());
+        await tab.NavigateToAsync(folder, record: false);
+        return tab;
+    }
+
+    private static string Listing(string folder)
+        => string.Join(",", Directory.GetFiles(folder).Select(Path.GetFileName).Order(StringComparer.Ordinal));
+
+    private static string EntryNames(TabViewModel tab)
+        => string.Join(",", tab.Entries.Select(e => e.Name).Order(StringComparer.Ordinal));
+
+    private static async Task WaitUntilAsync(Func<bool> condition, string what)
+    {
+        var deadline = DateTime.UtcNow.AddSeconds(15);
+        while (!condition())
+        {
+            if (DateTime.UtcNow > deadline)
+            {
+                throw new Xunit.Sdk.XunitException($"時間内に満たされませんでした: {what}");
+            }
+
+            await Task.Delay(10);
+        }
+    }
+
+    private static FileSystemEntry Fake(string name, bool isDirectory = false, long? size = null) => new()
+    {
+        Name = name,
+        DisplayName = name,
+        FullPath = @"C:\Fake\" + name,
+        IsDirectory = isDirectory,
+        Size = size,
+    };
+
+    private static DirectoryChangeBatch Batch(params DirectoryChange[] changes) => new()
+    {
+        LastEventUtc = DateTime.UtcNow,
+        NeedsFullReload = false,
+        Changes = changes,
+    };
+
+    // ---- 履歴つきの移動（NavigateToCoreAsync / NavigateHistoryAsync） ----
+
+    [Fact]
+    public async Task 移動を記録すると戻るで元のフォルダーへ戻り進むで再び移動先へ進む()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-history");
+        var a = temp.CreateSubDirectory("a");
+        var b = temp.CreateSubDirectory("b");
+        var tab = await OpenAsync(a);
+        try
+        {
+            await tab.NavigateToAsync(b);
+            Assert.True(tab.GoBackCommand.CanExecute(null));
+
+            tab.GoBackCommand.Execute(null);
+            await WaitUntilAsync(() => tab.CurrentPath == a && tab.GoForwardCommand.CanExecute(null), "戻る");
+            Assert.False(tab.GoBackCommand.CanExecute(null));
+
+            tab.GoForwardCommand.Execute(null);
+            await WaitUntilAsync(() => tab.CurrentPath == b && tab.GoBackCommand.CanExecute(null), "進む");
+            Assert.False(tab.GoForwardCommand.CanExecute(null));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 記録しない移動は戻る履歴に積まない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-no-record");
+        var tab = await OpenAsync(temp.CreateSubDirectory("a"));
+        try
+        {
+            await tab.NavigateToAsync(temp.CreateSubDirectory("b"), record: false);
+
+            Assert.False(tab.GoBackCommand.CanExecute(null));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 同じフォルダーへの移動は戻る履歴に積まない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-same");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.NavigateToAsync(temp.Root);
+
+            Assert.False(tab.GoBackCommand.CanExecute(null));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 新しい移動は進む履歴を捨てる()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-forward-clear");
+        var a = temp.CreateSubDirectory("a");
+        var tab = await OpenAsync(a);
+        try
+        {
+            await tab.NavigateToAsync(temp.CreateSubDirectory("b"));
+            tab.GoBackCommand.Execute(null);
+            await WaitUntilAsync(() => tab.CurrentPath == a && tab.GoForwardCommand.CanExecute(null), "戻る");
+
+            await tab.NavigateToAsync(temp.CreateSubDirectory("c"));
+
+            Assert.False(tab.GoForwardCommand.CanExecute(null));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 複数段戻ると途中の階層は進む履歴へ移り同じ段数で元へ進める()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-steps");
+        var folders = new[] { "a", "b", "c", "d" }.Select(name => temp.CreateSubDirectory(name)).ToArray();
+        var tab = await OpenAsync(folders[0]);
+        try
+        {
+            foreach (var folder in folders.Skip(1)) await tab.NavigateToAsync(folder);
+
+            tab.GoHistorySteps(2, back: true);
+            await WaitUntilAsync(() => tab.CurrentPath == folders[1] && tab.GoForwardCommand.CanExecute(null), "2 段戻る");
+
+            tab.GoForwardCommand.Execute(null);
+            await WaitUntilAsync(() => tab.CurrentPath == folders[2], "途中の階層へ進む");
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 存在しないフォルダーへの移動はPCへ移る()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-missing");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.NavigateToAsync(temp.Combine("missing"), record: false);
+
+            Assert.Equal(FileSystemService.ComputerPath, tab.CurrentPath);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 移動すると選択の表示を消す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-clears-selection");
+        temp.CreateFile("x.txt", 10);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SetSelection([tab.Entries.Single()]);
+            Assert.NotEqual("", tab.SelectionText);
+
+            await tab.NavigateToAsync(temp.CreateSubDirectory("other"), record: false);
+
+            Assert.Equal("", tab.SelectionText);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 固定タブは別階層への移動を所有元へ委譲して自身は動かない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-pinned");
+        var a = temp.CreateSubDirectory("a");
+        var b = temp.CreateSubDirectory("b");
+        var tab = await OpenAsync(a);
+        var requests = new List<TabNavigationRequest>();
+        tab.PinnedNavigationRequested += requests.Add;
+        tab.IsPinned = true;
+        try
+        {
+            await tab.NavigateToAsync(b);
+
+            Assert.Equal([new TabNavigationRequest(b, [a], [])], requests, TabNavigationRequestComparer.Instance);
+            Assert.Equal(a, tab.CurrentPath);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 固定タブの履歴移動は移動先と移動後の履歴を所有元へ委譲する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-pinned-history");
+        var a = temp.CreateSubDirectory("a");
+        var tab = await OpenAsync(a);
+        var requests = new List<TabNavigationRequest>();
+        tab.PinnedNavigationRequested += requests.Add;
+        tab.IsPinned = true;
+        tab.RestoreNavigationHistory([@"C:\one", @"C:\two"], [@"C:\next"]);
+        try
+        {
+            tab.GoHistorySteps(2, back: true);
+
+            Assert.Equal([new TabNavigationRequest(@"C:\two", [], [@"C:\one", a, @"C:\next"])],
+                requests, TabNavigationRequestComparer.Instance);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 上へは親フォルダーへ移り出てきたフォルダーを選択する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-up");
+        var child = temp.CreateSubDirectory("child");
+        var tab = await OpenAsync(child);
+        try
+        {
+            await tab.GoUpCommand.ExecuteAsync(null);
+
+            Assert.Equal(temp.Root, tab.CurrentPath);
+            Assert.Equal(child, tab.SelectedEntry?.FullPath);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task PCでは上へ移動しない()
+    {
+        using var storage = new AppStorageScope();
+        var tab = await OpenAsync(FileSystemService.ComputerPath);
+        try
+        {
+            await tab.GoUpCommand.ExecuteAsync(null);
+
+            Assert.Equal(FileSystemService.ComputerPath, tab.CurrentPath);
+        }
+        finally { tab.Detach(); }
+    }
+
+    private sealed class TabNavigationRequestComparer : IEqualityComparer<TabNavigationRequest>
+    {
+        public static readonly TabNavigationRequestComparer Instance = new();
+
+        public bool Equals(TabNavigationRequest? x, TabNavigationRequest? y)
+            => x is not null && y is not null && x.Path == y.Path
+               && x.BackHistory.SequenceEqual(y.BackHistory) && x.ForwardHistory.SequenceEqual(y.ForwardHistory);
+
+        public int GetHashCode(TabNavigationRequest obj) => obj.Path.GetHashCode();
+    }
+
+    // ---- 移動後のパスの追跡（ResolveMovedCurrentPath の移動しない経路） ----
+
+    [Theory]
+    [InlineData(@"C:\photos", @"C:\photos", @"D:\archive", false)]
+    [InlineData(@"C:\photos", @"C:\other", @"D:\archive", true)]
+    [InlineData(@"C:\photos", FileSystemService.ComputerPath, @"D:\archive", true)]
+    public void 追跡しない場合はnullを返すこと(string source, string currentPath, string destination, bool move)
+        => Assert.Null(TabViewModel.ResolveMovedCurrentPath([source], currentPath, destination, move));
+
+    // ---- 先頭一致ジャンプ（TypeAheadSelect） ----
+
+    [Fact]
+    public async Task 打った文字列の先頭一致の行を選択する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("typeahead");
+        foreach (var name in new[] { "apple.txt", "avocado.txt", "banana.txt" }) temp.CreateFile(name);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            Assert.True(tab.TypeAheadSelect("a"));
+            Assert.Equal("apple.txt", tab.SelectedEntry?.Name);
+
+            Assert.True(tab.TypeAheadSelect("v"));
+            Assert.Equal("avocado.txt", tab.SelectedEntry?.Name);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 一秒以上空くと打ち直しとして扱う()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("typeahead-expire");
+        foreach (var name in new[] { "apple.txt", "avocado.txt" }) temp.CreateFile(name);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.TypeAheadSelect("a");
+            await Task.Delay(1100);
+
+            Assert.False(tab.TypeAheadSelect("v"));
+            Assert.Equal("apple.txt", tab.SelectedEntry?.Name);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("\t")]
+    [InlineData(" ")]
+    public async Task 空文字と制御文字と打ち始めの空白は何もしない(string text)
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("typeahead-ignored");
+        temp.CreateFile("apple.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            Assert.False(tab.TypeAheadSelect(text));
+            Assert.Null(tab.SelectedEntry);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public void 設定タブでは先頭一致ジャンプをしない()
+    {
+        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
+
+        Assert.False(tab.TypeAheadSelect("a"));
+    }
+
+    // ---- 選択の表示（SetSelection / SumFolderSizesAsync） ----
+
+    [Fact]
+    public void 選択が空ならステータスの選択表示を消す()
+    {
+        var tab = new TabViewModel(FileSystemService.ComputerPath, new ShellOptions());
+        tab.SetSelection([Fake("a.txt", size: 1)]);
+
+        tab.SetSelection([]);
+
+        Assert.Equal(("", ""), (tab.SelectionText, tab.SelectionModifiedText));
+    }
+
+    [Fact]
+    public void 複数選択はサイズの合計と内訳を表示し更新日時は出さない()
+    {
+        var tab = new TabViewModel(FileSystemService.ComputerPath, new ShellOptions());
+
+        tab.SetSelection([Fake("a.txt", size: 1024), Fake("b.txt", size: 1024), Fake("dir", isDirectory: true)]);
+
+        var expected = LocalizationService.Text("Text.Status.ItemsSelected", 3)
+            + $" {FileSystemEntry.FormatSize(2048)}"
+            + " " + LocalizationService.Text("Text.Status.Breakdown", 1, 2);
+        Assert.Equal((expected, ""), (tab.SelectionText, tab.SelectionModifiedText));
+    }
+
+    // フォルダーの集計結果は Dispatcher.UIThread へ投稿されるため、Avalonia.Headless がないテストでは検証しない。
+
+    // ---- フォルダー監視の差分反映（ApplyDirectoryChangeBatchAsync） ----
+
+    [Fact]
+    public async Task 外部で追加されたファイルは一覧へ加わる()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-add");
+        temp.CreateFile("old.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var added = temp.CreateFile("new.txt");
+
+            await tab.ApplyDirectoryChangeBatchAsync(Batch(new DirectoryChange(DirectoryChangeKind.Created, added)));
+
+            Assert.Equal(["new.txt", "old.txt"], tab.Entries.Select(e => e.Name).Order());
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 外部で削除されたファイルは一覧と選択から消える()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-delete");
+        var gone = temp.CreateFile("gone.txt");
+        temp.CreateFile("stay.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var target = tab.Entries.Single(e => e.Name == "gone.txt");
+            tab.SetSelection([target]);
+            tab.SelectedEntry = target;
+            File.Delete(gone);
+
+            await tab.ApplyDirectoryChangeBatchAsync(Batch(new DirectoryChange(DirectoryChangeKind.Deleted, gone)));
+
+            Assert.Equal(
+                ("stay.txt", 0, true),
+                (string.Join(",", tab.Entries.Select(e => e.Name)), tab.Selection.Count, tab.SelectedEntry is null));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 外部で内容が変わったファイルは行を作り直さず値だけ更新する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-update");
+        var path = temp.CreateFile("data.bin", 10);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var before = tab.Entries.Single();
+            File.WriteAllBytes(path, new byte[500]);
+
+            await tab.ApplyDirectoryChangeBatchAsync(Batch(new DirectoryChange(DirectoryChangeKind.Updated, path)));
+
+            Assert.Equal((true, 500L), (ReferenceEquals(before, tab.Entries.Single()), tab.Entries.Single().Size));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 直下でない場所の変更は無視する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-nested");
+        var nested = Path.Combine(temp.CreateSubDirectory("sub"), "deep.txt");
+        File.WriteAllText(nested, "x");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.ApplyDirectoryChangeBatchAsync(Batch(new DirectoryChange(DirectoryChangeKind.Created, nested)));
+
+            Assert.Equal(["sub"], tab.Entries.Select(e => e.Name));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 内容が変わらない通知は一覧へ何も通知しない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-noop");
+        var path = temp.CreateFile("same.txt", 10);
+        var tab = await OpenAsync(temp.Root);
+        var actions = new List<NotifyCollectionChangedAction>();
+        ((INotifyCollectionChanged)tab.Entries).CollectionChanged += (_, e) => actions.Add(e.Action);
+        try
+        {
+            await tab.ApplyDirectoryChangeBatchAsync(Batch(new DirectoryChange(DirectoryChangeKind.Updated, path)));
+
+            Assert.Empty(actions);
+        }
+        finally { tab.Detach(); }
+    }
+
+    // ---- 絞り込みと再帰検索 ----
+
+    [Fact]
+    public async Task 検索語は名前の部分一致で一覧を絞り込み空へ戻すと元に戻る()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("filter");
+        foreach (var name in new[] { "report.txt", "Report2.txt", "photo.png" }) temp.CreateFile(name);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SearchText = "REPORT";
+            tab.ApplyFilter();
+            var filtered = EntryNames(tab);
+
+            tab.SearchText = "";
+            tab.ApplyFilter();
+
+            Assert.Equal(
+                ("Report2.txt,report.txt", "Report2.txt,photo.png,report.txt"),
+                (filtered, EntryNames(tab)));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 再帰検索はサブフォルダーの一致を場所つきで一覧にする()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("search");
+        var sub = temp.CreateSubDirectory("sub");
+        File.WriteAllText(Path.Combine(sub, "needle.txt"), "x");
+        temp.CreateFile("other.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SearchText = "needle";
+            await tab.SearchRecursiveAsync();
+
+            Assert.Equal(
+                (true, Path.Combine(sub, "needle.txt") + "|" + sub),
+                (tab.IsSearchResults, string.Join(",", tab.Entries.Select(e => e.FullPath + "|" + e.Location))));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task PCでは再帰検索をしない()
+    {
+        using var storage = new AppStorageScope();
+        var tab = await OpenAsync(FileSystemService.ComputerPath);
+        try
+        {
+            tab.SearchText = "a";
+            await tab.SearchRecursiveAsync();
+
+            Assert.False(tab.IsSearchResults);
+        }
+        finally { tab.Detach(); }
+    }
+
+    // ---- 名前の変更（CommitRenameAsync） ----
+
+    [Fact]
+    public async Task 名前を変更すると新しいパスを返し変更後の項目を選択する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("rename");
+        temp.CreateFile("old.txt", 3);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var renamed = await tab.CommitRenameAsync(tab.Entries.Single(), " new.txt ");
+
+            Assert.Equal(
+                (temp.Combine("new.txt"), "new.txt", false),
+                (renamed, Listing(temp.Root), File.Exists(temp.Combine("old.txt"))));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 大文字小文字だけの変更は新しい表記の名前になる()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("rename-case");
+        temp.CreateFile("memo.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var renamed = await tab.CommitRenameAsync(tab.Entries.Single(), "MEMO.txt");
+
+            Assert.Equal(
+                (temp.Combine("MEMO.txt"), "MEMO.txt"),
+                (renamed, Listing(temp.Root)));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("   ")]
+    [InlineData("old.txt")]
+    [InlineData("bad:name.txt")]
+    [InlineData("a|b.txt")]
+    public async Task 空と同名と使えない文字の名前は変更しない(string newName)
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("rename-invalid");
+        temp.CreateFile("old.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var renamed = await tab.CommitRenameAsync(tab.Entries.Single(), newName);
+
+            Assert.Equal((null, "old.txt"),
+                (renamed, Listing(temp.Root)));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 既存の名前への変更は拒否し両方を残す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("rename-exists");
+        temp.CreateFile("a.txt");
+        temp.CreateFile("b.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var renamed = await tab.CommitRenameAsync(tab.Entries.Single(e => e.Name == "a.txt"), "b.txt");
+
+            Assert.Equal((null, "a.txt,b.txt"),
+                (renamed, Listing(temp.Root)));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 元の項目が消えていれば変更に失敗してnullを返す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("rename-source-gone");
+        var path = temp.CreateFile("old.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var entry = tab.Entries.Single();
+            File.Delete(path);
+
+            var renamed = await tab.CommitRenameAsync(entry, "new.txt");
+
+            Assert.Equal((null, false), (renamed, File.Exists(temp.Combine("new.txt"))));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 同じ項目を続けて変更すると2回目は失敗し1回目の結果を壊さない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("rename-twice");
+        temp.CreateFile("old.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var entry = tab.Entries.Single();
+            await tab.CommitRenameAsync(entry, "first.txt");
+
+            var second = await tab.CommitRenameAsync(entry, "second.txt");
+
+            Assert.Equal((null, "first.txt"),
+                (second, Listing(temp.Root)));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 破棄後の名前の変更は何もしない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("rename-detached");
+        temp.CreateFile("old.txt");
+        var tab = await OpenAsync(temp.Root);
+        var entry = tab.Entries.Single();
+        tab.Detach();
+
+        var renamed = await tab.CommitRenameAsync(entry, "new.txt");
+
+        Assert.Equal((null, "old.txt"),
+            (renamed, Listing(temp.Root)));
+    }
+
+    // ---- 新規フォルダー（CreateNewFolder） ----
+
+    [Fact]
+    public async Task 新規フォルダーを作ると選択して名前入力を依頼する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("new-folder");
+        var tab = await OpenAsync(temp.Root);
+        var requested = new TaskCompletionSource<FileSystemEntry>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
+        try
+        {
+            tab.CreateNewFolder();
+            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+            var expected = Path.Combine(temp.Root, LocalizationService.Text("Text.New.FolderName"));
+            Assert.Equal((expected, true, expected), (entry.FullPath, Directory.Exists(expected), tab.SelectedEntry?.FullPath));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 新規フォルダーを続けて作ると別名で重ならずに作る()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("new-folder-twice");
+        var tab = await OpenAsync(temp.Root);
+        var count = 0;
+        tab.RenameRequested += (_, _) => Interlocked.Increment(ref count);
+        try
+        {
+            tab.CreateNewFolder();
+            tab.CreateNewFolder();
+            await WaitUntilAsync(() => Volatile.Read(ref count) == 2, "2 件の新規フォルダー");
+
+            Assert.Equal(2, Directory.GetDirectories(temp.Root).Length);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task PCでは新規フォルダーを作れない()
+    {
+        using var storage = new AppStorageScope();
+        var tab = await OpenAsync(FileSystemService.ComputerPath);
+        try
+        {
+            tab.CreateNewFolder();
+
+            Assert.False(tab.CanCreateNew);
+        }
+        finally { tab.Detach(); }
+    }
+
+    // ---- ドロップ（DropFilesAsync / DropShortcutsAsync） ----
+
+    [Fact]
+    public async Task コピーのドロップは元を残して移動先へ複製する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("drop-copy");
+        var source = temp.CreateFile("a.txt", 4);
+        var dest = temp.CreateSubDirectory("dest");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.DropFilesAsync([source], dest, move: false);
+
+            Assert.Equal((true, true), (File.Exists(source), File.Exists(Path.Combine(dest, "a.txt"))));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 移動のドロップは元を消して移動先へ移す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("drop-move");
+        var source = temp.CreateFile("a.txt", 4);
+        var dest = temp.CreateSubDirectory("dest");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.DropFilesAsync([source], dest, move: true);
+
+            Assert.Equal((false, true), (File.Exists(source), File.Exists(Path.Combine(dest, "a.txt"))));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 同じフォルダーへの移動のドロップは何もしない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("drop-same");
+        var source = temp.CreateFile("a.txt", 4);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.DropFilesAsync([source], temp.Root, move: true);
+
+            Assert.Equal("a.txt", Listing(temp.Root));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 元が無いドロップは失敗して移動先を変えない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("drop-missing");
+        var dest = temp.CreateSubDirectory("dest");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.DropFilesAsync([temp.Combine("missing.txt")], dest, move: false);
+
+            Assert.Empty(Directory.GetFileSystemEntries(dest));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 同じ移動のドロップを続けても2回目は何も壊さない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("drop-twice");
+        var source = temp.CreateFile("a.txt", 4);
+        var dest = temp.CreateSubDirectory("dest");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.DropFilesAsync([source], dest, move: true);
+            await tab.DropFilesAsync([source], dest, move: true);
+
+            Assert.Equal("a.txt", Listing(dest));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task 元か移動先が空のドロップは何もしない(bool emptyFiles)
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("drop-empty");
+        var source = temp.CreateFile("a.txt", 4);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.DropFilesAsync(emptyFiles ? [] : [source], emptyFiles ? temp.Root : "", move: true);
+
+            Assert.Equal("a.txt", Listing(temp.Root));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task ショートカットのドロップは移動先へlnkを作る()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("drop-shortcut");
+        var source = temp.CreateFile("a.txt", 4);
+        var dest = temp.CreateSubDirectory("dest");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.DropShortcutsAsync([source], dest);
+
+            Assert.Single(Directory.GetFiles(dest, "*.lnk"));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 元が空のショートカットのドロップは何も作らない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("drop-shortcut-empty");
+        var dest = temp.CreateSubDirectory("dest");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.DropShortcutsAsync([], dest);
+
+            Assert.Empty(Directory.GetFileSystemEntries(dest));
+        }
+        finally { tab.Detach(); }
+    }
+}

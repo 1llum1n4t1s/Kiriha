@@ -1,189 +1,20 @@
 using System.Collections.Concurrent;
 using System.Text.Json;
-using Kiriha.Models;
 using Kiriha.Services;
-using Kiriha.ViewModels;
 using Xunit;
 
 namespace Kiriha.Tests;
 
-// 😈 嫌がらせテスト（Adversarial）: 境界値・並行性・環境異常でアプリの契約を殴る。
-// 実ユーザーのデータ・レジストリ・OS 設定は一切変更しない（一時ディレクトリと退避レジストリキーのみ）。
-// @adversarial
-
-// ============================================================
-// 🗡️ 境界値・極端入力（Boundary Assault）
-// ============================================================
-
-/// <summary>パス正規化の極端入力。ここが変わるとタブ重複判定と監視キーが同時に壊れる。@category=boundary</summary>
-public class WindowsPathIdentityBoundaryTests
-{
-    /// @severity=high
-    /// @description 区切りを \ へ統一 → 連続区切りを畳む → 末尾区切りを除去。ルートの区切りは維持する
-    [Theory]
-    [InlineData(@"C:\Users\", @"C:\Users")]
-    [InlineData(@"C:\Users", @"C:\Users")]
-    [InlineData("C:/Users/", @"C:\Users")]
-    [InlineData(@"C:\", @"C:\")]
-    [InlineData("C:", "C:")]
-    [InlineData("C:/", @"C:\")]
-    [InlineData(@"C:\Users\\", @"C:\Users")]
-    [InlineData(@"C:\a\\\b\", @"C:\a\b")]
-    [InlineData("C:/a//b/", @"C:\a\b")]
-    [InlineData(@"\\\server\share", @"\\server\share")]
-    [InlineData(@"\a\\b", @"\a\b")]
-    [InlineData(@"\\?\Volume{x}\a", @"\\?\Volume{x}\a")]
-    [InlineData(@"\\", @"\\")]
-    public void 区切りを統一して連続区切りを畳み末尾区切りを除去すること(string input, string expected)
-        => Assert.Equal(expected, WindowsPathIdentity.Normalize(input));
-
-    /// @severity=med
-    [Fact]
-    public void UNC共有ルートは末尾区切りが除去されること()
-    {
-        Assert.Equal(@"\\server\share", WindowsPathIdentity.Normalize(@"\\server\share\"));
-        Assert.Equal(@"\\server\share", WindowsPathIdentity.Normalize(@"\\server\share"));
-        Assert.True(WindowsPathIdentity.Instance.Equals(@"\\server\share\", @"\\SERVER\Share"));
-    }
-
-    /// @severity=med
-    [Fact]
-    public void nullと空文字とComputerPathは等しいこと()
-    {
-        var comparer = WindowsPathIdentity.Instance;
-        Assert.True(comparer.Equals(null, ""));
-        Assert.True(comparer.Equals(null, null));
-        Assert.True(comparer.Equals("", FileSystemService.ComputerPath));
-        Assert.True(comparer.Equals(null, FileSystemService.ComputerPath));
-        Assert.False(comparer.Equals(null, @"C:\"));
-    }
-
-    /// @severity=high
-    /// @description Path.TrimEndingDirectorySeparator はルートをトリムしないため別扱いになる（現挙動の固定）
-    [Fact]
-    public void ドライブルートは末尾区切りの有無で別扱いになること()
-        => Assert.False(WindowsPathIdentity.Instance.Equals(@"C:\", "C:"));
-
-    /// @severity=high
-    [Theory]
-    [InlineData(@"C:\Users\Public", @"c:\users\public")]
-    [InlineData(@"C:\Users\", @"C:\USERS")]
-    public void 大小文字と末尾区切りの差を無視して同一視されること(string left, string right)
-    {
-        var comparer = WindowsPathIdentity.Instance;
-        Assert.True(comparer.Equals(left, right));
-        Assert.Equal(comparer.GetHashCode(left), comparer.GetHashCode(right));
-    }
-
-    /// @severity=high
-    /// @description 同じフォルダーを指す表記揺れ（区切り種類・連続区切り）は同一視され、ハッシュも一致すること。
-    /// 同一視されないと同じフォルダーが別タブ・別監視キー・別フォルダー別設定として扱われてしまう
-    [Theory]
-    [InlineData("C:/Users", @"C:\Users")]
-    [InlineData(@"C:\a\\b", "c:/A/B/")]
-    public void 区切り種類の差と連続区切りも同一視されること(string left, string right)
-    {
-        var comparer = WindowsPathIdentity.Instance;
-        Assert.True(comparer.Equals(left, right));
-        Assert.Equal(comparer.GetHashCode(left), comparer.GetHashCode(right));
-    }
-
-    /// @severity=med
-    /// @description UNC の先頭 \\ は意味を持つので畳まない
-    [Fact]
-    public void UNCの先頭の二重区切りは畳まれないこと()
-    {
-        Assert.Equal(@"\\server\share", WindowsPathIdentity.Normalize(@"\\server\\share\"));
-        Assert.Equal(@"\\server\share", WindowsPathIdentity.Normalize("//server/share/"));
-    }
-}
-
-// ============================================================
-// 🌪️ 環境異常（Environmental Chaos）
-// ============================================================
-
-/// <summary>設定ファイルの壊れ耐性。@category=chaos</summary>
+/// <summary>
+/// フォルダー別表示設定（<see cref="FolderViewSettingsService"/>）の壊れ耐性・世代移行・並行性・確定保存。
+/// 実ユーザーのデータは <see cref="AppStorageScope"/> で隔離する。
+/// </summary>
 [Collection(AppStorageCollection.Name)]
-public class SettingsServiceChaosTests
-{
-    /// @severity=high
-    [Fact]
-    public void 壊れた設定ファイルはcorruptJsonへ退避されること()
-    {
-        using var scope = new AppStorageScope();
-        const string broken = "{ \"StartupPath\": ";
-        File.WriteAllText(scope.SettingsPath, broken);
-
-        _ = SettingsService.Load();
-
-        var preserved = Directory.GetFiles(scope.Directory, "settings-*.corrupt.json");
-        var path = Assert.Single(preserved);
-        Assert.Equal(broken, File.ReadAllText(path));
-        // 退避しても原本は消さない（次回起動でも同じ判断ができる）
-        Assert.True(File.Exists(scope.SettingsPath));
-    }
-
-    /// @severity=high
-    [Fact]
-    public void 壊れた設定ファイルはバックアップから復旧されること()
-    {
-        using var scope = new AppStorageScope();
-        File.WriteAllText(scope.SettingsPath, "{ 壊れた JSON");
-        File.WriteAllText(
-            scope.SettingsPath + ".bak",
-            """{"StartupPath":"D:\\backup","SidebarWidth":321,"CheckUpdatesOnStartup":false}""");
-
-        var settings = SettingsService.Load();
-
-        Assert.Equal(@"D:\backup", settings.StartupPath);
-        Assert.Equal(321, settings.SidebarWidth);
-        Assert.False(settings.CheckUpdatesOnStartup);
-    }
-
-    /// @severity=med
-    [Fact]
-    public void 本体とバックアップの両方が壊れていても既定値を返すこと()
-    {
-        using var scope = new AppStorageScope();
-        File.WriteAllText(scope.SettingsPath, "{ 壊れた JSON");
-        File.WriteAllText(scope.SettingsPath + ".bak", "これも JSON ではない");
-
-        var settings = SettingsService.Load();
-
-        Assert.Equal("Details", settings.DefaultViewMode);
-    }
-
-    /// @severity=med
-    [Fact]
-    public void 設定ファイルが無いときは退避せず既定値を返すこと()
-    {
-        using var scope = new AppStorageScope();
-
-        var settings = SettingsService.Load();
-
-        Assert.True(settings.RememberWindowBounds);
-        Assert.Empty(Directory.GetFiles(scope.Directory, "settings-*.corrupt.json"));
-    }
-
-    /// @severity=low
-    [Fact]
-    public void 中身がnullの設定ファイルは退避せず既定値を返すこと()
-    {
-        using var scope = new AppStorageScope();
-        File.WriteAllText(scope.SettingsPath, "null");
-
-        var settings = SettingsService.Load();
-
-        Assert.Equal("Details", settings.DefaultViewMode);
-        Assert.Empty(Directory.GetFiles(scope.Directory, "settings-*.corrupt.json"));
-    }
-}
-
-/// <summary>フォルダー別表示設定の壊れ耐性。@category=chaos</summary>
-[Collection(AppStorageCollection.Name)]
-public class FolderViewSettingsServiceChaosTests
+public class FolderViewSettingsServiceTests
 {
     private const string SamplePath = @"C:\Kiriha.Tests\folderview-sample";
+
+    // ---- 壊れ耐性（chaos）----
 
     /// @severity=high
     [Fact]
@@ -396,207 +227,271 @@ public class FolderViewSettingsServiceChaosTests
         Assert.Equal(24, stored.IconSize);
     }
 
-    /// @severity=high
-    /// @description Enum.TryParse が受け入れる未定義の数値文字列で、一覧の全表示モードを
-    /// false にしないこと。
-    [Fact]
-    public void 未定義の表示モードは現在の有効な表示を維持すること()
-    {
-        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true)
-        {
-            ViewMode = ViewMode.List,
-        };
-
-        tab.ApplyFolderViewSettings(new FolderViewSettings { ViewMode = "999" });
-
-        Assert.Equal(ViewMode.List, tab.ViewMode);
-        Assert.True(tab.IsListView);
-    }
-}
-
-/// <summary>属性付きファイルの列挙（Explorer パリティ）。@category=chaos</summary>
-public class FileSystemServiceChaosTests
-{
-    /// @severity=high
-    [Fact]
-    public void 隠し属性とシステム属性の両方が付いたファイルは表示設定でも列挙されないこと()
-    {
-        using var temp = new TempDirectory("hidden-system-file");
-        temp.CreateFile("ふつう.txt");
-        var protectedFile = temp.CreateFile("desktop.ini");
-        File.SetAttributes(protectedFile, File.GetAttributes(protectedFile) | FileAttributes.Hidden | FileAttributes.System);
-
-        var entries = FileSystemService.GetEntries(temp.Root, new ShellOptions { ShowHidden = true, ShowExtensions = true });
-
-        Assert.Equal(new[] { "ふつう.txt" }, entries.Select(e => e.Name));
-    }
-
-    /// @severity=high
-    [Fact]
-    public void 隠し属性とシステム属性の両方が付いたフォルダーは表示設定でも列挙されないこと()
-    {
-        using var temp = new TempDirectory("hidden-system-dir");
-        temp.CreateSubDirectory("ふつうフォルダー");
-        var protectedDir = temp.CreateSubDirectory("My Music");
-        new DirectoryInfo(protectedDir).Attributes |= FileAttributes.Hidden | FileAttributes.System;
-
-        var entries = FileSystemService.GetEntries(temp.Root, new ShellOptions { ShowHidden = true });
-
-        Assert.Equal(new[] { "ふつうフォルダー" }, entries.Select(e => e.Name));
-    }
-
-    /// @severity=med
-    [Fact]
-    public void 拡張子非表示でもドットで始まるファイル名は空にならないこと()
-    {
-        using var temp = new TempDirectory("dotfile");
-        temp.CreateFile(".gitignore");
-
-        var entries = FileSystemService.GetEntries(temp.Root, new ShellOptions { ShowExtensions = false });
-
-        Assert.Equal(".gitignore", Assert.Single(entries).DisplayName);
-    }
-
-    /// @severity=med
-    /// @description 「例外を投げない」契約ではなく、TabViewModel が捕捉して案内を出す分担を固定する
-    [Fact]
-    public void 存在しないフォルダーではDirectoryNotFoundExceptionを投げること()
-    {
-        using var temp = new TempDirectory("missing");
-
-        Assert.Throws<DirectoryNotFoundException>(
-            () => FileSystemService.GetEntries(temp.Combine("消えたフォルダー"), new ShellOptions()));
-    }
-}
-
-// ============================================================
-// ⚡ 並行性（Concurrency Chaos）
-// ============================================================
-
-/// <summary>設定保存のアトミック性。@category=concurrency</summary>
-[Collection(AppStorageCollection.Name)]
-public class SettingsServiceConcurrencyTests
-{
-    /// @severity=high
-    [Fact]
-    public async Task 並行保存中でも設定ファイルが常に有効なJSONであること()
+    /// <summary>現行世代の項目が空 Path・null だと本体全体を破損扱いにし、辞書へ取り込む前にバックアップへ戻す。</summary>
+    [Theory]
+    [InlineData("""{"SchemaVersion":1,"Folders":[{"Path":"C:/primary","UpdatedUtcTicks":200},{"Path":"  ","UpdatedUtcTicks":100}]}""")]
+    [InlineData("""{"SchemaVersion":1,"Folders":[{"Path":"C:/primary","UpdatedUtcTicks":200},null]}""")]
+    public void 空のPathやnull項目を含む本体は破損としてバックアップから復旧すること(string primary)
     {
         using var scope = new AppStorageScope();
-        SettingsService.Save(TestSettings.Snapshot(300));
+        File.WriteAllText(scope.FolderViewsPath, primary);
+        File.WriteAllText(
+            scope.FolderViewsPath + ".bak",
+            """{"SchemaVersion":1,"Folders":[{"Path":"C:/backup","UpdatedUtcTicks":100}]}""");
 
-        const int writers = 4;
-        var failures = new ConcurrentBag<string>();
-        using var start = new Barrier(writers + 1);
-        using var writersDone = new CountdownEvent(writers);
+        using var service = new FolderViewSettingsService();
 
-        var writerTasks = Enumerable.Range(0, writers).Select(index => Task.Run(() =>
+        Assert.True(service.TryGet(@"C:\backup", out _));
+        Assert.False(service.TryGet(@"C:\primary", out _));
+    }
+
+    [Fact]
+    public void 読み取り失敗が再試行の上限を超えて続けば本体を諦めてバックアップへ切り替えること()
+    {
+        using var scope = new AppStorageScope();
+        File.WriteAllText(
+            scope.FolderViewsPath,
+            """{"SchemaVersion":1,"Folders":[{"Path":"C:/primary","UpdatedUtcTicks":200}]}""");
+        File.WriteAllText(
+            scope.FolderViewsPath + ".bak",
+            """{"SchemaVersion":1,"Folders":[{"Path":"C:/backup","UpdatedUtcTicks":100}]}""");
+        var primaryReads = 0;
+
+        using var service = new FolderViewSettingsService(path =>
         {
-            start.SignalAndWait();
-            try
+            if (path == scope.FolderViewsPath)
             {
-                for (var round = 0; round < 60; round++)
-                {
-                    SettingsService.Save(TestSettings.Snapshot(301 + index));
-                }
+                primaryReads++;
+                throw new IOException("共有違反が続く");
             }
-            finally
-            {
-                writersDone.Signal();
-            }
-        })).ToArray();
 
-        var readerTask = Task.Run(() =>
-        {
-            start.SignalAndWait();
-            while (!writersDone.IsSet)
-            {
-                // File.Replace は「元ファイルを .bak へ移動 → 一時ファイルを元名へ」の順で動くため、
-                // 同時保存中は外部から一瞬ファイルが存在しない状態を観測できる（OS プリミティブの性質）。
-                // ここで検証したい契約は「壊れた JSON や複数世代が混ざった内容を読まない」ことなので、
-                // 一時的な不在は破損として扱わない。
-                // ※ 「settings.json が無く .bak だけある」状態は Load がバックアップを参照して復旧する。
-                if (!File.Exists(scope.SettingsPath))
-                {
-                    continue;
-                }
-
-                string? text = null;
-                for (var attempt = 0; attempt < 200 && text is null; attempt++)
-                {
-                    try { text = File.ReadAllText(scope.SettingsPath); }
-                    catch (IOException) { Thread.Yield(); }
-                    catch (UnauthorizedAccessException) { Thread.Yield(); }
-                }
-
-                // 共有違反で開けないのは破損ではないので判定対象外
-                if (text is null)
-                {
-                    continue;
-                }
-
-                AppSettings? loaded;
-                try
-                {
-                    loaded = JsonSerializer.Deserialize(text, SettingsJsonContext.Default.AppSettings);
-                }
-                catch (JsonException ex)
-                {
-                    failures.Add($"壊れた JSON を読み取りました: {ex.Message}");
-                    break;
-                }
-
-                if (loaded is null)
-                {
-                    failures.Add("設定ファイルから null を読み取りました");
-                    break;
-                }
-
-                if (!TestSettings.IsConsistent(loaded))
-                {
-                    failures.Add($"複数世代が混ざった内容を読み取りました: {loaded.SidebarWidth}");
-                    break;
-                }
-            }
+            return File.ReadAllText(path);
         });
 
-        await Task.WhenAll(writerTasks.Append(readerTask));
-        Assert.Empty(failures);
+        Assert.Equal(4, primaryReads);
+        Assert.True(service.TryGet(@"C:\backup", out _));
+        Assert.False(service.TryGet(@"C:\primary", out _));
     }
 
-    /// @severity=high
     [Fact]
-    public async Task 並行保存の完了後にLoadが書き込んだ値のいずれかを返すこと()
+    public void I_O以外の読み取り失敗は再試行せずバックアップへ切り替えること()
     {
         using var scope = new AppStorageScope();
-        SettingsService.Save(TestSettings.Snapshot(300));
+        File.WriteAllText(
+            scope.FolderViewsPath,
+            """{"SchemaVersion":1,"Folders":[{"Path":"C:/primary","UpdatedUtcTicks":200}]}""");
+        File.WriteAllText(
+            scope.FolderViewsPath + ".bak",
+            """{"SchemaVersion":1,"Folders":[{"Path":"C:/backup","UpdatedUtcTicks":100}]}""");
+        var primaryReads = 0;
 
-        const int writers = 4;
-        using var start = new Barrier(writers);
-        await Task.WhenAll(Enumerable.Range(0, writers).Select(index => Task.Run(() =>
+        using var service = new FolderViewSettingsService(path =>
         {
-            start.SignalAndWait();
-            for (var round = 0; round < 60; round++)
+            if (path == scope.FolderViewsPath)
             {
-                SettingsService.Save(TestSettings.Snapshot(301 + index));
+                primaryReads++;
+                throw new UnauthorizedAccessException("アクセス拒否");
             }
-        })));
 
-        var loaded = SettingsService.Load();
-        Assert.True(TestSettings.IsConsistent(loaded), $"整合しない設定が読み込まれました: {loaded.SidebarWidth}");
-        // 下限はシード値 300 の「次」から。Save は例外を握りつぶすため、300 を許容すると
-        // 並行保存が全滅していてもこのテストが通ってしまう（検証したいのは書き込みの成功）。
-        Assert.InRange(loaded.SidebarWidth, 301, 300 + writers);
-        // 一時ファイルや破損退避ファイルを残さない。
-        Assert.True(File.Exists(scope.SettingsPath));
-        Assert.Empty(Directory.GetFiles(scope.Directory, "*.tmp"));
-        Assert.Empty(Directory.GetFiles(scope.Directory, "*.corrupt.json"));
+            return File.ReadAllText(path);
+        });
+
+        Assert.Equal(1, primaryReads);
+        Assert.True(service.TryGet(@"C:\backup", out _));
     }
-}
 
-/// <summary>フォルダー別表示設定の一貫性と確定保存。@category=concurrency</summary>
-[Collection(AppStorageCollection.Name)]
-public class FolderViewSettingsServiceConcurrencyTests
-{
+    /// @description 重複を1件に畳んだ結果は、次の保存でファイルへも反映する。
+    [Fact]
+    public void 読み込みで畳んだ重複は保存で1件へ書き戻されること()
+    {
+        using var scope = new AppStorageScope();
+        File.WriteAllText(
+            scope.FolderViewsPath,
+            """
+            {"SchemaVersion":1,"Folders":[
+              {"Path":"C:/work","ViewMode":"Icons","UpdatedUtcTicks":200},
+              {"Path":"C:\\work","ViewMode":"List","UpdatedUtcTicks":100}
+            ]}
+            """);
+
+        using var service = new FolderViewSettingsService();
+        service.Flush();
+
+        var folder = Assert.Single(TestFolderView.ReadStore(scope.FolderViewsPath).Folders);
+        Assert.Equal("Icons", folder.ViewMode);
+    }
+
+    [Fact]
+    public void 読み込みで上限を超えた分は古い順に捨てて書き戻すこと()
+    {
+        using var scope = new AppStorageScope();
+        var store = new FolderViewSettingsStore
+        {
+            SchemaVersion = FolderViewSettingsStore.CurrentSchemaVersion,
+            Folders = Enumerable.Range(1, 4097)
+                .Select(index => new FolderViewSettings { Path = $@"C:\Kiriha.Tests\load-cap\{index}", UpdatedUtcTicks = index })
+                .ToList(),
+        };
+        File.WriteAllText(
+            scope.FolderViewsPath,
+            JsonSerializer.Serialize(store, FolderViewSettingsJsonContext.Default.FolderViewSettingsStore));
+
+        using var service = new FolderViewSettingsService();
+        service.Flush();
+
+        Assert.False(service.TryGet(@"C:\Kiriha.Tests\load-cap\1", out _));
+        Assert.True(service.TryGet(@"C:\Kiriha.Tests\load-cap\2", out _));
+        Assert.Equal(4096, TestFolderView.ReadStore(scope.FolderViewsPath).Folders.Count);
+    }
+
+    // ---- 変更の記録（Set / Clear / ReplaceDefaultColumnWidth）----
+
+    [Fact]
+    public void 空のパスへの設定は記録せず保存もしないこと()
+    {
+        using var scope = new AppStorageScope();
+        using var service = new FolderViewSettingsService();
+
+        service.Set("", TestFolderView.Variant(0));
+        service.Flush();
+
+        Assert.False(File.Exists(scope.FolderViewsPath));
+    }
+
+    /// @description 同じ内容の再設定は更新時刻を進めず、保存も走らせない（保存が走れば .bak ができる）。
+    [Fact]
+    public void 同じ内容を再設定しても更新時刻を変えず再保存しないこと()
+    {
+        using var scope = new AppStorageScope();
+        using var service = new FolderViewSettingsService();
+        service.Set(SamplePath, TestFolderView.Variant(0));
+        service.Flush();
+        Assert.True(service.TryGet(SamplePath, out var first));
+
+        service.Set(SamplePath, TestFolderView.Variant(0));
+        service.Flush();
+
+        Assert.True(service.TryGet(SamplePath, out var second));
+        Assert.Equal(first.UpdatedUtcTicks, second.UpdatedUtcTicks);
+        Assert.False(File.Exists(scope.FolderViewsPath + ".bak"));
+    }
+
+    [Fact]
+    public void 内容を変えて再設定すると新しい内容へ置き換わること()
+    {
+        using var scope = new AppStorageScope();
+        using var service = new FolderViewSettingsService();
+        service.Set(SamplePath, TestFolderView.Variant(0));
+
+        service.Set(SamplePath, TestFolderView.Variant(1));
+
+        Assert.True(service.TryGet(SamplePath, out var stored));
+        Assert.Equal("List", stored.ViewMode);
+        Assert.Equal(24, stored.IconSize);
+    }
+
+    [Fact]
+    public void 上限に達した状態で新しいパスを足すと古い一部を捨てること()
+    {
+        using var scope = new AppStorageScope();
+        using var service = new FolderViewSettingsService();
+        for (var index = 0; index <= 4096; index++)
+        {
+            service.Set($@"C:\Kiriha.Tests\cap-sync\{index}", TestFolderView.Variant(index));
+        }
+
+        service.Flush();
+
+        // 4096 件に達した時点で 512 件（上限の 1/8）を捨ててから 1 件足す。
+        Assert.Equal(3585, TestFolderView.ReadStore(scope.FolderViewsPath).Folders.Count);
+        Assert.True(service.TryGet(@"C:\Kiriha.Tests\cap-sync\4096", out _));
+    }
+
+    [Fact]
+    public void 全消去して保存すると空の現行世代が書かれること()
+    {
+        using var scope = new AppStorageScope();
+        using var service = new FolderViewSettingsService();
+        service.Set(SamplePath, TestFolderView.Variant(0));
+        service.Flush();
+
+        service.Clear();
+        service.Flush();
+
+        var store = TestFolderView.ReadStore(scope.FolderViewsPath);
+        Assert.Equal(FolderViewSettingsStore.CurrentSchemaVersion, store.SchemaVersion);
+        Assert.Empty(store.Folders);
+    }
+
+    private const string UnchangedStore =
+        """{"SchemaVersion":1,"Folders":[{"Path":"C:/default","ColumnWidths":{"Size":100},"UpdatedUtcTicks":200}]}""";
+
+    [Fact]
+    public void 旧既定幅と一致する列が無ければ保存し直さないこと()
+    {
+        using var scope = new AppStorageScope();
+        File.WriteAllText(scope.FolderViewsPath, UnchangedStore);
+        using var service = new FolderViewSettingsService();
+
+        service.ReplaceDefaultColumnWidth("Size", 140, 60);
+        service.Flush();
+
+        Assert.Equal(UnchangedStore, File.ReadAllText(scope.FolderViewsPath));
+    }
+
+    [Fact]
+    public void 破棄後の列幅の移行は記憶も保存も変えないこと()
+    {
+        using var scope = new AppStorageScope();
+        File.WriteAllText(scope.FolderViewsPath, UnchangedStore);
+        var service = new FolderViewSettingsService();
+        service.Dispose();
+
+        service.ReplaceDefaultColumnWidth("Size", 100, 60);
+        service.Flush();
+
+        Assert.True(service.TryGet(@"C:\default", out var stored));
+        Assert.Equal(100, stored.ColumnWidths["Size"]);
+        Assert.Equal(UnchangedStore, File.ReadAllText(scope.FolderViewsPath));
+    }
+
+    // ---- 保存（Flush）の失敗と繰り返し ----
+
+    /// @description 書けなかった分は保留のまま残し、次の Flush で書き直す。
+    [Fact]
+    public void 保存に失敗しても例外を投げず次のFlushで書き直すこと()
+    {
+        using var scope = new AppStorageScope();
+        using var service = new FolderViewSettingsService();
+        Directory.CreateDirectory(scope.FolderViewsPath);
+        service.Set(SamplePath, TestFolderView.Variant(0));
+
+        var failed = Record.Exception(service.Flush);
+        Directory.Delete(scope.FolderViewsPath);
+        service.Flush();
+
+        Assert.Null(failed);
+        var folder = Assert.Single(TestFolderView.ReadStore(scope.FolderViewsPath).Folders);
+        Assert.Equal(SamplePath, folder.Path, ignoreCase: true);
+        Assert.Empty(Directory.GetFiles(scope.Directory, "*.tmp"));
+    }
+
+    /// @description 変更が無ければ二度目の Flush はファイルを書き換えない（書き換えれば .bak ができる）。
+    [Fact]
+    public void 続けてFlushしても二度目は書き込まないこと()
+    {
+        using var scope = new AppStorageScope();
+        using var service = new FolderViewSettingsService();
+        service.Set(SamplePath, TestFolderView.Variant(0));
+        service.Flush();
+
+        service.Flush();
+
+        Assert.False(File.Exists(scope.FolderViewsPath + ".bak"));
+    }
+
+    // ---- 並行性（concurrency）----
+
     /// @severity=high
     [Fact]
     public async Task 同一パスへ並行更新してもTryGetが一貫したスナップショットを返すこと()
@@ -795,5 +690,45 @@ public class FolderViewSettingsServiceConcurrencyTests
         Assert.Equal(
             store.Folders.Select(folder => folder.Path).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
             store.Folders.Count);
+    }
+}
+
+/// <summary>FolderViewSettings の相関付きバリアントと、永続化ファイルの読み戻しヘルパー。</summary>
+internal static class TestFolderView
+{
+    public static FolderViewSettings Variant(int seed)
+    {
+        var iconsView = seed % 2 == 0;
+        return new FolderViewSettings
+        {
+            ViewMode = iconsView ? "Icons" : "List",
+            IconSize = iconsView ? 96 : 24,
+            SortKey = iconsView ? "Size" : "Name",
+            SortAscending = iconsView,
+        };
+    }
+
+    /// <summary>4つのプロパティが同一バリアント由来か（＝torn read が起きていないか）。</summary>
+    public static bool IsConsistent(FolderViewSettings settings)
+    {
+        if (settings.ViewMode != "Icons" && settings.ViewMode != "List")
+        {
+            return false;
+        }
+
+        var iconsView = settings.ViewMode == "Icons";
+        return settings.IconSize.Equals(iconsView ? 96d : 24d)
+               && settings.SortKey == (iconsView ? "Size" : "Name")
+               && settings.SortAscending == iconsView;
+    }
+
+    public static FolderViewSettingsStore ReadStore(string path)
+    {
+        Assert.True(File.Exists(path), $"フォルダー別表示設定が保存されていません: {path}");
+        var store = JsonSerializer.Deserialize(
+            File.ReadAllText(path),
+            FolderViewSettingsJsonContext.Default.FolderViewSettingsStore);
+        Assert.NotNull(store);
+        return store!;
     }
 }

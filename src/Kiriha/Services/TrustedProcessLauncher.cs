@@ -35,7 +35,7 @@ internal static class TrustedProcessLauncher
         return process.ExitCode;
     }
 
-    private static ProcessStartInfo CreateStartInfo(
+    internal static ProcessStartInfo CreateStartInfo(
         string fileName, IEnumerable<string> arguments, string workingDirectory, bool runAsAdmin, bool hidden)
     {
         var executable = ResolveExecutable(fileName);
@@ -71,6 +71,13 @@ internal static class TrustedProcessLauncher
     }
 
     private static string ResolveExecutable(string fileName)
+        => ResolveExecutable(
+            fileName,
+            Environment.GetEnvironmentVariable("PATH"),
+            Environment.GetEnvironmentVariable("PATHEXT"));
+
+    /// <summary>テスト用に PATH と PATHEXT を引数で受ける。null は環境変数が未設定の場合と同じ扱い。</summary>
+    internal static string ResolveExecutable(string fileName, string? pathVariable, string? pathExtVariable)
     {
         var systemDirectory = Environment.SystemDirectory;
         var windowsDirectory = Environment.GetFolderPath(Environment.SpecialFolder.Windows);
@@ -106,9 +113,9 @@ internal static class TrustedProcessLauncher
 
         var extensions = Path.HasExtension(fileName)
             ? [""]
-            : (Environment.GetEnvironmentVariable("PATHEXT") ?? ".EXE;.CMD;.BAT")
+            : (pathExtVariable ?? ".EXE;.CMD;.BAT")
                 .Split(';', StringSplitOptions.RemoveEmptyEntries);
-        foreach (var directory in (Environment.GetEnvironmentVariable("PATH") ?? "")
+        foreach (var directory in (pathVariable ?? "")
                      .Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries))
         {
             foreach (var extension in extensions)

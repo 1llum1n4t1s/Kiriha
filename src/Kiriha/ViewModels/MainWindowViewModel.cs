@@ -640,7 +640,7 @@ public partial class MainWindowViewModel : ObservableObject
     ];
 
     /// <summary>VSCode と同じ観点の名前検証（空 / 無効文字 / 予約名 / 既存）。問題なければ null。</summary>
-    private static string? ValidateNewTreeItemName(string parentPath, string input)
+    internal static string? ValidateNewTreeItemName(string parentPath, string input)
     {
         var name = input.Trim();
         if (name.Length == 0)
@@ -715,7 +715,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>fresh の子を列挙し直し、previous（再列挙前の同じパスのノード）の展開状態を
     /// 同じパスの新しい子へ引き継ぐ。列挙済みだった子は同様に再帰で列挙し直す。</summary>
-    private static async Task ReloadNodeRecursivelyAsync(
+    internal static async Task ReloadNodeRecursivelyAsync(
         Models.FolderTreeNode fresh, Models.FolderTreeNode previous)
     {
         if (!previous.HasLoadedChildren)
@@ -758,7 +758,7 @@ public partial class MainWindowViewModel : ObservableObject
             : node.Kind == Models.FolderTreeNode.NodeKind.Computer ? "\0computer" : null;
 
     /// <summary>読み込み済みのノードから path に一致するものを探す（見つからなければ null）。</summary>
-    private static Models.FolderTreeNode? FindLoadedNodeByPath(Models.FolderTreeNode node, string path)
+    internal static Models.FolderTreeNode? FindLoadedNodeByPath(Models.FolderTreeNode node, string path)
     {
         if (node.Path.Length > 0 && WindowsPathIdentity.Instance.Equals(node.Path, path))
         {
@@ -2589,7 +2589,7 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>目印の付いた項目から「どのリストの何番目か」を求める。</summary>
-    private static (List<BookmarkNode> Target, int Index) ResolveBookmarkInsertion(
+    internal static (List<BookmarkNode> Target, int Index) ResolveBookmarkInsertion(
         List<BookmarkNode> bookmarks, BookmarkNode? reference, BookmarkDropMark mark)
     {
         if (reference is null || mark == BookmarkDropMark.None)
@@ -3048,30 +3048,39 @@ public partial class MainWindowViewModel : ObservableObject
     public void MoveTab(TabViewModel tab, int targetIndex)
     {
         var from = Tabs.IndexOf(tab);
-        if (from < 0 || targetIndex < 0 || targetIndex >= Tabs.Count || from == targetIndex)
+        var target = ResolveTabMoveTarget(from, targetIndex, Tabs.Count, Tabs.Count(t => t.IsPinned), tab.IsPinned);
+        if (target < 0)
         {
             return;
         }
 
-        var pinnedCount = Tabs.Count(t => t.IsPinned);
-        if (tab.IsPinned && targetIndex >= pinnedCount)
+        MoveTabPreservingSelection(from, target);
+
+        if (tab.IsPinned)
+        {
+            SavePinned();
+        }
+    }
+
+    /// <summary>タブの移動先を、固定 / 非固定の境界を越えない位置へ丸める。動かさないなら -1。
+    /// テストから直接叩けるよう internal static にしてある。</summary>
+    internal static int ResolveTabMoveTarget(int from, int targetIndex, int tabCount, int pinnedCount, bool isPinned)
+    {
+        if (from < 0 || targetIndex < 0 || targetIndex >= tabCount || from == targetIndex)
+        {
+            return -1;
+        }
+
+        if (isPinned && targetIndex >= pinnedCount)
         {
             targetIndex = pinnedCount - 1;
         }
-        else if (!tab.IsPinned && targetIndex < pinnedCount)
+        else if (!isPinned && targetIndex < pinnedCount)
         {
             targetIndex = pinnedCount;
         }
 
-        if (from != targetIndex)
-        {
-            MoveTabPreservingSelection(from, targetIndex);
-
-            if (tab.IsPinned)
-            {
-                SavePinned();
-            }
-        }
+        return from == targetIndex ? -1 : targetIndex;
     }
 
     /// <summary>フォルダー群を指定位置へ新しいタブとして開いて選択する（タブバーへのドロップ用）。
@@ -3553,7 +3562,7 @@ public partial class MainWindowViewModel : ObservableObject
     }
 
     /// <summary>サイドバー項目のパス→画像アイコン対応表を、現在のアイコンセット設定で構築する。</summary>
-    private static Dictionary<string, Avalonia.Media.IImage> BuildSidebarIconImages(
+    internal static Dictionary<string, Avalonia.Media.IImage> BuildSidebarIconImages(
         QuickAccessService.Snapshot quickAccess,
         IReadOnlyList<DriveDisplay> drives,
         FileIconSet iconSet,
@@ -3603,7 +3612,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>左ペインに並べるドライブ情報。DriveInfo へのアクセスは UI スレッドをブロックしうるため
     /// 必ずバックグラウンドスレッドで生成し、この不変データだけを UI スレッドへ渡す。</summary>
-    private readonly record struct DriveDisplay(string Name, string Path, string Tooltip);
+    internal readonly record struct DriveDisplay(string Name, string Path, string Tooltip);
 
     private static List<DriveDisplay> GetDriveDisplays()
     {

@@ -236,7 +236,7 @@ internal static partial class DirectoryChangeSource
             || path.StartsWith(Path.EndsInDirectorySeparator(normalized) ? normalized : normalized + '\\', StringComparison.OrdinalIgnoreCase);
     }
 
-    private static (string Directory, string Root) ResolveDirectory(string path)
+    internal static (string Directory, string Root) ResolveDirectory(string path)
     {
         var fullPath = Path.GetFullPath(path);
         // Exists はアクセス拒否も false に潰すため、権限拒否をポーリングへ渡せる属性取得を使う。

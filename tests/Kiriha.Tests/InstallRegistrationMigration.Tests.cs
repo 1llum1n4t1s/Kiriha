@@ -85,6 +85,66 @@ public sealed class InstallRegistrationMigrationTests
         Assert.Null(registry.OpenSubKey(@"Software\Classes\Directory\shell\Kiriha"));
     }
 
+    [Theory]
+    [InlineData("relative", @"C:\Kiriha.Tests\Legacy")]
+    [InlineData(@"C:\Kiriha.Tests\Install", "relative")]
+    public void 相対パスは確認せず拒否する(string install, string legacy)
+    {
+        using var scope = new AppStorageScope();
+        using var registry = Registry.CurrentUser.CreateSubKey(AppStoragePaths.RegistryPath(""));
+
+        var error = Assert.Throws<ArgumentException>(() => InstallRegistrationMigration.VerifyAndRepair(install, legacy, registry));
+
+        Assert.Equal("インストール先の確認には絶対パスが必要です。", error.Message);
+    }
+
+    [Fact]
+    public void 削除先の登録が無ければ起動登録を変更しない()
+    {
+        using var scope = new AppStorageScope();
+        using var registry = Registry.CurrentUser.CreateSubKey(AppStoragePaths.RegistryPath(""));
+        var legacy = Path.Combine(scope.Directory, "Kiriha");
+        using (var run = registry.CreateSubKey(RunKey)) run.SetValue("Kiriha", "original");
+
+        var error = Assert.Throws<IOException>(() => InstallRegistrationMigration.VerifyAndRepair(Path.Combine(legacy, "App"), legacy, registry));
+
+        using var result = registry.OpenSubKey(RunKey)!;
+        Assert.Equal(("新しいインストール先の登録を確認できません。データは従来の保存先に保持しています。セットアップを再実行してください。", "original"),
+            (error.Message, result.GetValue("Kiriha")));
+    }
+
+    [Fact]
+    public void 引用符の無い旧自動起動も新しい起動先へ移す()
+    {
+        using var scope = new AppStorageScope();
+        using var registry = Registry.CurrentUser.CreateSubKey(AppStoragePaths.RegistryPath(""));
+        var legacy = Path.Combine(scope.Directory, "Kiriha");
+        var install = Path.Combine(legacy, "App");
+        Register(registry, install);
+        using (var run = registry.CreateSubKey(RunKey)) run.SetValue("Kiriha", Path.Combine(legacy, "current", "Kiriha.exe"));
+
+        InstallRegistrationMigration.VerifyAndRepair(install, legacy, registry);
+
+        using var result = registry.OpenSubKey(RunKey)!;
+        Assert.Equal($"\"{Path.Combine(install, "current", "Kiriha.exe")}\"", result.GetValue("Kiriha"));
+    }
+
+    [Fact]
+    public void 末尾の区切りと大文字小文字が違っても登録を確認して移す()
+    {
+        using var scope = new AppStorageScope();
+        using var registry = Registry.CurrentUser.CreateSubKey(AppStoragePaths.RegistryPath(""));
+        var legacy = Path.Combine(scope.Directory, "Kiriha");
+        var install = Path.Combine(legacy, "App");
+        Register(registry, install);
+        using (var run = registry.CreateSubKey(RunKey)) run.SetValue("Kiriha", $"\"{Path.Combine(legacy, "current", "Kiriha.exe")}\"");
+
+        InstallRegistrationMigration.VerifyAndRepair(install.ToUpperInvariant() + @"\", legacy + @"\", registry);
+
+        using var result = registry.OpenSubKey(RunKey)!;
+        Assert.Equal($"\"{Path.Combine(install.ToUpperInvariant(), "current", "Kiriha.exe")}\"", result.GetValue("Kiriha"));
+    }
+
     private static void Register(RegistryKey registry, string install)
     {
         using var key = registry.CreateSubKey(UninstallKey);

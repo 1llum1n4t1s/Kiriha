@@ -141,6 +141,20 @@ public sealed class FileOperationDiagnosticsTests
     }
 
     [Fact]
+    public void ジャンクションは再解析タグを持つ項目として集める()
+    {
+        using var temp = new TempDirectory("collectitem-junction");
+        var target = temp.CreateSubDirectory("target");
+        var link = temp.Combine("link");
+        TestJunction.Create(link, target);
+
+        var item = FileOperationDiagnostics.CollectItem(
+            link, null, new Dictionary<string, VolumeRecycleInfo?>(StringComparer.OrdinalIgnoreCase));
+
+        Assert.Equal(0xA0000003u, item.ReparseTag);
+    }
+
+    [Fact]
     public void ボリュームGUIDを取り出す()
     {
         Assert.Equal("{ab-12}", FileOperationDiagnostics.ExtractVolumeGuid(@"\\?\Volume{ab-12}\"));

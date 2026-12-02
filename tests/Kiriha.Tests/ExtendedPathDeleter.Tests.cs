@@ -188,6 +188,27 @@ public sealed partial class ExtendedPathDeleterTests
     }
 
     [Fact]
+    public void 配下で消せなかった項目の親は空でない失敗として重ねて記録しない()
+    {
+        using var temp = new TempDirectory("ext-nested-failure");
+        var target = temp.CreateSubDirectory("target");
+        var sub = Path.Combine(target, "sub");
+        Directory.CreateDirectory(sub);
+        var locked = Path.Combine(sub, "locked.txt");
+        File.WriteAllText(locked, "x");
+
+        ExtendedDeleteResult result;
+        using (new FileStream(locked, FileMode.Open, FileAccess.Read, FileShare.None))
+        {
+            result = ExtendedPathDeleter.DeleteAll([target]);
+        }
+
+        // 共有違反（32）の 1 件だけ。親の sub と target の「空でない」は記録しない。
+        Assert.Equal([(locked, 32)], result.Failures.Select(failure => (failure.Path, failure.Win32Error)));
+        Assert.True(File.Exists(locked));
+    }
+
+    [Fact]
     public void 存在しない対象は失敗にしない()
     {
         using var temp = new TempDirectory("ext-missing");

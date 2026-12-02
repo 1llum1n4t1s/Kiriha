@@ -516,8 +516,13 @@ public static class LicenseService
             _ => RecoveryRedeemResult.Unreachable,
         };
 
-    /// <summary>キーの形式と署名を検証する。</summary>
+    /// <summary>キーの形式と署名を、アプリ埋め込みの公開鍵で検証する。</summary>
     private static bool TryParseAndVerify(string key, out LicensePayload payload)
+        => TryParseAndVerify(key, PublicKeysSpki, out payload);
+
+    /// <summary>キーの形式と署名を検証する。テストが秘密鍵を持たずに署名付きキーを作れるよう、
+    /// 検証に使う公開鍵（SubjectPublicKeyInfo の Base64）を引数で受ける入口。製品の経路は埋め込み鍵だけを渡す。</summary>
+    internal static bool TryParseAndVerify(string key, IReadOnlyList<string> publicKeysSpki, out LicensePayload payload)
     {
         payload = new LicensePayload();
         try
@@ -538,7 +543,7 @@ public static class LicenseService
             var signature = FromBase64Url(parts[1]);
 
             var verified = false;
-            foreach (var spki in PublicKeysSpki)
+            foreach (var spki in publicKeysSpki)
             {
                 using var ecdsa = ECDsa.Create();
                 ecdsa.ImportSubjectPublicKeyInfo(Convert.FromBase64String(spki), out _);
@@ -680,7 +685,7 @@ public static class LicenseService
     /// 失効照会を優先順の URL で試行する。応答を取得できたら結果を、
     /// 全 URL が失敗（HTTP 異常・接続不可）なら null を返す（呼び出し側は猶予期間で継続）。
     /// </summary>
-    private static async Task<LicenseCheckResponse?> QueryRevocationAsync(
+    internal static async Task<LicenseCheckResponse?> QueryRevocationAsync(
         HttpClient http, string purchaseId, CancellationToken ct)
     {
         foreach (var url in CheckUrls)

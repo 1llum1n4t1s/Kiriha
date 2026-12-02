@@ -390,30 +390,11 @@ internal static partial class Program
                 // （正規クライアントは接続直後に AutoFlush で一括送信するため通常は瞬時に完了する）
                 using var readTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                 using var reader = new StreamReader(server, leaveOpen: true);
-                var count = int.TryParse(await ReadActivationLineAsync(reader, 2, readTimeout.Token), out var parsed)
-                    ? Math.Clamp(parsed, 0, 32)
-                    : 0;
-                var args = new string[count];
-                for (var i = 0; i < count; i++)
-                {
-                    args[i] = await ReadActivationLineAsync(
-                        reader, MaxActivationArgumentLength, readTimeout.Token) ?? string.Empty;
-                }
+                var args = await ReadActivationArgumentsAsync(reader, readTimeout.Token);
 
-                Logger.Log($"起動通知を受信しました: {(count == 0 ? "(引数なし)" : string.Join(" | ", args))}");
+                Logger.Log($"起動通知を受信しました: {(args.Length == 0 ? "(引数なし)" : string.Join(" | ", args))}");
 
-                Action<string[]>? handler;
-                lock (ActivationGate)
-                {
-                    handler = _activationHandler;
-                    // ハンドラ未登録なら保留に積む（登録側が同じロック下で拾う）。
-                    if (handler is null && PendingActivationArgs.Count < MaxPendingActivations)
-                    {
-                        PendingActivationArgs.Add(args);
-                    }
-                }
-
-                handler?.Invoke(args);
+                DispatchActivation(args);
             }
             catch (Exception ex)
             {
@@ -421,6 +402,39 @@ internal static partial class Program
                 await Task.Delay(500);
             }
         }
+    }
+
+    /// <summary>引数の件数（1 行目、0〜32 件へ丸める）と、その件数ぶんの引数行を読む。件数が数値でなければ 0 件とする。</summary>
+    internal static async Task<string[]> ReadActivationArgumentsAsync(
+        StreamReader reader, CancellationToken cancellationToken)
+    {
+        var count = int.TryParse(await ReadActivationLineAsync(reader, 2, cancellationToken), out var parsed)
+            ? Math.Clamp(parsed, 0, 32)
+            : 0;
+        var args = new string[count];
+        for (var i = 0; i < count; i++)
+        {
+            args[i] = await ReadActivationLineAsync(
+                reader, MaxActivationArgumentLength, cancellationToken) ?? string.Empty;
+        }
+
+        return args;
+    }
+
+    /// <summary>登録済みのハンドラへ渡す。未登録なら保留に積む（登録側が同じロック下で拾う）。</summary>
+    internal static void DispatchActivation(string[] args)
+    {
+        Action<string[]>? handler;
+        lock (ActivationGate)
+        {
+            handler = _activationHandler;
+            if (handler is null && PendingActivationArgs.Count < MaxPendingActivations)
+            {
+                PendingActivationArgs.Add(args);
+            }
+        }
+
+        handler?.Invoke(args);
     }
 
     /// <summary>改行までを上限付きで読む。同一ユーザーの異常なクライアントが巨大な1行で

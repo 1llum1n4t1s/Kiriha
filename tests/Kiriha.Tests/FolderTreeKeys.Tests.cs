@@ -5,7 +5,8 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-public sealed class FolderTreeListTests
+/// <summary>フォルダーツリーのキー操作の判定（<see cref="FolderTreeKeys"/>）。画面に依存しない部分だけを検証する。</summary>
+public sealed class FolderTreeKeysTests
 {
     // PC
     //   a (展開)
@@ -68,15 +69,19 @@ public sealed class FolderTreeListTests
         Assert.Equal(changes, plan.Changes);
     }
 
+    // ---- Resolve ----
+
     [Theory]
     [InlineData(Key.Left, KeyModifiers.None, nameof(FolderTreeCommand.CollapseOrParent))]
     [InlineData(Key.Left, KeyModifiers.Control, nameof(FolderTreeCommand.CollapseOrParent))]
+    [InlineData(Key.Subtract, KeyModifiers.None, nameof(FolderTreeCommand.CollapseOrParent))]
     [InlineData(Key.Subtract, KeyModifiers.Control, nameof(FolderTreeCommand.CollapseOrParent))]
     [InlineData(Key.Right, KeyModifiers.None, nameof(FolderTreeCommand.ExpandOrNext))]
     [InlineData(Key.Right, KeyModifiers.Control, nameof(FolderTreeCommand.RecursiveExpandOrNext))]
     [InlineData(Key.Add, KeyModifiers.Control, nameof(FolderTreeCommand.Expand))]
     [InlineData(Key.Multiply, KeyModifiers.None, nameof(FolderTreeCommand.RecursiveExpand))]
     [InlineData(Key.Divide, KeyModifiers.Control, nameof(FolderTreeCommand.RecursiveCollapse))]
+    [InlineData(Key.Enter, KeyModifiers.None, nameof(FolderTreeCommand.Toggle))]
     [InlineData(Key.Enter, KeyModifiers.Alt, nameof(FolderTreeCommand.Toggle))]
     [InlineData(Key.Enter, KeyModifiers.Control, nameof(FolderTreeCommand.RecursiveToggle))]
     [InlineData(Key.Up, KeyModifiers.Shift, nameof(FolderTreeCommand.Previous))]
@@ -84,9 +89,11 @@ public sealed class FolderTreeListTests
     [InlineData(Key.PageDown, KeyModifiers.None, nameof(FolderTreeCommand.PageDown))]
     [InlineData(Key.PageUp, KeyModifiers.None, nameof(FolderTreeCommand.PageUp))]
     [InlineData(Key.PageUp, KeyModifiers.Control, nameof(FolderTreeCommand.None))]
+    [InlineData(Key.PageDown, KeyModifiers.Control, nameof(FolderTreeCommand.None))]
     [InlineData(Key.Left, KeyModifiers.Alt, nameof(FolderTreeCommand.None))]
     [InlineData(Key.Right, KeyModifiers.Alt, nameof(FolderTreeCommand.None))]
     [InlineData(Key.Up, KeyModifiers.Alt, nameof(FolderTreeCommand.None))]
+    [InlineData(Key.Home, KeyModifiers.Alt, nameof(FolderTreeCommand.None))]
     [InlineData(Key.Home, KeyModifiers.None, nameof(FolderTreeCommand.None))]
     [InlineData(Key.End, KeyModifiers.None, nameof(FolderTreeCommand.None))]
     [InlineData(Key.Space, KeyModifiers.None, nameof(FolderTreeCommand.None))]
@@ -96,20 +103,26 @@ public sealed class FolderTreeListTests
     public void キーを操作へ対応付ける(Key key, KeyModifiers modifiers, string expected)
         => Assert.Equal(expected, FolderTreeKeys.Resolve(key, modifiers).ToString());
 
+    // ---- PassesToList ----
+
     [Theory]
     [InlineData(Key.Home, KeyModifiers.None, true, true)]
     [InlineData(Key.End, KeyModifiers.None, true, true)]
     [InlineData(Key.Space, KeyModifiers.None, true, true)]
     [InlineData(Key.Up, KeyModifiers.None, false, true)]
     [InlineData(Key.Up, KeyModifiers.None, true, false)]
+    [InlineData(Key.Down, KeyModifiers.None, true, false)]
     [InlineData(Key.Down, KeyModifiers.Control, true, false)]
     [InlineData(Key.Left, KeyModifiers.None, false, false)]
     [InlineData(Key.Right, KeyModifiers.Control, true, false)]
     [InlineData(Key.Up, KeyModifiers.Alt, false, false)]
     [InlineData(Key.Down, KeyModifiers.Alt, false, false)]
     [InlineData(Key.Home, KeyModifiers.Alt, true, false)]
+    [InlineData(Key.PageDown, KeyModifiers.Alt, false, true)]
     public void 標準の移動へ渡すキーを選ぶ(Key key, KeyModifiers modifiers, bool fromRow, bool expected)
         => Assert.Equal(expected, FolderTreeKeys.PassesToList(key, modifiers, fromRow));
+
+    // ---- Plan ----
 
     [Fact]
     public void 左は展開した行を閉じ_それ以外は親へ移る()
@@ -154,6 +167,18 @@ public sealed class FolderTreeListTests
         AssertPlan(tree.Plan(tree.B, FolderTreeCommand.Previous), tree.A2X);
     }
 
+    [Theory]
+    [InlineData(nameof(FolderTreeCommand.None))]
+    [InlineData(nameof(FolderTreeCommand.PageUp))]
+    [InlineData(nameof(FolderTreeCommand.PageDown))]
+    public void 表示範囲が要るコマンドと無指定は処理しない(string commandName)
+    {
+        var tree = new Tree();
+        var command = Enum.Parse<FolderTreeCommand>(commandName);
+
+        Assert.False(tree.Plan(tree.A, command).Handled);
+    }
+
     [Fact]
     public void 再帰の開閉は読み込み済みの子孫を親から順に変える()
     {
@@ -193,6 +218,17 @@ public sealed class FolderTreeListTests
         var tree = new Tree();
 
         AssertPlan(tree.Plan(tree.A2X, FolderTreeCommand.RecursiveExpand), null, (tree.A1, true));
+    }
+
+    [Fact]
+    public void 全て展開済みなら掛け算はどの親にも変更が無く処理しない()
+    {
+        var tree = new Tree();
+        var rows = tree.Rows;
+
+        var plan = FolderTreeKeys.Plan(rows, rows.IndexOf(tree.A2X), FolderTreeCommand.RecursiveExpand, _ => true);
+
+        Assert.False(plan.Handled);
     }
 
     [Fact]

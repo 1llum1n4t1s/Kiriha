@@ -86,9 +86,11 @@ public static class MaterialIconService
     /// 一致順は「ファイル名完全一致 → ファイル名小文字一致 → 拡張子一致 → 既定」。
     /// </summary>
     public static string ResolveIconKey(string name, bool isDirectory, bool preferLight)
-    {
-        var m = Manifest;
+        => ResolveIconKey(Manifest, name, isDirectory, preferLight);
 
+    /// <summary>テスト用にマニフェストを引数で受ける解決本体。</summary>
+    internal static string ResolveIconKey(MaterialIconManifest m, string name, bool isDirectory, bool preferLight)
+    {
         if (isDirectory)
         {
             var lower = name.ToLowerInvariant();

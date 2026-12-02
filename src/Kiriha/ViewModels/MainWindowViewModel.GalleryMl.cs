@@ -69,13 +69,23 @@ public partial class MainWindowViewModel
     public double MlModelDownloadFraction { get; private set; }
     public bool IsMlModelDownloadIndeterminate => !_mlDownloadReported;
     public string MlModelDownloadSizeText => $"{GalleryMlService.ModelDownloadSizeBytes(OptGalleryMlModel) / (1024d * 1024d):0} MiB";
-    public string MlModelStatusText => _mlPreparationError is { } error
-        ? LocalizationService.Text("Text.Settings.MlEnableFailed", error)
-        : IsMlModelDownloading
-            ? _mlDownloadReported
-                ? LocalizationService.Text("Text.Settings.MlDownloading", MlModelDownloadFraction)
-                : LocalizationService.Text("Text.Settings.MlPreparing")
-            : LocalizationService.Text(IsGalleryMlReady ? "Text.Settings.MlReady" : "Text.Settings.MlOff");
+    public string MlModelStatusText => BuildMlModelStatusText(
+        _mlPreparationError, IsMlModelDownloading, _mlDownloadReported, MlModelDownloadFraction, IsGalleryMlReady);
+
+    /// <summary>モデル準備の状態から設定画面の案内文を選ぶ。失敗、取得中（進捗あり・なし）、準備完了、オフの順に優先する。</summary>
+    internal static string BuildMlModelStatusText(
+        string? error, bool isDownloading, bool downloadReported, double downloadFraction, bool isReady)
+        => error is not null
+            ? LocalizationService.Text("Text.Settings.MlEnableFailed", error)
+            : isDownloading
+                ? downloadReported
+                    ? LocalizationService.Text("Text.Settings.MlDownloading", downloadFraction)
+                    : LocalizationService.Text("Text.Settings.MlPreparing")
+                : LocalizationService.Text(isReady ? "Text.Settings.MlReady" : "Text.Settings.MlOff");
+
+    /// <summary>モデルの取得処理。テストでネットワークへ出ないよう差し替えられる。</summary>
+    internal Func<string, IProgress<SuperResolutionProgress>?, CancellationToken, Task> PrepareMlModel { get; set; }
+        = GalleryMlService.PrepareModelAsync;
 
     private void InitializeGalleryMl()
     {
@@ -95,7 +105,7 @@ public partial class MainWindowViewModel
         else NotifyMlPreparationState();
     }
 
-    private async Task PrepareGalleryMlAsync()
+    internal async Task PrepareGalleryMlAsync()
     {
         StopMlPreparation();
         var generation = _mlPreparationGeneration;
@@ -118,7 +128,7 @@ public partial class MainWindowViewModel
         });
         try
         {
-            await GalleryMlService.PrepareModelAsync(model, progress, cancellation.Token);
+            await PrepareMlModel(model, progress, cancellation.Token);
             if (generation != _mlPreparationGeneration || cancellation.IsCancellationRequested) return;
             _settings.GalleryMlEnabled = true;
             SettingsService.Save(_settings);

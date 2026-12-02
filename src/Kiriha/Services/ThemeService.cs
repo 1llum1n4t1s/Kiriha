@@ -207,7 +207,16 @@ public static class ThemeService
 
     private static void ApplyAcrylicBackgrounds(Application app)
     {
-        var variant = app.ActualThemeVariant;
+        foreach (var (key, value) in BuildAcrylicResources(app.ActualThemeVariant, _acrylicEnabled))
+        {
+            app.Resources[key] = value;
+        }
+    }
+
+    /// <summary>テーマとアクリル有効状態から、背景系リソース（キーと値）を組み立てる。Application には触れない。</summary>
+    internal static Dictionary<string, object> BuildAcrylicResources(ThemeVariant variant, bool acrylicEnabled)
+    {
+        var resources = new Dictionary<string, object>();
         var (tabStrip, content, sidebar, omnibox, status, tabActive) = variant == OneDark
             ? (OneDarkTabStripBg, OneDarkContentBg, OneDarkSidebarBg, OneDarkOmniboxBg, OneDarkStatusBg, OneDarkTabActiveBg)
             : variant == Dim
@@ -219,28 +228,28 @@ public static class ThemeService
         // ライトのアクリルだけは地色を淡い青白へ寄せる（LightAcrylicBase の説明を参照）。
         // 暗い系テーマはぼかしを拾っても色味が保たれるので、そのままテーマの地色を使う。
         var isDark = variant == ThemeVariant.Dark || variant == OneDark || variant == Dim;
-        var acrylicBase = _acrylicEnabled && !isDark ? LightAcrylicBase : tabStrip;
+        var acrylicBase = acrylicEnabled && !isDark ? LightAcrylicBase : tabStrip;
 
         // ExperimentalAcrylicMaterial.TintColor は Color 型（Brush ではない）なので専用キーで持つ。
         // TabStripBg 自体は下で透明にすることがあるため、素の基準色はこちらに常時反映する。
-        app.Resources["AcrylicTintColor"] = acrylicBase;
+        resources["AcrylicTintColor"] = acrylicBase;
 
         // ウィンドウ自体の背景（Window.Background）はアクリル有効時のみ透明にし、
         // ExperimentalAcrylicBorder のぼかしをそのまま見せる。無効時は従来どおり不透明。
-        app.Resources["TabStripBg"] = new SolidColorBrush(_acrylicEnabled ? Colors.Transparent : tabStrip);
+        resources["TabStripBg"] = new SolidColorBrush(acrylicEnabled ? Colors.Transparent : tabStrip);
 
         // ぼかしの上に敷くテーマ色の膜（MainWindow.axaml の Border が使う）。
         // アクリル部分が壁紙の色に染まって不透明な面から浮くのを防ぐ。
-        app.Resources["AcrylicScrimBrush"] = new SolidColorBrush(
-            _acrylicEnabled ? WithAlpha(acrylicBase, ScrimAlpha) : Colors.Transparent);
+        resources["AcrylicScrimBrush"] = new SolidColorBrush(
+            acrylicEnabled ? WithAlpha(acrylicBase, ScrimAlpha) : Colors.Transparent);
         // 垂直タブはタイトルバーと同じウィンドウ背景を共有する。OFF時も Window 自体が
         // 不透明な TabStripBg を持つため、ここへ別の面を重ねず質感を連続させる。
-        app.Resources["VerticalTabsSurfaceBg"] = new SolidColorBrush(Colors.Transparent);
-        app.Resources["ContentBg"] = new SolidColorBrush(WithAlpha(content, _acrylicEnabled ? ContentAlpha : (byte)0xFF));
+        resources["VerticalTabsSurfaceBg"] = new SolidColorBrush(Colors.Transparent);
+        resources["ContentBg"] = new SolidColorBrush(WithAlpha(content, acrylicEnabled ? ContentAlpha : (byte)0xFF));
         // 一時通知トースト（「コピーしました」など）の地色は、アクリル有効時も透かさない。
         // ContentBg を共有すると本文の面の上にもう一枚 0x99 を重ねるだけになり、
         // 背後のファイル名が透けて 1.8 秒で消える文言が読み切れなかった。
-        app.Resources["ToastBg"] = new SolidColorBrush(content);
+        resources["ToastBg"] = new SolidColorBrush(content);
         // 設定タブもファイル一覧と同じ「本文の面」。App.axaml の静的な不透明ブラシのままだと
         // アクリル有効時にここだけ濃さが揃わず、コンテンツ島から浮いて見える。
         var settingsPage = variant == OneDark
@@ -250,22 +259,23 @@ public static class ThemeService
                 : variant == ThemeVariant.Dark
                     ? DarkSettingsPageBg
                     : LightSettingsPageBg;
-        app.Resources["SettingsPageBg"] = new SolidColorBrush(
-            WithAlpha(settingsPage, _acrylicEnabled ? ContentAlpha : (byte)0xFF));
+        resources["SettingsPageBg"] = new SolidColorBrush(
+            WithAlpha(settingsPage, acrylicEnabled ? ContentAlpha : (byte)0xFF));
         // 独自コンテキストメニューの地色。ContentBg をそのまま使うと、メニューは別ウィンドウ
         // （PopupRoot）なので背後にぼかし面が無く、半透明がただの素通しになって文字が読めない。
         // メニュー自身がアクリルを敷いたうえで、本文より濃いこの膜を重ねる。
-        app.Resources["MenuBg"] = new SolidColorBrush(WithAlpha(content, _acrylicEnabled ? MenuAlpha : (byte)0xFF));
+        resources["MenuBg"] = new SolidColorBrush(WithAlpha(content, acrylicEnabled ? MenuAlpha : (byte)0xFF));
         // メニューのぼかし面の表示切替。ポップアップは View から手が届かないので、
         // DynamicResource の bool を IsVisible に直接バインドして切り替える。
-        app.Resources["MenuAcrylicVisible"] = _acrylicEnabled;
+        resources["MenuAcrylicVisible"] = acrylicEnabled;
         // アドレスバー帯・お気に入りバー・タブのドラッグゴーストが共有する面。役割としては
         // サイドバーやステータスバーと同じクロムなので、同じ ChromeAlpha でそろえる。
         // ここを静的な不透明色のままにすると、他を薄くしたときにこの帯だけ 100% で残って浮く。
-        app.Resources["TabActiveBg"] = new SolidColorBrush(WithAlpha(tabActive, _acrylicEnabled ? ChromeAlpha : (byte)0xFF));
-        app.Resources["SidebarBg"] = new SolidColorBrush(WithAlpha(sidebar, _acrylicEnabled ? ChromeAlpha : (byte)0xFF));
-        app.Resources["OmniboxBg"] = new SolidColorBrush(WithAlpha(omnibox, _acrylicEnabled ? ChromeAlpha : (byte)0xFF));
-        app.Resources["StatusBg"] = new SolidColorBrush(WithAlpha(status, _acrylicEnabled ? ChromeAlpha : (byte)0xFF));
+        resources["TabActiveBg"] = new SolidColorBrush(WithAlpha(tabActive, acrylicEnabled ? ChromeAlpha : (byte)0xFF));
+        resources["SidebarBg"] = new SolidColorBrush(WithAlpha(sidebar, acrylicEnabled ? ChromeAlpha : (byte)0xFF));
+        resources["OmniboxBg"] = new SolidColorBrush(WithAlpha(omnibox, acrylicEnabled ? ChromeAlpha : (byte)0xFF));
+        resources["StatusBg"] = new SolidColorBrush(WithAlpha(status, acrylicEnabled ? ChromeAlpha : (byte)0xFF));
+        return resources;
     }
 
     private static Color WithAlpha(Color c, byte alpha) => Color.FromArgb(alpha, c.R, c.G, c.B);

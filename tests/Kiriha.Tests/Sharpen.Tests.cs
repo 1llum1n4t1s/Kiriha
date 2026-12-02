@@ -123,6 +123,62 @@ public sealed class ContrastAdaptiveSharpenTests
         Assert.All(result, pixel => Assert.Equal(0x80u, pixel >> 24));
     }
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 縦横を入れ替えた入力は結果も入れ替わる(bool max)
+    {
+        // 上下・左右の近傍の扱いが対称であること（どちらかの向きの取り違えを検出する）。
+        ContrastAdaptiveSharpenService.Strength = max ? SharpenStrength.Max : SharpenStrength.Normal;
+        const int size = 8;
+        var vertical = new uint[size * size];
+        var horizontal = new uint[size * size];
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                vertical[(y * size) + x] = x < size / 2 ? Gray(80) : Gray(180);
+                horizontal[(x * size) + y] = vertical[(y * size) + x];
+            }
+        }
+
+        var verticalResult = Run(vertical, size, size);
+        var horizontalResult = Run(horizontal, size, size);
+
+        for (var y = 0; y < size; y++)
+        {
+            for (var x = 0; x < size; x++)
+            {
+                Assert.Equal(verticalResult[(y * size) + x], horizontalResult[(x * size) + y]);
+            }
+        }
+    }
+
+    [Fact]
+    public unsafe void 転送先の行が画素幅より広いとき余白に触れず各行を正しい位置へ書く()
+    {
+        const int width = 5, height = 5, stride = 8;
+        var source = new uint[width * height];
+        for (var i = 0; i < source.Length; i++)
+        {
+            source[i] = Gray((byte)(i * 7));
+        }
+
+        var padded = new uint[stride * height];
+        Array.Fill(padded, 0xDEADBEEFu);
+        fixed (uint* buffer = padded)
+        {
+            ContrastAdaptiveSharpenService.Apply(source, width, height, (nint)buffer, stride);
+        }
+
+        var compact = Run(source, width, height);
+        for (var y = 0; y < height; y++)
+        {
+            Assert.Equal(compact[(y * width)..((y + 1) * width)], padded[(y * stride)..((y * stride) + width)]);
+            Assert.All(padded[((y * stride) + width)..((y + 1) * stride)], pixel => Assert.Equal(0xDEADBEEFu, pixel));
+        }
+    }
+
     /// <summary>不透明なグレー 1 画素。</summary>
     private static uint Gray(byte value)
         => 0xFF000000u | ((uint)value << 16) | ((uint)value << 8) | value;

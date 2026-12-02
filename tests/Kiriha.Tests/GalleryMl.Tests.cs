@@ -126,6 +126,124 @@ public sealed class GalleryMlTests
         Assert.Equal(expected, result.Pixels.Where((_, i) => i % 4 == 0).ToArray());
         Assert.Equal(expected.Select(i => (byte)(i * 30)), result.Pixels.Where((_, i) => i % 4 == 3));
     }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(9)]
+    [InlineData(-1)]
+    public void 向きが無指定か範囲外なら元の画素と寸法をそのまま返す(int orientation)
+    {
+        byte[] pixels = [1, 2, 3, 4, 5, 6, 7, 8];
+
+        var result = GalleryMlService.Orient(pixels, 2, 1, orientation, CancellationToken.None);
+
+        Assert.Same(pixels, result.Pixels);
+        Assert.Equal((2, 1), (result.Width, result.Height));
+    }
+
+    [Fact]
+    public void 向きの適用もキャンセルに応答する()
+    {
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() =>
+            GalleryMlService.Orient(new byte[16], 2, 2, 3, cancellation.Token));
+    }
+
+    [Fact]
+    public void 未対応の拡張子の元画像は読み込まずに拒否する()
+    {
+        using var directory = new TempDirectory("gallery-ml-unsupported");
+        var path = directory.Combine("note.txt");
+        File.WriteAllText(path, "text");
+
+        Assert.Throws<NotSupportedException>(() => GalleryMlService.ReadSource(path, CancellationToken.None));
+    }
+
+    [Fact]
+    public void 存在しない元画像は読み込めない例外にする()
+    {
+        using var directory = new TempDirectory("gallery-ml-missing");
+
+        Assert.Throws<IOException>(() => GalleryMlService.ReadSource(directory.Combine("missing.png"),
+            CancellationToken.None));
+    }
+
+    [Fact]
+    public void 画像として解釈できない元画像はデコードできない例外にする()
+    {
+        using var directory = new TempDirectory("gallery-ml-garbage");
+        var path = directory.Combine("garbage.png");
+        File.WriteAllBytes(path, "not an image"u8.ToArray());
+
+        Assert.Throws<IOException>(() => GalleryMlService.ReadSource(path, CancellationToken.None));
+    }
+
+    [Fact]
+    public void キャンセル済みなら元画像を読み込まない()
+    {
+        using var directory = new TempDirectory("gallery-ml-read-cancel");
+        var path = directory.Combine("source.png");
+        File.WriteAllBytes(path, [1, 2, 3]);
+        using var cancellation = new CancellationTokenSource();
+        cancellation.Cancel();
+
+        Assert.Throws<OperationCanceledException>(() => GalleryMlService.ReadSource(path, cancellation.Token));
+    }
+
+    [Theory]
+    [InlineData("RealHatGan", "RealHATGAN")]
+    [InlineData("RealHatGanSharper", "RealHATGAN-Sharper")]
+    [InlineData("UnknownModel", "RealESRGAN")]
+    public void モデルごとの名前を付けた出力ファイルへ保存する(string model, string label)
+    {
+        using var directory = new TempDirectory("gallery-ml-label");
+        var source = directory.Combine("photo.jpg");
+
+        var output = GalleryMlService.SaveResult(source, model, new SuperResolutionImage(1, 1, [1, 2, 3, 255]),
+            CancellationToken.None);
+
+        Assert.Equal(directory.Combine($"photo.ML-{label}-x4.png"), output);
+        Assert.True(File.Exists(output));
+    }
+
+    [Fact]
+    public void 長すぎる元の名前は160文字へ切り詰めて保存する()
+    {
+        using var directory = new TempDirectory("gallery-ml-long");
+        var source = directory.Combine(new string('a', 200) + ".png");
+
+        var output = GalleryMlService.SaveResult(source, "RealHatGan", new SuperResolutionImage(1, 1, [1, 2, 3, 255]),
+            CancellationToken.None);
+
+        Assert.Equal(directory.Combine(new string('a', 160) + ".ML-RealHATGAN-x4.png"), output);
+    }
+
+    [Theory]
+    [InlineData(2, 2, 15)]
+    [InlineData(2, 2, 17)]
+    [InlineData(0, 2, 0)]
+    public void 寸法と画素数が一致しない結果は保存せず例外にする(int width, int height, int length)
+    {
+        using var directory = new TempDirectory("gallery-ml-mismatch");
+
+        Assert.Throws<InvalidDataException>(() => GalleryMlService.SaveResult(directory.Combine("source.png"),
+            "RealHatGan", new SuperResolutionImage(width, height, new byte[length]), CancellationToken.None));
+        Assert.Empty(Directory.GetFileSystemEntries(directory.Root));
+    }
+
+    [Fact]
+    public void 保存先のフォルダーが無ければ例外にして何も残さない()
+    {
+        using var directory = new TempDirectory("gallery-ml-nodir");
+        var source = Path.Combine(directory.Root, "missing-folder", "source.png");
+
+        Assert.ThrowsAny<IOException>(() => GalleryMlService.SaveResult(source, "RealHatGan",
+            new SuperResolutionImage(1, 1, [1, 2, 3, 255]), CancellationToken.None));
+        Assert.Empty(Directory.GetFileSystemEntries(directory.Root));
+    }
 }
 
 [Collection(AppStorageCollection.Name)]

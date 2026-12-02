@@ -1,0 +1,327 @@
+using Kiriha.Services;
+using Xunit;
+
+namespace Kiriha.Tests;
+
+/// <summary>
+/// <see cref="FileOperationService"/> のテスト。完了の分類・エラー説明は純粋関数、
+/// 名前変更・移動・コピー・ごみ箱の往復は実際の IFileOperation（隔離した一時フォルダーだけ）で確かめる。
+/// 衝突・使用中などシェルの UI が出得る経路は、ここでは作らない。
+/// </summary>
+public sealed class FileOperationServiceTests
+{
+    private const int CoprocErrorCancelled = unchecked((int)0x80270000);
+    private const int SharingViolationDestination = unchecked((int)0x80270028);
+
+    public sealed class ClassifyCompletion
+    {
+        [Fact]
+        public void AnItemSharingViolationBeatsTheAbortedFlag()
+        {
+            var result = FileOperationService.ClassifyCompletion(0, 0, aborted: true, SharingViolationDestination);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Failed, SharingViolationDestination), result);
+        }
+
+        [Fact]
+        public void AnItemCancellationIsCancelled()
+        {
+            var result = FileOperationService.ClassifyCompletion(0, 0, aborted: false, CoprocErrorCancelled);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Cancelled, 0), result);
+        }
+
+        [Fact]
+        public void ACancelledPerformWithoutItemFailuresIsCancelled()
+        {
+            var result = FileOperationService.ClassifyCompletion(CoprocErrorCancelled, 0, aborted: false, null);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Cancelled, 0), result);
+        }
+
+        [Fact]
+        public void AFailedPerformWithAWin32HResultReportsTheWin32Code()
+        {
+            var result = FileOperationService.ClassifyCompletion(unchecked((int)0x80070005), 0, aborted: false, null);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Failed, 5), result);
+        }
+
+        [Fact]
+        public void AFailedPerformWithACopyEngineHResultKeepsTheHResult()
+        {
+            var result = FileOperationService.ClassifyCompletion(SharingViolationDestination, 0, aborted: false, null);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Failed, SharingViolationDestination), result);
+        }
+
+        [Fact]
+        public void AFailureToReadTheAbortedFlagIsFailed()
+        {
+            var result = FileOperationService.ClassifyCompletion(0, unchecked((int)0x80004005), aborted: false, null);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Failed, unchecked((int)0x80004005)), result);
+        }
+
+        [Fact]
+        public void AnAbortWithoutItemFailuresIsCancelled()
+        {
+            var result = FileOperationService.ClassifyCompletion(0, 0, aborted: true, null);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Cancelled, 0), result);
+        }
+
+        [Fact]
+        public void ACleanRunIsSuccess()
+        {
+            var result = FileOperationService.ClassifyCompletion(0, 0, aborted: false, null);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Success, 0), result);
+        }
+    }
+
+    public sealed class DescribeError
+    {
+        [Theory]
+        [InlineData(32, "他のプロセスが使用中です")]
+        [InlineData(33, "他のプロセスが使用中です")]
+        [InlineData(unchecked((int)0x80270027), "他のプロセスが使用中です")]
+        [InlineData(unchecked((int)0x80270028), "他のプロセスが使用中です")]
+        [InlineData(740, "この操作には管理者の権限が必要です")]
+        [InlineData(unchecked((int)0x80270002), "この操作には管理者の権限が必要です")]
+        [InlineData(1, "この項目または場所では、この操作を実行できません。")]
+        [InlineData(unchecked((int)0x80070001), "この項目または場所では、この操作を実行できません。")]
+        [InlineData(2, "パスが見つかりません")]
+        [InlineData(3, "パスが見つかりません")]
+        [InlineData(5, "アクセスが拒否されました")]
+        [InlineData(unchecked((int)0x80270021), "アクセスが拒否されました")]
+        [InlineData(unchecked((int)0x80270022), "アクセスが拒否されました")]
+        [InlineData(19, "書き込み禁止です")]
+        [InlineData(80, "同じ名前のファイルが既に存在します")]
+        [InlineData(112, "ディスクの空き領域が不足しています")]
+        [InlineData(123, "ファイル名に使えない文字が含まれています")]
+        [InlineData(206, "パスが長すぎます")]
+        public void AKnownCodeReadsAsItsJapaneseExplanation(int code, string expected)
+        {
+            Assert.Equal(expected, FileOperationService.DescribeError(code));
+        }
+
+        [Fact]
+        public void AnUnknownCodeReadsAsEmpty()
+        {
+            Assert.Equal(string.Empty, FileOperationService.DescribeError(9999));
+        }
+    }
+
+    public sealed class OperationSequence
+    {
+        [Fact]
+        public void AdvancesOnEveryStartEvenWhenTheOperationFails()
+        {
+            // 失敗する操作でも開始時点で番号が進むこと（エラー表示より新しい操作の判定に使う）。
+            using var temp = new TempDirectory("operation-sequence");
+            var before = FileOperationService.OperationSequence;
+
+            var result = FileOperationService.DeleteToRecycleBin([temp.Combine("missing.txt")], permanent: true);
+
+            Assert.False(result.IsSuccess);
+            Assert.True(FileOperationService.OperationSequence > before);
+        }
+    }
+
+    public sealed class Rename
+    {
+        [Fact]
+        public void ASimpleRename()
+        {
+            using var temp = new TempDirectory("rename");
+            var source = temp.CreateFile("before.txt", size: 3);
+            var target = temp.Combine("after.txt");
+            var renamed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.Rename(source, target, renamed);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Success, 0), result);
+            Assert.False(File.Exists(source));
+            Assert.Equal(3, new FileInfo(target).Length);
+            Assert.Equal([new FileOperationTransfer(source, target)], renamed);
+        }
+
+        [Fact]
+        public void AMissingSource()
+        {
+            using var temp = new TempDirectory("rename-missing");
+            var source = temp.Combine("missing.txt");
+            var renamed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.Rename(source, temp.Combine("after.txt"), renamed);
+
+            // 項目を作れず例外になった失敗も、Win32 の「パスが見つかりません」(2) の失敗として返す。
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Failed, 2), result);
+            Assert.Empty(renamed);
+            Assert.False(File.Exists(temp.Combine("after.txt")));
+        }
+    }
+
+    public sealed class MoveToPaths
+    {
+        [Fact]
+        public void ATransferInTheSameFolderIsARename()
+        {
+            using var temp = new TempDirectory("move-to-paths-rename");
+            var source = temp.CreateFile("before.txt");
+            var target = temp.Combine("after.txt");
+            var completed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.MoveToPaths([new FileOperationTransfer(source, target)], completed);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Success, 0), result);
+            Assert.False(File.Exists(source));
+            Assert.True(File.Exists(target));
+            Assert.Equal([new FileOperationTransfer(source, target)], completed);
+        }
+
+        [Fact]
+        public void ATransferToAnotherFolderIsAMove()
+        {
+            using var temp = new TempDirectory("move-to-paths-move");
+            var source = temp.CreateFile("before.txt");
+            var folder = temp.CreateSubDirectory("dest");
+            var target = Path.Combine(folder, "after.txt");
+            var completed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.MoveToPaths([new FileOperationTransfer(source, target)], completed);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Success, 0), result);
+            Assert.False(File.Exists(source));
+            Assert.True(File.Exists(target));
+            Assert.Equal([new FileOperationTransfer(source, target)], completed);
+        }
+
+        [Fact]
+        public void ADestinationWithoutAFolderIsRejectedAsAnInvalidArgument()
+        {
+            using var temp = new TempDirectory("move-to-paths-invalid");
+            var source = temp.CreateFile("before.txt");
+            var completed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.MoveToPaths([new FileOperationTransfer(source, "bare.txt")], completed);
+
+            // E_INVALIDARG (0x80070057) は Win32 の 87 として返る。
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Failed, 87), result);
+            Assert.True(File.Exists(source));
+            Assert.Empty(completed);
+        }
+
+        [Fact]
+        public void AMissingSecondSourceLeavesTheFirstItemUntouched()
+        {
+            // キューへ積む時点で失敗すると、PerformOperations まで進まず何も動かさない。
+            using var temp = new TempDirectory("move-to-paths-missing");
+            var first = temp.CreateFile("first.txt");
+            var completed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.MoveToPaths(
+                [
+                    new FileOperationTransfer(first, temp.Combine("first-renamed.txt")),
+                    new FileOperationTransfer(temp.Combine("missing.txt"), temp.Combine("missing-renamed.txt")),
+                ],
+                completed);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Failed, 2), result);
+            Assert.True(File.Exists(first));
+            Assert.False(File.Exists(temp.Combine("first-renamed.txt")));
+            Assert.Empty(completed);
+        }
+    }
+
+    public sealed class CopyOrMove
+    {
+        [Fact]
+        public void ACopy()
+        {
+            using var temp = new TempDirectory("copy");
+            var source = temp.CreateFile("a.txt", size: 2);
+            var folder = temp.CreateSubDirectory("dest");
+            var completed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.CopyOrMove([source], folder, move: false, completed: completed);
+
+            var copy = Path.Combine(folder, "a.txt");
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Success, 0), result);
+            Assert.True(File.Exists(source));
+            Assert.Equal(2, new FileInfo(copy).Length);
+            Assert.Equal([new FileOperationTransfer(source, copy)], completed);
+        }
+
+        [Fact]
+        public void AMove()
+        {
+            using var temp = new TempDirectory("move");
+            var source = temp.CreateFile("a.txt", size: 2);
+            var folder = temp.CreateSubDirectory("dest");
+            var completed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.CopyOrMove([source], folder, move: true, completed: completed);
+
+            var moved = Path.Combine(folder, "a.txt");
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Success, 0), result);
+            Assert.False(File.Exists(source));
+            Assert.Equal(2, new FileInfo(moved).Length);
+            Assert.Equal([new FileOperationTransfer(source, moved)], completed);
+        }
+
+        [Fact]
+        public void AMissingSource()
+        {
+            using var temp = new TempDirectory("copy-missing");
+            var folder = temp.CreateSubDirectory("dest");
+            var completed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.CopyOrMove([temp.Combine("missing.txt")], folder, move: false, completed: completed);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Failed, 2), result);
+            Assert.Empty(Directory.GetFileSystemEntries(folder));
+            Assert.Empty(completed);
+        }
+    }
+
+    public sealed class RecycleBinRoundTrip
+    {
+        [Fact]
+        public void ARecycledFileComesBackToItsOriginalPath()
+        {
+            // 一時フォルダーのファイル 1 件だけをごみ箱へ入れて、すぐ元へ戻す（UI を出さないフラグ）。
+            using var temp = new TempDirectory("recycle-restore");
+            var path = temp.CreateFile("recycled.txt", size: 4);
+            var recycled = new List<RecycledItem>();
+
+            var deleted = FileOperationService.Delete([path], SilentShellFlags.For(permanent: false), "削除", recycled);
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Success, 0), deleted);
+            Assert.False(File.Exists(path));
+            // ごみ箱が使えない環境（無効化・ポリシー）では完全削除になり、記録が空のままになる。
+            Assert.SkipWhen(recycled.Count == 0, "この環境ではごみ箱へ入らず完全削除された（ごみ箱が無効）。");
+            var item = Assert.Single(recycled);
+            Assert.Equal(path, item.OriginalPath);
+
+            var restored = new List<FileOperationTransfer>();
+            var result = FileOperationService.RestoreFromRecycleBin(recycled, restored);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Success, 0), result);
+            Assert.Equal(4, new FileInfo(path).Length);
+            Assert.Equal([new FileOperationTransfer(item.RecycledParsingName, path)], restored);
+        }
+
+        [Fact]
+        public void AnEntryWithoutAFolderQueuesNothingAndFailsTheEmptyOperation()
+        {
+            // 元のパスにフォルダーが無い項目は積まれない。何も積まれていない Perform は失敗で返り、記録は増えない。
+            var restored = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.RestoreFromRecycleBin([new RecycledItem("bare.txt", "unused")], restored);
+
+            Assert.Equal(FileOperationOutcome.Failed, result.Outcome);
+            Assert.Empty(restored);
+        }
+    }
+}

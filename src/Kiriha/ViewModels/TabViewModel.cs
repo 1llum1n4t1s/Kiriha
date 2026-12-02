@@ -2272,7 +2272,7 @@ public partial class TabViewModel : ObservableObject
 
     /// <summary>1 バッチぶんの変更を適用する。呼び出しは
     /// <see cref="ApplyDirectoryChangesAsync"/> が到着順に直列化する。</summary>
-    private async Task ApplyDirectoryChangeBatchAsync(DirectoryChangeBatch batch)
+    internal async Task ApplyDirectoryChangeBatchAsync(DirectoryChangeBatch batch)
     {
         var path = CurrentPath;
         if (path == FileSystemService.ComputerPath)
@@ -4347,7 +4347,7 @@ public partial class TabViewModel : ObservableObject
     /// 削除失敗などの操作エラーを表示中なら件数表示で上書きしない。大きなフォルダーの削除が途中で止まると、
     /// 監視の通知が失敗表示の直後にまとめて届き、エラーが一瞬で「N 個の項目」に置き換わって
     /// 利用者からは何も表示されずに終わったように見えていた。移動・F5・検索・次の操作では通常どおり置き換える。</param>
-    private void ApplyFilter(bool forceReset = false, bool keepOperationError = false)
+    internal void ApplyFilter(bool forceReset = false, bool keepOperationError = false)
     {
         // ApplyFilter が組み立てるのは常に現在のフォルダー直下（_allEntries）だけの一覧で、
         // サブフォルダーを含む再帰結果ではない。NavigateToAsync の移動・再読み込み、検索語を
@@ -4840,7 +4840,7 @@ public partial class TabViewModel : ObservableObject
     }
 
     /// <summary>エクスプローラーと同じ規則で並べ替える（フォルダー優先）。</summary>
-    private IEnumerable<FileSystemEntry> ApplySort(List<FileSystemEntry> entries)
+    internal IEnumerable<FileSystemEntry> ApplySort(List<FileSystemEntry> entries)
     {
         var grouped = entries.OrderByDescending(e => e.IsDirectory);
         IOrderedEnumerable<FileSystemEntry> sorted = SortKey switch

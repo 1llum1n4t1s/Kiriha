@@ -1,3 +1,4 @@
+using Avalonia;
 using Kiriha.Services;
 using Xunit;
 
@@ -157,6 +158,175 @@ public sealed class ImageHeaderSizeTests
     {
         // 判別できない場合は寸法を返さず（幅は 0 扱い）、呼び出し側は指定幅のままデコードする従来の挙動へ倒れる。
         Assert.Equal(0, ImageDecodeService.TryReadPixelSize(bytes)?.Width ?? 0);
+    }
+
+    /// <summary>SOI + 指定バイト列。SOF の位置・種別・長さを変えた JPEG を作る。</summary>
+    private static byte[] Jpeg(params byte[] afterSoi) => new byte[] { 0xFF, 0xD8 }.Concat(afterSoi).ToArray();
+
+    /// <summary>高さ 600・幅 800 の SOF 本体（長さ 17）。マーカーは呼び出し側が付ける。</summary>
+    private static byte[] SofBody(byte marker)
+        => [0xFF, marker, 0x00, 0x11, 0x08, 0x02, 0x58, 0x03, 0x20, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01];
+
+    [Fact]
+    public void プログレッシブJPEGのSOF2から寸法を読む()
+    {
+        Assert.Equal(new PixelSize(800, 600), ImageDecodeService.TryReadPixelSize(Jpeg(SofBody(0xC2))));
+    }
+
+    [Fact]
+    public void マーカー前の詰め物FFを飛ばしてSOFを読む()
+    {
+        var bytes = Jpeg([0xFF, 0xFF, 0xFF, .. SofBody(0xC0)[1..]]);
+
+        Assert.Equal(new PixelSize(800, 600), ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Theory]
+    [InlineData(0x01)] // TEM
+    [InlineData(0xD0)] // RST0
+    [InlineData(0xD8)] // SOI
+    public void 長さを持たないマーカーを飛ばしてSOFを読む(byte marker)
+    {
+        var bytes = Jpeg([0xFF, marker, .. SofBody(0xC0)]);
+
+        Assert.Equal(new PixelSize(800, 600), ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Theory]
+    [InlineData(0xC8)] // JPG（予約）
+    [InlineData(0xCC)] // DAC
+    public void SOFではないC0台のマーカーは寸法として読まない(byte marker)
+    {
+        // 長さ 17 の本体を持つ SOF ではないマーカーの後ろに、本物の SOF0（幅 1920）を置く。
+        var bytes = Jpeg([.. SofBody(marker), 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x04, 0x38, 0x07, 0x80, 0x03,
+            0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01]);
+
+        Assert.Equal(new PixelSize(1920, 1080), ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Fact]
+    public void SOFの長さが7未満なら読まない()
+    {
+        var bytes = Jpeg(0xFF, 0xC0, 0x00, 0x06, 0x08, 0x02, 0x58, 0x03, 0x20);
+
+        Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Fact]
+    public void SOFの幅が0なら読まない()
+    {
+        var bytes = Jpeg(0xFF, 0xC0, 0x00, 0x11, 0x08, 0x02, 0x58, 0x00, 0x00, 0x03,
+            0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01);
+
+        Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Theory]
+    [InlineData(new byte[] { 0xFF, 0xE0, 0x00, 0x01 })] // 長さが 2 未満
+    [InlineData(new byte[] { 0xFF, 0xE0, 0xFF, 0xFF })] // 長さがデータの外へはみ出す
+    [InlineData(new byte[] { 0xFF, 0xE0, 0x00 })]       // 長さの 2 バイト目が無い
+    [InlineData(new byte[] { 0xFF, 0xE0 })]             // マーカーの後ろに何も無い
+    [InlineData(new byte[] { 0xFF, 0xFF, 0xFF })]       // 詰め物だけで終わる
+    [InlineData(new byte[] { 0x12, 0x34, 0x56 })]       // マーカーが FF で始まらない
+    public void 壊れたJPEGのセグメントは読まない(byte[] afterSoi)
+    {
+        Assert.Null(ImageDecodeService.TryReadPixelSize(Jpeg(afterSoi)));
+    }
+
+    [Fact]
+    public void SOSに達してもSOFが無いJPEGは読まない()
+    {
+        // SOS（長さ 4）の後ろは圧縮データで、FF で始まらない。
+        var bytes = Jpeg(0xFF, 0xDA, 0x00, 0x04, 0x11, 0x22, 0x33, 0x44);
+
+        Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Fact]
+    public void PNGのIHDRが24バイトに満たなければ読まない()
+    {
+        var bytes = new byte[23];
+        bytes[0] = 0x89; bytes[1] = 0x50; bytes[2] = 0x4E; bytes[3] = 0x47;
+
+        Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Fact]
+    public void PNGの幅が0なら読まない()
+    {
+        var bytes = new byte[24];
+        bytes[0] = 0x89; bytes[1] = 0x50; bytes[2] = 0x4E; bytes[3] = 0x47;
+        bytes[22] = 0x04; bytes[23] = 0x38; // 高さ 1080、幅 0
+
+        Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Fact]
+    public void 上下反転のBMPは高さの絶対値を読む()
+    {
+        var bytes = new byte[26];
+        bytes[0] = (byte)'B'; bytes[1] = (byte)'M';
+        bytes[14] = 40;
+        bytes[18] = 0x2C; bytes[19] = 0x01;                                      // 幅 300
+        bytes[22] = 0x38; bytes[23] = 0xFF; bytes[24] = 0xFF; bytes[25] = 0xFF; // 高さ -200（トップダウン）
+
+        Assert.Equal(new PixelSize(300, 200), ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Fact]
+    public void BMPのDIBヘッダーが12と40の間の長さなら読まない()
+    {
+        var bytes = new byte[26];
+        bytes[0] = (byte)'B'; bytes[1] = (byte)'M';
+        bytes[14] = 20;
+        bytes[18] = 0x2C; bytes[19] = 0x01;
+        bytes[22] = 0xC8;
+
+        Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Fact]
+    public void BMPが26バイトに満たなければ読まない()
+    {
+        var bytes = new byte[25];
+        bytes[0] = (byte)'B'; bytes[1] = (byte)'M';
+        bytes[14] = 40;
+
+        Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Fact]
+    public void WebPの未知のチャンクは読まない()
+    {
+        var bytes = new byte[30];
+        WriteAscii(bytes, 0, "RIFF");
+        WriteAscii(bytes, 8, "WEBP");
+        WriteAscii(bytes, 12, "VP8Z");
+
+        Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Fact]
+    public void 可逆WebPの署名が0x2Fでなければ読まない()
+    {
+        var bytes = new byte[30];
+        WriteAscii(bytes, 0, "RIFF");
+        WriteAscii(bytes, 8, "WEBP");
+        WriteAscii(bytes, 12, "VP8L");
+        bytes[20] = 0x2E;
+
+        Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
+    }
+
+    [Fact]
+    public void WebPが30バイトに満たなければ読まない()
+    {
+        var bytes = new byte[29];
+        WriteAscii(bytes, 0, "RIFF");
+        WriteAscii(bytes, 8, "WEBP");
+        WriteAscii(bytes, 12, "VP8X");
+
+        Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
     }
 
     private static void WriteAscii(byte[] bytes, int offset, string text)

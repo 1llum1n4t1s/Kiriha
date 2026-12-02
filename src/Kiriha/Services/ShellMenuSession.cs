@@ -513,7 +513,7 @@ internal sealed partial class ShellMenuSession : IDisposable
     /// 日本語・中国語・韓国語のメニューは「プログラムから開く(&amp;H)」のようにアクセスキーを括弧で後置する。
     /// &amp; だけ落とすと "(H)" が本文として残り、Windows 11 のメニューと見た目が食い違うので括弧ごと外す。
     /// </remarks>
-    private static string StripMnemonic(string text)
+    internal static string StripMnemonic(string text)
     {
         text = MnemonicSuffixRegex().Replace(text, string.Empty);
         if (!text.Contains('&'))
@@ -669,6 +669,29 @@ internal sealed partial class ShellMenuSession : IDisposable
             ReleaseDC(0, hdc);
         }
 
+        NormalizeMenuBitmapAlpha(buffer);
+
+        var bitmap = new WriteableBitmap(
+            new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
+        using (var locked = bitmap.Lock())
+        {
+            var stride = width * 4;
+            for (var y = 0; y < height; y++)
+            {
+                Marshal.Copy(buffer, y * stride, locked.Address + (y * locked.RowBytes), stride);
+            }
+        }
+
+        _icons.Add(bitmap);
+        return bitmap;
+    }
+
+    /// <summary>
+    /// BGRA の画素列を Skia が扱える乗算済みアルファへ直す。
+    /// アルファが全画素 0 のときは「アルファ無し」として全画素を不透明にする。
+    /// </summary>
+    internal static void NormalizeMenuBitmapAlpha(byte[] buffer)
+    {
         var hasAlpha = false;
         for (var i = 3; i < buffer.Length; i += 4)
         {
@@ -698,20 +721,6 @@ internal sealed partial class ShellMenuSession : IDisposable
                 buffer[i] = 255;
             }
         }
-
-        var bitmap = new WriteableBitmap(
-            new PixelSize(width, height), new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
-        using (var locked = bitmap.Lock())
-        {
-            var stride = width * 4;
-            for (var y = 0; y < height; y++)
-            {
-                Marshal.Copy(buffer, y * stride, locked.Address + (y * locked.RowBytes), stride);
-            }
-        }
-
-        _icons.Add(bitmap);
-        return bitmap;
     }
 
     /// <summary>メニュー項目を実行する。ポップアップを閉じてから呼ぶこと。</summary>

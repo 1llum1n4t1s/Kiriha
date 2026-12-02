@@ -1,4 +1,4 @@
-using System.Runtime.InteropServices;
+using System.Net;
 using Kiriha.Services;
 using Xunit;
 
@@ -15,12 +15,57 @@ public sealed class AutomaticStorageMigrationTests
     }
 
     [Fact]
-    public void UnsignedInstallerCannotBeExecuted()
+    public async Task 取得した内容をそのまま保存する()
     {
         using var temp = new TempDirectory();
         var path = Path.Combine(temp.Root, "Setup.exe");
-        File.WriteAllText(path, "not a signed installer");
-        Assert.Throws<IOException>(() => SignedMigrationSetup.Verify(path, new Version(1, 1, 21), Architecture.X64));
+        using var content = new ByteArrayContent([1, 2, 3]);
+        await AutomaticStorageMigration.SaveDownloadAsync(content, path, CancellationToken.None);
+        Assert.Equal(new byte[] { 1, 2, 3 }, File.ReadAllBytes(path));
+    }
+
+    [Fact]
+    public async Task 空の内容は保存前に拒否する()
+    {
+        using var temp = new TempDirectory();
+        var path = Path.Combine(temp.Root, "Setup.exe");
+        using var content = new ByteArrayContent([]);
+        var error = await Assert.ThrowsAsync<IOException>(() => AutomaticStorageMigration.SaveDownloadAsync(content, path, CancellationToken.None));
+        Assert.Equal(("移行用Setupのサイズが不正です。", false), (error.Message, File.Exists(path)));
+    }
+
+    [Fact]
+    public async Task 長さが不明で中身が空なら取得未完了として拒否する()
+    {
+        using var temp = new TempDirectory();
+        using var content = new UnknownLengthContent([]);
+        var error = await Assert.ThrowsAsync<IOException>(() => AutomaticStorageMigration.SaveDownloadAsync(content,
+            Path.Combine(temp.Root, "Setup.exe"), CancellationToken.None));
+        Assert.Equal("移行用Setupの取得が完了していません。", error.Message);
+    }
+
+    [Fact]
+    public async Task 宣言より多く届いた内容は取得未完了として拒否する()
+    {
+        using var temp = new TempDirectory();
+        using var content = new ByteArrayContent([1, 2, 3]);
+        content.Headers.ContentLength = 2;
+        var error = await Assert.ThrowsAsync<IOException>(() => AutomaticStorageMigration.SaveDownloadAsync(content,
+            Path.Combine(temp.Root, "Setup.exe"), CancellationToken.None));
+        Assert.Equal("移行用Setupの取得が完了していません。", error.Message);
+    }
+
+    /// <summary>Content-Length を持たない応答本文（チャンク転送を想定）。</summary>
+    private sealed class UnknownLengthContent(byte[] bytes) : HttpContent
+    {
+        protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
+            => stream.WriteAsync(bytes, 0, bytes.Length);
+
+        protected override bool TryComputeLength(out long length)
+        {
+            length = 0;
+            return false;
+        }
     }
 
     [Fact]
