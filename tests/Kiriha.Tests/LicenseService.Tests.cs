@@ -97,8 +97,9 @@ public sealed class LicenseServiceTests
         LicenseService.Initialize();
 
         var after = DateTime.UtcNow;
-        // 残り日数は断定しない: 現在時刻を取った後に開始日を記録するため、初回だけ負の経過日数で 15 日になる。
         Assert.Equal(LicenseState.Trial, LicenseService.State);
+        // 開始日は現在時刻より後に記録されるが、初日の残り日数は試用日数を超えない。
+        Assert.Equal(14, LicenseService.TrialDaysLeft);
         var recorded = File.ReadAllText(TrialFile(scope));
         var start = DateTime.Parse(recorded, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind);
         Assert.InRange(start, before, after);

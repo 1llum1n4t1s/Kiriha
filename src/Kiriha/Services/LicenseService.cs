@@ -210,10 +210,13 @@ public static class LicenseService
             Email = null;
             // 開始日の二重記録は初回の状態評価だけで行い、監視のたびに同じ値を書き戻さない。
             var start = _trialStartUtc ??= GetOrCreateTrialStartUtc();
-            var elapsed = (int)Math.Floor((now - start).TotalDays);
+            // 初回は現在時刻を取った後に開始日を記録するため、開始日が現在時刻より後になる。
+            // 負の経過を 0 に丸め、初日の残り日数が TrialDays を超えないようにする。
+            var sinceStart = now > start ? now - start : TimeSpan.Zero;
+            var elapsed = (int)Math.Floor(sinceStart.TotalDays);
             TrialDaysLeft = Math.Max(0, TrialDays - elapsed);
             State = TrialDaysLeft > 0 ? LicenseState.Trial : LicenseState.TrialExpired;
-            ScheduleStateRefresh(TrialDaysLeft > 0 ? TimeSpan.FromDays(elapsed + 1) - (now - start) : null);
+            ScheduleStateRefresh(TrialDaysLeft > 0 ? TimeSpan.FromDays(elapsed + 1) - sinceStart : null);
         }
     }
 
