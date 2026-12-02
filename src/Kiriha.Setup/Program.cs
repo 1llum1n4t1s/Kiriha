@@ -72,8 +72,11 @@ internal static partial class Program
                     if (restart is not null) restart(executable, restartArgs);
                     else
                     {
-                        var start = new ProcessStartInfo(executable) { UseShellExecute = false,
-                            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
+                        var start = new ProcessStartInfo(executable)
+                        {
+                            UseShellExecute = false,
+                            WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
+                        };
                         foreach (var argument in restartArgs) start.ArgumentList.Add(argument);
                         using var process = Process.Start(start) ?? throw new IOException("保存先移行後のKirihaを起動できません。");
                     }

@@ -461,17 +461,17 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
         var target = Orientation == Avalonia.Layout.Orientation.Vertical
             ? GetVerticalNavigationTarget(direction, current)
             : direction switch
-        {
-            NavigationDirection.First => 0,
-            NavigationDirection.Last => count - 1,
-            NavigationDirection.Next or NavigationDirection.Right => current + 1,
-            NavigationDirection.Previous or NavigationDirection.Left => current - 1,
-            NavigationDirection.Up => current - _columns,
-            NavigationDirection.Down => current + _columns,
-            NavigationDirection.PageUp => current - (_columns * visibleRows),
-            NavigationDirection.PageDown => current + (_columns * visibleRows),
-            _ => current,
-        };
+            {
+                NavigationDirection.First => 0,
+                NavigationDirection.Last => count - 1,
+                NavigationDirection.Next or NavigationDirection.Right => current + 1,
+                NavigationDirection.Previous or NavigationDirection.Left => current - 1,
+                NavigationDirection.Up => current - _columns,
+                NavigationDirection.Down => current + _columns,
+                NavigationDirection.PageUp => current - (_columns * visibleRows),
+                NavigationDirection.PageDown => current + (_columns * visibleRows),
+                _ => current,
+            };
 
         if (current < 0 && direction is not NavigationDirection.First and not NavigationDirection.Last)
         {

@@ -158,21 +158,21 @@ public static class MaterialIconService
 
     private static IImage? LoadImage(string key)
     {
-            // 上流アイコンセット内で同名 SVG が重複していたものは、ラスタライズ時に
-            // 「.clone」付きで保存されている。マニフェストは元のキーを指すため、
-            // 通常名が無い場合だけ clone 版を試す。
-            var image = TryLoadImage(key) ?? TryLoadImage($"{key}.clone");
-            if (image is not null)
-            {
-                return image;
-            }
+        // 上流アイコンセット内で同名 SVG が重複していたものは、ラスタライズ時に
+        // 「.clone」付きで保存されている。マニフェストは元のキーを指すため、
+        // 通常名が無い場合だけ clone 版を試す。
+        var image = TryLoadImage(key) ?? TryLoadImage($"{key}.clone");
+        if (image is not null)
+        {
+            return image;
+        }
 
-            // 壊れた／不足した個別マッピングがあっても透明表示にはせず、
-            // フォルダーとファイルの汎用アイコンへフォールバックする。
-            var fallbackKey = key.StartsWith("folder-", StringComparison.Ordinal)
-                ? Manifest.DefaultFolder
-                : Manifest.DefaultFile;
-            return TryLoadImage(fallbackKey);
+        // 壊れた／不足した個別マッピングがあっても透明表示にはせず、
+        // フォルダーとファイルの汎用アイコンへフォールバックする。
+        var fallbackKey = key.StartsWith("folder-", StringComparison.Ordinal)
+            ? Manifest.DefaultFolder
+            : Manifest.DefaultFile;
+        return TryLoadImage(fallbackKey);
     }
 
     private static IImage? TryLoadImage(string iconKey)
