@@ -13,7 +13,7 @@
 
 ## ML超解像
 
-ギャラリーの「ML」は `TabViewModel.RunGalleryMlCommand` から `GalleryMlService` を呼び、元画像の向きと透明度を保ったRGBAを LlmChamber の `SuperResolutionSession` へ渡します。推論・モデル取得・タイル処理は兄弟リポジトリの独立モジュールが担当し、KirihaはUIとPNG保存を担当します。保存先は元画像と同じフォルダーで、完成後のrenameを上書き禁止で行い、衝突時は連番を付けます。ML入力は `ImageDecodeService.TryReadAllBytes` で64 MiB以下のファイルを読み切り、閲覧用の大容量PNG経路は使いません。出力PNGのサイズと推論の画素数に固定の上限は設けず、失敗時は元画像・モデルと例外の詳細をエラーログへ記録します。
+ギャラリーの「ML」は `TabViewModel.RunGalleryMlCommand` から `GalleryMlService` を呼び、元画像の向きと透明度を保ったRGBAを LlmChamber の `SuperResolutionSession` へ渡します。推論・モデル取得・タイル処理は NuGet パッケージ `LlmChamber.SuperResolution` が担当し、KirihaはUIとPNG保存を担当します。保存先は元画像と同じフォルダーで、完成後のrenameを上書き禁止で行い、衝突時は連番を付けます。ML入力は `ImageDecodeService.TryReadAllBytes` で64 MiB以下のファイルを読み切り、閲覧用の大容量PNG経路は使いません。出力PNGのサイズと推論の画素数に固定の上限は設けず、失敗時は元画像・モデルと例外の詳細をエラーログへ記録します。
 
 64 MiBを超え512 MiB以下のPNGの閲覧には、管理I/Oコールバックを介さないネイティブファイルストリームとSkiaのデコードを使います。別の読み取りハンドルで書換・置換を防いだ上で、PNG署名・IHDR・ファイル長と元画像128 Mi画素・表示16 Mi画素の上限を検証します。回転保存は全体をメモリへ読むため64 MiB未満に限定します。ガンマ・表示用の鮮鋭化・ズームは入力へ焼き込みません。モデルキャッシュは `AppStoragePaths.Directory/ml-super-resolution`、同時処理はアプリ全体で1件です。タブを閉じるとその処理をキャンセルし、選択の変更だけでは開始済み処理を止めません。
 

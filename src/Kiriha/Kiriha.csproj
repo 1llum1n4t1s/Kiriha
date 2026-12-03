@@ -28,18 +28,7 @@
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
     <KagayoiSupportClientVersion>1.0.10</KagayoiSupportClientVersion>
     <SatelliteResourceLanguages>ja</SatelliteResourceLanguages>
-    <!-- 超解像は兄弟リポジトリの任意モジュールを参照する。未公開パッケージへの代替参照は作らない。 -->
-    <LlmChamberSuperResolutionProject Condition="'$(LlmChamberSuperResolutionProject)' == ''">$(MSBuildThisFileDirectory)..\..\..\LlmChamber\src\LlmChamber.SuperResolution\LlmChamber.SuperResolution.csproj</LlmChamberSuperResolutionProject>
   </PropertyGroup>
-
-  <ItemGroup Condition="Exists('$(LlmChamberSuperResolutionProject)')">
-    <ProjectReference Include="$(LlmChamberSuperResolutionProject)" />
-  </ItemGroup>
-
-  <Target Name="RequireLlmChamberSuperResolution" BeforeTargets="CollectPackageReferences;PrepareForBuild"
-          Condition="!Exists('$(LlmChamberSuperResolutionProject)')">
-    <Error Text="LlmChamber の超解像モジュールが必要です。兄弟リポジトリ LlmChamber を配置するか、LlmChamberSuperResolutionProject にプロジェクトの絶対パスを指定してください。" />
-  </Target>
 
   <ItemGroup Condition="'$(KagayoiSupportClientProject)' != ''">
     <ProjectReference Include="$(KagayoiSupportClientProject)" />
@@ -65,7 +54,9 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- ProjectReference 先の build 資産は親へ伝播しないため、DirectML の再配布 DLL を明示する。 -->
+    <!-- 超解像は nuget.org の LlmChamber.SuperResolution を参照する。 -->
+    <PackageReference Include="LlmChamber.SuperResolution" Version="1.0.12" />
+    <!-- DirectML の再配布 DLL を直接参照として明示し、publish 出力へ確実に含める。 -->
     <PackageReference Include="Microsoft.AI.DirectML" Version="1.15.4" />
     <PackageReference Include="Avalonia" Version="12.2.1" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.1" />
@@ -74,7 +65,7 @@
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="PDFtoImage" Version="5.4.0" />
     <PackageReference Include="SuperLightLogger" Version="1.0.23" />
-    <PackageReference Include="VelopackUpdateDialog.Avalonia" Version="1.0.24" />
+    <PackageReference Include="VelopackUpdateDialog.Avalonia" Version="1.0.25" />
   </ItemGroup>
 
   <ItemGroup>

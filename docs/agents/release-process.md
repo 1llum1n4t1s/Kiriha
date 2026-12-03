@@ -7,7 +7,7 @@
 - `.github/workflows/release.yml` が `scripts/release-local.ps1` を実行する。`/vava` が、版を上げた `main` のコミットへ軽量タグ `v<version>` を push すると自動で始まる。
 - 最初に `guard` ジョブが、押したコミットに軽量タグがあること、既定ブランチの祖先であること、`Directory.Build.props` の版と一致することを確かめる。
 - 続く `test` ジョブ（R2 転送の確認、ロック済み restore、Setup ビルド、Release テスト）が通ってから、署名・配信のジョブに進む。
-- Environment `release` が `SIGILUNE_EMAIL` / `SIGILUNE_TOTP_URI` / `CLOUDFLARE_API_TOKEN` を持つ。タグのポリシーは `v[0-9]*.[0-9]*.[0-9]*` だけを許すため、ブランチ上の実行は拒否される。LlmChamber を `.ci/LlmChamber` へチェックアウトする。
+- Environment `release` が `SIGILUNE_EMAIL` / `SIGILUNE_TOTP_URI` / `CLOUDFLARE_API_TOKEN` を持つ。タグのポリシーは `v[0-9]*.[0-9]*.[0-9]*` だけを許すため、ブランチ上の実行は拒否される。
 - `workflow_dispatch` は同じタグの再実行専用。GitHub Release は作らない。
 
 ```bash

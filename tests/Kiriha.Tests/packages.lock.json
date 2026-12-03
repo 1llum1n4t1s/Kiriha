@@ -180,6 +180,14 @@
         "resolved": "1.0.10",
         "contentHash": "NvRAnVgus+f+2RVsEWqEthy6udrIgag/KRwWdMPV7yX/OMLEDsbkkLyCv2DgMd+0dHV0E+TrdciGGwBRkFiiTQ=="
       },
+      "LlmChamber.SuperResolution": {
+        "type": "Transitive",
+        "resolved": "1.0.12",
+        "contentHash": "vdY2p7VIF+RMnGN8C+DB6u1xz41snQXDK4lEro2moLKEI2YPSdi/iqsxad8DW9M8SAQHrZ0DVkaMKDOG9cm3OA==",
+        "dependencies": {
+          "Microsoft.ML.OnnxRuntime.DirectML": "1.24.4"
+        }
+      },
       "MicroCom.Runtime": {
         "type": "Transitive",
         "resolved": "0.11.7",
@@ -342,10 +350,10 @@
       },
       "VelopackUpdateDialog.Avalonia": {
         "type": "Transitive",
-        "resolved": "1.0.24",
-        "contentHash": "F1XHZoDa58igk4w41v5EQsXckqQJ1tpIO4/WV2Q5aSVgi9pK/ceNbseggzZe/iCZkiUAr9zjc7GzZ+tPsNSPhQ==",
+        "resolved": "1.0.25",
+        "contentHash": "zdlJvHTKBvUKsecWxEkhdruXsv8jaD3SpSgTPl6s51ESxEvBXm0tLNL/I7ceONz5vzSn5Zb3uGgnUFfI666mTw==",
         "dependencies": {
-          "Avalonia": "12.1.6",
+          "Avalonia": "12.2.1",
           "CommunityToolkit.Mvvm": "8.4.2",
           "Velopack": "1.2.161"
         }
@@ -427,17 +435,11 @@
           "Avalonia.Themes.Fluent": "[12.2.1, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Kagayoi.Support.Client": "[1.0.10, )",
-          "LlmChamber.SuperResolution": "[1.0.9, )",
+          "LlmChamber.SuperResolution": "[1.0.12, )",
           "Microsoft.AI.DirectML": "[1.15.4, )",
           "PDFtoImage": "[5.4.0, )",
           "SuperLightLogger": "[1.0.23, )",
-          "VelopackUpdateDialog.Avalonia": "[1.0.24, )"
-        }
-      },
-      "llmchamber.superresolution": {
-        "type": "Project",
-        "dependencies": {
-          "Microsoft.ML.OnnxRuntime.DirectML": "[1.24.4, )"
+          "VelopackUpdateDialog.Avalonia": "[1.0.25, )"
         }
       }
     },
