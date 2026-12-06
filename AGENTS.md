@@ -12,7 +12,7 @@ Kiriha は Windows 向けのファイルマネージャー（Avalonia UI、.NET 
 - `packages.lock.json` と `packages.project.lock.json` は手で編集・削除せず、restore で再生成して csproj と一緒にコミットする。
 - `IL3053` の抑制と `UseOptimizedPublish=false` は維持する。
 - `CHANGELOG.md` は利用者向けのリリースノートなので、削除しない。リリース以外では版を変えない。
-- 旧ドメイン `nephilim.jp` の Worker・ホスト・ライセンス照会先は、2027/05/31 まで消さない。
+- 旧ドメイン `nephilim.jp` は 2026-12-06 に Cloudflare から削除済みで、旧ホストの配信とライセンス照会は終了した。現行の配信は `kiriha.kagayoi.com`、ライセンス照会先は `sekisho.kagayoi.com`。
 
 ## 変更前に読む文書
 
