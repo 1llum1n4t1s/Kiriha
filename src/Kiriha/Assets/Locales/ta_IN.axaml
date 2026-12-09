@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">தேடலை அழி</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">தேடல் தோல்வியடைந்தது: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">{0} முடிவுகள் கிடைத்தன (துணைக் கோப்புறைகள் உட்பட)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">{0} இல் தேடு</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">தேடுகிறது... (துணைக் கோப்புறைகள் உட்பட)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">{0} முடிவுகளில் நிறுத்தப்பட்டது (1000 என்ற வரம்பை எட்டியது, சில துணைக் கோப்புறைகள் பார்க்கப்படவில்லை; மேலும் காண தேடலைக் குறுக்குங்கள்)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">அனைத்தையும் தேர்ந்தெடு</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">சாளரம்</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">சாளரத்தின் அளவையும் இடத்தையும் நினைவில் வை</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">முடக்கினால், அடுத்த முறை இயல்பு அளவிலும் இடத்திலும் தொடங்கும்.</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">முகவரிப் பட்டியின் வலதுபுறம் உள்ள தேடல் பெட்டியை மறை</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows ஒருங்கிணைப்பு</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">காணொளியை முன்/பின் நகர்த்தும் விநாடிகள்</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">புத்தகக்குறிகள்</x:String>

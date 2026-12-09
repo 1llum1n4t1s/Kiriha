@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">검색 지우기</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">검색에 실패했습니다: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">{0}건을 찾았습니다(하위 폴더 포함)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">{0} 검색</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">검색 중...(하위 폴더 포함)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">{0}건에서 중단했습니다(상한 1000건에 도달했고 탐색하지 않은 하위 폴더가 있습니다. 검색어를 좁히면 더 볼 수 있습니다)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">모두 선택</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">창</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">창의 크기와 위치 저장</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">끄면 다음에는 기본 크기·위치로 시작합니다.</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">주소 표시줄 오른쪽의 검색 상자 숨기기</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows 통합</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">동영상 되감기·빨리 감기 초 수</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">즐겨찾기</x:String>

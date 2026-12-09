@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">Limpar a pesquisa</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">Falha na pesquisa: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">{0} resultado(s) encontrado(s) (incluindo subpastas)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">Pesquisar em {0}</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">Pesquisando... (incluindo subpastas)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">Interrompido em {0} resultados (o limite de 1000 foi atingido e algumas subpastas não foram percorridas; refine a pesquisa para ver mais)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">Selecionar tudo</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Janela</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Lembrar o tamanho e a posição da janela</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Se desativado, na próxima vez o Kiriha abrirá com o tamanho e a posição padrão.</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Ocultar a caixa de pesquisa à direita da barra de endereços</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integração com o Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Segundos por salto ao retroceder ou avançar o vídeo</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Favoritos</x:String>

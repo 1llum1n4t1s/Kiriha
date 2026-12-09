@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">Bersihkan pencarian</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">Pencarian gagal: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">{0} hasil ditemukan (termasuk subfolder)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">Cari di {0}</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">Mencari... (termasuk subfolder)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">Dihentikan pada {0} hasil (batas 1000 tercapai dan sebagian subfolder belum ditelusuri; persempit pencarian untuk melihat lebih banyak)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">Pilih semua</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Jendela</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Ingat ukuran dan posisi jendela</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Jika dimatikan, Kiriha akan dibuka dengan ukuran dan posisi bawaan pada kali berikutnya.</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Sembunyikan kotak pencarian di sebelah kanan bilah alamat</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integrasi Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Detik per lompatan saat memundurkan atau memajukan video</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Markah</x:String>

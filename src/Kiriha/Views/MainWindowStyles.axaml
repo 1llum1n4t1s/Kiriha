@@ -394,17 +394,6 @@
         <Style Selector="Slider.statuszoom:horizontal /template/ Grid#HorizontalTemplate">
             <Setter Property="Margin" Value="0,-11.6,0,0" />
         </Style>
-        <!-- アドレスバーと検索ボックスの間は、リサイズ領域だけを残して区切り線を描かない -->
-        <Style Selector="Thumb.searchsplit">
-            <Setter Property="Width" Value="4" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Cursor" Value="SizeWestEast" />
-            <Setter Property="Template">
-                <ControlTemplate>
-                    <Border Background="Transparent" />
-                </ControlTemplate>
-            </Setter>
-        </Style>
         <Style Selector="Border.detailcolumn.dragging">
             <Setter Property="Opacity" Value="0.55" />
         </Style>

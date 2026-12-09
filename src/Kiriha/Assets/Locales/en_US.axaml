@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">Clear search</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">Search failed: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">{0} result(s) found (including subfolders)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">Search {0}</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">Searching... (including subfolders)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">Stopped at {0} results (the 1000-result limit was reached and some subfolders were not scanned; narrow your search to see more)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">Select all</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Window</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Remember the window size and position</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">When off, Kiriha starts at its default size and position next time.</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Hide the search box on the right of the address bar</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows integration</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Seconds per skip when rewinding or fast-forwarding video</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Bookmarks</x:String>

@@ -162,10 +162,6 @@ public partial class MainWindowViewModel : ObservableObject
     [ObservableProperty]
     private double _verticalTabWidth = 240;
 
-    /// <summary>検索ボックスの幅（境界の Thumb ドラッグで変更、永続化）。</summary>
-    [ObservableProperty]
-    private double _searchBoxWidth = 200;
-
     /// <summary>プレビューペインの表示状態（Alt+P）。</summary>
     [ObservableProperty]
     private bool _showPreviewPane;
@@ -862,11 +858,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    partial void OnSearchBoxWidthChanged(double value)
-    {
-        _settings.SearchBoxWidth = value; // 保存自体は終了時の SaveWindowBounds でまとめて行う
-    }
-
     partial void OnShowPreviewPaneChanged(bool value)
     {
         _settings.ShowPreviewPane = value;
@@ -1110,36 +1101,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: アドレスバー右の検索ボックスを隠す。</summary>
-    public bool OptHideSearchBox
-    {
-        get => _settings.HideSearchBox;
-        set
-        {
-            if (_settings.HideSearchBox == value)
-            {
-                return;
-            }
-
-            _settings.HideSearchBox = value;
-            SettingsService.Save(_settings);
-            if (value)
-            {
-                // 入力欄が見えなくなると、残った絞り込みを解除する手段が無くなるため、隠すときに全タブの検索を空へ戻す。
-                foreach (var tab in Tabs.Where(t => !t.IsSettingsTab))
-                {
-                    tab.SearchText = "";
-                }
-            }
-
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(IsSearchBoxVisible));
-        }
-    }
-
-    /// <summary>アドレスバー右の検索ボックス（と幅変更つまみ）を表示するか。</summary>
-    public bool IsSearchBoxVisible => !_settings.HideSearchBox;
-
     /// <summary>設定タブ: フォルダーツリーからのドラッグを禁止。</summary>
     public bool OptSidebarTreeDragDisabled
     {
@@ -1285,7 +1246,6 @@ public partial class MainWindowViewModel : ObservableObject
         SidebarMode = Models.SidebarMode.QuickAccess;
         OptSidebarTreeDragDisabled = false;
         OptSidebarTreeDropDisabled = false;
-        OptHideSearchBox = false;
         OptAvoidDuplicateTabs = true;
         OptTabDoubleClickAction = "None";
         OptTabMiddleClickAction = "Close";
@@ -1294,7 +1254,6 @@ public partial class MainWindowViewModel : ObservableObject
         SidebarWidth = 230;
         VerticalTabWidth = 240;
         VerticalTabHeight = 34;
-        SearchBoxWidth = 200;
         ShowPreviewPane = false;
         PreviewWidth = 280;
         GalleryStripHeight = 116;
@@ -1636,7 +1595,6 @@ public partial class MainWindowViewModel : ObservableObject
             _settings.VerticalTabHeight is >= MinVerticalTabHeight and <= MaxVerticalTabHeight
                 ? Math.Round(_settings.VerticalTabHeight)
                 : 34;
-        _searchBoxWidth = _settings.SearchBoxWidth is > 120 and < 500 ? _settings.SearchBoxWidth : 200;
         _showPreviewPane = _settings.ShowPreviewPane;
         _previewWidth = _settings.PreviewWidth is >= 180 and <= 600 ? _settings.PreviewWidth : 280;
         _galleryStripHeight = _settings.GalleryStripHeight is >= 54 and <= 460 ? _settings.GalleryStripHeight : 116;

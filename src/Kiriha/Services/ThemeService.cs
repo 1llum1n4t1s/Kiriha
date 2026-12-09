@@ -152,7 +152,7 @@ public static class ThemeService
     private static readonly Color DarkTabStripBg = Color.Parse("#202124");
     private static readonly Color DarkContentBg = Color.Parse("#2B2C2F");
     private static readonly Color DarkSidebarBg = Color.Parse("#2B2C2F");
-    // アドレスバーの入力欄と検索ボックス。帯（TabActiveBg）の上に乗る面なので、
+    // アドレスバーの入力欄。帯（TabActiveBg）の上に乗る面なので、
     // 本文と同色だと沈んで見える。Dim と同じ「帯からの差（+36/+36/+39）」だけ明るくして、
     // どのテーマでも同じ分離感にそろえる（絶対値をそろえると各テーマの色味が壊れる）。
     private static readonly Color DarkOmniboxBg = Color.Parse("#44454B");

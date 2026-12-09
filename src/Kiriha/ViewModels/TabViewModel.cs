@@ -297,7 +297,7 @@ public partial class TabViewModel : ObservableObject
         nameof(NameSortGlyph), nameof(ModifiedSortGlyph), nameof(TypeSortGlyph), nameof(SizeSortGlyph), nameof(CreatedSortGlyph), nameof(LocationSortGlyph))]
     private bool _sortAscendingFlag = true;
 
-    /// <summary>検索ボックスの内容（現在のフォルダー内をインクリメンタル絞り込み）。</summary>
+    /// <summary>実行中・表示中の検索語。アドレスバーに検索語を入力して Enter で設定され、解除すると空に戻る。</summary>
     [ObservableProperty]
     private string _searchText = "";
 
@@ -602,11 +602,6 @@ public partial class TabViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private bool _showColCreated;
-
-    /// <summary>検索ボックスのプレースホルダー（エクスプローラー同様「○○の検索」）。</summary>
-    public string SearchPlaceholder => LocalizationService.Text("Text.Search.Placeholder", Title);
-
-    partial void OnTitleChanged(string value) => OnPropertyChanged(nameof(SearchPlaceholder));
 
     /// <summary>ステータスバー右側（選択が 1 件のときだけ出す更新日時）。
     /// 複数選択では日時が一意に決まらないので空にする。</summary>
@@ -2441,7 +2436,7 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    // ===== 再帰検索（検索ボックスで Enter） =====
+    // ===== 再帰検索（アドレスバーに検索語を入力して Enter） =====
 
     private CancellationTokenSource? _searchCts;
 
@@ -4272,7 +4267,7 @@ public partial class TabViewModel : ObservableObject
             }
 
             // まず現在のフォルダー内を即時絞り込みで表示し、続けてサブフォルダーを含む
-            // 検索結果で置き換える（エクスプローラーの検索ボックスと同等の見え方）。
+            // 検索結果で置き換える（エクスプローラーの検索と同等の見え方）。
             ApplyFilter();
             if (SearchText.Trim().Length > 0)
             {
@@ -4722,7 +4717,7 @@ public partial class TabViewModel : ObservableObject
     public void NavigateToPathText()
         => _ = NavigateToPathTextAsync();
 
-    private async Task NavigateToPathTextAsync()
+    internal async Task NavigateToPathTextAsync()
     {
         if (_isDetached) return;
         var request = ++_addressRequestGeneration;
@@ -4734,6 +4729,12 @@ public partial class TabViewModel : ObservableObject
             NavigateTo(FileSystemService.ComputerPath);
             return;
         }
+
+        // パスの形をしていない入力は、カレントのフォルダー・ファイル名として実在しない限り検索語として扱う。
+        // 「PC」の一覧にはサブフォルダーがなく検索できないため、従来どおり移動の失敗表示に任せる。
+        var searchQuery = LooksLikeSearchWord(input) && CurrentPath != FileSystemService.ComputerPath
+            ? input
+            : null;
 
         input = Environment.ExpandEnvironmentVariables(input);
         // パスの記号判定なので序数比較にする（カルチャ依存比較は無視可能文字を読み飛ばすため不要）。
@@ -4749,16 +4750,30 @@ public partial class TabViewModel : ObservableObject
         input = ResolveTypedPath(input, CurrentPath);
 
         bool isFile;
+        bool existsAsFolder;
         try
         {
             // UNC や切断ドライブの存在確認は、入力を処理する UI スレッドで待たない。
-            isFile = await Task.Run(() => File.Exists(input), _lifetimeCts.Token);
+            (isFile, existsAsFolder) = await Task.Run(
+                () => (File.Exists(input), searchQuery is not null && Directory.Exists(input)),
+                _lifetimeCts.Token);
         }
         catch (OperationCanceledException) { return; }
 
         // 待っている間の再確定・移動・編集・タブ破棄を、古い要求で上書きしない。
         if (_isDetached || request != _addressRequestGeneration || navigation != _navigationGeneration
             || !string.Equals(typedText, PathText, StringComparison.Ordinal)) return;
+
+        if (searchQuery is not null && !isFile && !existsAsFolder)
+        {
+            // 検索語の確定は、移動と同じく画面の絞り込みを経由せず結果へ直接置き換える。
+            _suppressSearchFilter = true;
+            SearchText = searchQuery;
+            _suppressSearchFilter = false;
+            PathText = searchQuery;
+            await SearchRecursiveAsync();
+            return;
+        }
 
         if (isFile)
         {
@@ -4777,6 +4792,17 @@ public partial class TabViewModel : ObservableObject
 
         NavigateTo(input);
     }
+
+    /// <summary>
+    /// アドレスバーの入力が、パスではなく検索語に見えるか。
+    /// ドライブ・区切り・環境変数・引用符・ホームの記号を含まない 1 語以上の文字列だけを検索語の候補にする
+    /// （これらを含むものは、実在しなくても従来どおりパスとして開こうとし、失敗を表示する）。
+    /// 候補でも、いま開いているフォルダーに同名の項目があれば検索せずそちらを開く（呼び出し側で確認する）。
+    /// </summary>
+    internal static bool LooksLikeSearchWord(string text)
+        => text.Length > 0
+           && text.IndexOfAny(['\\', '/', ':', '"', '%']) < 0
+           && text[0] != '~';
 
     /// <summary>
     /// アドレスバーに打ち込まれた文字列を、実際に開くパスへ直す。
@@ -4836,6 +4862,14 @@ public partial class TabViewModel : ObservableObject
     public void CancelPathEditing()
     {
         IsEditingPath = false;
+        // 検索結果の表示中は、検索語を出し続けて「いま何を探した結果か」を示す。
+        PathText = SearchText.Length > 0 ? SearchText : ToPathText(CurrentPath);
+    }
+
+    /// <summary>検索結果の表示を終え、いまのフォルダーの通常の一覧とパスの表記へ戻す。</summary>
+    public void ClearSearch()
+    {
+        SearchText = "";
         PathText = ToPathText(CurrentPath);
     }
 

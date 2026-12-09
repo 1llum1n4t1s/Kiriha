@@ -93,8 +93,6 @@ public sealed class MainWindowViewModelInstanceTests
     [InlineData(nameof(AppSettings.VerticalTabWidth), 260.6, 261)]
     [InlineData(nameof(AppSettings.VerticalTabHeight), 5, 34)]
     [InlineData(nameof(AppSettings.VerticalTabHeight), 40.6, 41)]
-    [InlineData(nameof(AppSettings.SearchBoxWidth), 100, 200)]
-    [InlineData(nameof(AppSettings.SearchBoxWidth), 300, 300)]
     [InlineData(nameof(AppSettings.PreviewWidth), 100, 280)]
     [InlineData(nameof(AppSettings.PreviewWidth), 300, 300)]
     [InlineData(nameof(AppSettings.GalleryStripHeight), 10, 116)]
@@ -113,7 +111,6 @@ public sealed class MainWindowViewModelInstanceTests
             case nameof(AppSettings.SidebarWidth): settings.SidebarWidth = value; break;
             case nameof(AppSettings.VerticalTabWidth): settings.VerticalTabWidth = value; break;
             case nameof(AppSettings.VerticalTabHeight): settings.VerticalTabHeight = value; break;
-            case nameof(AppSettings.SearchBoxWidth): settings.SearchBoxWidth = value; break;
             case nameof(AppSettings.PreviewWidth): settings.PreviewWidth = value; break;
             default: settings.GalleryStripHeight = value; break;
         }
@@ -125,7 +122,6 @@ public sealed class MainWindowViewModelInstanceTests
         nameof(AppSettings.SidebarWidth) => vm.Settings.SidebarWidth,
         nameof(AppSettings.VerticalTabWidth) => vm.Settings.VerticalTabWidth,
         nameof(AppSettings.VerticalTabHeight) => vm.Settings.VerticalTabHeight,
-        nameof(AppSettings.SearchBoxWidth) => vm.SearchBoxWidth,
         nameof(AppSettings.PreviewWidth) => vm.PreviewWidth,
         _ => vm.GalleryStripHeight,
     };

@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">Suche löschen</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">Die Suche ist fehlgeschlagen: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">{0} Treffer gefunden (einschließlich Unterordner)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">{0} durchsuchen</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">Wird gesucht ... (einschließlich Unterordner)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">Bei {0} Treffern abgebrochen (die Grenze von 1000 Treffern wurde erreicht, einige Unterordner wurden nicht durchsucht; grenzen Sie die Suche ein, um mehr zu sehen)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">Alles auswählen</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Fenster</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Fenstergröße und -position merken</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Wenn deaktiviert, startet Kiriha beim nächsten Mal mit Standardgröße und -position.</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Suchfeld rechts neben der Adressleiste ausblenden</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows-Integration</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Sekunden pro Sprung beim Vor- und Zurückspulen</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Lesezeichen</x:String>

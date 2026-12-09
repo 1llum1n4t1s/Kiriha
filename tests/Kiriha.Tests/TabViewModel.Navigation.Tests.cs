@@ -536,6 +536,85 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     }
 
+    // ---- アドレスバーからの検索 ----
+
+    [Theory]
+    [InlineData("report", true)]
+    [InlineData("my report.txt", true)]
+    [InlineData(".gitignore", true)]
+    [InlineData("C:", false)]
+    [InlineData(@"sub\child", false)]
+    [InlineData("sub/child", false)]
+    [InlineData("%TEMP%", false)]
+    [InlineData("~", false)]
+    [InlineData("\"quoted\"", false)]
+    [InlineData("", false)]
+    public void パスの形をしていない語だけが検索語の候補になる(string text, bool expected)
+        => Assert.Equal(expected, TabViewModel.LooksLikeSearchWord(text));
+
+    [Fact]
+    public async Task アドレスバーへ入力した語は再帰検索になり解除で元の表記へ戻る()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("addresssearch");
+        var sub = temp.CreateSubDirectory("sub");
+        File.WriteAllText(Path.Combine(sub, "needle.txt"), "x");
+        temp.CreateFile("other.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var original = tab.PathText;
+            tab.PathText = "needle";
+            await tab.NavigateToPathTextAsync();
+            var searching = (tab.IsSearchResults, tab.SearchText, tab.PathText, EntryNames(tab));
+
+            tab.CancelPathEditing();
+            var afterCancel = tab.PathText;
+
+            tab.ClearSearch();
+
+            Assert.Equal(
+                ((true, "needle", "needle", "needle.txt"), "needle", original, original),
+                (searching, afterCancel, tab.PathText, tab.PathText));
+            Assert.Equal("", tab.SearchText);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 同名のフォルダーが実在する語は検索せず移動する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("addressfolder");
+        var sub = temp.CreateSubDirectory("sub");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.PathText = "sub";
+            await tab.NavigateToPathTextAsync();
+            await WaitUntilAsync(() => tab.CurrentPath == sub, "同名のフォルダーへの移動");
+
+            Assert.Equal((false, ""), (tab.IsSearchResults, tab.SearchText));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task パスの形をした存在しない入力は検索にならない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("addressmissing");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.PathText = @"missing\child";
+            await tab.NavigateToPathTextAsync();
+
+            Assert.Equal((false, ""), (tab.IsSearchResults, tab.SearchText));
+        }
+        finally { tab.Detach(); }
+    }
+
     // ---- 名前の変更（CommitRenameAsync） ----
 
     [Fact]

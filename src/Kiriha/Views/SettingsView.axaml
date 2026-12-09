@@ -74,8 +74,6 @@
                                           IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptRememberWindowBounds}" />
                                 <TextBlock Classes="settingscaption"
                                            Text="{DynamicResource Text.Settings.Window.RememberBoundsNote}" />
-                                <CheckBox Content="{DynamicResource Text.Settings.Window.HideSearchBox}"
-                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptHideSearchBox}" />
                             </StackPanel>
                         </HeaderedContentControl>
 

@@ -639,10 +639,8 @@ public partial class MainWindow : Window
                 vm.TogglePreviewPaneCommand.Execute(null);
                 break;
             case Key.F4 when !alt:
-                FocusPathBox(tab);
-                break;
             case Key.F3:
-                FocusSearchBox();
+                FocusPathBox(tab);
                 break;
             case Key.F1:
                 // F1 でヘルプ（設定タブのショートカット一覧）
@@ -650,11 +648,10 @@ public partial class MainWindow : Window
                 break;
             case Key.L when ctrl:
             case Key.D when alt:
-                FocusPathBox(tab);
-                break;
             case Key.F when ctrl:
             case Key.E when ctrl:
-                FocusSearchBox();
+                // 検索もアドレスバーへ入力する（パスの形でない語は検索になる）。
+                FocusPathBox(tab);
                 break;
             case Key.F5:
                 tab?.RefreshCommand.Execute(null);
@@ -972,17 +969,10 @@ public partial class MainWindow : Window
         Dispatcher.UIThread.Post(() =>
         {
             var box = this.GetVisualDescendants().OfType<TextBox>()
-                .FirstOrDefault(t => t.IsEffectivelyVisible && !t.Classes.Contains("searchbox"));
+                .FirstOrDefault(t => t.IsEffectivelyVisible);
             box?.Focus();
             box?.SelectAll();
         });
-    }
-
-    private void FocusSearchBox()
-    {
-        var box = this.GetVisualDescendants().OfType<TextBox>()
-            .FirstOrDefault(t => t.IsEffectivelyVisible && t.Classes.Contains("searchbox"));
-        box?.Focus();
     }
 
     private void Home_Click(object? sender, RoutedEventArgs e)
@@ -1144,26 +1134,6 @@ public partial class MainWindow : Window
         column.Width = Math.Min(600, Math.Max(headerWidth, contentWidth));
     }
 
-    private void SearchBox_KeyDown(object? sender, KeyEventArgs e)
-    {
-        if (sender is not TextBox box)
-        {
-            return;
-        }
-
-        if (e.Key == Key.Escape)
-        {
-            box.Text = "";
-            e.Handled = true;
-        }
-        else if (e.Key == Key.Enter && box.DataContext is TabViewModel tab)
-        {
-            // Enter でサブフォルダーを含む検索（エクスプローラーの検索と同等）
-            _ = tab.SearchRecursiveAsync();
-            e.Handled = true;
-        }
-    }
-
     // ===== ツリーのヘッダー操作（VSCode のエクスプローラーと同じ 4 ボタン） =====
 
     private void TreeNewFile_Click(object? sender, RoutedEventArgs e)
@@ -1314,7 +1284,7 @@ public partial class MainWindow : Window
     {
         if ((sender as Button)?.DataContext is TabViewModel tab)
         {
-            tab.SearchText = "";
+            tab.ClearSearch();
         }
     }
 
@@ -2057,15 +2027,6 @@ public partial class MainWindow : Window
         if (ViewModel is { } vm)
         {
             vm.VerticalTabWidth = Math.Round(Math.Clamp(vm.VerticalTabWidth + e.Vector.X, MainWindowViewModel.MinVerticalTabWidth, MainWindowViewModel.MaxVerticalTabWidth));
-        }
-    }
-
-    /// <summary>検索ボックスは右寄せなので、Thumb は左辺を担う（左へドラッグ = 幅が広がる）。</summary>
-    private void SearchBoxThumb_DragDelta(object? sender, VectorEventArgs e)
-    {
-        if (ViewModel is { } vm)
-        {
-            vm.SearchBoxWidth = Math.Clamp(vm.SearchBoxWidth - e.Vector.X, 120, 480);
         }
     }
 
@@ -6163,7 +6124,7 @@ public partial class MainWindow : Window
     //
     // 方針は「奪う」ではなく「落ちたものを拾う」。戻してよいかの判断は
     // IsKeyboardFocusLost / IsKeyboardFocusLostOrInFileList の 2 つに集約する。ユーザーが
-    // サイドバーや検索ボックスで操作を続けている最中に一覧へ奪い返さないための線引きがここにある。
+    // サイドバーやアドレスバーで操作を続けている最中に一覧へ奪い返さないための線引きがここにある。
     // 操作の対象が明らかに一覧の項目である場合（改名ダイアログの確定など）だけ無条件に戻す。
 
     /// <summary>
@@ -6206,7 +6167,7 @@ public partial class MainWindow : Window
     /// まだ他の要素がフォーカスを拾っていないうちに行う必要がある。遅らせるとウィンドウ先頭の
     /// ボタンがフォーカスを持ってしまい、「ユーザーがボタンを操作中」と見分けが付かなくなる。
     ///
-    /// 逆に、サイドバー・ツリー・検索ボックス・コマンドバーのボタンにフォーカスがある場合は
+    /// 逆に、サイドバー・ツリー・アドレスバー・コマンドバーのボタンにフォーカスがある場合は
     /// ユーザーがそこで操作を続けている最中なので奪わない（サイドバーで矢印キーを押しながら
     /// フォルダーを辿る操作が 1 回で止まってしまうため）。
     /// </summary>

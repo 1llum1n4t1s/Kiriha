@@ -350,9 +350,9 @@
                     <Grid RowDefinitions="Auto,Auto,*,Auto" Background="{DynamicResource ContentBg}"
                           IsVisible="{Binding IsNormalTab}">
 
-                        <!-- ナビゲーション + アドレスバー（テキスト表示） + 検索。ギャラリー表示でも残し、
+                        <!-- ナビゲーション + アドレスバー（パスの入力も検索語の入力も受ける）。ギャラリー表示でも残し、
                              全画面表示のときだけ行ごと畳む（見ている場所と戻る手段を常に出しておく）。 -->
-                        <Grid Grid.Row="0" Height="48" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto,Auto,Auto"
+                        <Grid Grid.Row="0" Height="48" ColumnDefinitions="Auto,Auto,Auto,Auto,Auto,*,Auto"
                               Background="{DynamicResource TabActiveBg}"
                               IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}">
                             <Button Grid.Column="0" Classes="nav" Content="&#xE72B;" Margin="8,0,0,0"
@@ -385,7 +385,7 @@
                                     PointerPressed="BreadcrumbBar_PointerPressed"
                                     PointerReleased="BreadcrumbBar_PointerReleased">
 
-                                <Grid ColumnDefinitions="Auto,*">
+                                <Grid ColumnDefinitions="Auto,*,Auto">
                                     <!-- エクスプローラーのアドレスバー左端と同じ、今のフォルダーを掴むための取っ手。
                                          ここからのドラッグは通常の OLE ドラッグとして始まるので、お気に入り・タブバー・
                                          ファイル一覧のどのドロップ先も既存の経路がそのまま受け取る
@@ -434,63 +434,26 @@
                                         </TextBox.Styles>
                                     </TextBox>
                                     </Panel>
+
+                                    <!-- 検索結果の表示中だけ出す解除ボタン（アドレスバーの入力で始めた検索を終え、
+                                         元のフォルダーの一覧へ戻す）。 -->
+                                    <Button Grid.Column="2" Classes="tabclose" Content="&#xE8BB;"
+                                            Margin="0,0,10,0" VerticalAlignment="Center"
+                                            ToolTip.Tip="{DynamicResource Text.Search.ClearTip}"
+                                            AutomationProperties.Name="{DynamicResource Text.Search.ClearTip}"
+                                            IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                            Click="SearchClear_Click" />
                                 </Grid>
                             </Border>
 
                             <!-- 今開いているフォルダーのパスをコピー。アドレスバーのクリックはクリップボードへ
                                  触れなくなったので（パスを貼り付けたいときに上書きされてしまうため）、コピーは
                                  このボタンで明示的に行う。選択項目のパスはコマンドバー側のボタンが担当する。 -->
-                            <Button Grid.Column="6" Classes="nav" Content="&#xE71B;" Margin="0,0,8,0"
+                            <Button Grid.Column="6" Classes="nav" Content="&#xE71B;" Margin="0,0,12,0"
                                     ToolTip.Tip="{DynamicResource Text.Command.CopyFolderPathTip}"
                                     AutomationProperties.Name="{DynamicResource Text.Command.CopyFolderPath}"
                                     IsEnabled="{Binding CanCopyFolderPath}"
                                     VerticalAlignment="Center" Click="CopyFolderPath_Click" />
-
-                            <!-- 検索ボックス幅の変更 -->
-                            <Thumb Grid.Column="7" Classes="searchsplit"
-                                   IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSearchBoxVisible}"
-                                   DragDelta="SearchBoxThumb_DragDelta" />
-
-                            <!-- 検索ボックス（入力でサブフォルダーを含む検索。現在のフォルダーの即時絞り込み表示後に
-                                 再帰検索結果へ置き換わる。Enter はデバウンスを待たない即時実行） -->
-                            <Border Grid.Column="8"
-                                    IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSearchBoxVisible}"
-                                    Width="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SearchBoxWidth}"
-                                    Height="34"
-                                    Background="{DynamicResource OmniboxBg}" CornerRadius="17"
-                                    Margin="0,0,12,0" VerticalAlignment="Center">
-                                <Grid ColumnDefinitions="Auto,*,Auto">
-                                    <TextBlock Classes="fico" Text="&#xE721;" FontSize="12"
-                                               Foreground="{DynamicResource TextSecondary}"
-                                               Margin="12,0,0,0" VerticalAlignment="Center" />
-                                    <TextBox Grid.Column="1" Classes="searchbox"
-                                             Text="{Binding SearchText}"
-                                             PlaceholderText="{Binding SearchPlaceholder}"
-                                             KeyDown="SearchBox_KeyDown"
-                                             Background="Transparent"
-                                             BorderThickness="0"
-                                             FontSize="12.5"
-                                             Foreground="{DynamicResource TextPrimary}"
-                                             VerticalContentAlignment="Center"
-                                             Margin="4,0,10,0">
-                                        <TextBox.Styles>
-                                            <Style Selector="TextBox:focus /template/ Border#PART_BorderElement">
-                                                <Setter Property="Background" Value="Transparent" />
-                                                <Setter Property="BorderThickness" Value="0" />
-                                            </Style>
-                                            <Style Selector="TextBox:pointerover /template/ Border#PART_BorderElement">
-                                                <Setter Property="Background" Value="Transparent" />
-                                                <Setter Property="BorderThickness" Value="0" />
-                                            </Style>
-                                        </TextBox.Styles>
-                                    </TextBox>
-                                    <Button Grid.Column="2" Classes="tabclose" Content="&#xE8BB;"
-                                            Margin="0,0,8,0" VerticalAlignment="Center"
-                                            ToolTip.Tip="{DynamicResource Text.Search.ClearTip}" AutomationProperties.Name="{DynamicResource Text.Search.ClearTip}"
-                                            IsVisible="{Binding SearchText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                                            Click="SearchClear_Click" />
-                                </Grid>
-                            </Border>
                         </Grid>
 
                         <!-- コマンドバー（エクスプローラー同等）。ギャラリー表示中は隠す -->

@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">検索をクリア</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">検索に失敗しました: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">{0} 件見つかりました (サブフォルダー含む)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">{0}の検索</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">検索中... (サブフォルダーを含む)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">{0} 件で打ち切りました (上限 1000 件到達、未走査のサブフォルダーがあります。検索語を絞ると続きを確認できます)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">すべて選択</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">ウィンドウ</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">ウィンドウのサイズと位置を保存する</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">OFF にすると、次回は既定のサイズ・位置で起動します。</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">アドレスバー右の検索ボックスを非表示にする</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows 統合</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">動画の早送り・巻き戻しの秒数</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">お気に入り</x:String>

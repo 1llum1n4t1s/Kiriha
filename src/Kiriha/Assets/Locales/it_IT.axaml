@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">Cancella la ricerca</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">Ricerca non riuscita: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">{0} risultato/i trovato/i (sottocartelle incluse)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">Cerca in {0}</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">Ricerca in corso... (sottocartelle incluse)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">Interrotta a {0} risultati (raggiunto il limite di 1000 e alcune sottocartelle non sono state esaminate; restringi la ricerca per vedere altro)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">Seleziona tutto</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Finestra</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Ricorda dimensione e posizione della finestra</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Se disattivato, la prossima volta Kiriha si aprirà con dimensione e posizione predefinite.</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Nascondi la casella di ricerca a destra della barra degli indirizzi</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integrazione con Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Secondi per salto quando si manda avanti o indietro il video</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Preferiti</x:String>

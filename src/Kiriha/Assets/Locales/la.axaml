@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">Quaesitionem vacuefacere</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">Quaesitio defecit: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">Eventus {0} inventi (subplicis inclusis)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">In {0} quaerere</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">Quaeritur... (subplicis inclusis)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">Ad {0} eventus substitit (limes mille attactus est et nonnullae subplicae non perscrutatae sunt; quaesitionem angusta ut plura videas)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">Omnia eligere</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Fenestra</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Magnitudinem et locum fenestrae meminisse</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Si deactivatur, proxime Kiriha magnitudine et loco praedefinitis aperietur.</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Capsam quaerendi ad dextram barrae inscriptionum celare</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integratio Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Secunda per saltum in pellicula retro vel prorsus</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Notae</x:String>

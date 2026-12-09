@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">Burahin ang paghahanap</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">Nabigo ang paghahanap: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">{0} resulta ang natagpuan (kasama ang mga subfolder)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">Maghanap sa {0}</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">Naghahanap... (kasama ang mga subfolder)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">Tumigil sa {0} resulta (naabot ang limitasyong 1000 at may mga subfolder na hindi nasuri; paliitin ang paghahanap para makakita pa)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">Piliin lahat</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Window</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Tandaan ang laki at posisyon ng window</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Kapag naka-off, bubukas ang Kiriha sa default na laki at posisyon sa susunod.</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Itago ang search box sa kanan ng address bar</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integrasyon sa Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Segundo bawat lundag kapag nagre-rewind o nagfa-fast forward</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Mga Bookmark</x:String>

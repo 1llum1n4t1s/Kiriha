@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">अन्वेषणं मार्जय</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">अन्वेषणं विफलम्: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">{0} फलानि प्राप्तानि (उपकोष्ठैः सह)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">{0} इत्यत्र अन्विष्य</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">अन्विष्यते... (उपकोष्ठैः सह)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">{0} फलेषु स्थगितम् (सहस्रसीमा प्राप्ता, केचन उपकोष्ठाः न परीक्षिताः; अधिकं द्रष्टुं अन्वेषणं संकोचय)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">सर्वं चिनु</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">गवाक्षम्</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">गवाक्षस्य परिमाणं स्थानं च स्मर</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">निष्क्रिये सति अग्रिमवारं प्रामाणिकपरिमाणेन स्थानेन च आरभते।</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">ठिकानापट्टिकायाः दक्षिणे अन्वेषणपेटिकां निगूहय</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows संयोगः</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">चलच्चित्रस्य शीघ्रगमने प्रत्यावर्तने च सेकण्डाः</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">चिह्नानि</x:String>

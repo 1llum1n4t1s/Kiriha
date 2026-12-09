@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">Очистить поиск</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">Ошибка поиска: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">Найдено результатов: {0} (включая вложенные папки)</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">Поиск в {0}</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">Идёт поиск... (включая вложенные папки)</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">Остановлено на {0} результатах (достигнут предел в 1000, часть вложенных папок не просмотрена; уточните запрос, чтобы увидеть больше)</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">Выделить всё</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Окно</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Запоминать размер и положение окна</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Если выключено, в следующий раз Kiriha откроется с размером и положением по умолчанию.</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Скрыть поле поиска справа от адресной строки</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Интеграция с Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Секунд за один шаг перемотки видео</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Закладки</x:String>

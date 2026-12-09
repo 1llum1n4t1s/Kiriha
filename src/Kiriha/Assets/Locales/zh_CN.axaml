@@ -250,7 +250,6 @@
   <x:String x:Key="Text.Search.ClearTip" xml:space="preserve">清除搜索</x:String>
   <x:String x:Key="Text.Search.Failed" xml:space="preserve">搜索失败: {0}</x:String>
   <x:String x:Key="Text.Search.Found" xml:space="preserve">找到 {0} 项结果（含子文件夹）</x:String>
-  <x:String x:Key="Text.Search.Placeholder" xml:space="preserve">搜索 {0}</x:String>
   <x:String x:Key="Text.Search.Searching" xml:space="preserve">正在搜索...（含子文件夹）</x:String>
   <x:String x:Key="Text.Search.Truncated" xml:space="preserve">已在 {0} 项处停止（达到 1000 项上限，部分子文件夹未扫描；缩小搜索范围可查看更多）</x:String>
   <x:String x:Key="Text.Select.All" xml:space="preserve">全选</x:String>
@@ -364,7 +363,6 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">窗口</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">记住窗口大小和位置</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">关闭后，下次将以默认大小和位置启动。</x:String>
-  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">隐藏地址栏右侧的搜索框</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows 集成</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">视频快进快退的秒数</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">书签</x:String>
