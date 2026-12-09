@@ -6,3 +6,4 @@ local-release/
 .release-tools/
 .wrangler/
 .dotnet/
+.playwright-cli/
