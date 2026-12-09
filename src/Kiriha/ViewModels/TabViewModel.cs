@@ -2440,7 +2440,10 @@ public partial class TabViewModel : ObservableObject
 
     private CancellationTokenSource? _searchCts;
 
-    /// <summary>サブフォルダーを含む検索を実行する（最大 1000 件）。</summary>
+    /// <summary>
+    /// サブフォルダーを含む検索を実行する（最大 1000 件）。走査は複数のワーカーで並列に行い、
+    /// 結果は全件が揃うのを待たず、見つかった順に少しずつ一覧へ出す。
+    /// </summary>
     public async Task SearchRecursiveAsync()
     {
         var query = SearchText.Trim();
@@ -2465,86 +2468,124 @@ public partial class TabViewModel : ObservableObject
         var showHidden = _options.ShowHidden;
         var useMaterialIcons = _options.IconSet == FileIconSet.Material;
         var preferLight = useMaterialIcons && MaterialIconService.IsLightTheme();
-        List<FileSystemEntry> results;
-        bool truncated;
+
+        var run = RecursiveSearchWalker.Start(
+            root,
+            query,
+            showHidden,
+            (ref SysEntry e) =>
+            {
+                var name = e.FileName.ToString();
+                var isDir = e.IsDirectory;
+                var fullPath = e.ToFullPath();
+                return new FileSystemEntry
+                {
+                    Name = name,
+                    DisplayName = isDir
+                        ? ShellDisplayService.GetFolderDisplayName(fullPath, name, e.Attributes)
+                        : !showExt && Path.GetFileNameWithoutExtension(name) is { Length: > 0 } stem ? stem : name,
+                    FullPath = fullPath,
+                    IsDirectory = isDir,
+                    Size = isDir ? null : e.Length,
+                    Modified = e.LastWriteTimeUtc.LocalDateTime,
+                    Created = e.CreationTimeUtc.LocalDateTime,
+                    IsHidden = (e.Attributes & FileAttributes.Hidden) != 0,
+                    // 検索結果だけが持つ「場所」列用の親フォルダーパス。通常のフォルダー表示では
+                    // FileSystemService.GetEntries 側が Location を指定しないので空文字列のまま。
+                    Location = e.Directory.ToString(),
+                    MaterialIconKey = useMaterialIcons
+                        ? MaterialIconService.ResolveIconKey(name, isDir, preferLight)
+                        : "",
+                };
+            },
+            RecursiveSearchWalker.DefaultWorkerCount(root),
+            token);
+
+        var shown = new List<FileSystemEntry>();
+        var pending = new List<FileSystemEntry>();
+        var started = false;
+        var truncated = false;
+
+        // 検索語・場所・世代が変わっていたら、古い検索の結果は捨てる。
+        bool IsCurrent()
+            => !cts.IsCancellationRequested && !_isDetached && generation == _searchGeneration
+               && string.Equals(root, CurrentPath, StringComparison.OrdinalIgnoreCase)
+               && string.Equals(query, SearchText.Trim(), StringComparison.Ordinal);
+
+        // 溜めた結果を一覧へ足す。最初の 1 回で「検索結果を表示している」区間が始まる
+        // （詳細表示の「場所」列はこのフラグで出す）。0 件でも最後に 1 回は呼び、空の結果を表示する。
+        void Flush()
+        {
+            if (!started)
+            {
+                started = true;
+                if (UsesThumbnails) ResetThumbnailScope();
+                ClearSearchEntries();
+                IsSearchResults = true;
+            }
+
+            foreach (var entry in pending)
+            {
+                // 切り取り状態は UI スレッドでここで反映する（通常行の FileSystemService.GetEntries と同じ判定）。
+                // バックグラウンドの生成時に読むと、走査中に切り取りが変わった場合に OnCutStateChanged の
+                // 反映対象（_searchEntryByPath）へ入る前の行が古い状態のまま残るため。
+                entry.IsCut = ClipboardFileService.IsCutPath(entry.FullPath);
+                _searchEntryByPath[entry.FullPath] = entry;
+            }
+
+            shown.AddRange(pending);
+            pending.Clear();
+            ReplaceEntries(ApplySort(shown));
+        }
+
         try
         {
-            (results, truncated) = await Task.Run(() =>
+            var reader = run.Results;
+            var lastFlush = Stopwatch.GetTimestamp();
+            while (true)
             {
-                // 打ち切り発生の判定は「上限到達で break したか」で行う。ちょうど 1000 件ヒットの
-                // 完全走査を「打ち切り」と誤表示しないため、件数だけでは判定しない。
-                var wasTruncated = false;
-                var list = new List<FileSystemEntry>();
-                var options = new EnumerationOptions
+                var canRead = reader.WaitToReadAsync(token).AsTask();
+                if (pending.Count > 0 && !canRead.IsCompleted
+                    && await Task.WhenAny(canRead, Task.Delay(SearchFlushIntervalMs, token)) != canRead)
                 {
-                    IgnoreInaccessible = true,
-                    RecurseSubdirectories = true,
-                    AttributesToSkip = showHidden ? FileAttributes.System : FileAttributes.Hidden | FileAttributes.System,
-                };
-
-                // SumFolderSizesAsync と同じパターン。ShouldRecursePredicate でジャンクション先へは潜らない
-                // （そうしないと循環参照や巨大なリンク先で「検索中」が終わらなくなる）。
-                // SysEntry は FindNextFile 由来のメタデータをそのまま返すので、FileInfo/DirectoryInfo の
-                // プロパティアクセスと違って追加の I/O を伴わず、途中で消えたファイルでも例外になりにくい。
-                var matches = new System.IO.Enumeration.FileSystemEnumerable<FileSystemEntry>(
-                    root,
-                    (ref SysEntry e) =>
+                    // 新しい結果が来ない間も、溜めた分を取りこぼさず出す。
+                    if (!IsCurrent())
                     {
-                        var name = e.FileName.ToString();
-                        var isDir = e.IsDirectory;
-                        var fullPath = e.ToFullPath();
-                        return new FileSystemEntry
-                        {
-                            Name = name,
-                            DisplayName = isDir
-                                ? ShellDisplayService.GetFolderDisplayName(fullPath, name, e.Attributes)
-                                : !showExt && Path.GetFileNameWithoutExtension(name) is { Length: > 0 } stem ? stem : name,
-                            FullPath = fullPath,
-                            IsDirectory = isDir,
-                            Size = isDir ? null : e.Length,
-                            Modified = e.LastWriteTimeUtc.LocalDateTime,
-                            Created = e.CreationTimeUtc.LocalDateTime,
-                            IsHidden = (e.Attributes & FileAttributes.Hidden) != 0,
-                            // 検索結果だけが持つ「場所」列用の親フォルダーパス。通常のフォルダー表示では
-                            // FileSystemService.GetEntries 側が Location を指定しないので空文字列のまま。
-                            Location = e.Directory.ToString(),
-                            MaterialIconKey = useMaterialIcons
-                                ? MaterialIconService.ResolveIconKey(name, isDir, preferLight)
-                                : "",
-                        };
-                    },
-                    options)
-                {
-                    ShouldIncludePredicate = (ref SysEntry e) =>
-                    {
-                        token.ThrowIfCancellationRequested();
-                        return e.FileName.Contains(query, StringComparison.OrdinalIgnoreCase);
-                    },
-                    ShouldRecursePredicate = (ref SysEntry e) =>
-                    {
-                        token.ThrowIfCancellationRequested();
-                        return (e.Attributes & FileAttributes.ReparsePoint) == 0;
-                    },
-                };
-
-                foreach (var item in matches)
-                {
-                    if (cts.IsCancellationRequested)
-                    {
-                        break;
+                        cts.Cancel();
+                        return;
                     }
 
-                    if (list.Count >= 1000)
-                    {
-                        wasTruncated = true;
-                        break;
-                    }
-
-                    list.Add(item);
+                    Flush();
+                    lastFlush = Stopwatch.GetTimestamp();
                 }
 
-                return (list, wasTruncated);
-            }, token);
+                if (!await canRead)
+                {
+                    break;
+                }
+
+                while (pending.Count < SearchBatchSize && reader.TryRead(out var item))
+                {
+                    pending.Add(item);
+                }
+
+                if (!IsCurrent())
+                {
+                    cts.Cancel();
+                    return;
+                }
+
+                // 最初の結果はすぐ出す。以降は件数か時間でまとめる（1 回の増分は一覧の差分更新に収まる件数にする）。
+                if (!started
+                    || pending.Count >= SearchBatchSize
+                    || Stopwatch.GetElapsedTime(lastFlush).TotalMilliseconds >= SearchFlushIntervalMs)
+                {
+                    Flush();
+                    lastFlush = Stopwatch.GetTimestamp();
+                }
+            }
+
+            truncated = await run.Completion;
         }
         catch (OperationCanceledException)
         {
@@ -2553,6 +2594,7 @@ public partial class TabViewModel : ObservableObject
         catch (Exception ex)
         {
             // ルート消失やドライブ切断など。無言のまま「検索中...」表示で止めない（NavigateToAsync と同じ規約）。
+            cts.Cancel();
             Logger.LogException($"再帰検索に失敗しました: {root}", ex);
             if (!_isDetached && generation == _searchGeneration)
             {
@@ -2562,29 +2604,20 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        if (cts.IsCancellationRequested || _isDetached || generation != _searchGeneration
-            || !string.Equals(root, CurrentPath, StringComparison.OrdinalIgnoreCase)
-            || !string.Equals(query, SearchText.Trim(), StringComparison.Ordinal))
+        if (!IsCurrent())
         {
             return;
         }
 
-        // ここから先が「検索結果を表示している」区間の開始点。詳細表示の「場所」列はこのフラグで出す。
-        if (UsesThumbnails) ResetThumbnailScope();
-        ClearSearchEntries();
-        foreach (var entry in results)
-        {
-            // 切り取り状態は UI スレッドでここで反映する（通常行の FileSystemService.GetEntries と同じ判定）。
-            // バックグラウンドの生成時に読むと、走査中に切り取りが変わった場合に OnCutStateChanged の
-            // 反映対象（_searchEntryByPath）へ入る前の行が古い状態のまま残るため。
-            entry.IsCut = ClipboardFileService.IsCutPath(entry.FullPath);
-            _searchEntryByPath[entry.FullPath] = entry;
-        }
-        IsSearchResults = true;
-        ReplaceEntries(ApplySort(results));
-
-        SetStatus(truncated ? "Text.Search.Truncated" : "Text.Search.Found", results.Count);
+        Flush();
+        SetStatus(truncated ? "Text.Search.Truncated" : "Text.Search.Found", shown.Count);
     }
+
+    /// <summary>検索結果を一覧へ足すときの 1 回あたりの最大件数。一覧の差分更新（MaxPatchedEntryChanges）に収める。</summary>
+    private const int SearchBatchSize = 128;
+
+    /// <summary>検索結果を一覧へ足す最短の間隔（ミリ秒）。</summary>
+    private const int SearchFlushIntervalMs = 60;
 
     // ===== アイコンビューの画像・動画・PDFサムネイル =====
 
@@ -3549,6 +3582,9 @@ public partial class TabViewModel : ObservableObject
         _filterDebounceCts?.Cancel();
         _filterDebounceCts?.Dispose();
         _filterDebounceCts = null;
+        _addressSearchCts?.Cancel();
+        _addressSearchCts?.Dispose();
+        _addressSearchCts = null;
         _searchCts?.Cancel();
         _searchCts?.Dispose();
         _searchCts = null;
@@ -4254,6 +4290,77 @@ public partial class TabViewModel : ObservableObject
         var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token);
         _filterDebounceCts = cts;
         _ = ApplyFilterDebouncedAsync(cts.Token);
+    }
+
+    /// <summary>アドレスバーの入力が止まってから、自動で検索を始めるまでの待ち時間（ミリ秒）。</summary>
+    internal const int AddressSearchDebounceMs = 300;
+
+    private CancellationTokenSource? _addressSearchCts;
+
+    /// <summary>
+    /// アドレスバーの編集中に語が打たれたら、入力が止まって <see cref="AddressSearchDebounceMs"/> 後に検索を始める。
+    /// 検索語として扱うのは Enter 確定と同じ規則（<see cref="LooksLikeSearchWord"/>）で、
+    /// いまのフォルダーに同名の項目がある語は、Enter で開く対象なので検索しない。
+    /// 語を消して空にしたら、表示中の検索結果を解除して通常の一覧へ戻す。
+    /// </summary>
+    partial void OnPathTextChanged(string value)
+    {
+        _addressSearchCts?.Cancel();
+        if (_isDetached || !IsEditingPath)
+        {
+            return;
+        }
+
+        var input = value.Trim();
+        if (input.Length == 0)
+        {
+            if (SearchText.Length > 0)
+            {
+                SearchText = "";
+            }
+
+            return;
+        }
+
+        if (!LooksLikeSearchWord(input) || CurrentPath == FileSystemService.ComputerPath)
+        {
+            return;
+        }
+
+        _addressSearchCts?.Dispose();
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(_lifetimeCts.Token);
+        _addressSearchCts = cts;
+        _ = SearchTypedWordDebouncedAsync(value, input, cts.Token);
+    }
+
+    private async Task SearchTypedWordDebouncedAsync(string typedText, string query, CancellationToken token)
+    {
+        try
+        {
+            await Task.Delay(AddressSearchDebounceMs, token);
+            var path = CurrentPath;
+            var exists = await Task.Run(
+                () => File.Exists(Path.Combine(path, query)) || Directory.Exists(Path.Combine(path, query)),
+                token);
+
+            // 待っている間に入力・編集状態・場所が変わっていたら、古い入力の検索は始めない。
+            if (token.IsCancellationRequested || _isDetached || !IsEditingPath || exists
+                || !string.Equals(typedText, PathText, StringComparison.Ordinal)
+                || !string.Equals(path, CurrentPath, StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            // Enter 確定と同じく、画面の絞り込みを経由せず結果へ直接置き換える（入力欄の文字は変えない）。
+            _suppressSearchFilter = true;
+            SearchText = query;
+            _suppressSearchFilter = false;
+            await SearchRecursiveAsync();
+        }
+        catch (OperationCanceledException)
+        {
+            // さらに入力が続いた場合は、最後の語だけを検索する。
+        }
     }
 
     private async Task ApplyFilterDebouncedAsync(CancellationToken token)

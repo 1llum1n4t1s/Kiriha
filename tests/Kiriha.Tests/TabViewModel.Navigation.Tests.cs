@@ -582,6 +582,72 @@ public sealed class TabViewModelNavigationTests : IDisposable
     }
 
     [Fact]
+    public async Task アドレスバーの編集中は入力が止まると自動で検索し入力欄の文字は変えない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("addressincremental");
+        var sub = temp.CreateSubDirectory("sub");
+        File.WriteAllText(Path.Combine(sub, "needle.txt"), "x");
+        temp.CreateFile("other.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.IsEditingPath = true;
+            tab.PathText = "need";
+            tab.PathText = "needle";
+            await WaitUntilAsync(() => tab.IsSearchResults && EntryNames(tab) == "needle.txt", "入力停止後の自動検索");
+
+            Assert.Equal(("needle", "needle"), (tab.SearchText, tab.PathText));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 編集中でない入力と同名の項目がある語とパスの形の入力は自動検索しない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("addressnoincremental");
+        temp.CreateSubDirectory("sub");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.PathText = "needle";
+            tab.IsEditingPath = true;
+            tab.PathText = "sub";
+            tab.PathText = @"missing\child";
+            await Task.Delay(TabViewModel.AddressSearchDebounceMs * 3);
+            Assert.Equal((false, ""), (tab.IsSearchResults, tab.SearchText));
+
+            tab.PathText = "sub";
+            await Task.Delay(TabViewModel.AddressSearchDebounceMs * 3);
+            Assert.Equal((false, ""), (tab.IsSearchResults, tab.SearchText));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 入力を空にすると自動検索の結果が解除される()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("addressincrementalclear");
+        temp.CreateFile("needle.txt");
+        temp.CreateFile("other.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.IsEditingPath = true;
+            tab.PathText = "needle";
+            await WaitUntilAsync(() => tab.IsSearchResults, "入力停止後の自動検索");
+
+            tab.PathText = "";
+            await WaitUntilAsync(() => !tab.IsSearchResults && EntryNames(tab) == "needle.txt,other.txt", "検索結果の解除");
+
+            Assert.Equal("", tab.SearchText);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
     public async Task 同名のフォルダーが実在する語は検索せず移動する()
     {
         using var storage = new AppStorageScope();
