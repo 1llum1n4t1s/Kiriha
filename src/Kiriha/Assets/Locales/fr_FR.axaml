@@ -364,6 +364,7 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Fenêtre</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Mémoriser la taille et la position de la fenêtre</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Si cette option est désactivée, Kiriha s'ouvrira la prochaine fois avec sa taille et sa position par défaut.</x:String>
+  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Masquer la zone de recherche à droite de la barre d'adresse</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Intégration Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Secondes par saut lors du retour ou de l'avance rapide</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Favoris</x:String>

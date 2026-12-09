@@ -364,6 +364,7 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">गवाक्षम्</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">गवाक्षस्य परिमाणं स्थानं च स्मर</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">निष्क्रिये सति अग्रिमवारं प्रामाणिकपरिमाणेन स्थानेन च आरभते।</x:String>
+  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">ठिकानापट्टिकायाः दक्षिणे अन्वेषणपेटिकां निगूहय</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows संयोगः</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">चलच्चित्रस्य शीघ्रगमने प्रत्यावर्तने च सेकण्डाः</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">चिह्नानि</x:String>

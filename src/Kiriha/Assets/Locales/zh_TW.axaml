@@ -364,6 +364,7 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">視窗</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">記住視窗的大小和位置</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">關閉後，下次會以預設的大小和位置啟動。</x:String>
+  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">隱藏網址列右側的搜尋方塊</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows 整合</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">影片快進快退的秒數</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">書籤</x:String>

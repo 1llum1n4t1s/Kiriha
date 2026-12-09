@@ -364,6 +364,7 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Window</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Tandaan ang laki at posisyon ng window</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Kapag naka-off, bubukas ang Kiriha sa default na laki at posisyon sa susunod.</x:String>
+  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Itago ang search box sa kanan ng address bar</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integrasyon sa Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Segundo bawat lundag kapag nagre-rewind o nagfa-fast forward</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Mga Bookmark</x:String>

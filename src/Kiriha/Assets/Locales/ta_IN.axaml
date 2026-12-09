@@ -364,6 +364,7 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">சாளரம்</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">சாளரத்தின் அளவையும் இடத்தையும் நினைவில் வை</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">முடக்கினால், அடுத்த முறை இயல்பு அளவிலும் இடத்திலும் தொடங்கும்.</x:String>
+  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">முகவரிப் பட்டியின் வலதுபுறம் உள்ள தேடல் பெட்டியை மறை</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Windows ஒருங்கிணைப்பு</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">காணொளியை முன்/பின் நகர்த்தும் விநாடிகள்</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">புத்தகக்குறிகள்</x:String>

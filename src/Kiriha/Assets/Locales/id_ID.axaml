@@ -364,6 +364,7 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Jendela</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Ingat ukuran dan posisi jendela</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Jika dimatikan, Kiriha akan dibuka dengan ukuran dan posisi bawaan pada kali berikutnya.</x:String>
+  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Sembunyikan kotak pencarian di sebelah kanan bilah alamat</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integrasi Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Detik per lompatan saat memundurkan atau memajukan video</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Markah</x:String>

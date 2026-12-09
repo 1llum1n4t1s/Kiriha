@@ -1110,6 +1110,36 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    /// <summary>設定タブ: アドレスバー右の検索ボックスを隠す。</summary>
+    public bool OptHideSearchBox
+    {
+        get => _settings.HideSearchBox;
+        set
+        {
+            if (_settings.HideSearchBox == value)
+            {
+                return;
+            }
+
+            _settings.HideSearchBox = value;
+            SettingsService.Save(_settings);
+            if (value)
+            {
+                // 入力欄が見えなくなると、残った絞り込みを解除する手段が無くなるため、隠すときに全タブの検索を空へ戻す。
+                foreach (var tab in Tabs.Where(t => !t.IsSettingsTab))
+                {
+                    tab.SearchText = "";
+                }
+            }
+
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(IsSearchBoxVisible));
+        }
+    }
+
+    /// <summary>アドレスバー右の検索ボックス（と幅変更つまみ）を表示するか。</summary>
+    public bool IsSearchBoxVisible => !_settings.HideSearchBox;
+
     /// <summary>設定タブ: フォルダーツリーからのドラッグを禁止。</summary>
     public bool OptSidebarTreeDragDisabled
     {
@@ -1255,6 +1285,7 @@ public partial class MainWindowViewModel : ObservableObject
         SidebarMode = Models.SidebarMode.QuickAccess;
         OptSidebarTreeDragDisabled = false;
         OptSidebarTreeDropDisabled = false;
+        OptHideSearchBox = false;
         OptAvoidDuplicateTabs = true;
         OptTabDoubleClickAction = "None";
         OptTabMiddleClickAction = "Close";

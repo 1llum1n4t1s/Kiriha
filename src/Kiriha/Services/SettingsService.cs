@@ -199,6 +199,9 @@ public sealed class AppSettings
     /// <summary>検索ボックスの幅（境界の Thumb ドラッグで変更）。</summary>
     public double SearchBoxWidth { get; set; } = 200;
 
+    /// <summary>アドレスバー右の検索ボックスを隠す（既定は表示）。</summary>
+    public bool HideSearchBox { get; set; }
+
     /// <summary>ファイル一覧で使うアイコンセット。未設定なら旧 UseMaterialIcons から移行する。</summary>
     public string? IconSet { get; set; }
 

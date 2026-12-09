@@ -364,6 +364,7 @@
   <x:String x:Key="Text.Settings.Window" xml:space="preserve">Fenestra</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBounds" xml:space="preserve">Magnitudinem et locum fenestrae meminisse</x:String>
   <x:String x:Key="Text.Settings.Window.RememberBoundsNote" xml:space="preserve">Si deactivatur, proxime Kiriha magnitudine et loco praedefinitis aperietur.</x:String>
+  <x:String x:Key="Text.Settings.Window.HideSearchBox" xml:space="preserve">Capsam quaerendi ad dextram barrae inscriptionum celare</x:String>
   <x:String x:Key="Text.Settings.WindowsIntegration" xml:space="preserve">Integratio Windows</x:String>
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">Secunda per saltum in pellicula retro vel prorsus</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">Notae</x:String>

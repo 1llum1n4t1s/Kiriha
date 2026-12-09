@@ -448,11 +448,13 @@
 
                             <!-- 検索ボックス幅の変更 -->
                             <Thumb Grid.Column="7" Classes="searchsplit"
+                                   IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSearchBoxVisible}"
                                    DragDelta="SearchBoxThumb_DragDelta" />
 
                             <!-- 検索ボックス（入力でサブフォルダーを含む検索。現在のフォルダーの即時絞り込み表示後に
                                  再帰検索結果へ置き換わる。Enter はデバウンスを待たない即時実行） -->
                             <Border Grid.Column="8"
+                                    IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSearchBoxVisible}"
                                     Width="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SearchBoxWidth}"
                                     Height="34"
                                     Background="{DynamicResource OmniboxBg}" CornerRadius="17"
