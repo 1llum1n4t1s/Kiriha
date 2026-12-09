@@ -2,7 +2,7 @@
 
 ## SDK
 
-SDK は `global.json` の `11.0.100` に固定する。公式の Windows x64 SDK ZIP をリポジトリ直下の `.dotnet/`（Git 対象外）へ展開するか、同じ SDK をシステムへ入れる。.NET 10 以降の `dotnet` ホストは `sdk.paths` に従ってローカル SDK を選ぶ。ローカルランタイムで直接起動するときは次を使う。
+SDK は `global.json` の `11.0.101` に固定する。公式の Windows x64 SDK ZIP をリポジトリ直下の `.dotnet/`（Git 対象外）へ展開するか、同じ SDK をシステムへ入れる。.NET 10 以降の `dotnet` ホストは `sdk.paths` に従ってローカル SDK を選ぶ。ローカルランタイムで直接起動するときは次を使う。
 
 ```powershell
 .\.dotnet\dotnet.exe run --project src/Kiriha/Kiriha.csproj
