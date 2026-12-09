@@ -4010,6 +4010,7 @@ public partial class MainWindow : Window
         PointerPressedEventArgs pressArgs,
         bool rightDrag)
     {
+        var resolveWatch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
             // 同じパスを 2 回渡すと、受け取り側では同じファイルを 2 つドロップされたことになる
@@ -4041,8 +4042,18 @@ public partial class MainWindow : Window
 
             if (previewEntries.Count == 0)
             {
+                // 掴める項目が 1 つも解決できなかった（ドライブ直下だけの選択は意図した中止なので記録しない）。
+                if (entries.Any(entry => !IsDriveRoot(entry.Path)))
+                {
+                    Logger.Log(
+                        $"ドラッグを開始できませんでした: 項目をシェルから取得できません（{resolveWatch.ElapsedMilliseconds}ms）",
+                        LogLevel.Warning);
+                }
+
                 return;
             }
+
+            var resolveMs = resolveWatch.ElapsedMilliseconds;
 
             // 右ドラッグのメニューと左ドラッグの Ctrl+Shift / Alt の両方でリンク作成を許可する。
             var allowed = FileDropPolicy.AllEffects;
@@ -4053,14 +4064,52 @@ public partial class MainWindow : Window
             }
 
             _activeDragEntries = previewEntries;
-            _fileDragPreview = new DragPreviewWindow(previewEntries);
-            _fileDragPreview.Show(this);
+
+            // 追従カードは見た目だけの補助。透過ウィンドウの生成や表示が環境（GPU・ドライバー・
+            // 常駐ソフト）で失敗しても、ドラッグ本体は続ける。
+            try
+            {
+                _fileDragPreview = new DragPreviewWindow(previewEntries);
+                _fileDragPreview.Show(this);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogException("ドラッグ追従カードを表示できませんでした", ex);
+                CloseFileDragPreview();
+            }
+
+            // OLE は開始直後にボタンが 0 個または 2 個以上に見えると、即座にドロップ / 中止として戻る。
+            // Avalonia はさらに、プライマリでないポインター（複数接点のタッチなど）を即座に拒否する。
+            // どれに当たったかを切り分けるため、開始前の状態を控える。
+            var beforeButtons = MouseButtonState.Describe();
+            var pointerType = pressArgs.Pointer.Type;
+            var pointerPrimary = pressArgs.Pointer.IsPrimary;
+            var dragWatch = System.Diagnostics.Stopwatch.StartNew();
             var effect = await DragDrop.DoDragDropAsync(pressArgs, transfer, allowed);
+            if (dragWatch.ElapsedMilliseconds < 200 && effect == DragDropEffects.None)
+            {
+                // 押下から OLE ドラッグ開始までにボタンが離れていると、即座に中止として戻る。
+                // 項目の解決が遅い環境（シェル拡張の不調など）の切り分けに使う。
+                Logger.Log(
+                    $"ドラッグが即座に終了しました: 項目の取得 {resolveMs}ms, ドラッグ {dragWatch.ElapsedMilliseconds}ms,"
+                    + $" ポインター={pointerType}, プライマリ={pointerPrimary}, 開始前={beforeButtons}, 終了後={MouseButtonState.Describe()}",
+                    LogLevel.Warning);
+            }
+            else if (resolveMs >= 500)
+            {
+                Logger.Log($"ドラッグ開始前の項目の取得が遅延: {resolveMs}ms", LogLevel.Warning);
+            }
+
             if (refreshTab is not null && effect.HasFlag(DragDropEffects.Move))
             {
                 // 移動元フォルダーの反映はフォルダー監視が正本。監視が使えないタブだけ保険の時限再読み込み
                 RefreshAfterShellOperation(refreshTab);
             }
+        }
+        catch (Exception ex)
+        {
+            // 呼び出し側は結果を待たずに捨てるため、ここで記録しないと失敗が誰にも見えない。
+            Logger.LogException("ファイルのドラッグに失敗しました", ex);
         }
         finally
         {
