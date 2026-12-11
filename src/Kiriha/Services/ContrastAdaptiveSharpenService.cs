@@ -158,10 +158,12 @@ internal static class ContrastAdaptiveSharpenService
 
         var size = source.PixelSize;
         var stride = checked(size.Width * 4);
-        var pixels = new byte[checked(stride * size.Height)];
-        fixed (byte* buffer = pixels)
+        var byteCount = checked(stride * size.Height);
+        // 全画素の一時領域。LOH を避けるためネイティブメモリへ確保し、使い終えたらすぐ返す。
+        var buffer = System.Runtime.InteropServices.NativeMemory.Alloc((nuint)byteCount);
+        try
         {
-            source.CopyPixels(new PixelRect(size), (nint)buffer, pixels.Length, stride);
+            source.CopyPixels(new PixelRect(size), (nint)buffer, byteCount, stride);
             using var immutable = new Bitmap(
                 source.Format ?? PixelFormat.Bgra8888,
                 source.AlphaFormat ?? AlphaFormat.Premul,
@@ -170,6 +172,10 @@ internal static class ContrastAdaptiveSharpenService
                 source.Dpi,
                 stride);
             return immutable.CreateScaledBitmap(target, BitmapInterpolationMode.HighQuality);
+        }
+        finally
+        {
+            System.Runtime.InteropServices.NativeMemory.Free(buffer);
         }
     }
 
@@ -186,16 +192,29 @@ internal static class ContrastAdaptiveSharpenService
         try
         {
             var size = source.PixelSize;
-            var pixels = new uint[size.Width * size.Height];
-            fixed (uint* buffer = pixels)
+            // 元画像の全画素の一時領域。LOH を避けるためネイティブメモリへ確保し、使い終えたらすぐ返す。
+            var byteCount = checked(size.Width * size.Height * 4);
+            var pixels = System.Runtime.InteropServices.NativeMemory.Alloc((nuint)byteCount);
+            WriteableBitmap result;
+            try
             {
-                source.CopyPixels(new PixelRect(size), (nint)buffer, pixels.Length * 4, size.Width * 4);
-            }
+                source.CopyPixels(new PixelRect(size), (nint)pixels, byteCount, size.Width * 4);
 
-            var result = new WriteableBitmap(size, dpi ?? source.Dpi, format, source.AlphaFormat ?? AlphaFormat.Premul);
-            using (var locked = result.Lock())
+                result = new WriteableBitmap(size, dpi ?? source.Dpi, format, source.AlphaFormat ?? AlphaFormat.Premul);
+                try
+                {
+                    using var locked = result.Lock();
+                    ApplyFromAddress((nint)pixels, size.Width, size.Height, locked.Address, locked.RowBytes / 4);
+                }
+                catch
+                {
+                    result.Dispose();
+                    throw;
+                }
+            }
+            finally
             {
-                Apply(pixels, size.Width, size.Height, locked.Address, locked.RowBytes / 4);
+                System.Runtime.InteropServices.NativeMemory.Free(pixels);
             }
 
             if (disposeSource)
@@ -230,22 +249,27 @@ internal static class ContrastAdaptiveSharpenService
         var handle = GCHandle.Alloc(source, GCHandleType.Pinned);
         try
         {
-            var address = handle.AddrOfPinnedObject();
-            // 行ごとに Parallel.For を回すとデリゲート呼び出しと同期が行数ぶん増える。
-            // 動画では 1 フレームあたり数百〜千行を 30 回/秒処理するので、範囲で区切って渡す。
-            var chunk = Math.Max(16, height / (Environment.ProcessorCount * 4));
-            Parallel.ForEach(Partitioner.Create(0, height, chunk), range =>
-            {
-                for (var y = range.Item1; y < range.Item2; y++)
-                {
-                    ProcessRow(address, destination, width, height, destinationStride, y);
-                }
-            });
+            ApplyFromAddress(handle.AddrOfPinnedObject(), width, height, destination, destinationStride);
         }
         finally
         {
             handle.Free();
         }
+    }
+
+    /// <summary>元画素を固定済みのアドレスで受け取って鮮鋭化する。<see cref="Apply(uint[], int, int, nint, int)"/> の本体。</summary>
+    private static void ApplyFromAddress(nint address, int width, int height, nint destination, int destinationStride)
+    {
+        // 行ごとに Parallel.For を回すとデリゲート呼び出しと同期が行数ぶん増える。
+        // 動画では 1 フレームあたり数百〜千行を 30 回/秒処理するので、範囲で区切って渡す。
+        var chunk = Math.Max(16, height / (Environment.ProcessorCount * 4));
+        Parallel.ForEach(Partitioner.Create(0, height, chunk), range =>
+        {
+            for (var y = range.Item1; y < range.Item2; y++)
+            {
+                ProcessRow(address, destination, width, height, destinationStride, y);
+            }
+        });
     }
 
     private static unsafe void ProcessRow(nint source, nint destination, int width, int height, int destinationStride, int y)

@@ -456,39 +456,44 @@ internal static class ImageDecodeService
             var swap = orientation >= 5;
             var destSize = swap ? new PixelSize(height, width) : size;
 
-            var pixels = new uint[width * height];
-            fixed (uint* buffer = pixels)
+            // 向きの対象外なら、何も作らず元をそのまま出す。
+            if (!PixelOrientation.NeedsTransform(orientation))
             {
-                source.CopyPixels(new PixelRect(size), (nint)buffer, pixels.Length * 4, width * 4);
+                return source;
             }
 
-            var result = new WriteableBitmap(destSize, source.Dpi, format, alphaFormat);
-            using (var buffer = result.Lock())
+            // 元画像の全画素を置く一時領域。大きな managed 配列は LOH に載り GC まで残るので、
+            // ネイティブメモリへ確保して使い終えたらすぐ OS へ返す。
+            var pixelCount = checked(width * height);
+            var byteCount = checked(pixelCount * 4);
+            var pixels = (uint*)System.Runtime.InteropServices.NativeMemory.Alloc((nuint)byteCount);
+            WriteableBitmap result;
+            try
             {
-                var stride = buffer.RowBytes / 4;
-                var dst = (uint*)buffer.Address;
-                fixed (uint* src = pixels)
+                source.CopyPixels(new PixelRect(size), (nint)pixels, byteCount, width * 4);
+
+                result = new WriteableBitmap(destSize, source.Dpi, format, alphaFormat);
+                try
                 {
-                    for (var dy = 0; dy < destSize.Height; dy++)
-                    {
-                        for (var dx = 0; dx < destSize.Width; dx++)
-                        {
-                            // 出力画素ごとに、元画像のどこから持ってくるかを Orientation の定義どおりに引く。
-                            var (sx, sy) = orientation switch
-                            {
-                                2 => (width - 1 - dx, dy),
-                                3 => (width - 1 - dx, height - 1 - dy),
-                                4 => (dx, height - 1 - dy),
-                                5 => (dy, dx),
-                                6 => (dy, height - 1 - dx),
-                                7 => (width - 1 - dy, height - 1 - dx),
-                                8 => (width - 1 - dy, dx),
-                                _ => (dx, dy),
-                            };
-                            dst[(dy * stride) + dx] = src[(sy * width) + sx];
-                        }
-                    }
+                    using var buffer = result.Lock();
+                    var stride = buffer.RowBytes / 4;
+                    PixelOrientation.TryTransform(
+                        new ReadOnlySpan<uint>(pixels, pixelCount),
+                        new Span<uint>((void*)buffer.Address, stride * destSize.Height),
+                        width,
+                        height,
+                        orientation,
+                        stride);
                 }
+                catch
+                {
+                    result.Dispose();
+                    throw;
+                }
+            }
+            finally
+            {
+                System.Runtime.InteropServices.NativeMemory.Free(pixels);
             }
 
             source.Dispose();

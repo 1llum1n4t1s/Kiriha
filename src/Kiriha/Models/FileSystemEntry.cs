@@ -152,7 +152,10 @@ public partial class FileSystemEntry : ObservableObject
     /// <summary>切り取り / 隠し属性を反映した行の不透明度。</summary>
     public double RowOpacity => IsCut ? 0.45 : IsHidden ? 0.6 : 1.0;
 
-    public string Icon => ResolveEmojiIcon(Name, IsDirectory, IsDrive);
+    /// <summary>絵文字アイコン。Name・IsDirectory・IsDrive は初期化後に変わらないので、最初の参照で 1 回だけ計算して保持する。</summary>
+    public string Icon => _icon ??= ResolveEmojiIcon(Name, IsDirectory, IsDrive);
+
+    private string? _icon;
 
     /// <summary>絵文字アイコンセット（<see cref="Services.FileIconSet.Original"/>）での表示文字。
     /// お気に入りなど、ファイル一覧の行以外からも同じ見た目を出すために static で公開する。</summary>
@@ -161,7 +164,14 @@ public partial class FileSystemEntry : ObservableObject
         {
             if (isDrive) return "💾";
             if (isDirectory) return "📁";
-            return Path.GetExtension(name).ToLowerInvariant() switch
+
+            // 拡張子の小文字化で文字列を作らないよう、スタック上の領域へ小文字化して照合する。
+            // 判定表の拡張子は最長でも 6 文字なので、16 文字を超える拡張子は表に当たらない。
+            var extension = Path.GetExtension(name.AsSpan());
+            if (extension.Length > 16) return "📄";
+            Span<char> lower = stackalloc char[16];
+            var length = extension.ToLowerInvariant(lower);
+            return (ReadOnlySpan<char>)lower[..length] switch
             {
                 ".jpg" or ".jpeg" or ".png" or ".gif" or ".bmp" or ".webp" or ".ico" or ".svg" => "🖼",
                 ".3fr" or ".ari" or ".arw" or ".bay" or ".cap" or ".cr2" or ".cr3" or ".crw"

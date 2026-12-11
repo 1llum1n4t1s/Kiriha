@@ -231,25 +231,14 @@ internal static class GalleryMlService
         var outputWidth = orientation >= 5 ? height : width;
         var outputHeight = orientation >= 5 ? width : height;
         var result = new byte[source.Length];
-        for (var y = 0; y < outputHeight; y++)
-        {
-            cancellationToken.ThrowIfCancellationRequested();
-            for (var x = 0; x < outputWidth; x++)
-            {
-                var (sx, sy) = orientation switch
-                {
-                    2 => (width - 1 - x, y),
-                    3 => (width - 1 - x, height - 1 - y),
-                    4 => (x, height - 1 - y),
-                    5 => (y, x),
-                    6 => (y, height - 1 - x),
-                    7 => (width - 1 - y, height - 1 - x),
-                    8 => (width - 1 - y, x),
-                    _ => (x, y),
-                };
-                source.AsSpan((sy * width + sx) * 4, 4).CopyTo(result.AsSpan((y * outputWidth + x) * 4, 4));
-            }
-        }
+        PixelOrientation.TryTransform(
+            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(source),
+            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(result),
+            width,
+            height,
+            orientation,
+            outputWidth,
+            cancellationToken);
         return (result, outputWidth, outputHeight);
     }
 
