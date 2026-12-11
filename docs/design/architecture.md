@@ -6,7 +6,7 @@
 
 | 領域 | 主な実装 | 責務と境界 |
 | --- | --- | --- |
-| 起動・プロセス | `Program.cs`, `App.axaml.cs` | Velopack初期化、単一プロセス化、Avalonia起動、未処理例外記録。既存プロセスへの起動引数転送はユーザーSIDで保護したNamed Pipeを使う |
+| 起動・プロセス | `Program.cs`, `App.axaml.cs` | Velopack初期化、単一プロセス化、Avalonia起動、未処理例外記録。既存プロセスへの起動引数転送はユーザーSIDで保護したNamed Pipeを使う。`BackgroundMemoryTrimmer` は、アプリのどのウィンドウも前面にないまま一定時間たつとヒープを圧縮して作業セットを返す（動画・スライドショー再生中は行わない） |
 | UI・状態調停 | `MainWindow.axaml*`, `MainWindowViewModel`, `TabViewModel` | 選択タブ、ナビゲーション、表示モード、入力、DnD、ギャラリーを調停する。動的Shellメニューや座標依存操作はViewのコードビハインドが担当する |
 | ファイル・Shell | `FileSystemService`, `DirectoryObservationService`, `FileOperationService`, `FileUndoService`, `Shell*Service`, `ClipboardFileService` | 列挙、監視、コピー・移動・削除、Undo/Redo、Shellメニュー、ショートカット、クリップボードをWindows APIへ接続する。Shellメニューの表示はUIスレッドのSTA、ファイル操作やQuick Access取得は専用STA、Shell画像取得はワーカースレッドでCOMを初期化する |
 | 永続化・診断ログ | `SettingsService`, `FolderViewSettingsService`, `Logger`, `AppStoragePaths`, `StorageLayout`, `UserDataMigration`, `SetupUserDataBackup` | 設定、フォルダー別表示、診断ログの保存先を `AppStoragePaths` に集約し、テスト時は上書き先へ隔離する。詳細は [data-model.md](data-model.md#保存先とデータ移行) |
