@@ -1,6 +1,7 @@
 using System;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.Templates;
 using Avalonia.Input;
 
 namespace Kiriha.Controls;
@@ -11,6 +12,13 @@ namespace Kiriha.Controls;
 /// </summary>
 public sealed class FileListBox : ListBox
 {
+    /// <summary>XAML で ItemsPanel を指定しない一覧（詳細表示）は、幽霊行を防ぐ <see cref="FileListStackPanel"/> を使う。</summary>
+    static FileListBox()
+    {
+        ItemsPanelProperty.OverrideDefaultValue<FileListBox>(
+            new FuncTemplate<Panel?>(() => new FileListStackPanel()));
+    }
+
     /// <summary>テーマと ListBox.files などのセレクターは ListBox のものをそのまま使う。</summary>
     protected override Type StyleKeyOverride => typeof(ListBox);
 
