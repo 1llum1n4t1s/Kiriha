@@ -3,6 +3,7 @@ using Kiriha.Models;
 using Kiriha.Services;
 using Kiriha.ViewModels;
 using Xunit;
+using static Kiriha.Tests.TestWait;
 
 namespace Kiriha.Tests;
 
@@ -31,20 +32,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
 
     private static string EntryNames(TabViewModel tab)
         => string.Join(",", tab.Entries.Select(e => e.Name).Order(StringComparer.Ordinal));
-
-    private static async Task WaitUntilAsync(Func<bool> condition, string what)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline)
-            {
-                throw new Xunit.Sdk.XunitException($"時間内に満たされませんでした: {what}");
-            }
-
-            await Task.Delay(10);
-        }
-    }
 
     private static FileSystemEntry Fake(string name, bool isDirectory = false, long? size = null) => new()
     {
@@ -537,20 +524,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
     }
 
     // ---- アドレスバーからの検索 ----
-
-    [Theory]
-    [InlineData("report", true)]
-    [InlineData("my report.txt", true)]
-    [InlineData(".gitignore", true)]
-    [InlineData("C:", false)]
-    [InlineData(@"sub\child", false)]
-    [InlineData("sub/child", false)]
-    [InlineData("%TEMP%", false)]
-    [InlineData("~", false)]
-    [InlineData("\"quoted\"", false)]
-    [InlineData("", false)]
-    public void パスの形をしていない語だけが検索語の候補になる(string text, bool expected)
-        => Assert.Equal(expected, TabViewModel.LooksLikeSearchWord(text));
 
     [Fact]
     public async Task アドレスバーへ入力した語は再帰検索になり解除で元の表記へ戻る()

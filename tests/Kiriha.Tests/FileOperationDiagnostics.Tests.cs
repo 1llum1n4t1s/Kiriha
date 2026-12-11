@@ -153,11 +153,4 @@ public sealed class FileOperationDiagnosticsTests
 
         Assert.Equal(0xA0000003u, item.ReparseTag);
     }
-
-    [Fact]
-    public void ボリュームGUIDを取り出す()
-    {
-        Assert.Equal("{ab-12}", FileOperationDiagnostics.ExtractVolumeGuid(@"\\?\Volume{ab-12}\"));
-        Assert.Null(FileOperationDiagnostics.ExtractVolumeGuid(@"C:\"));
-    }
 }

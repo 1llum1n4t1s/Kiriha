@@ -1,12 +1,13 @@
 using System.Collections.Concurrent;
 using System.Buffers.Binary;
-using System.IO.Compression;
 using System.Reflection;
 using Avalonia;
 using Kiriha.Models;
 using Kiriha.Services;
 using Kiriha.ViewModels;
 using Xunit;
+using static Kiriha.Tests.TestPng;
+using static Kiriha.Tests.TestWait;
 
 namespace Kiriha.Tests;
 
@@ -100,20 +101,6 @@ public sealed class TabViewModelDisplayTests
         };
 
     private static TabViewModel NewSettingsTab() => new("", new ShellOptions(), isSettingsTab: true);
-
-    private static async Task WaitUntilAsync(Func<bool> condition, string what)
-    {
-        var deadline = DateTime.UtcNow.AddSeconds(15);
-        while (!condition())
-        {
-            if (DateTime.UtcNow > deadline)
-            {
-                throw new Xunit.Sdk.XunitException($"時間内に満たされませんでした: {what}");
-            }
-
-            await Task.Delay(10);
-        }
-    }
 
     // ---- 並べ替え ----
 
@@ -539,6 +526,7 @@ public sealed class TabViewModelDisplayTests
 
             var matrix = tab.GalleryImageTransform.Value;
             Assert.Equal(new Point(200, 100), matrix.Transform(new Point(200, 100)));
+            Assert.Equal(new Point(-200, -100), matrix.Transform(default));
         }
         finally
         {
@@ -547,61 +535,6 @@ public sealed class TabViewModelDisplayTests
     }
 
     // ---- ギャラリーの回転 ----
-
-    private static byte[] BuildPng(int width, int height, Func<int, int, uint> pixel)
-    {
-        var stride = width * 4;
-        var raw = new byte[(stride + 1) * height];
-        for (var y = 0; y < height; y++)
-        {
-            for (var x = 0; x < width; x++)
-            {
-                BinaryPrimitives.WriteUInt32BigEndian(raw.AsSpan((y * (stride + 1)) + 1 + (x * 4)), pixel(x, y));
-            }
-        }
-
-        using var compressed = new MemoryStream();
-        using (var zlib = new ZLibStream(compressed, CompressionLevel.Optimal, leaveOpen: true))
-        {
-            zlib.Write(raw);
-        }
-
-        var header = new byte[13];
-        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(0), width);
-        BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
-        header[8] = 8;
-        header[9] = 6;
-
-        using var output = new MemoryStream();
-        output.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
-        WriteChunk(output, "IHDR", header);
-        WriteChunk(output, "IDAT", compressed.ToArray());
-        WriteChunk(output, "IEND", []);
-        return output.ToArray();
-    }
-
-    private static void WriteChunk(Stream output, string type, byte[] data)
-    {
-        Span<byte> number = stackalloc byte[4];
-        BinaryPrimitives.WriteInt32BigEndian(number, data.Length);
-        output.Write(number);
-        var typeBytes = System.Text.Encoding.ASCII.GetBytes(type);
-        output.Write(typeBytes);
-        output.Write(data);
-
-        var crc = 0xFFFFFFFFu;
-        foreach (var value in typeBytes.Concat(data))
-        {
-            crc ^= value;
-            for (var bit = 0; bit < 8; bit++)
-            {
-                crc = (crc & 1) != 0 ? 0xEDB88320u ^ (crc >> 1) : crc >> 1;
-            }
-        }
-
-        BinaryPrimitives.WriteUInt32BigEndian(number, crc ^ 0xFFFFFFFFu);
-        output.Write(number);
-    }
 
     private static (int Width, int Height) PngSize(string path)
     {
@@ -624,7 +557,7 @@ public sealed class TabViewModelDisplayTests
     {
         using var storage = new AppStorageScope();
         using var temp = new TempDirectory("rotate-png");
-        var png = BuildPng(2, 1, (x, _) => x == 0 ? 0xFF0000FFu : 0x00FF00FFu);
+        var png = BuildPng(2, 1, (x, _) => x == 0 ? 0xFF0000FFu : 0x00FF00FFu, textChunk: false);
         var right = temp.Combine("right.png");
         var left = temp.Combine("left.png");
         File.WriteAllBytes(right, png);
@@ -700,7 +633,7 @@ public sealed class TabViewModelDisplayTests
     {
         using var storage = new AppStorageScope();
         using var temp = new TempDirectory("rotate-busy");
-        var png = BuildPng(2, 1, (_, _) => 0xFF0000FFu);
+        var png = BuildPng(2, 1, (_, _) => 0xFF0000FFu, textChunk: false);
         var file = temp.Combine("busy.png");
         File.WriteAllBytes(file, png);
         var tab = await OpenSelectedAsync(temp.Root, "busy.png");
@@ -732,7 +665,7 @@ public sealed class TabViewModelDisplayTests
         using var storage = new AppStorageScope();
         using var temp = new TempDirectory("rotate-twice");
         var file = temp.Combine("twice.png");
-        File.WriteAllBytes(file, BuildPng(3, 1, (x, _) => (uint)x));
+        File.WriteAllBytes(file, BuildPng(3, 1, (x, _) => (uint)x, textChunk: false));
         var tab = await OpenSelectedAsync(temp.Root, "twice.png");
         try
         {

@@ -242,7 +242,7 @@ public sealed class LocaleResourceTests
     }
 
     /// <summary>
-    /// Avalonia 標準 TextBox の右クリックメニュー（検索ボックス・アドレスバー・各ダイアログ）と
+    /// Avalonia 標準 TextBox の右クリックメニュー（アドレスバー・各ダイアログ）と
     /// スクロールバーの右クリックメニューは、Fluent テーマがこれらのキーで文字列を引くため、
     /// ロケール側で同じキーを定義して上書きしている。消すと英語表示に戻るので、キーの存在をここで固定する。
     /// </summary>
