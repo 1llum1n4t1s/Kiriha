@@ -203,8 +203,6 @@
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">클릭하여 경로 편집</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">앞으로</x:String>
   <x:String x:Key="Text.Nav.ForwardTip" xml:space="preserve">앞으로(마우스 오른쪽 클릭으로 기록)</x:String>
-  <x:String x:Key="Text.Nav.Home" xml:space="preserve">홈</x:String>
-  <x:String x:Key="Text.Nav.HomeTip" xml:space="preserve">홈(Alt+Home / 마우스 오른쪽 클릭으로 자주 쓰는 폴더)</x:String>
   <x:String x:Key="Text.Nav.OpenFailed" xml:space="preserve">열지 못했습니다: {0}</x:String>
   <x:String x:Key="Text.Nav.OpenSettings" xml:space="preserve">설정 열기</x:String>
   <x:String x:Key="Text.Nav.Refresh" xml:space="preserve">새로 고침</x:String>
@@ -307,7 +305,12 @@
   <x:String x:Key="Text.Settings.RunAtStartup" xml:space="preserve">Windows 시작 시 Kiriha 실행</x:String>
   <x:String x:Key="Text.Settings.RunAtStartupNote" xml:space="preserve">로그인할 때 Kiriha가 자동으로 실행됩니다.</x:String>
   <x:String x:Key="Text.Settings.OpenImagesInGallery" xml:space="preserve">Kiriha 안에서는 이미지를 Kiriha로 열기</x:String>
-  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Kiriha 안에서 더블클릭했을 때만 적용되며, 갤러리 전체 화면으로 엽니다 (각 제조사의 RAW도 이미지로 취급합니다). Windows 파일 연결은 변경하지 않습니다.</x:String>
+  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Kiriha 안에서 더블클릭했을 때만 적용됩니다. 별도의 뷰어 창으로 열며 보기 모드는 바뀌지 않습니다 (각 제조사의 RAW도 이미지로 취급합니다). 뷰어의 크기와 위치는 “창의 크기와 위치 저장” 설정을 따라 기억합니다. Windows 파일 연결은 변경하지 않습니다.</x:String>
+  <x:String x:Key="Text.Viewer.CannotDisplay" xml:space="preserve">이 파일을 표시할 수 없습니다</x:String>
+  <x:String x:Key="Text.Viewer.ZoomIn" xml:space="preserve">확대 (Ctrl++)</x:String>
+  <x:String x:Key="Text.Viewer.ZoomOut" xml:space="preserve">축소 (Ctrl+-)</x:String>
+  <x:String x:Key="Text.Viewer.Slideshow" xml:space="preserve">슬라이드 쇼 (F5)</x:String>
+  <x:String x:Key="Text.Viewer.Filmstrip" xml:space="preserve">필름 스트립</x:String>
   <x:String x:Key="Text.Settings.OpenVideosInGallery" xml:space="preserve">Kiriha 안에서는 동영상을 Kiriha로 열기</x:String>
   <x:String x:Key="Text.Settings.Sharpen" xml:space="preserve">확대 시 흐림 줄이기 (선명하게)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.High" xml:space="preserve">강하게</x:String>

@@ -918,6 +918,14 @@
             <Setter Property="MinWidth" Value="0" />
             <Setter Property="Padding" Value="0" />
         </Style>
+        <!-- 既定 Fluent テンプレートは内側 Grid#HorizontalTemplate の上端から 15.2px の位置に高さ 20px の
+             PART_Track を固定で置くため、高さ 26 の箱へそのまま入れるとつまみの下半分が欠ける
+             （ステータスバーのスライダーと同じ現象）。グリッドだけを上へずらしてトラック中心を
+             箱の中心 13px に合わせる: -12.2 + 15.2 + 20/2 = 13。Slider 本体に負マージンを付けると
+             箱ごと外へ出て上側が欠けるので、必ずテンプレート内側だけを動かす。 -->
+        <Style Selector="Border.gallerybar Slider:horizontal /template/ Grid#HorizontalTemplate">
+            <Setter Property="Margin" Value="0,-12.2,0,0" />
+        </Style>
 
         <Style Selector="Slider.galleryzoom">
             <Setter Property="MinWidth" Value="0" />

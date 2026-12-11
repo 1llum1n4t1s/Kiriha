@@ -203,8 +203,6 @@
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">I-click para i-edit ang path</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">Sumulong</x:String>
   <x:String x:Key="Text.Nav.ForwardTip" xml:space="preserve">Sumulong (i-right click para sa history)</x:String>
-  <x:String x:Key="Text.Nav.Home" xml:space="preserve">Home</x:String>
-  <x:String x:Key="Text.Nav.HomeTip" xml:space="preserve">Home (Alt+Home / i-right click para sa mga madalas na folder)</x:String>
   <x:String x:Key="Text.Nav.OpenFailed" xml:space="preserve">Hindi mabuksan: {0}</x:String>
   <x:String x:Key="Text.Nav.OpenSettings" xml:space="preserve">Buksan ang mga setting</x:String>
   <x:String x:Key="Text.Nav.Refresh" xml:space="preserve">I-refresh</x:String>
@@ -307,7 +305,12 @@
   <x:String x:Key="Text.Settings.RunAtStartup" xml:space="preserve">Patakbuhin ang Kiriha kapag nagsimula ang Windows</x:String>
   <x:String x:Key="Text.Settings.RunAtStartupNote" xml:space="preserve">Awtomatikong tumatakbo ang Kiriha kapag nag-sign in ka.</x:String>
   <x:String x:Key="Text.Settings.OpenImagesInGallery" xml:space="preserve">Buksan ang mga larawan sa Kiriha mismo</x:String>
-  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Para lang ito sa double-click sa loob ng Kiriha; bubuksan ang file nang full screen sa gallery (bilang larawan din ang mga RAW). Hindi binabago ang file association ng Windows.</x:String>
+  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Para lang ito sa double-click sa loob ng Kiriha. Bubuksan ang file sa hiwalay na viewer window at hindi lilipat ang view mode (bilang larawan din ang mga RAW). Ang laki at posisyon ng viewer ay sumusunod sa “Tandaan ang laki at posisyon ng window”. Hindi binabago ang file association ng Windows.</x:String>
+  <x:String x:Key="Text.Viewer.CannotDisplay" xml:space="preserve">Hindi maipakita ang file na ito</x:String>
+  <x:String x:Key="Text.Viewer.ZoomIn" xml:space="preserve">Palakihin (Ctrl++)</x:String>
+  <x:String x:Key="Text.Viewer.ZoomOut" xml:space="preserve">Paliitin (Ctrl+-)</x:String>
+  <x:String x:Key="Text.Viewer.Slideshow" xml:space="preserve">Slideshow (F5)</x:String>
+  <x:String x:Key="Text.Viewer.Filmstrip" xml:space="preserve">Filmstrip</x:String>
   <x:String x:Key="Text.Settings.OpenVideosInGallery" xml:space="preserve">Buksan ang mga video sa Kiriha mismo</x:String>
   <x:String x:Key="Text.Settings.Sharpen" xml:space="preserve">Bawasan ang labo kapag pinalaki (pagpapatalas)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.High" xml:space="preserve">Malakas</x:String>

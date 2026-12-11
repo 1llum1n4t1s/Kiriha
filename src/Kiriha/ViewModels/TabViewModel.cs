@@ -1148,7 +1148,7 @@ public partial class TabViewModel : ObservableObject
 
     /// <summary>いま回転の書き込みが走っているファイル。同じ画像が複数のタブで開かれていても
     /// 二重に回さないよう、タブ単位ではなくアプリ全体で 1 本持つ（<see cref="FileUndoService"/> と同じ考え方）。</summary>
-    private static readonly ConcurrentDictionary<string, byte> RotatingPaths = new(StringComparer.OrdinalIgnoreCase);
+    internal static readonly ConcurrentDictionary<string, byte> RotatingPaths = new(StringComparer.OrdinalIgnoreCase);
 
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task RotateSelectedLeft() => RotateSelectedAsync(clockwise: false);
@@ -1279,13 +1279,13 @@ public partial class TabViewModel : ObservableObject
     private const long PreviewSizeLimit = 64 * 1024 * 1024;
 
     /// <summary>Skia が扱えないため、シェルのコーデックに現像してもらう拡張子か（RAW・新世代フォーマット）。</summary>
-    private static bool IsShellDecodedImage(string ext)
+    internal static bool IsShellDecodedImage(string ext)
         => ShellImageThumbnailExtensions.Contains(ext) || RawThumbnailExtensions.Contains(ext);
 
     /// <summary>プレビュー・ギャラリーで画像としてデコードを試みる対象か。
     /// サイズ上限を掛けるのは Skia でデコードするものだけ。シェル経由はファイル全体を
     /// managed メモリへ読み込まないので、30MB 級の RAW でも上限を気にする必要がない。</summary>
-    private static bool IsPreviewableImage(FileSystemEntry entry)
+    internal static bool IsPreviewableImage(FileSystemEntry entry)
     {
         if (entry.IsDirectory)
         {
@@ -1489,6 +1489,61 @@ public partial class TabViewModel : ObservableObject
 
     private static void SaveVideoPreferences()
         => VideoPreferencesChanged?.Invoke(s_videoVolume, s_videoMuted, s_videoRate);
+
+    // ===== 別ウィンドウのビューアー（MediaViewerViewModel）との共有 =====
+    //
+    // 音量・ミュート・ループ・速度は全タブ共通の静的な値なので、ビューアーも同じ値を読み書きする。
+    // 保存は上の SaveVideoPreferences を通す（ビューアー側で別の保存経路を持たない）。
+
+    /// <summary>速度ドロップダウンに並べる倍率（ビューアーと共有）。</summary>
+    internal static IReadOnlyList<double> SharedVideoRates => VideoRates;
+
+    /// <summary>速度ドロップダウンの表示文字列（ビューアーと共有）。</summary>
+    internal static IReadOnlyList<string> SharedVideoRateOptions => s_videoRateOptions;
+
+    /// <summary>共通の音量（0〜1）。変更は保存対象。</summary>
+    internal static double SharedVideoVolume
+    {
+        get => s_videoVolume;
+        set
+        {
+            var clamped = Math.Clamp(value, 0, 1);
+            if (Math.Abs(clamped - s_videoVolume) < 0.0001) return;
+            s_videoVolume = clamped;
+            SaveVideoPreferences();
+        }
+    }
+
+    /// <summary>共通のミュート。変更は保存対象。</summary>
+    internal static bool SharedVideoMuted
+    {
+        get => s_videoMuted;
+        set
+        {
+            if (s_videoMuted == value) return;
+            s_videoMuted = value;
+            SaveVideoPreferences();
+        }
+    }
+
+    /// <summary>共通のループ指定（保存しない）。</summary>
+    internal static bool SharedVideoLooping
+    {
+        get => s_videoLooping;
+        set => s_videoLooping = value;
+    }
+
+    /// <summary>共通の再生速度。変更は保存対象。</summary>
+    internal static double SharedVideoRate
+    {
+        get => s_videoRate;
+        set
+        {
+            if (Math.Abs(s_videoRate - value) < 0.0001) return;
+            s_videoRate = value;
+            SaveVideoPreferences();
+        }
+    }
 
     private VideoPlaybackSession? _video;
 

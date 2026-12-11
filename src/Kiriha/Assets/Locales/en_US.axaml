@@ -203,8 +203,6 @@
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">Click to edit the path</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">Forward</x:String>
   <x:String x:Key="Text.Nav.ForwardTip" xml:space="preserve">Forward (right-click for history)</x:String>
-  <x:String x:Key="Text.Nav.Home" xml:space="preserve">Home</x:String>
-  <x:String x:Key="Text.Nav.HomeTip" xml:space="preserve">Home (Alt+Home / right-click for frequent folders)</x:String>
   <x:String x:Key="Text.Nav.OpenFailed" xml:space="preserve">Could not open: {0}</x:String>
   <x:String x:Key="Text.Nav.OpenSettings" xml:space="preserve">Open settings</x:String>
   <x:String x:Key="Text.Nav.Refresh" xml:space="preserve">Refresh</x:String>
@@ -307,7 +305,12 @@
   <x:String x:Key="Text.Settings.RunAtStartup" xml:space="preserve">Run Kiriha when Windows starts</x:String>
   <x:String x:Key="Text.Settings.RunAtStartupNote" xml:space="preserve">Kiriha starts automatically when you sign in.</x:String>
   <x:String x:Key="Text.Settings.OpenImagesInGallery" xml:space="preserve">Open images in Kiriha itself</x:String>
-  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Applies only to double-clicks inside Kiriha, which open the file full screen in gallery view (camera RAW files count as images). Windows file associations are left alone.</x:String>
+  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Applies only to double-clicks inside Kiriha. The file opens in a separate viewer window and the view mode is not switched (camera RAW files count as images). The viewer's size and position follow “Remember the window size and position”. Windows file associations are left alone.</x:String>
+  <x:String x:Key="Text.Viewer.CannotDisplay" xml:space="preserve">This file can't be displayed</x:String>
+  <x:String x:Key="Text.Viewer.ZoomIn" xml:space="preserve">Zoom in (Ctrl++)</x:String>
+  <x:String x:Key="Text.Viewer.ZoomOut" xml:space="preserve">Zoom out (Ctrl+-)</x:String>
+  <x:String x:Key="Text.Viewer.Slideshow" xml:space="preserve">Slideshow (F5)</x:String>
+  <x:String x:Key="Text.Viewer.Filmstrip" xml:space="preserve">Filmstrip</x:String>
   <x:String x:Key="Text.Settings.OpenVideosInGallery" xml:space="preserve">Open videos in Kiriha itself</x:String>
   <x:String x:Key="Text.Settings.Sharpen" xml:space="preserve">Reduce blur when scaled up (sharpening)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.High" xml:space="preserve">Strong</x:String>

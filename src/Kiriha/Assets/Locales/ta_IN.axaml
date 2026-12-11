@@ -203,8 +203,6 @@
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">பாதையைத் திருத்த கிளிக் செய்யவும்</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">முன்</x:String>
   <x:String x:Key="Text.Nav.ForwardTip" xml:space="preserve">முன் (வரலாற்றுக்கு வலது கிளிக்)</x:String>
-  <x:String x:Key="Text.Nav.Home" xml:space="preserve">முகப்பு</x:String>
-  <x:String x:Key="Text.Nav.HomeTip" xml:space="preserve">முகப்பு (Alt+Home / அடிக்கடி பயன்படுத்தும் கோப்புறைகளுக்கு வலது கிளிக்)</x:String>
   <x:String x:Key="Text.Nav.OpenFailed" xml:space="preserve">திறக்க முடியவில்லை: {0}</x:String>
   <x:String x:Key="Text.Nav.OpenSettings" xml:space="preserve">அமைப்புகளைத் திற</x:String>
   <x:String x:Key="Text.Nav.Refresh" xml:space="preserve">புதுப்பி</x:String>
@@ -307,7 +305,12 @@
   <x:String x:Key="Text.Settings.RunAtStartup" xml:space="preserve">Windows தொடங்கும்போது Kiriha ஐ இயக்கு</x:String>
   <x:String x:Key="Text.Settings.RunAtStartupNote" xml:space="preserve">உள்நுழையும்போது Kiriha தானாகத் தொடங்கும்.</x:String>
   <x:String x:Key="Text.Settings.OpenImagesInGallery" xml:space="preserve">Kiriha உள்ளே படங்களை Kiriha-விலேயே திற</x:String>
-  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Kiriha உள்ளே இரட்டைச் சொடுக்கு செய்யும்போது மட்டுமே பொருந்தும்; கோப்பு காட்சியகத்தில் முழுத்திரையில் திறக்கும் (RAW கோப்புகளும் படங்களாகவே கருதப்படும்). Windows இணைப்புகள் மாற்றப்படுவதில்லை.</x:String>
+  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Kiriha உள்ளே இரட்டைச் சொடுக்கு செய்யும்போது மட்டுமே பொருந்தும். கோப்பு தனி பார்வையாளர் சாளரத்தில் திறக்கும்; காட்சி முறை மாறாது (RAW கோப்புகளும் படங்களாகவே கருதப்படும்). பார்வையாளரின் அளவும் இடமும் “சாளரத்தின் அளவையும் இடத்தையும் நினைவில் வை” அமைப்புப்படி நினைவில் வைக்கப்படும். Windows இணைப்புகள் மாற்றப்படுவதில்லை.</x:String>
+  <x:String x:Key="Text.Viewer.CannotDisplay" xml:space="preserve">இந்தக் கோப்பைக் காட்ட முடியவில்லை</x:String>
+  <x:String x:Key="Text.Viewer.ZoomIn" xml:space="preserve">பெரிதாக்கு (Ctrl++)</x:String>
+  <x:String x:Key="Text.Viewer.ZoomOut" xml:space="preserve">சிறிதாக்கு (Ctrl+-)</x:String>
+  <x:String x:Key="Text.Viewer.Slideshow" xml:space="preserve">படக்காட்சி (F5)</x:String>
+  <x:String x:Key="Text.Viewer.Filmstrip" xml:space="preserve">பட வரிசை</x:String>
   <x:String x:Key="Text.Settings.OpenVideosInGallery" xml:space="preserve">Kiriha உள்ளே காணொளிகளை Kiriha-விலேயே திற</x:String>
   <x:String x:Key="Text.Settings.Sharpen" xml:space="preserve">பெரிதாக்கும்போது மங்கலைக் குறை (கூர்மையாக்கம்)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.High" xml:space="preserve">அதிகம்</x:String>

@@ -203,8 +203,6 @@
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">मार्गं सम्पादयितुं नुद</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">अग्रे</x:String>
   <x:String x:Key="Text.Nav.ForwardTip" xml:space="preserve">अग्रे (इतिहासाय दक्षिणनुदनम्)</x:String>
-  <x:String x:Key="Text.Nav.Home" xml:space="preserve">गृहम्</x:String>
-  <x:String x:Key="Text.Nav.HomeTip" xml:space="preserve">गृहम् (Alt+Home / प्रायःप्रयुक्तकोष्ठेभ्यः दक्षिणनुदनम्)</x:String>
   <x:String x:Key="Text.Nav.OpenFailed" xml:space="preserve">उद्घाटनं न शक्यते: {0}</x:String>
   <x:String x:Key="Text.Nav.OpenSettings" xml:space="preserve">विन्यासान् उद्घाटय</x:String>
   <x:String x:Key="Text.Nav.Refresh" xml:space="preserve">नवीकुरु</x:String>
@@ -307,7 +305,12 @@
   <x:String x:Key="Text.Settings.RunAtStartup" xml:space="preserve">Windows आरम्भे Kiriha चालय</x:String>
   <x:String x:Key="Text.Settings.RunAtStartupNote" xml:space="preserve">प्रवेशकाले Kiriha स्वयम् आरभते।</x:String>
   <x:String x:Key="Text.Settings.OpenImagesInGallery" xml:space="preserve">Kiriha इत्यस्य अन्तः चित्राणि Kiriha द्वारा उद्घाटयतु</x:String>
-  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">एतत् Kiriha इत्यस्य अन्तः द्विवारक्लिक्-समये एव प्रवर्तते; सञ्चिका पूर्णपटले चित्रशालायां उद्घाट्यते (RAW-सञ्चिकाः अपि चित्राणि इति गण्यन्ते)। Windows इत्यस्य सम्बन्धाः न परिवर्त्यन्ते।</x:String>
+  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">एतत् Kiriha इत्यस्य अन्तः द्विवारक्लिक्-समये एव प्रवर्तते। सञ्चिका पृथक् दर्शकगवाक्षे उद्घाट्यते, दर्शनप्रकारः न परिवर्त्यते (RAW-सञ्चिकाः अपि चित्राणि इति गण्यन्ते)। दर्शकस्य परिमाणं स्थानं च “गवाक्षस्य परिमाणं स्थानं च स्मर” इत्यनुसारं स्मर्येते। Windows इत्यस्य सम्बन्धाः न परिवर्त्यन्ते।</x:String>
+  <x:String x:Key="Text.Viewer.CannotDisplay" xml:space="preserve">इयं सञ्चिका प्रदर्शयितुं न शक्यते</x:String>
+  <x:String x:Key="Text.Viewer.ZoomIn" xml:space="preserve">वर्धय (Ctrl++)</x:String>
+  <x:String x:Key="Text.Viewer.ZoomOut" xml:space="preserve">ह्रासय (Ctrl+-)</x:String>
+  <x:String x:Key="Text.Viewer.Slideshow" xml:space="preserve">चित्रक्रमप्रदर्शनम् (F5)</x:String>
+  <x:String x:Key="Text.Viewer.Filmstrip" xml:space="preserve">चित्रपट्टिका</x:String>
   <x:String x:Key="Text.Settings.OpenVideosInGallery" xml:space="preserve">Kiriha इत्यस्य अन्तः चलच्चित्राणि Kiriha द्वारा उद्घाटयतु</x:String>
   <x:String x:Key="Text.Settings.Sharpen" xml:space="preserve">आवर्धने अस्पष्टतां न्यूनीकरोतु (तैक्ष्ण्यम्)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.High" xml:space="preserve">प्रबलम्</x:String>

@@ -378,7 +378,8 @@
                                                AutomationProperties.Name="{DynamicResource Text.Settings.VideoSeekSeconds}"
                                                Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptVideoSeekSeconds}" />
 
-                                <!-- Kiriha 内でのダブルクリック動作。Windows の関連付けには関与しない。 -->
+                                <!-- Kiriha 内でのダブルクリック動作（別ウィンドウのビューアーで開く）。
+                                     Windows の関連付けには関与しない。 -->
                                 <CheckBox Margin="0,14,0,0"
                                           Content="{DynamicResource Text.Settings.OpenImagesInGallery}"
                                           IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptOpenImagesInGallery}" />

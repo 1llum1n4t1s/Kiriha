@@ -1011,7 +1011,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: Kiriha 内で画像をダブルクリックしたらギャラリーの全画面表示で開く。</summary>
+    /// <summary>設定タブ: Kiriha 内で画像をダブルクリックしたら別ウィンドウのビューアーで開く。</summary>
     public bool OptOpenImagesInGallery
     {
         get => _settings.OpenImagesInGallery;
@@ -1023,7 +1023,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: Kiriha 内で動画をダブルクリックしたらギャラリーの全画面表示で開く。</summary>
+    /// <summary>設定タブ: Kiriha 内で動画をダブルクリックしたら別ウィンドウのビューアーで開く。</summary>
     public bool OptOpenVideosInGallery
     {
         get => _settings.OpenVideosInGallery;
@@ -2736,6 +2736,49 @@ public partial class MainWindowViewModel : ObservableObject
     internal static bool UpdateBookmarkPaths(List<BookmarkNode> list, string oldPath, string newPath)
     {
         var changed = false;
+    /// <summary>
+    /// ビューアーを開くときの保存済み配置。「ウィンドウのサイズと位置を保存する」が OFF なら null
+    /// （既定サイズで中央に開く）。
+    /// </summary>
+    internal MediaViewerSavedPlacement? MediaViewerPlacement
+        => _settings.RememberWindowBounds
+            ? new MediaViewerSavedPlacement(
+                _settings.ViewerWindowWidth,
+                _settings.ViewerWindowHeight,
+                _settings.ViewerWindowX,
+                _settings.ViewerWindowY,
+                _settings.ViewerWindowMaximized)
+            : null;
+
+    /// <summary>
+    /// ビューアーを閉じるときのサイズ・位置・最大化の保存。
+    /// 「ウィンドウのサイズと位置を保存する」が OFF なら何もしない。
+    /// </summary>
+    public void SaveMediaViewerBounds(double width, double height, int x, int y, bool maximized)
+    {
+        if (!_settings.RememberWindowBounds)
+        {
+            return;
+        }
+
+        _settings.ViewerWindowWidth = width;
+        _settings.ViewerWindowHeight = height;
+        _settings.ViewerWindowX = x;
+        _settings.ViewerWindowY = y;
+        _settings.ViewerWindowMaximized = maximized;
+        SettingsService.Save(_settings);
+    }
+
+    /// <summary>
+    /// ダブルクリックを別ウィンドウのビューアーで受けるか。設定が ON の種類の画像・動画だけ true
+    /// （フォルダーは除く）。Kiriha の中だけの動作で、Windows の関連付けには触らない
+    /// （関連付けを取ると、他のアプリで開きたいファイルまで奪ってしまうため）。
+    /// </summary>
+    public bool ShouldOpenInViewer(FileSystemEntry entry)
+        => !entry.IsDirectory
+           && ((OptOpenImagesInGallery && TabViewModel.IsGalleryImage(entry.FullPath))
+               || (OptOpenVideosInGallery && TabViewModel.IsGalleryVideo(entry.FullPath)));
+
         foreach (var node in list)
         {
             if (node.Children is { } children)

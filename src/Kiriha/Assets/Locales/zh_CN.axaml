@@ -203,8 +203,6 @@
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">点击以编辑路径</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">前进</x:String>
   <x:String x:Key="Text.Nav.ForwardTip" xml:space="preserve">前进（右键查看历史记录）</x:String>
-  <x:String x:Key="Text.Nav.Home" xml:space="preserve">主页</x:String>
-  <x:String x:Key="Text.Nav.HomeTip" xml:space="preserve">主页（Alt+Home / 右键查看常用文件夹）</x:String>
   <x:String x:Key="Text.Nav.OpenFailed" xml:space="preserve">无法打开: {0}</x:String>
   <x:String x:Key="Text.Nav.OpenSettings" xml:space="preserve">打开设置</x:String>
   <x:String x:Key="Text.Nav.Refresh" xml:space="preserve">刷新</x:String>
@@ -307,7 +305,12 @@
   <x:String x:Key="Text.Settings.RunAtStartup" xml:space="preserve">开机时启动 Kiriha</x:String>
   <x:String x:Key="Text.Settings.RunAtStartupNote" xml:space="preserve">登录时会自动启动 Kiriha。</x:String>
   <x:String x:Key="Text.Settings.OpenImagesInGallery" xml:space="preserve">在 Kiriha 内用 Kiriha 打开图片</x:String>
-  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">仅对在 Kiriha 内双击时生效，会以画廊模式全屏打开（各厂商的 RAW 也按图片处理）。不会修改 Windows 的文件关联。</x:String>
+  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">仅对在 Kiriha 内双击时生效。文件会在单独的查看器窗口中打开，不会切换显示模式（各厂商的 RAW 也按图片处理）。查看器的大小和位置按“记住窗口大小和位置”的设置记忆。不会修改 Windows 的文件关联。</x:String>
+  <x:String x:Key="Text.Viewer.CannotDisplay" xml:space="preserve">无法显示此文件</x:String>
+  <x:String x:Key="Text.Viewer.ZoomIn" xml:space="preserve">放大 (Ctrl++)</x:String>
+  <x:String x:Key="Text.Viewer.ZoomOut" xml:space="preserve">缩小 (Ctrl+-)</x:String>
+  <x:String x:Key="Text.Viewer.Slideshow" xml:space="preserve">幻灯片放映 (F5)</x:String>
+  <x:String x:Key="Text.Viewer.Filmstrip" xml:space="preserve">胶片条</x:String>
   <x:String x:Key="Text.Settings.OpenVideosInGallery" xml:space="preserve">在 Kiriha 内用 Kiriha 打开视频</x:String>
   <x:String x:Key="Text.Settings.Sharpen" xml:space="preserve">减少放大时的模糊（锐化）</x:String>
   <x:String x:Key="Text.Settings.Sharpen.High" xml:space="preserve">强</x:String>

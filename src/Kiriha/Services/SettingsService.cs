@@ -230,12 +230,28 @@ public sealed class AppSettings
     /// <summary>動画の早送り・巻き戻し 1 回あたりの秒数（既定 1 秒）。</summary>
     public double VideoSeekSeconds { get; set; } = 1.0;
 
-    /// <summary>Kiriha 内で画像をダブルクリックしたとき、ギャラリーの全画面表示で開く（既定 ON）。
-    /// Windows の関連付けには関与しない（エクスプローラーからの起動は従来どおり）。</summary>
+    /// <summary>Kiriha 内で画像をダブルクリックしたとき、別ウィンドウのビューアーで開く（既定 ON）。
+    /// Windows の関連付けには関与しない（エクスプローラーからの起動は従来どおり）。
+    /// キー名は旧「ギャラリーで開く」のまま（変えると既存利用者の値が既定へ戻るため）。</summary>
     public bool OpenImagesInGallery { get; set; } = true;
 
-    /// <summary>Kiriha 内で動画をダブルクリックしたとき、ギャラリーの全画面表示で開く（既定 ON）。</summary>
+    /// <summary>Kiriha 内で動画をダブルクリックしたとき、別ウィンドウのビューアーで開く（既定 ON）。</summary>
     public bool OpenVideosInGallery { get; set; } = true;
+
+    /// <summary>ビューアーの前回のウィンドウ幅（DIP。0 以下は未保存）。</summary>
+    public double ViewerWindowWidth { get; set; }
+
+    /// <summary>ビューアーの前回のウィンドウ高さ（DIP。0 以下は未保存）。</summary>
+    public double ViewerWindowHeight { get; set; }
+
+    /// <summary>ビューアーの前回のウィンドウ位置 X（物理ピクセル。<see cref="int.MinValue"/> は未保存）。</summary>
+    public int ViewerWindowX { get; set; } = int.MinValue;
+
+    /// <summary>ビューアーの前回のウィンドウ位置 Y（物理ピクセル。<see cref="int.MinValue"/> は未保存）。</summary>
+    public int ViewerWindowY { get; set; } = int.MinValue;
+
+    /// <summary>ビューアーを最大化したまま閉じたか。</summary>
+    public bool ViewerWindowMaximized { get; set; }
 
     /// <summary>ターミナルを管理者として起動する（既定 OFF）。Kiriha 自身は昇格しない
     /// （詳細は <see cref="TerminalLauncher.RunAsAdmin"/>）。</summary>

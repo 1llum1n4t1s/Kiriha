@@ -203,8 +203,6 @@
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">Klik untuk mengedit jalur</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">Maju</x:String>
   <x:String x:Key="Text.Nav.ForwardTip" xml:space="preserve">Maju (klik kanan untuk riwayat)</x:String>
-  <x:String x:Key="Text.Nav.Home" xml:space="preserve">Beranda</x:String>
-  <x:String x:Key="Text.Nav.HomeTip" xml:space="preserve">Beranda (Alt+Home / klik kanan untuk folder yang sering dipakai)</x:String>
   <x:String x:Key="Text.Nav.OpenFailed" xml:space="preserve">Tidak dapat membuka: {0}</x:String>
   <x:String x:Key="Text.Nav.OpenSettings" xml:space="preserve">Buka pengaturan</x:String>
   <x:String x:Key="Text.Nav.Refresh" xml:space="preserve">Segarkan</x:String>
@@ -307,7 +305,12 @@
   <x:String x:Key="Text.Settings.RunAtStartup" xml:space="preserve">Jalankan Kiriha saat Windows dimulai</x:String>
   <x:String x:Key="Text.Settings.RunAtStartupNote" xml:space="preserve">Kiriha berjalan otomatis saat Anda masuk.</x:String>
   <x:String x:Key="Text.Settings.OpenImagesInGallery" xml:space="preserve">Buka gambar di Kiriha sendiri</x:String>
-  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Hanya berlaku untuk klik ganda di dalam Kiriha; berkas dibuka layar penuh pada tampilan galeri (RAW ikut dianggap gambar). Asosiasi berkas Windows tidak diubah.</x:String>
+  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Hanya berlaku untuk klik ganda di dalam Kiriha. Berkas dibuka di jendela penampil terpisah dan mode tampilan tidak berganti (RAW ikut dianggap gambar). Ukuran dan posisi penampil mengikuti “Ingat ukuran dan posisi jendela”. Asosiasi berkas Windows tidak diubah.</x:String>
+  <x:String x:Key="Text.Viewer.CannotDisplay" xml:space="preserve">Berkas ini tidak dapat ditampilkan</x:String>
+  <x:String x:Key="Text.Viewer.ZoomIn" xml:space="preserve">Perbesar (Ctrl++)</x:String>
+  <x:String x:Key="Text.Viewer.ZoomOut" xml:space="preserve">Perkecil (Ctrl+-)</x:String>
+  <x:String x:Key="Text.Viewer.Slideshow" xml:space="preserve">Tayangan slide (F5)</x:String>
+  <x:String x:Key="Text.Viewer.Filmstrip" xml:space="preserve">Strip film</x:String>
   <x:String x:Key="Text.Settings.OpenVideosInGallery" xml:space="preserve">Buka video di Kiriha sendiri</x:String>
   <x:String x:Key="Text.Settings.Sharpen" xml:space="preserve">Kurangi buram saat diperbesar (penajaman)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.High" xml:space="preserve">Kuat</x:String>

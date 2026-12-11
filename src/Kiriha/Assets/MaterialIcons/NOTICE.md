@@ -24,4 +24,4 @@
 upstream commit `d3d4aca5a7cf50bc68bbd401cefa708e364194e8`）をそのまま埋め込んだもの。
 
 - ライセンス: Apache License 2.0
-- 埋め込み先: `src/Kiriha/Views/MainWindow.axaml`（`Path.Data` として直書き）
+- 埋め込み先: `src/Kiriha/Views/MainWindow.axaml`・`src/Kiriha/Views/MediaViewerWindow.axaml`（`Path.Data` として直書き）

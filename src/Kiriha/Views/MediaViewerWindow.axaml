@@ -1,0 +1,346 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:vm="using:Kiriha.ViewModels"
+        xmlns:m="using:Kiriha.Models"
+        xmlns:c="using:Kiriha.Controls"
+        x:Class="Kiriha.Views.MediaViewerWindow"
+        x:DataType="vm:MediaViewerViewModel"
+        Title="{Binding Title}"
+        Icon="/icon/app_icon.png"
+        Width="1280" Height="800"
+        MinWidth="680" MinHeight="240"
+        UseLayoutRounding="True"
+        Background="#FF121212">
+
+    <!-- 画像・動画を 1 枚ずつ見る別ウィンドウ。OS 標準のタイトルバーを使う（タイトルはファイル名のみ）。
+         操作の並びと機能は Windows のフォトに合わせる（上: 拡大縮小と各種操作、下: 動画の再生操作、
+         下端: フィルムストリップ、右: 画像情報）。バーの見た目は MainWindow のギャラリーと同じスタイルを共有する。 -->
+    <Window.Styles>
+        <StyleInclude Source="avares://Kiriha/Views/MainWindowStyles.axaml" />
+    </Window.Styles>
+
+    <Grid ColumnDefinitions="*,Auto">
+        <Grid Grid.Column="0" RowDefinitions="*,Auto">
+            <!-- Background を敷かないと画像の外（レターボックス）がヒットテスト対象外になり、
+                 背景上ではホイール・クリックが効かなくなる -->
+            <Panel x:Name="ImageArea"
+                   Grid.Row="0"
+                   Background="Transparent"
+                   Focusable="True"
+                   ClipToBounds="True"
+                   PointerPressed="ImageArea_PointerPressed"
+                   PointerMoved="ImageArea_PointerMoved"
+                   PointerReleased="ImageArea_PointerReleased"
+                   PointerExited="ImageArea_PointerExited"
+                   PointerWheelChanged="ImageArea_PointerWheelChanged"
+                   SizeChanged="ImageArea_SizeChanged">
+                <!-- 拡大縮小は RenderTransform で掛ける（レイアウトを動かさないので Uniform の「領域に収める」計算を
+                     そのまま活かせ、拡大中もオーバーレイが動かない）。原点は左上に固定し、
+                     「領域の中心を動かさない」平行移動は MediaViewerViewModel.ApplyTransform が足す。 -->
+                <Panel RenderTransform="{Binding ImageTransform}" RenderTransformOrigin="0,0">
+                    <Image Source="{Binding PreviewBitmap}"
+                           Stretch="Uniform" StretchDirection="DownOnly"
+                           HorizontalAlignment="Center" VerticalAlignment="Center"
+                           RenderOptions.BitmapInterpolationMode="HighQuality" />
+                    <c:VideoFrameView Frame="{Binding VideoFrame}"
+                                      IsVisible="{Binding IsVideoPreview}"
+                                      HorizontalAlignment="Center" VerticalAlignment="Center" />
+                </Panel>
+
+                <!-- デコードできない画像の案内 -->
+                <Border IsVisible="{Binding IsCannotDisplay}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="#99000000" CornerRadius="8" Padding="18,12">
+                    <TextBlock Text="{DynamicResource Text.Viewer.CannotDisplay}"
+                               Foreground="#DDDDDD" FontSize="13"
+                               TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
+                </Border>
+                <!-- 再生できなかった動画（コーデック未導入など）の案内 -->
+                <Border IsVisible="{Binding IsVideoUnavailable}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="#99000000" CornerRadius="8" Padding="18,12">
+                    <TextBlock Text="{DynamicResource Text.Video.Unavailable}"
+                               Foreground="#DDDDDD" FontSize="13"
+                               TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
+                </Border>
+
+                <!-- 前後へ送る大きめのボタン。マウスを動かしている間だけ左右の端にフェード表示する -->
+                <Button Classes="gallerynav"
+                        Classes.shown="{Binding IsOverlayVisible}"
+                        IsHitTestVisible="{Binding IsOverlayVisible}"
+                        IsVisible="{Binding CanMovePrevious}"
+                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                        Margin="14,0,0,0"
+                        Command="{Binding MovePreviousCommand}"
+                        AutomationProperties.Name="{DynamicResource Text.Gallery.Previous}"
+                        ToolTip.Tip="{DynamicResource Text.Gallery.Previous}">
+                    <TextBlock Classes="fico" Text="&#xE76B;" FontSize="26" />
+                </Button>
+                <Button Classes="gallerynav"
+                        Classes.shown="{Binding IsOverlayVisible}"
+                        IsHitTestVisible="{Binding IsOverlayVisible}"
+                        IsVisible="{Binding CanMoveNext}"
+                        HorizontalAlignment="Right" VerticalAlignment="Center"
+                        Margin="0,0,14,0"
+                        Command="{Binding MoveNextCommand}"
+                        AutomationProperties.Name="{DynamicResource Text.Gallery.Next}"
+                        ToolTip.Tip="{DynamicResource Text.Gallery.Next}">
+                    <TextBlock Classes="fico" Text="&#xE76C;" FontSize="26" />
+                </Button>
+
+                <!-- 上のツールバー（フォトと同じ並び: 左に拡大縮小、右に各種操作）。
+                     マウスを動かしている間だけフェード表示する -->
+                <Border Classes="gallerybar"
+                        Classes.shown="{Binding IsOverlayVisible}"
+                        IsHitTestVisible="{Binding IsOverlayVisible}"
+                        VerticalAlignment="Top"
+                        Margin="12,6,12,0">
+                    <Grid ColumnDefinitions="Auto,*,Auto" Margin="0,3">
+                        <TextBlock Grid.Column="0" Classes="videotime"
+                                   Text="{Binding PositionText}" Margin="4,0,12,0" />
+
+                        <!-- 拡大縮小。倍率の表示は実寸に対する割合で、押すとウィンドウに収めた状態へ戻る -->
+                        <Grid Grid.Column="1" HorizontalAlignment="Left"
+                              ColumnDefinitions="Auto,Auto,Auto,Auto">
+                            <Button Grid.Column="0" Classes="videobtn"
+                                    Command="{Binding ZoomOutCommand}"
+                                    AutomationProperties.Name="{DynamicResource Text.Viewer.ZoomOut}"
+                                    ToolTip.Tip="{DynamicResource Text.Viewer.ZoomOut}">
+                                <TextBlock Classes="fico" FontSize="14" Text="&#xE71F;" />
+                            </Button>
+                            <Slider Grid.Column="1" Classes="galleryzoom" VerticalAlignment="Center" Width="110" MinWidth="0"
+                                    Minimum="0.2" Maximum="8" SmallChange="0.1" LargeChange="0.5"
+                                    AutomationProperties.Name="{DynamicResource Text.Gallery.Zoom}"
+                                    ToolTip.Tip="{DynamicResource Text.Gallery.ZoomTip}"
+                                    Value="{Binding Zoom, Mode=TwoWay}" />
+                            <Button Grid.Column="2" Classes="videobtn"
+                                    Command="{Binding ZoomInCommand}"
+                                    AutomationProperties.Name="{DynamicResource Text.Viewer.ZoomIn}"
+                                    ToolTip.Tip="{DynamicResource Text.Viewer.ZoomIn}">
+                                <TextBlock Classes="fico" FontSize="14" Text="&#xE8A3;" />
+                            </Button>
+                            <Button Grid.Column="3" Classes="videobtn" Width="58" Margin="4,0,0,0"
+                                    Command="{Binding ResetZoomCommand}"
+                                    IsEnabled="{Binding CanResetZoom}"
+                                    AutomationProperties.Name="{DynamicResource Text.Gallery.ZoomReset}"
+                                    ToolTip.Tip="{DynamicResource Text.Gallery.ZoomReset}">
+                                <TextBlock Text="{Binding ZoomText}" FontSize="12" />
+                            </Button>
+                        </Grid>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="12,0,0,0">
+                            <!-- スライドショー（F5）。全画面で一定間隔に次へ進む -->
+                            <Button Classes="videobtn" Classes.active="{Binding IsSlideshow}"
+                                    Click="Slideshow_Click"
+                                    AutomationProperties.Name="{DynamicResource Text.Viewer.Slideshow}"
+                                    ToolTip.Tip="{DynamicResource Text.Viewer.Slideshow}">
+                                <TextBlock Classes="fico" FontSize="14" Text="&#xE786;" />
+                            </Button>
+                            <!-- 回転（静止画は無劣化で保存）。アイコンは Material Icons の rotate_left / rotate_right
+                                 （Apache-2.0。Assets/MaterialIcons/NOTICE.md 参照） -->
+                            <Button Classes="videobtn"
+                                    IsEnabled="{Binding CanRotate}"
+                                    Command="{Binding RotateLeftCommand}"
+                                    AutomationProperties.Name="{DynamicResource Text.Gallery.RotateLeft}"
+                                    ToolTip.Tip="{DynamicResource Text.Gallery.RotateLeft}">
+                                <Path Width="18" Height="18" Stretch="Uniform" Fill="#DDDDDD"
+                                      Data="M7.11 8.53L5.7 7.11C4.8 8.27 4.24 9.61 4.07 11h2.02c.14-.87.49-1.72 1.02-2.47zM6.09 13H4.07c.17 1.39.72 2.73 1.62 3.89l1.41-1.42c-.52-.75-.87-1.59-1.01-2.47zm1.01 5.32c1.16.9 2.51 1.44 3.9 1.61V17.9c-.87-.15-1.71-.49-2.46-1.03L7.1 18.32zM13 4.07V1L8.45 5.55 13 10V6.09c2.84.48 5 2.94 5 5.91s-2.16 5.43-5 5.91v2.02c3.95-.49 7-3.85 7-7.93s-3.05-7.44-7-7.93z" />
+                            </Button>
+                            <Button Classes="videobtn"
+                                    IsEnabled="{Binding CanRotate}"
+                                    Command="{Binding RotateRightCommand}"
+                                    AutomationProperties.Name="{DynamicResource Text.Gallery.RotateRight}"
+                                    ToolTip.Tip="{DynamicResource Text.Gallery.RotateRight}">
+                                <Path Width="18" Height="18" Stretch="Uniform" Fill="#DDDDDD"
+                                      Data="M15.55 5.55L11 1v3.07C7.06 4.56 4 7.92 4 12s3.05 7.44 7 7.93v-2.02c-2.84-.48-5-2.94-5-5.91s2.16-5.43 5-5.91V10l4.55-4.45zM19.93 11c-.17-1.39-.72-2.73-1.62-3.89l-1.42 1.42c.54.75.88 1.6 1.02 2.47h2.02zM13 17.9v2.02c1.39-.17 2.74-.71 3.9-1.61l-1.44-1.44c-.75.54-1.59.89-2.46 1.03zm3.89-2.42l1.42 1.41c.9-1.16 1.45-2.5 1.62-3.89h-2.02c-.14.87-.48 1.72-1.02 2.48z" />
+                            </Button>
+                            <Button Classes="videobtn"
+                                    Command="{Binding CopyCurrentCommand}"
+                                    AutomationProperties.Name="{DynamicResource Text.Command.CopyTip}"
+                                    ToolTip.Tip="{DynamicResource Text.Command.CopyTip}">
+                                <TextBlock Classes="fico" FontSize="14" Text="&#xE8C8;" />
+                            </Button>
+                            <Button Classes="videobtn"
+                                    Command="{Binding DeleteCurrentCommand}"
+                                    AutomationProperties.Name="{DynamicResource Text.Command.DeleteTip}"
+                                    ToolTip.Tip="{DynamicResource Text.Command.DeleteTip}">
+                                <TextBlock Classes="fico" FontSize="14" Text="&#xE74D;" />
+                            </Button>
+                            <!-- 画像情報パネル（Ctrl+I） -->
+                            <Button Classes="videobtn" Classes.active="{Binding IsInfoVisible}"
+                                    Click="Info_Click"
+                                    AutomationProperties.Name="{DynamicResource Text.Gallery.ImageInfo}"
+                                    ToolTip.Tip="{DynamicResource Text.Gallery.ImageInfo}">
+                                <TextBlock Classes="fico" FontSize="14" Text="&#xE946;" />
+                            </Button>
+                            <!-- フィルムストリップ。三つ並んだコマの図は自前の形 -->
+                            <Button Classes="videobtn" Classes.active="{Binding IsFilmstripVisible}"
+                                    Click="Filmstrip_Click"
+                                    AutomationProperties.Name="{DynamicResource Text.Viewer.Filmstrip}"
+                                    ToolTip.Tip="{DynamicResource Text.Viewer.Filmstrip}">
+                                <Path Width="16" Height="16" Stretch="Uniform" Fill="#DDDDDD"
+                                      Data="M1,5 H6 V15 H1 Z M7,3 H13 V17 H7 Z M14,5 H19 V15 H14 Z" />
+                            </Button>
+                            <!-- シェルのメニュー（印刷・背景に設定・プログラムから開く・プロパティなど。右クリックでも出る） -->
+                            <Button Classes="videobtn"
+                                    Click="More_Click"
+                                    AutomationProperties.Name="{DynamicResource Text.Command.More}"
+                                    ToolTip.Tip="{DynamicResource Text.Command.More}">
+                                <TextBlock Classes="fico" FontSize="14" Text="&#xE712;" />
+                            </Button>
+                            <!-- 全画面。F11 でも切り替わり、全画面中は Esc で解除する -->
+                            <Button Classes="videobtn"
+                                    Click="FullScreen_Click"
+                                    AutomationProperties.Name="{DynamicResource Text.Gallery.FullScreenLabel}"
+                                    ToolTip.Tip="{DynamicResource Text.Gallery.FullScreenLabel}">
+                                <Panel>
+                                    <TextBlock Classes="fico" FontSize="14" Text="&#xE740;"
+                                               IsVisible="{Binding !IsFullScreen}" />
+                                    <TextBlock Classes="fico" FontSize="14" Text="&#xE73F;"
+                                               IsVisible="{Binding IsFullScreen}" />
+                                </Panel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+
+                <!-- 短い通知（コピーした・回転できなかったなど） -->
+                <Border IsVisible="{Binding HasNotice}" IsHitTestVisible="False"
+                        HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,64,0,0"
+                        Background="#CC000000" CornerRadius="8" Padding="16,9">
+                    <TextBlock Text="{Binding Notice}" Foreground="#EEEEEE" FontSize="12.5"
+                               TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
+                </Border>
+
+                <!-- 下のコントロールバー。動画のときだけ出す再生操作（フォトの動画プレーヤーに当たる） -->
+                <Border Classes="gallerybar"
+                        Classes.shown="{Binding IsOverlayVisible}"
+                        IsHitTestVisible="{Binding IsOverlayVisible}"
+                        IsVisible="{Binding IsVideoPreview}"
+                        VerticalAlignment="Bottom">
+                    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                        <Grid Margin="0,4,0,0"
+                              ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowDefinitions="Auto,Auto">
+                            <Button Grid.Column="0" Classes="videobtn"
+                                    Command="{Binding SeekVideoBackwardCommand}"
+                                    AutomationProperties.Name="{DynamicResource Text.Video.SeekBack}"
+                                    ToolTip.Tip="{DynamicResource Text.Video.SeekBack}">
+                                <TextBlock Classes="fico" FontSize="14" Text="&#xE892;" />
+                            </Button>
+                            <Button Grid.Column="1" Classes="videobtn"
+                                    Command="{Binding ToggleVideoPlaybackCommand}"
+                                    AutomationProperties.Name="{DynamicResource Text.Video.PlayPauseTip}"
+                                    ToolTip.Tip="{DynamicResource Text.Video.PlayPauseTip}">
+                                <Panel>
+                                    <TextBlock Classes="fico" FontSize="15" Text="&#xE768;"
+                                               IsVisible="{Binding !IsVideoPlaying}" />
+                                    <TextBlock Classes="fico" FontSize="15" Text="&#xE769;"
+                                               IsVisible="{Binding IsVideoPlaying}" />
+                                </Panel>
+                            </Button>
+                            <Button Grid.Column="2" Classes="videobtn"
+                                    Command="{Binding SeekVideoForwardCommand}"
+                                    AutomationProperties.Name="{DynamicResource Text.Video.SeekForward}"
+                                    ToolTip.Tip="{DynamicResource Text.Video.SeekForward}">
+                                <TextBlock Classes="fico" FontSize="14" Text="&#xE893;" />
+                            </Button>
+                            <TextBlock Grid.Column="3" Text="{Binding VideoPositionText}"
+                                       Classes="videotime" Margin="6,0,8,0" />
+                            <Slider Grid.Column="4" Classes="videoseek" VerticalAlignment="Center"
+                                    Minimum="0" Maximum="{Binding VideoDurationSeconds}"
+                                    AutomationProperties.Name="{DynamicResource Text.Video.SeekTip}"
+                                    Value="{Binding VideoPositionSeconds, Mode=TwoWay}" />
+                            <TextBlock Grid.Column="5" Text="{Binding VideoDurationText}"
+                                       Classes="videotime" Margin="8,0,4,0" />
+                            <StackPanel Grid.Row="1" Grid.ColumnSpan="6" Orientation="Horizontal"
+                                        HorizontalAlignment="Right" Margin="0,6,0,0" Spacing="2">
+                                <Button Classes="videobtn"
+                                        Command="{Binding ToggleVideoMuteCommand}"
+                                        AutomationProperties.Name="{DynamicResource Text.Video.MuteTip}"
+                                        ToolTip.Tip="{DynamicResource Text.Video.MuteTip}">
+                                    <Panel>
+                                        <TextBlock Classes="fico" FontSize="14" Text="&#xE767;"
+                                                   IsVisible="{Binding !IsVideoMuted}" />
+                                        <TextBlock Classes="fico" FontSize="14" Text="&#xE74F;"
+                                                   IsVisible="{Binding IsVideoMuted}" />
+                                    </Panel>
+                                </Button>
+                                <Slider Classes="videovolume" VerticalAlignment="Center"
+                                        Width="82" Minimum="0" Maximum="1"
+                                        AutomationProperties.Name="{DynamicResource Text.Video.VolumeTip}"
+                                        ToolTip.Tip="{DynamicResource Text.Video.VolumeTip}"
+                                        Value="{Binding VideoVolume, Mode=TwoWay}" />
+                                <Button Classes="videobtn"
+                                        Command="{Binding ToggleVideoLoopCommand}"
+                                        Classes.active="{Binding IsVideoLooping}"
+                                        AutomationProperties.Name="{DynamicResource Text.Video.LoopTip}"
+                                        ToolTip.Tip="{DynamicResource Text.Video.LoopTip}">
+                                    <TextBlock Classes="fico" FontSize="14" Text="&#xE8EE;" />
+                                </Button>
+                                <ComboBox Classes="videorate" Margin="8,0,0,0"
+                                          ItemsSource="{Binding VideoRateOptions}"
+                                          SelectedIndex="{Binding VideoRateIndex, Mode=TwoWay}"
+                                          AutomationProperties.Name="{DynamicResource Text.Video.RateTip}"
+                                          ToolTip.Tip="{DynamicResource Text.Video.RateTip}" />
+                            </StackPanel>
+                        </Grid>
+                    </ScrollViewer>
+                </Border>
+            </Panel>
+
+            <!-- フィルムストリップ。選ぶとそのファイルへ移る。コマは画面に出たときにサムネイルを取る -->
+            <ListBox x:Name="Filmstrip" Grid.Row="1"
+                     IsVisible="{Binding IsFilmstripVisible}"
+                     ItemsSource="{Binding Thumbs}"
+                     SelectedIndex="{Binding Index, Mode=TwoWay}"
+                     Height="88" Background="#FF181818" Padding="4,4"
+                     ScrollViewer.VerticalScrollBarVisibility="Disabled"
+                     ScrollViewer.HorizontalScrollBarVisibility="Auto">
+                <ListBox.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <VirtualizingStackPanel Orientation="Horizontal" />
+                    </ItemsPanelTemplate>
+                </ListBox.ItemsPanel>
+                <ListBox.ItemTemplate>
+                    <DataTemplate x:DataType="vm:ViewerThumb">
+                        <Panel Width="76" Height="76" Background="#FF262626"
+                               DataContextChanged="FilmstripItem_DataContextChanged"
+                               ToolTip.Tip="{Binding Entry.Name}">
+                            <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"
+                                   RenderOptions.BitmapInterpolationMode="HighQuality" />
+                        </Panel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+        </Grid>
+
+        <!-- 画像情報パネル（右側）。ギャラリーと同じ項目を出す -->
+        <Border Grid.Column="1" Width="300" IsVisible="{Binding IsInfoVisible}"
+                Background="#FF1E1E1E">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="16,14" Spacing="2">
+                    <TextBlock Text="{DynamicResource Text.Gallery.ImageInfo}" FontSize="11" FontWeight="SemiBold"
+                               Margin="0,0,0,8" Foreground="#AAAAAA" />
+                    <StackPanel Margin="0,0,0,9">
+                        <TextBlock Text="{DynamicResource Text.Column.Name}" FontSize="10.5" Foreground="#AAAAAA" />
+                        <TextBlock Text="{Binding Title}" FontSize="12.5" Foreground="#EEEEEE" TextWrapping="Wrap" />
+                    </StackPanel>
+                    <ItemsControl ItemsSource="{Binding Metadata}">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate x:DataType="m:GalleryMetadataItem">
+                                <StackPanel Margin="0,0,0,9">
+                                    <TextBlock Text="{Binding Label}" FontSize="10.5" Foreground="#AAAAAA" />
+                                    <TextBlock Text="{Binding Value}" FontSize="12.5" Foreground="#EEEEEE"
+                                               TextWrapping="Wrap" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                    <TextBlock Text="{DynamicResource Text.Gallery.NoImageInfo}" FontSize="11.5"
+                               TextWrapping="Wrap" Foreground="#AAAAAA"
+                               IsVisible="{Binding MetadataEmpty}" />
+                </StackPanel>
+            </ScrollViewer>
+        </Border>
+    </Grid>
+</Window>

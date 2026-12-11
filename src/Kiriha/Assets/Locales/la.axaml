@@ -203,8 +203,6 @@
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">Preme ut semitam recenseas</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">Prorsum</x:String>
   <x:String x:Key="Text.Nav.ForwardTip" xml:space="preserve">Prorsum (dextro clicu pro historia)</x:String>
-  <x:String x:Key="Text.Nav.Home" xml:space="preserve">Domus</x:String>
-  <x:String x:Key="Text.Nav.HomeTip" xml:space="preserve">Domus (Alt+Home / dextro clicu pro plicis frequentibus)</x:String>
   <x:String x:Key="Text.Nav.OpenFailed" xml:space="preserve">Aperiri non potuit: {0}</x:String>
   <x:String x:Key="Text.Nav.OpenSettings" xml:space="preserve">Optiones aperire</x:String>
   <x:String x:Key="Text.Nav.Refresh" xml:space="preserve">Renovare</x:String>
@@ -307,7 +305,12 @@
   <x:String x:Key="Text.Settings.RunAtStartup" xml:space="preserve">Kiriha cum Windows incipiente exsequi</x:String>
   <x:String x:Key="Text.Settings.RunAtStartupNote" xml:space="preserve">Kiriha automatice incipit cum in systema ingrederis.</x:String>
   <x:String x:Key="Text.Settings.OpenImagesInGallery" xml:space="preserve">Imagines in ipso Kiriha aperire</x:String>
-  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Solum ad duplicem ictum intra Kiriha pertinet: plica in pinacotheca per totam scaenam aperitur (plicae RAW quoque pro imaginibus habentur). Consociationes Windows non mutantur.</x:String>
+  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Solum ad duplicem ictum intra Kiriha pertinet. Plica in fenestra spectatoris separata aperitur, modus visionis non mutatur (plicae RAW quoque pro imaginibus habentur). Magnitudo et locus spectatoris secundum optionem «Magnitudinem et locum fenestrae meminisse» servantur. Consociationes Windows non mutantur.</x:String>
+  <x:String x:Key="Text.Viewer.CannotDisplay" xml:space="preserve">Haec plica ostendi non potest</x:String>
+  <x:String x:Key="Text.Viewer.ZoomIn" xml:space="preserve">Amplificare (Ctrl++)</x:String>
+  <x:String x:Key="Text.Viewer.ZoomOut" xml:space="preserve">Minuere (Ctrl+-)</x:String>
+  <x:String x:Key="Text.Viewer.Slideshow" xml:space="preserve">Imagines serie ostendere (F5)</x:String>
+  <x:String x:Key="Text.Viewer.Filmstrip" xml:space="preserve">Taenia imaginum</x:String>
   <x:String x:Key="Text.Settings.OpenVideosInGallery" xml:space="preserve">Pelliculas in ipso Kiriha aperire</x:String>
   <x:String x:Key="Text.Settings.Sharpen" xml:space="preserve">Caliginem in amplificando minuere (acuitas)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.High" xml:space="preserve">Fortis</x:String>

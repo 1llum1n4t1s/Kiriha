@@ -203,8 +203,6 @@
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">Klicken, um den Pfad zu bearbeiten</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">Vorwärts</x:String>
   <x:String x:Key="Text.Nav.ForwardTip" xml:space="preserve">Vorwärts (Rechtsklick für Verlauf)</x:String>
-  <x:String x:Key="Text.Nav.Home" xml:space="preserve">Start</x:String>
-  <x:String x:Key="Text.Nav.HomeTip" xml:space="preserve">Start (Alt+Pos1 / Rechtsklick für häufige Ordner)</x:String>
   <x:String x:Key="Text.Nav.OpenFailed" xml:space="preserve">Öffnen nicht möglich: {0}</x:String>
   <x:String x:Key="Text.Nav.OpenSettings" xml:space="preserve">Einstellungen öffnen</x:String>
   <x:String x:Key="Text.Nav.Refresh" xml:space="preserve">Aktualisieren</x:String>
@@ -307,7 +305,12 @@
   <x:String x:Key="Text.Settings.RunAtStartup" xml:space="preserve">Kiriha beim Start von Windows ausführen</x:String>
   <x:String x:Key="Text.Settings.RunAtStartupNote" xml:space="preserve">Kiriha startet automatisch bei der Anmeldung.</x:String>
   <x:String x:Key="Text.Settings.OpenImagesInGallery" xml:space="preserve">Bilder in Kiriha selbst öffnen</x:String>
-  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Gilt nur für Doppelklicks innerhalb von Kiriha; die Datei wird im Vollbild der Galerie geöffnet (RAW-Dateien gelten als Bilder). Windows-Dateizuordnungen bleiben unverändert.</x:String>
+  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Gilt nur für Doppelklicks innerhalb von Kiriha. Die Datei wird in einem eigenen Viewer-Fenster geöffnet, der Anzeigemodus wird nicht gewechselt (RAW-Dateien gelten als Bilder). Größe und Position des Viewers richten sich nach „Fenstergröße und -position merken“. Windows-Dateizuordnungen bleiben unverändert.</x:String>
+  <x:String x:Key="Text.Viewer.CannotDisplay" xml:space="preserve">Diese Datei kann nicht angezeigt werden</x:String>
+  <x:String x:Key="Text.Viewer.ZoomIn" xml:space="preserve">Vergrößern (Strg++)</x:String>
+  <x:String x:Key="Text.Viewer.ZoomOut" xml:space="preserve">Verkleinern (Strg+-)</x:String>
+  <x:String x:Key="Text.Viewer.Slideshow" xml:space="preserve">Diashow (F5)</x:String>
+  <x:String x:Key="Text.Viewer.Filmstrip" xml:space="preserve">Filmstreifen</x:String>
   <x:String x:Key="Text.Settings.OpenVideosInGallery" xml:space="preserve">Videos in Kiriha selbst öffnen</x:String>
   <x:String x:Key="Text.Settings.Sharpen" xml:space="preserve">Unschärfe beim Vergrößern reduzieren (Schärfen)</x:String>
   <x:String x:Key="Text.Settings.Sharpen.High" xml:space="preserve">Stark</x:String>

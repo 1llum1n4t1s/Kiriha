@@ -422,6 +422,9 @@ public partial class MainWindow : Window
     private bool _confirmingMlExit;
     private bool _mlExitConfirmed;
 
+    /// <summary>画像・動画のダブルクリックで開く別ウィンドウのビューアー（1 枚を使い回す）。</summary>
+    private MediaViewerWindow? _mediaViewer;
+
     protected override void OnClosing(WindowClosingEventArgs e)
     {
         if (!_mlExitConfirmed && GalleryMlService.IsProcessing)
@@ -431,6 +434,10 @@ public partial class MainWindow : Window
             base.OnClosing(e);
             return;
         }
+
+        // ビューアーが残るとプロセスが終わらない（ShutdownMode が既定のため）ので、
+        // 終了が確定したここで閉じる。ビューアー自身の保存は Closing で走る。
+        _mediaViewer?.Close();
 
         var monitor = Screens.ScreenFromWindow(this)?.WorkingArea;
         var monitorWorkingArea = monitor is { } wa
@@ -975,9 +982,6 @@ public partial class MainWindow : Window
         });
     }
 
-    private void Home_Click(object? sender, RoutedEventArgs e)
-        => ViewModel?.SelectedTab?.NavigateTo(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
-
     private void SelectMatching(ListBox? list, Func<FileSystemEntry, bool> predicate)
         => ApplyBulkSelection(list, list?.Items.OfType<FileSystemEntry>().Where(predicate) ?? []);
 
@@ -986,38 +990,6 @@ public partial class MainWindow : Window
 
     private void SelectFiles_Click(object? sender, RoutedEventArgs e)
         => SelectMatching(FindActiveFileList(), entry => !entry.IsDirectory);
-
-    /// <summary>ホームボタンの右クリック（よく使うフォルダーへジャンプ）。</summary>
-    private void Home_PointerReleased(object? sender, PointerReleasedEventArgs e)
-    {
-        if (e.InitialPressMouseButton != MouseButton.Right
-            || sender is not Button { DataContext: TabViewModel tab } button)
-        {
-            return;
-        }
-
-        e.Handled = true;
-        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
-        (string Name, string Path)[] wellKnown =
-        [
-            (LocalizationService.Text("Text.Folder.Desktop"), Environment.GetFolderPath(Environment.SpecialFolder.Desktop)),
-            (LocalizationService.Text("Text.Folder.Downloads"), Path.Combine(profile, "Downloads")),
-            (LocalizationService.Text("Text.Folder.Documents"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
-            (LocalizationService.Text("Text.Folder.Pictures"), Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)),
-            (LocalizationService.Text("Text.Folder.Music"), Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)),
-            (LocalizationService.Text("Text.Folder.Videos"), Environment.GetFolderPath(Environment.SpecialFolder.MyVideos)),
-            ("AppData (Roaming)", Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData)),
-            ("AppData (Local)", Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)),
-        ];
-
-        var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        foreach (var (name, path) in wellKnown.Where(w => Directory.Exists(w.Path)))
-        {
-            flyout.Items.Add(CreateFolderNavigationItem(tab, name, path));
-        }
-
-        flyout.ShowAt(button);
-    }
 
     private void PreviewThumb_DragDelta(object? sender, VectorEventArgs e)
     {
@@ -2950,7 +2922,9 @@ public partial class MainWindow : Window
         if (!IsDetailsBackgroundColumnHit(list, e.Source)
             && source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is FileSystemEntry entry)
         {
-            if (!TryOpenInGallery(tab, entry))
+            // フィルムストリップ上は既にギャラリーの中なので、ウィンドウを重ねず従来どおり全画面にする
+            var inStrip = list.Classes.Contains("gallerystrip");
+            if (inStrip ? !TryOpenInGalleryFullScreen(tab, entry) : !TryOpenInViewer(tab, entry))
             {
                 tab.Open(entry);
             }
@@ -2977,22 +2951,61 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
-    /// 設定が ON なら、画像・動画のダブルクリックをギャラリーの全画面表示で受ける。
-    /// 開いたら true（呼び出し側は関連付けでの起動をしない）。
+    /// 設定が ON なら、画像・動画のダブルクリックを別ウィンドウのビューアーで受ける。
+    /// 開いたら true（呼び出し側は関連付けでの起動をしない）。表示モードは切り替えない。
     ///
     /// これは Kiriha の中だけの動作で、Windows の関連付け（エクスプローラーからのダブルクリック）
     /// には触らない。関連付けを取ると、他のアプリで開きたいファイルまで奪ってしまうため。
     /// </summary>
-    private bool TryOpenInGallery(TabViewModel tab, FileSystemEntry entry)
+    internal bool TryOpenInViewer(TabViewModel tab, FileSystemEntry entry)
     {
-        if (ViewModel is not { } vm || entry.IsDirectory)
+        if (ViewModel is not { } vm || !vm.ShouldOpenInViewer(entry))
         {
             return false;
         }
 
-        var wanted = (vm.OptOpenImagesInGallery && TabViewModel.IsGalleryImage(entry.FullPath))
-                     || (vm.OptOpenVideosInGallery && TabViewModel.IsGalleryVideo(entry.FullPath));
-        if (!wanted)
+        // 送り先は開いた時点のタブの一覧（フォルダーを除く画像・動画を表示順のまま）
+        var (items, index) = MediaViewerViewModel.BuildItems(tab.Entries, entry);
+
+        // 回転・削除のあとは、開いた元のタブの一覧を読み直してもらう（フォルダー監視が使えないタブの保険）
+        void AfterFileChange() => RefreshAfterShellOperation(tab);
+
+        if (_mediaViewer is { } viewer)
+        {
+            viewer.Open(items, index, AfterFileChange);
+            return true;
+        }
+
+        viewer = new MediaViewerWindow(vm.SaveMediaViewerBounds);
+        _mediaViewer = viewer;
+        viewer.Closed += (_, _) =>
+        {
+            if (ReferenceEquals(_mediaViewer, viewer))
+            {
+                _mediaViewer = null;
+            }
+        };
+
+        // 表示前にサイズ・位置・最大化を復元する（メインウィンドウのある画面の作業領域を基準にする）
+        var workArea = Screens.ScreenFromWindow(this)?.WorkingArea;
+        var frame = MediaViewerPlacement.Resolve(
+            vm.MediaViewerPlacement,
+            workArea is { } wa ? (wa.X, wa.Y, wa.Width, wa.Height) : null,
+            RenderScaling,
+            WindowPlacementService.IsPositionOnAnyMonitor);
+        viewer.ApplyFrame(frame);
+        viewer.Open(items, index, AfterFileChange);
+        viewer.Show();
+        return true;
+    }
+
+    /// <summary>
+    /// フィルムストリップ上のダブルクリック専用。既にギャラリーの中なので、従来どおり
+    /// ギャラリーの全画面で開く（ビューアーのウィンドウは重ねない）。
+    /// </summary>
+    private bool TryOpenInGalleryFullScreen(TabViewModel tab, FileSystemEntry entry)
+    {
+        if (ViewModel is not { } vm || !vm.ShouldOpenInViewer(entry))
         {
             return false;
         }

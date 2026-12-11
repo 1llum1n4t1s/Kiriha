@@ -203,8 +203,6 @@
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">クリックしてパスを編集</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">進む</x:String>
   <x:String x:Key="Text.Nav.ForwardTip" xml:space="preserve">進む (右クリックで履歴)</x:String>
-  <x:String x:Key="Text.Nav.Home" xml:space="preserve">ホーム</x:String>
-  <x:String x:Key="Text.Nav.HomeTip" xml:space="preserve">ホーム (Alt+Home / 右クリックでよく使うフォルダー)</x:String>
   <x:String x:Key="Text.Nav.OpenFailed" xml:space="preserve">開けませんでした: {0}</x:String>
   <x:String x:Key="Text.Nav.OpenSettings" xml:space="preserve">設定を開く</x:String>
   <x:String x:Key="Text.Nav.Refresh" xml:space="preserve">更新</x:String>
@@ -307,7 +305,12 @@
   <x:String x:Key="Text.Settings.RunAtStartup" xml:space="preserve">Windows のスタートアップに登録する</x:String>
   <x:String x:Key="Text.Settings.RunAtStartupNote" xml:space="preserve">サインイン時に Kiriha を自動で起動します。</x:String>
   <x:String x:Key="Text.Settings.OpenImagesInGallery" xml:space="preserve">Kiriha 内では画像を Kiriha で開く</x:String>
-  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Kiriha の中でダブルクリックしたときだけの動作です。ギャラリー表示の全画面で開きます（各社の RAW も画像として扱います）。Windows の関連付けは変更しません。</x:String>
+  <x:String x:Key="Text.Settings.OpenInGallery.Note" xml:space="preserve">Kiriha の中でダブルクリックしたときだけの動作です。別ウィンドウのビューアーで開き、表示モードは切り替えません（各社の RAW も画像として扱います）。ビューアーのサイズと位置は「ウィンドウのサイズと位置を保存する」に従って記憶します。Windows の関連付けは変更しません。</x:String>
+  <x:String x:Key="Text.Viewer.CannotDisplay" xml:space="preserve">このファイルを表示できません</x:String>
+  <x:String x:Key="Text.Viewer.ZoomIn" xml:space="preserve">拡大 (Ctrl++)</x:String>
+  <x:String x:Key="Text.Viewer.ZoomOut" xml:space="preserve">縮小 (Ctrl+-)</x:String>
+  <x:String x:Key="Text.Viewer.Slideshow" xml:space="preserve">スライドショー (F5)</x:String>
+  <x:String x:Key="Text.Viewer.Filmstrip" xml:space="preserve">フィルムストリップ</x:String>
   <x:String x:Key="Text.Settings.OpenVideosInGallery" xml:space="preserve">Kiriha 内では動画を Kiriha で開く</x:String>
   <x:String x:Key="Text.Settings.Sharpen" xml:space="preserve">拡大表示のぼけを抑える（鮮鋭化）</x:String>
   <x:String x:Key="Text.Settings.Sharpen.High" xml:space="preserve">強め</x:String>
