@@ -1,8 +1,8 @@
 # release-local.ps1 — 署名付き Velopack リリース
 #
 # 署名は Sigilune (Certum SimplySign のクラウド鍵を signtool /dlib で使う CLI) で行う。
-# 通常のリリースは GitHub Actions の .github/workflows/release.yml (手動起動・Environment "release") が
-# 本スクリプトを実行する。ローカル実行も同じ手順で動き、検証や再開に使う。
+# 通常のリリースは GitHub Actions の .github/workflows/release.yml (版タグの push で起動・Environment "release") が
+# 本スクリプトを実行する (手動実行は同じタグの再実行専用)。ローカル実行も同じ手順で動き、検証や再開に使う。
 #
 # 署名は 2 段階: vpk が Kiriha.exe・Velopack Setup などを署名し、その署名済み Setup を埋め込んだ
 # 設定保全ラッパー Kiriha.Setup.exe (新規ビルドで未署名) を別途署名する。同じファイルへの

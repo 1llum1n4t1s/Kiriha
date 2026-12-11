@@ -4,7 +4,7 @@
 
 Shellで削除に失敗するのは、葉の名前がちょうど `NUL`（大文字小文字を問わず、ファイルでもディレクトリでも）の項目だけです（実測。AUX・CON・NUL.txt などは消えます）。失敗の形（`0x80070001`、`PostDeleteItem` の `0x80270002`、昇格確認など）はShellに依存するため、戻り値から事後に判定しません。
 
-`TabViewModel.DeleteWithPermanentFallbackAsync`（`DeleteCoreAsync` と `MainWindow.PathOperations.DeletePathsAsync` が共有）の流れは次のとおりです。
+`DeleteWorkflow.DeleteWithPermanentFallbackAsync`（`DeleteCoreAsync` と `MainWindow.PathOperations.DeletePathsAsync` が共有）の流れは次のとおりです。
 
 1. Shellへ渡す前に、全対象で合計1万項目までの `\?\` 列挙（`ExtendedPathDeleter.FindNulLeaves`）で葉が `NUL` のパスを集めます。再解析点とNULディレクトリの中へは入らず、上限で打ち切ったらWARNを残します。
 2. 見つからなければ従来の流れ（`DeleteConventionallyAsync`）を通し、結果を `PermanentDeleteFlow.Classify` で取消・成功・ロック解除・標準UIでの続行・失敗ダイアログへ分けます。上限の先のNULはShellの失敗として扱います。

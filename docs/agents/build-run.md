@@ -30,11 +30,7 @@ dotnet publish src/Kiriha/Kiriha.csproj -c Release
 - リリーススクリプトの `Assert-CompiledAvaloniaResources` による署名前検証を省略しない。理由と検証対象は [DESIGN.md](../design/release-process.md#更新と配信) を参照する。
 - SDK・Avalonia・publish 設定を変えたときは、Debug 起動とテストに加え、publish 済みの実行ファイルをテスト用の保存先へ隔離して起動し、画面表示と操作を署名・アップロード前に確認する。
 
-Git Bash から AOT のリンクを行うときは、vswhere を PATH に足す。
-
-```bash
-export PATH="$PATH:/c/Program Files (x86)/Microsoft Visual Studio/Installer"
-```
+ILC（11.0.1 の `Microsoft.NETCore.Native.Windows.targets`）は vswhere を PATH ではなく、環境変数 `ProgramFiles(x86)` を使った `%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe` の絶対パスで呼ぶ。Git Bash などから AOT のリンクを行うときは、この変数が子プロセスへ渡ることが前提になる（`scripts/release-local.ps1` も同じ変数を補っている）。PATH へ vswhere を足しても効かない。
 
 ## ビルド設定の注意
 
