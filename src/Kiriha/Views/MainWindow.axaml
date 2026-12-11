@@ -74,14 +74,9 @@
              濃さは ThemeService.AcrylicScrimBrush が現在のテーマ色から作る。 -->
         <Border Background="{DynamicResource AcrylicScrimBrush}" IsHitTestVisible="False" />
 
-    <!-- ライセンスロック中は IsEnabled で操作領域全体を無効化する。ロック画面のオーバーレイは
-         ヒットテスト（マウス）しか塞げず、フォーカスが残った一覧への Delete / Ctrl+X/V 等の
-         コントロール直付け KeyDown ハンドラは Window.OnKeyDown のガードより先に発火するため、
-         キーボード経路まで塞ぐにはこの無効化が必要。 -->
     <!-- 先頭行（タイトルバー）の高さは、ギャラリーの全画面表示で 0 に畳む
          （MainWindow.ApplyGalleryFullScreen が RowDefinitions[0] を書き換える）。 -->
-    <Grid x:Name="RootGrid" RowDefinitions="32,*" ColumnDefinitions="Auto,*"
-          IsEnabled="{Binding !IsLicenseLocked}">
+    <Grid x:Name="RootGrid" RowDefinitions="32,*" ColumnDefinitions="Auto,*">
 
         <!-- タブのドラッグ中に、掴んだタブがカーソルへ追従して浮くゴースト表示のオーバーレイ。
              ヒットテストは無効（下の操作を邪魔しない）で、全面に最前面で重ねる。 -->
@@ -1835,75 +1830,5 @@
         </StackPanel>
     </Border>
 
-    <!-- 試用期間終了ロック: 認証が完了するまで半透明の暗幕で操作をブロックするモーダル（買い切り一律の建付け）。 -->
-    <Border ZIndex="1000" IsVisible="{Binding IsLicenseLocked}"
-            Background="#A6000000">
-        <!-- カード背景は不透明の DialogWindowBrush を使う。TabStripBg はアクリル有効時に
-             ThemeService が Colors.Transparent へ上書きするため、カードが透けてしまう。 -->
-        <Border MaxWidth="520" HorizontalAlignment="Center" VerticalAlignment="Center"
-                Padding="32,28" CornerRadius="16"
-                Background="{DynamicResource DialogWindowBrush}"
-                BorderBrush="{DynamicResource Divider}" BorderThickness="1"
-                BoxShadow="0 12 40 0 #55000000">
-            <StackPanel Spacing="14">
-                <StackPanel Orientation="Horizontal" Spacing="14">
-                    <Image Width="44" Height="44" Source="avares://Kiriha/icon/app_icon.png"
-                           RenderOptions.BitmapInterpolationMode="HighQuality" VerticalAlignment="Center" />
-                    <StackPanel VerticalAlignment="Center">
-                        <TextBlock Text="{Binding LicenseLockTitle}" FontSize="17" FontWeight="SemiBold"
-                                   Foreground="{DynamicResource TextPrimary}" />
-                        <TextBlock Text="{Binding LicenseLockDescription}"
-                                   Margin="0,4,0,0" FontSize="12.5" TextWrapping="Wrap"
-                                   Foreground="{DynamicResource TextSecondary}" />
-                    </StackPanel>
-                </StackPanel>
-                <TextBlock FontSize="12" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextSecondary}"
-                           Text="{DynamicResource Text.License.RecoverNote}" />
-                <!-- 設定タブと同じメールアドレス + 6 桁コード導線。片方だけ直すと
-                     ロック中の利用者が認証できないので、両方を揃えて保つ。 -->
-                <StackPanel Orientation="Horizontal" Spacing="8">
-                    <TextBox Width="280" PlaceholderText="{DynamicResource Text.License.EmailPlaceholder}"
-                             Text="{Binding LicenseEmailInput}" />
-                    <Button Classes="cmd" Content="{DynamicResource Text.License.SendCode}"
-                            Command="{Binding SendLicenseCodeCommand}"
-                            IsEnabled="{Binding !IsLicenseBusy}"
-                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                </StackPanel>
-                <StackPanel Orientation="Horizontal" Spacing="8" IsVisible="{Binding IsLicenseCodeSent}">
-                    <TextBox Width="150" MaxLength="6"
-                             PlaceholderText="{DynamicResource Text.License.CodePlaceholder}"
-                             Text="{Binding LicenseCodeInput}" />
-                    <Button Classes="cmd" Content="{DynamicResource Text.License.Activate}"
-                            Command="{Binding RedeemLicenseCodeCommand}"
-                            IsEnabled="{Binding !IsLicenseBusy}"
-                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                    <Button Classes="cmd" Content="{DynamicResource Text.License.ResendCode}"
-                            Command="{Binding SendLicenseCodeCommand}"
-                            IsEnabled="{Binding !IsLicenseBusy}"
-                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                </StackPanel>
-                <Button Classes="cmd" Content="{DynamicResource Text.License.Recheck}"
-                        IsVisible="{Binding IsOnlineCheckRequired}"
-                        Command="{Binding RecheckLicenseCommand}"
-                        HorizontalAlignment="Left"
-                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                <TextBlock FontSize="12" TextWrapping="Wrap"
-                           Foreground="{DynamicResource TextSecondary}"
-                           IsVisible="{Binding LicenseMessage, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
-                           Text="{Binding LicenseMessage}" />
-                <Button Classes="cmd" Content="{DynamicResource Text.Support.Open}"
-                        Click="OpenSupport_Click" HorizontalAlignment="Left"
-                        BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                <Grid ColumnDefinitions="Auto,*,Auto">
-                    <Button Grid.Column="0" Classes="cmd" Content="{DynamicResource Text.License.OpenPurchase}"
-                            Command="{Binding OpenLicensePurchasePageCommand}"
-                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                    <Button Grid.Column="2" Classes="cmd" Content="{DynamicResource Text.License.Exit}" Click="Close_Click"
-                            BorderBrush="{DynamicResource Divider}" BorderThickness="1" />
-                </Grid>
-            </StackPanel>
-        </Border>
-    </Border>
     </Panel>
 </Window>

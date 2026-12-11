@@ -149,43 +149,14 @@
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">Could not start: {0}</x:String>
   <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">Could not start PowerShell: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">Could not start Terminal: {0}</x:String>
-  <x:String x:Key="Text.License.Activate" xml:space="preserve">Activate</x:String>
-  <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6-digit code</x:String>
-  <x:String x:Key="Text.License.Deactivate" xml:space="preserve">Deactivate this computer</x:String>
-  <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Deactivates only this computer. Your purchase stays valid, so you can activate again anytime with the same email address. The trial period is not extended.</x:String>
-  <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">Email used at purchase</x:String>
-  <x:String x:Key="Text.License.Exit" xml:space="preserve">Exit</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">The license has not been verified online for more than 30 days. Connect to the internet and press "Verify again".</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">The license needs to be verified online</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Using Kiriha requires an activated license (¥1,980, one-time purchase).</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredTitle" xml:space="preserve">Your trial period has ended</x:String>
-  <x:String x:Key="Text.License.Msg.Activated" xml:space="preserve">Your license has been activated 🎉 Thank you!</x:String>
-  <x:String x:Key="Text.License.Msg.CheckOk" xml:space="preserve">Verification complete. Thank you for using Kiriha!</x:String>
-  <x:String x:Key="Text.License.Msg.Checking" xml:space="preserve">Verifying online…</x:String>
-  <x:String x:Key="Text.License.Msg.CodeSent" xml:space="preserve">We sent a confirmation code by email. Enter the 6 digits you received.</x:String>
-  <x:String x:Key="Text.License.Msg.CodeTooSoon" xml:space="preserve">Too many requests. Please wait about 30 seconds and try again.</x:String>
-  <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">This computer has been deactivated. You can activate again anytime with the same email address.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Enter the 6-digit code from the email.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Enter the email address you used at purchase.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">That code is incorrect or has expired. Please send a new code.</x:String>
-  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Could not save the license information. Check free space and permissions, then try again.</x:String>
-  <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">No purchase was found for this email address. Please check the address you used at purchase.</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Could not open the purchase page. Please try again later.</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">The purchase page is open in your browser. Once you're done, activate using the email field above.</x:String>
-  <x:String x:Key="Text.License.Msg.Revoked" xml:space="preserve">This license is no longer valid (for example, it was refunded). Please purchase again.</x:String>
-  <x:String x:Key="Text.License.Msg.Sending" xml:space="preserve">Sending the confirmation code…</x:String>
-  <x:String x:Key="Text.License.Msg.ServerUnreachable" xml:space="preserve">Could not reach the server. Check your network connection and try again.</x:String>
-  <x:String x:Key="Text.License.Msg.Verifying" xml:space="preserve">Verifying…</x:String>
-  <x:String x:Key="Text.License.OpenPurchase" xml:space="preserve">Open purchase page (¥1,980, one-time)</x:String>
-  <x:String x:Key="Text.License.PurchaseNote" xml:space="preserve">No account or password required. A one-time ¥1,980 purchase, usable on any number of computers.</x:String>
-  <x:String x:Key="Text.License.Recheck" xml:space="preserve">Verify again online</x:String>
-  <x:String x:Key="Text.License.RecoverNote" xml:space="preserve">We'll email a confirmation code to the address you used at purchase. No license key needed.</x:String>
-  <x:String x:Key="Text.License.ResendCode" xml:space="preserve">Resend code</x:String>
-  <x:String x:Key="Text.License.SendCode" xml:space="preserve">Send code</x:String>
-  <x:String x:Key="Text.License.Status.Licensed" xml:space="preserve">License activated: {0}</x:String>
-  <x:String x:Key="Text.License.Status.OnlineCheck" xml:space="preserve">The license needs to be verified online (please connect to the internet)</x:String>
-  <x:String x:Key="Text.License.Status.Trial" xml:space="preserve">Trial period ({0} day(s) left)</x:String>
-  <x:String x:Key="Text.License.Status.TrialExpired" xml:space="preserve">Trial ended (a license is required)</x:String>
+  <x:String x:Key="Text.Support.CodePlaceholder" xml:space="preserve">6-digit code</x:String>
+  <x:String x:Key="Text.Support.Msg.CodeSent" xml:space="preserve">We sent a confirmation code by email. Enter the 6 digits you received.</x:String>
+  <x:String x:Key="Text.Support.Msg.EnterCode" xml:space="preserve">Enter the 6-digit code from the email.</x:String>
+  <x:String x:Key="Text.Support.Msg.InvalidCode" xml:space="preserve">That code is incorrect or has expired. Please send a new code.</x:String>
+  <x:String x:Key="Text.Support.Msg.Sending" xml:space="preserve">Sending the confirmation code…</x:String>
+  <x:String x:Key="Text.Support.Msg.ServerUnreachable" xml:space="preserve">Could not reach the server. Check your network connection and try again.</x:String>
+  <x:String x:Key="Text.Support.Msg.Verifying" xml:space="preserve">Verifying…</x:String>
+  <x:String x:Key="Text.Support.ResendCode" xml:space="preserve">Resend code</x:String>
   <x:String x:Key="Text.Menu.About" xml:space="preserve">About Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Access denied)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Check for updates</x:String>
@@ -285,7 +256,6 @@
   <x:String x:Key="Text.Settings.Icons" xml:space="preserve">Icons</x:String>
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">Display language</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">By default the language is detected from your Windows display language.</x:String>
-  <x:String x:Key="Text.Settings.License" xml:space="preserve">License</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">Data and cache</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">Open log folder</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">Reload Quick access</x:String>
@@ -333,7 +303,7 @@
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">Folder to open in new tabs (leave blank for your user folder)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">Restore the tabs that were open when Kiriha was closed</x:String>
   <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">App info</x:String>
-  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Version, license, support and data management</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Version, support and data management</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">Appearance</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">The theme and icons that shape how Kiriha looks</x:String>
   <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">File list</x:String>
@@ -490,7 +460,6 @@
   <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Problem or bug</x:String>
   <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">How-to or question</x:String>
   <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Feature request</x:String>
-  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Purchase or billing</x:String>
   <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Other</x:String>
   <x:String x:Key="Text.Support.Message" xml:space="preserve">Details (required)</x:String>
   <x:String x:Key="Text.Support.Send" xml:space="preserve">Send inquiry</x:String>

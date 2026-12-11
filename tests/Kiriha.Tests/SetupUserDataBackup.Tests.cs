@@ -41,7 +41,7 @@ public sealed class SetupUserDataBackupTests
         Directory.CreateDirectory(Path.Combine(backup, identity));
         File.WriteAllText(Path.Combine(data, "settings.json"), "settings");
         File.WriteAllText(Path.Combine(data, "ml-super-resolution", "model.bin"), "model");
-        File.WriteAllText(Path.Combine(backup, identity, "license.json"), "license");
+        File.WriteAllText(Path.Combine(backup, identity, "folder-views.json"), "sample");
         File.WriteAllText(Path.Combine(backup, "pending.txt"), identity);
         SetupUserDataBackup.Initialize(temp.Root);
         Assert.False(Directory.Exists(data));
@@ -49,10 +49,10 @@ public sealed class SetupUserDataBackupTests
         var nested = StorageLayout.Data(temp.Root);
         Assert.Equal("settings", File.ReadAllText(Path.Combine(nested, "settings.json")));
         Assert.Equal("model", File.ReadAllText(Path.Combine(nested, "ml-super-resolution", "model.bin")));
-        Assert.Equal("license", File.ReadAllText(Path.Combine(nested, "license.json")));
-        File.Delete(Path.Combine(nested, "license.json"));
+        Assert.Equal("sample", File.ReadAllText(Path.Combine(nested, "folder-views.json")));
+        File.Delete(Path.Combine(nested, "folder-views.json"));
         SetupUserDataBackup.Initialize(temp.Root);
-        Assert.False(File.Exists(Path.Combine(nested, "license.json")));
+        Assert.False(File.Exists(Path.Combine(nested, "folder-views.json")));
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public sealed class SetupUserDataBackupTests
             var backup = backupSource == "flat" ? Path.Combine(temp.Root, "Kiriha.SetupData")
                 : Path.Combine(temp.Root, "Kagayoi", "Kiriha.SetupData");
             Directory.CreateDirectory(Path.Combine(backup, identity));
-            File.WriteAllText(Path.Combine(backup, identity, "license.json"), "license");
+            File.WriteAllText(Path.Combine(backup, identity, "folder-views.json"), "sample");
             File.WriteAllText(Path.Combine(backup, "pending.txt"), identity);
         }
 
@@ -107,9 +107,9 @@ public sealed class SetupUserDataBackupTests
         Assert.False(Directory.Exists(flat));
         if (backupSource is not null)
         {
-            Assert.Equal("license", File.ReadAllText(Path.Combine(data, "license.json")));
+            Assert.Equal("sample", File.ReadAllText(Path.Combine(data, "folder-views.json")));
             Assert.Equal(identity, File.ReadAllText(Path.Combine(StorageLayout.Backup(temp.Root), "last-success.txt")));
-            Assert.True(File.Exists(Path.Combine(StorageLayout.Backup(temp.Root), identity, "license.json")));
+            Assert.True(File.Exists(Path.Combine(StorageLayout.Backup(temp.Root), identity, "folder-views.json")));
             Assert.False(File.Exists(Path.Combine(StorageLayout.Backup(temp.Root), "pending.txt")));
         }
     }
@@ -175,7 +175,7 @@ public sealed class SetupUserDataBackupTests
         var staging = StorageLayout.Staging(temp.Root);
         Directory.CreateDirectory(Path.Combine(staging, "logs"));
         File.WriteAllText(Path.Combine(staging, "settings.json"), "settings");
-        File.WriteAllText(Path.Combine(staging, "license.json"), "license");
+        File.WriteAllText(Path.Combine(staging, "folder-views.json"), "sample");
         File.WriteAllText(Path.Combine(staging, "logs", "diagnostic.log"), "log");
         Assert.False(Directory.Exists(Path.Combine(temp.Root, "Kiriha.UserData")));
 
@@ -186,7 +186,7 @@ public sealed class SetupUserDataBackupTests
 
         var data = StorageLayout.Data(temp.Root);
         Assert.Equal("settings", File.ReadAllText(Path.Combine(data, "settings.json")));
-        Assert.Equal("license", File.ReadAllText(Path.Combine(data, "license.json")));
+        Assert.Equal("sample", File.ReadAllText(Path.Combine(data, "folder-views.json")));
         Assert.Equal("log", File.ReadAllText(Path.Combine(data, "logs", "diagnostic.log")));
         Assert.False(Directory.Exists(staging));
         Assert.False(File.Exists(Path.Combine(StorageLayout.Backup(temp.Root), "pending.txt")));

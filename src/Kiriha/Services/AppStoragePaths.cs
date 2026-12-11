@@ -4,7 +4,7 @@ namespace Kiriha.Services;
 /// アプリの永続データ置き場（ファイル / HKCU レジストリ）の唯一の正本。
 ///
 /// 既定は実ユーザーの %LocalAppData%\Kiriha\UserData と HKCU 直下で、製品コードからは差し替えない。
-/// 自動テストが実ユーザーの設定・ライセンス状態・スタートアップ登録を壊さずに検証できるよう、
+/// 自動テストが実ユーザーの設定・スタートアップ登録を壊さずに検証できるよう、
 /// テストからだけ置き場を退避先へ差し替えられるようにしてある。
 /// </summary>
 internal static class AppStoragePaths
@@ -15,7 +15,7 @@ internal static class AppStoragePaths
     internal static bool IsOverriddenForTests => _directoryOverride is not null;
 
     /// <summary>
-    /// 設定・ライセンス等の永続ファイルを置くディレクトリ。
+    /// 設定等の永続ファイルを置くディレクトリ。
     /// 既定の保存先の構成を変える処理はアプリ停止中の Setup だけなので、
     /// 一度解決した結果はプロセス内で固定する（解決に失敗した例外は保持せず、次の参照で解決し直す）。
     /// </summary>

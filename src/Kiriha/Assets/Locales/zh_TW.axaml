@@ -149,43 +149,14 @@
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">無法啟動: {0}</x:String>
   <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">無法啟動 PowerShell：{0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">無法啟動終端機: {0}</x:String>
-  <x:String x:Key="Text.License.Activate" xml:space="preserve">啟用</x:String>
-  <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6 位數驗證碼</x:String>
-  <x:String x:Key="Text.License.Deactivate" xml:space="preserve">解除本機授權</x:String>
-  <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">僅解除本機的授權。購買仍然有效，可隨時使用同一電子郵件重新啟用。試用期不會延長。</x:String>
-  <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">購買時使用的電子郵件</x:String>
-  <x:String x:Key="Text.License.Exit" xml:space="preserve">結束</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">授權已超過 30 天未進行線上驗證。請連上網際網路後按「重新線上驗證」。</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">需要進行授權的線上驗證</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">使用 Kiriha 需要已啟用的授權（¥1,980，一次買斷）。</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredTitle" xml:space="preserve">試用期已結束</x:String>
-  <x:String x:Key="Text.License.Msg.Activated" xml:space="preserve">授權已啟用 🎉 非常感謝！</x:String>
-  <x:String x:Key="Text.License.Msg.CheckOk" xml:space="preserve">驗證完成。感謝您使用 Kiriha！</x:String>
-  <x:String x:Key="Text.License.Msg.Checking" xml:space="preserve">正在線上驗證…</x:String>
-  <x:String x:Key="Text.License.Msg.CodeSent" xml:space="preserve">驗證碼已寄出，請輸入收到的 6 位數字。</x:String>
-  <x:String x:Key="Text.License.Msg.CodeTooSoon" xml:space="preserve">要求過於頻繁。請等待約 30 秒後再試。</x:String>
-  <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">已解除本機的授權。可隨時使用同一電子郵件重新啟用。</x:String>
-  <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">請輸入電子郵件中的 6 位數驗證碼。</x:String>
-  <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">請輸入購買時使用的電子郵件地址。</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">驗證碼不正確或已逾期，請重新寄送驗證碼。</x:String>
-  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">無法儲存授權資訊。請檢查可用空間與權限，然後再試一次。</x:String>
-  <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">找不到使用此電子郵件的購買紀錄，請確認購買時使用的地址。</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">無法開啟購買頁面。請稍後再試。</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">已在瀏覽器中開啟購買頁面。購買完成後，可從上方的電子郵件欄進行驗證。</x:String>
-  <x:String x:Key="Text.License.Msg.Revoked" xml:space="preserve">此授權已失效（例如已退款）。請重新購買。</x:String>
-  <x:String x:Key="Text.License.Msg.Sending" xml:space="preserve">正在寄送驗證碼…</x:String>
-  <x:String x:Key="Text.License.Msg.ServerUnreachable" xml:space="preserve">無法連線到伺服器。請檢查網路連線後再試一次。</x:String>
-  <x:String x:Key="Text.License.Msg.Verifying" xml:space="preserve">正在驗證…</x:String>
-  <x:String x:Key="Text.License.OpenPurchase" xml:space="preserve">開啟購買頁面（¥1,980，一次買斷）</x:String>
-  <x:String x:Key="Text.License.PurchaseNote" xml:space="preserve">不需註冊帳號或密碼。¥1,980 一次買斷，可在任意數量的電腦上使用。</x:String>
-  <x:String x:Key="Text.License.Recheck" xml:space="preserve">重新線上驗證</x:String>
-  <x:String x:Key="Text.License.RecoverNote" xml:space="preserve">我們會將驗證碼寄到您購買時使用的電子郵件，不需要輸入授權金鑰。</x:String>
-  <x:String x:Key="Text.License.ResendCode" xml:space="preserve">重新寄送驗證碼</x:String>
-  <x:String x:Key="Text.License.SendCode" xml:space="preserve">寄送驗證碼</x:String>
-  <x:String x:Key="Text.License.Status.Licensed" xml:space="preserve">授權已啟用: {0}</x:String>
-  <x:String x:Key="Text.License.Status.OnlineCheck" xml:space="preserve">需要進行授權的線上驗證（請連上網際網路）</x:String>
-  <x:String x:Key="Text.License.Status.Trial" xml:space="preserve">試用期（剩餘 {0} 天）</x:String>
-  <x:String x:Key="Text.License.Status.TrialExpired" xml:space="preserve">試用期結束（需要授權）</x:String>
+  <x:String x:Key="Text.Support.CodePlaceholder" xml:space="preserve">6 位數驗證碼</x:String>
+  <x:String x:Key="Text.Support.Msg.CodeSent" xml:space="preserve">驗證碼已寄出，請輸入收到的 6 位數字。</x:String>
+  <x:String x:Key="Text.Support.Msg.EnterCode" xml:space="preserve">請輸入電子郵件中的 6 位數驗證碼。</x:String>
+  <x:String x:Key="Text.Support.Msg.InvalidCode" xml:space="preserve">驗證碼不正確或已逾期，請重新寄送驗證碼。</x:String>
+  <x:String x:Key="Text.Support.Msg.Sending" xml:space="preserve">正在寄送驗證碼…</x:String>
+  <x:String x:Key="Text.Support.Msg.ServerUnreachable" xml:space="preserve">無法連線到伺服器。請檢查網路連線後再試一次。</x:String>
+  <x:String x:Key="Text.Support.Msg.Verifying" xml:space="preserve">正在驗證…</x:String>
+  <x:String x:Key="Text.Support.ResendCode" xml:space="preserve">重新寄送驗證碼</x:String>
   <x:String x:Key="Text.Menu.About" xml:space="preserve">關於 Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(無法存取)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">檢查更新</x:String>
@@ -285,7 +256,6 @@
   <x:String x:Key="Text.Settings.Icons" xml:space="preserve">圖示</x:String>
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">顯示語言</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">預設會依 Windows 的顯示語言自動選擇。</x:String>
-  <x:String x:Key="Text.Settings.License" xml:space="preserve">授權</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">資料與快取</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">開啟記錄檔資料夾</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">重新載入快速存取</x:String>
@@ -333,7 +303,7 @@
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">新分頁要開啟的資料夾（留白則使用您的使用者資料夾）</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">下次啟動時還原關閉前開啟的分頁</x:String>
   <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">應用程式資訊</x:String>
-  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">版本、授權、支援與資料管理</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">版本、支援與資料管理</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">外觀</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">以佈景主題與圖示決定 Kiriha 的樣子</x:String>
   <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">檔案清單</x:String>
@@ -490,7 +460,6 @@
   <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">問題或錯誤</x:String>
   <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">使用方式或問題</x:String>
   <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">功能建議</x:String>
-  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">購買或付款</x:String>
   <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">其他</x:String>
   <x:String x:Key="Text.Support.Message" xml:space="preserve">詳細內容（必填）</x:String>
   <x:String x:Key="Text.Support.Send" xml:space="preserve">送出詢問</x:String>

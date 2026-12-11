@@ -149,43 +149,14 @@
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">Не вдалося запустити: {0}</x:String>
   <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">Не вдалося запустити PowerShell: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">Не вдалося запустити Термінал: {0}</x:String>
-  <x:String x:Key="Text.License.Activate" xml:space="preserve">Активувати</x:String>
-  <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6-значний код</x:String>
-  <x:String x:Key="Text.License.Deactivate" xml:space="preserve">Відв'язати цей комп'ютер</x:String>
-  <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Відв'язує лише цей комп'ютер. Покупка залишається дійсною, тож ви можете активувати знову будь-коли з тією ж адресою ел. пошти. Пробний період не подовжується.</x:String>
-  <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">Ел. пошта, указана під час покупки</x:String>
-  <x:String x:Key="Text.License.Exit" xml:space="preserve">Вийти</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">Ліцензію не перевіряли онлайн понад 30 днів. Підключіться до інтернету й натисніть «Перевірити онлайн ще раз».</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">Ліцензію потрібно перевірити онлайн</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Для роботи з Kiriha потрібна активована ліцензія (¥1,980, разова покупка).</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredTitle" xml:space="preserve">Пробний період завершився</x:String>
-  <x:String x:Key="Text.License.Msg.Activated" xml:space="preserve">Ліцензію активовано 🎉 Щиро дякуємо!</x:String>
-  <x:String x:Key="Text.License.Msg.CheckOk" xml:space="preserve">Перевірку завершено. Дякуємо, що користуєтеся Kiriha!</x:String>
-  <x:String x:Key="Text.License.Msg.Checking" xml:space="preserve">Перевіряємо онлайн…</x:String>
-  <x:String x:Key="Text.License.Msg.CodeSent" xml:space="preserve">Код підтвердження надіслано на пошту. Введіть отримані 6 цифр.</x:String>
-  <x:String x:Key="Text.License.Msg.CodeTooSoon" xml:space="preserve">Забагато запитів. Зачекайте близько 30 секунд і спробуйте ще раз.</x:String>
-  <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">Цей комп'ютер відв'язано. Ви можете активувати знову будь-коли з тією ж адресою ел. пошти.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Введіть 6-значний код із листа.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Введіть адресу ел. пошти, указану під час покупки.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Код неправильний або прострочений. Надішліть код ще раз.</x:String>
-  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Не вдалося зберегти дані ліцензії. Перевірте вільне місце та дозволи й повторіть спробу.</x:String>
-  <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Покупку з цією адресою ел. пошти не знайдено. Перевірте адресу, указану під час покупки.</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Не вдалося відкрити сторінку покупки. Спробуйте пізніше.</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">Сторінку покупки відкрито у браузері. Після покупки активуйте через поле ел. пошти вище.</x:String>
-  <x:String x:Key="Text.License.Msg.Revoked" xml:space="preserve">Ця ліцензія більше недійсна (наприклад, після повернення коштів). Придбайте її ще раз.</x:String>
-  <x:String x:Key="Text.License.Msg.Sending" xml:space="preserve">Надсилання коду підтвердження…</x:String>
-  <x:String x:Key="Text.License.Msg.ServerUnreachable" xml:space="preserve">Не вдалося зв'язатися із сервером. Перевірте підключення до мережі й спробуйте ще раз.</x:String>
-  <x:String x:Key="Text.License.Msg.Verifying" xml:space="preserve">Перевірка…</x:String>
-  <x:String x:Key="Text.License.OpenPurchase" xml:space="preserve">Відкрити сторінку покупки (¥1,980, разово)</x:String>
-  <x:String x:Key="Text.License.PurchaseNote" xml:space="preserve">Обліковий запис і пароль не потрібні. Разова покупка за ¥1,980, без обмеження кількості комп'ютерів.</x:String>
-  <x:String x:Key="Text.License.Recheck" xml:space="preserve">Перевірити онлайн ще раз</x:String>
-  <x:String x:Key="Text.License.RecoverNote" xml:space="preserve">Ми надішлемо код підтвердження на адресу, указану під час покупки. Ліцензійний ключ не потрібен.</x:String>
-  <x:String x:Key="Text.License.ResendCode" xml:space="preserve">Надіслати код ще раз</x:String>
-  <x:String x:Key="Text.License.SendCode" xml:space="preserve">Надіслати код</x:String>
-  <x:String x:Key="Text.License.Status.Licensed" xml:space="preserve">Ліцензію активовано: {0}</x:String>
-  <x:String x:Key="Text.License.Status.OnlineCheck" xml:space="preserve">Ліцензію потрібно перевірити онлайн (підключіться до інтернету)</x:String>
-  <x:String x:Key="Text.License.Status.Trial" xml:space="preserve">Пробний період (залишилося днів: {0})</x:String>
-  <x:String x:Key="Text.License.Status.TrialExpired" xml:space="preserve">Пробний період завершено (потрібна ліцензія)</x:String>
+  <x:String x:Key="Text.Support.CodePlaceholder" xml:space="preserve">6-значний код</x:String>
+  <x:String x:Key="Text.Support.Msg.CodeSent" xml:space="preserve">Код підтвердження надіслано на пошту. Введіть отримані 6 цифр.</x:String>
+  <x:String x:Key="Text.Support.Msg.EnterCode" xml:space="preserve">Введіть 6-значний код із листа.</x:String>
+  <x:String x:Key="Text.Support.Msg.InvalidCode" xml:space="preserve">Код неправильний або прострочений. Надішліть код ще раз.</x:String>
+  <x:String x:Key="Text.Support.Msg.Sending" xml:space="preserve">Надсилання коду підтвердження…</x:String>
+  <x:String x:Key="Text.Support.Msg.ServerUnreachable" xml:space="preserve">Не вдалося зв'язатися із сервером. Перевірте підключення до мережі й спробуйте ще раз.</x:String>
+  <x:String x:Key="Text.Support.Msg.Verifying" xml:space="preserve">Перевірка…</x:String>
+  <x:String x:Key="Text.Support.ResendCode" xml:space="preserve">Надіслати код ще раз</x:String>
   <x:String x:Key="Text.Menu.About" xml:space="preserve">Про Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Немає доступу)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Перевірити оновлення</x:String>
@@ -285,7 +256,6 @@
   <x:String x:Key="Text.Settings.Icons" xml:space="preserve">Значки</x:String>
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">Мова інтерфейсу</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">За замовчуванням мова визначається за мовою інтерфейсу Windows.</x:String>
-  <x:String x:Key="Text.Settings.License" xml:space="preserve">Ліцензія</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">Дані та кеш</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">Відкрити папку журналів</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">Перезавантажити Швидкий доступ</x:String>
@@ -333,7 +303,7 @@
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">Папка, що відкривається в нових вкладках (залиште порожнім для папки користувача)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">Відновлювати вкладки, відкриті під час закриття</x:String>
   <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">Про програму</x:String>
-  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Версія, ліцензія, підтримка та керування даними</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Версія, підтримка та керування даними</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">Вигляд</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">Тема та значки, що визначають оформлення Kiriha</x:String>
   <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">Список файлів</x:String>
@@ -490,7 +460,6 @@
   <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Проблема або помилка</x:String>
   <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">Використання або запитання</x:String>
   <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Запит функції</x:String>
-  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Придбання або оплата</x:String>
   <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Інше</x:String>
   <x:String x:Key="Text.Support.Message" xml:space="preserve">Деталі (обов’язково)</x:String>
   <x:String x:Key="Text.Support.Send" xml:space="preserve">Надіслати звернення</x:String>

@@ -48,7 +48,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
     };
     private readonly TextBlock _message = new() { TextWrapping = TextWrapping.Wrap };
     private readonly Button _sendButton = CreateButton("Text.Support.Send");
-    private readonly Button _resendButton = CreateButton("Text.License.ResendCode");
+    private readonly Button _resendButton = CreateButton("Text.Support.ResendCode");
     private readonly Button _changeEmailButton = CreateButton("Text.Support.ChangeEmail");
     private readonly Button _cancelButton = CreateButton("Text.Common.Cancel");
 
@@ -66,7 +66,6 @@ internal sealed class SupportDialog : ThemedDialogWindow
         _categoryBox.Items.Add(Category("bug", "Text.Support.Category.Bug"));
         _categoryBox.Items.Add(Category("question", "Text.Support.Category.Question"));
         _categoryBox.Items.Add(Category("feature", "Text.Support.Category.Feature"));
-        _categoryBox.Items.Add(Category("billing", "Text.Support.Category.Billing"));
         _categoryBox.Items.Add(Category("other", "Text.Support.Category.Other"));
         _categoryBox.SelectedIndex = 1;
 
@@ -74,7 +73,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
         AutomationProperties.SetName(_emailBox, LocalizationService.Text("Text.Support.Email"));
         AutomationProperties.SetName(_categoryBox, LocalizationService.Text("Text.Support.Category"));
         AutomationProperties.SetName(_contentBox, LocalizationService.Text("Text.Support.Message"));
-        AutomationProperties.SetName(_codeBox, LocalizationService.Text("Text.License.CodePlaceholder"));
+        AutomationProperties.SetName(_codeBox, LocalizationService.Text("Text.Support.CodePlaceholder"));
 
         var codeActions = new StackPanel
         {
@@ -83,7 +82,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
             Spacing = 10,
             Children = { _codeBox, _resendButton, _changeEmailButton },
         };
-        _codePanel.Children.Add(Label("Text.License.CodePlaceholder"));
+        _codePanel.Children.Add(Label("Text.Support.CodePlaceholder"));
         _codePanel.Children.Add(codeActions);
         _sendButton.Click += SendButton_Click;
         _resendButton.Click += ResendButton_Click;
@@ -219,11 +218,11 @@ internal sealed class SupportDialog : ThemedDialogWindow
             var code = _codeBox.Text?.Trim() ?? string.Empty;
             if (code.Length != 6 || !code.All(char.IsAsciiDigit))
             {
-                SetMessage("Text.License.Msg.EnterCode");
+                SetMessage("Text.Support.Msg.EnterCode");
                 return;
             }
 
-            SetMessage("Text.License.Msg.Verifying");
+            SetMessage("Text.Support.Msg.Verifying");
             var submitted = await _session.VerifyAndSubmitAsync(
                 code,
                 CreateTicketInput(category),
@@ -244,13 +243,13 @@ internal sealed class SupportDialog : ThemedDialogWindow
 
             if (submitted.Status == SupportSubmissionStatus.InvalidCode)
             {
-                SetMessage("Text.License.Msg.InvalidCode");
+                SetMessage("Text.Support.Msg.InvalidCode");
                 return;
             }
 
             SetMessage(submitted.Status == SupportSubmissionStatus.InvalidRequest
                 ? "Text.Support.InvalidFields"
-                : "Text.License.Msg.ServerUnreachable");
+                : "Text.Support.Msg.ServerUnreachable");
         }
         catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
         {
@@ -298,7 +297,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
 
     private async Task RequestCodeAsync()
     {
-        SetMessage("Text.License.Msg.Sending");
+        SetMessage("Text.Support.Msg.Sending");
         var requested = await _session.RequestCodeAsync(
             _emailBox.Text!, _cancellation.Token);
         switch (requested)
@@ -309,7 +308,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
                 _codeBox.Text = string.Empty;
                 SetVerificationPanelVisible(true);
                 _sendButton.Content = LocalizationService.Text("Text.Support.VerifyAndSend");
-                SetMessage("Text.License.Msg.CodeSent");
+                SetMessage("Text.Support.Msg.CodeSent");
                 _codeBox.Focus();
                 break;
             case SupportRequestCodeStatus.InvalidEmail:
@@ -319,7 +318,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
                 SetMessage("Text.Support.TooSoon");
                 break;
             default:
-                SetMessage("Text.License.Msg.ServerUnreachable");
+                SetMessage("Text.Support.Msg.ServerUnreachable");
                 break;
         }
     }
@@ -333,7 +332,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
         catch (Exception ex)
         {
             Logger.LogException("お問い合わせ状況確認ページを開けませんでした", ex);
-            SetMessage("Text.License.Msg.ServerUnreachable");
+            SetMessage("Text.Support.Msg.ServerUnreachable");
         }
     }
 

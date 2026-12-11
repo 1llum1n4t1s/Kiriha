@@ -153,17 +153,12 @@ internal static partial class Program
 
         try
         {
-            LicenseService.StartStateMonitoring();
             BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
         }
         catch (Exception ex)
         {
             Logger.LogException("アプリケーション起動エラー", ex);
             throw;
-        }
-        finally
-        {
-            LicenseService.StopStateMonitoring();
         }
     }
 

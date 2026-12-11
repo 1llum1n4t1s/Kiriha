@@ -12,7 +12,7 @@ Kiriha は Windows 向けのファイルマネージャー（Avalonia UI、.NET 
 - `packages.lock.json` と `packages.project.lock.json` は手で編集・削除せず、restore で再生成して csproj と一緒にコミットする。
 - `IL3053` の抑制と `UseOptimizedPublish=false` は維持する。
 - `CHANGELOG.md` は利用者向けのリリースノートなので、削除しない。リリース以外では版を変えない。
-- 旧ドメイン `nephilim.jp` は 2026-12-06 に Cloudflare から削除済みで、旧ホストの配信とライセンス照会は終了した。現行の配信は `kiriha.kagayoi.com`、ライセンス照会先は `sekisho.kagayoi.com`。
+- 旧ドメイン `nephilim.jp` は 2026-12-06 に Cloudflare から削除済みで、旧ホストの配信は終了した。現行の配信は `kiriha.kagayoi.com`。
 
 ## 変更前に読む文書
 
@@ -26,6 +26,6 @@ Kiriha は Windows 向けのファイルマネージャー（Avalonia UI、.NET 
 - リリース・配信・CHANGELOG・製品ページ: [docs/agents/release-process.md](docs/agents/release-process.md) を読む。
 - タブ・メニュー・ファイル一覧・ギャラリーなど領域別の実装詳細: [docs/agents/architecture.md](docs/agents/architecture.md) を読む。
 - コード規約・ウィンドウ装飾・アイコン: [docs/agents/conventions.md](docs/agents/conventions.md) を読む。
-- ドメイン移行: 配信先や更新・ライセンスの通信先を変更する前に [docs/agents/2026-07-2027-05-31.md](docs/agents/2026-07-2027-05-31.md) を読む。
+- ドメイン移行: 配信先や更新の通信先を変更する前に [docs/agents/2026-07-2027-05-31.md](docs/agents/2026-07-2027-05-31.md) を読む。
 
 システム全体の設計の正本は [DESIGN.md](DESIGN.md)。

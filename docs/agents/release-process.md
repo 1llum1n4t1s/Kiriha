@@ -48,4 +48,4 @@ pwsh -NoProfile -File scripts/release-local.ps1
 
 ## 製品ページの配信
 
-構成と配置先は [DESIGN.md](../design/release-process.md#製品ページの配信先) を参照する。配信を依頼されたら `../vps-web/deploy/deploy-lp.ps1` を使い、公開 URL と既存の R2・ライセンス通信を維持する。
+構成と配置先は [DESIGN.md](../design/release-process.md#製品ページの配信先) を参照する。配信を依頼されたら `../vps-web/deploy/deploy-lp.ps1` を使い、公開 URL と既存の R2 通信を維持する。

@@ -149,43 +149,14 @@
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">Incipi non potuit: {0}</x:String>
   <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">PowerShell incipere non potuit: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">Terminale incipi non potuit: {0}</x:String>
-  <x:String x:Key="Text.License.Activate" xml:space="preserve">Activare</x:String>
-  <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">Codex sex digitorum</x:String>
-  <x:String x:Key="Text.License.Deactivate" xml:space="preserve">Hunc computatrum dissolvere</x:String>
-  <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Solum hunc computatrum dissolvit. Emptio valida manet, itaque eadem inscriptione electronica quandocumque iterum licentiam confirmare potes. Tempus probationis non producitur.</x:String>
-  <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">Inscriptio electronica in emptione adhibita</x:String>
-  <x:String x:Key="Text.License.Exit" xml:space="preserve">Exire</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">Licentia plus quam XXX dies in linea non verificata est. Ad interrete te coniunge et «Iterum in linea verificare» preme.</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">Licentia in linea verificanda est</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Ad Kiriha utendum licentia activata requiritur (¥1,980, emptio unica).</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredTitle" xml:space="preserve">Tempus probationis finitum est</x:String>
-  <x:String x:Key="Text.License.Msg.Activated" xml:space="preserve">Licentia activata est 🎉 Gratias plurimas!</x:String>
-  <x:String x:Key="Text.License.Msg.CheckOk" xml:space="preserve">Verificatio perfecta est. Gratias quod Kiriha uteris!</x:String>
-  <x:String x:Key="Text.License.Msg.Checking" xml:space="preserve">In linea verificatur…</x:String>
-  <x:String x:Key="Text.License.Msg.CodeSent" xml:space="preserve">Codicem confirmationis per epistulam misimus. Sex digitos acceptos insere.</x:String>
-  <x:String x:Key="Text.License.Msg.CodeTooSoon" xml:space="preserve">Nimis crebro petitum est. Exspecta circiter XXX secunda et iterum tempta.</x:String>
-  <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">Licentia huius computatri dissoluta est. Eadem inscriptione electronica quandocumque iterum confirmare potes.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Codicem sex digitorum ex epistula insere.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Inscriptionem electronicam in emptione adhibitam insere.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Codex falsus est aut exspiravit. Codicem novum mitte.</x:String>
-  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Notitia licentiae servari non potuit. Spatium et permissiones inspice, deinde iterum conare.</x:String>
-  <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Nulla emptio huic inscriptioni electronicae inventa est. Inscriptionem in emptione adhibitam inspice.</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Pagina emptionis aperiri non potuit. Postea itera.</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">Pagina emptionis in navigatro aperta est. Emptione peracta, per campum inscriptionis supra positum licentiam confirma.</x:String>
-  <x:String x:Key="Text.License.Msg.Revoked" xml:space="preserve">Haec licentia non iam valet (exempli gratia post pecuniam redditam). Iterum eme.</x:String>
-  <x:String x:Key="Text.License.Msg.Sending" xml:space="preserve">Codex confirmationis mittitur…</x:String>
-  <x:String x:Key="Text.License.Msg.ServerUnreachable" xml:space="preserve">Servitor attingi non potuit. Coniunctionem retis inspice et itera.</x:String>
-  <x:String x:Key="Text.License.Msg.Verifying" xml:space="preserve">Verificatur…</x:String>
-  <x:String x:Key="Text.License.OpenPurchase" xml:space="preserve">Paginam emptionis aperire (¥1,980, semel)</x:String>
-  <x:String x:Key="Text.License.PurchaseNote" xml:space="preserve">Ratio nec tessera requiritur. Emptio unica ¥1,980, in quotlibet computatris usurpanda.</x:String>
-  <x:String x:Key="Text.License.Recheck" xml:space="preserve">Iterum in linea verificare</x:String>
-  <x:String x:Key="Text.License.RecoverNote" xml:space="preserve">Codicem confirmationis ad inscriptionem in emptione adhibitam mittemus. Clavis licentiae non requiritur.</x:String>
-  <x:String x:Key="Text.License.ResendCode" xml:space="preserve">Codicem iterum mittere</x:String>
-  <x:String x:Key="Text.License.SendCode" xml:space="preserve">Codicem mittere</x:String>
-  <x:String x:Key="Text.License.Status.Licensed" xml:space="preserve">Licentia activata: {0}</x:String>
-  <x:String x:Key="Text.License.Status.OnlineCheck" xml:space="preserve">Licentia in linea verificanda est (ad interrete te coniunge)</x:String>
-  <x:String x:Key="Text.License.Status.Trial" xml:space="preserve">Tempus probationis (dies {0} restant)</x:String>
-  <x:String x:Key="Text.License.Status.TrialExpired" xml:space="preserve">Probatio finita (licentia requiritur)</x:String>
+  <x:String x:Key="Text.Support.CodePlaceholder" xml:space="preserve">Codex sex digitorum</x:String>
+  <x:String x:Key="Text.Support.Msg.CodeSent" xml:space="preserve">Codicem confirmationis per epistulam misimus. Sex digitos acceptos insere.</x:String>
+  <x:String x:Key="Text.Support.Msg.EnterCode" xml:space="preserve">Codicem sex digitorum ex epistula insere.</x:String>
+  <x:String x:Key="Text.Support.Msg.InvalidCode" xml:space="preserve">Codex falsus est aut exspiravit. Codicem novum mitte.</x:String>
+  <x:String x:Key="Text.Support.Msg.Sending" xml:space="preserve">Codex confirmationis mittitur…</x:String>
+  <x:String x:Key="Text.Support.Msg.ServerUnreachable" xml:space="preserve">Servitor attingi non potuit. Coniunctionem retis inspice et itera.</x:String>
+  <x:String x:Key="Text.Support.Msg.Verifying" xml:space="preserve">Verificatur…</x:String>
+  <x:String x:Key="Text.Support.ResendCode" xml:space="preserve">Codicem iterum mittere</x:String>
   <x:String x:Key="Text.Menu.About" xml:space="preserve">De Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Aditus negatus)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Renovationes quaerere</x:String>
@@ -285,7 +256,6 @@
   <x:String x:Key="Text.Settings.Icons" xml:space="preserve">Imagunculae</x:String>
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">Lingua interfaciei</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">Praedefinite lingua ex lingua Windows deprehenditur.</x:String>
-  <x:String x:Key="Text.Settings.License" xml:space="preserve">Licentia</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">Data et cella</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">Plicam commentariorum aperire</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">Aditum celerem iterum onerare</x:String>
@@ -333,7 +303,7 @@
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">Plica in schedis novis aperienda (vacuum relinque pro plica usuarii)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">Schedas in clausura apertas proxime restituere</x:String>
   <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">De programmate</x:String>
-  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Versio, licentia, auxilium et administratio datorum</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Versio, auxilium et administratio datorum</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">Species</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">Thema et signa quae formam Kiriha statuunt</x:String>
   <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">Index fasciculorum</x:String>
@@ -490,7 +460,6 @@
   <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Difficultas vel error</x:String>
   <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">Usus vel quaestio</x:String>
   <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Petitio novi muneris</x:String>
-  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Emptio vel solutio</x:String>
   <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Aliud</x:String>
   <x:String x:Key="Text.Support.Message" xml:space="preserve">Explicatio (necessaria)</x:String>
   <x:String x:Key="Text.Support.Send" xml:space="preserve">Quaestionem mitte</x:String>

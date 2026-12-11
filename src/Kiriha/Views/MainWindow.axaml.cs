@@ -501,13 +501,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // ライセンスロック中はアプリ操作のショートカットを無効化する（ロック画面の入力だけ通す）
-        if (vm.IsLicenseLocked)
-        {
-            base.OnKeyDown(e);
-            return;
-        }
-
         var tab = vm.SelectedTab;
         var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
@@ -684,7 +677,7 @@ public partial class MainWindow : Window
     /// </summary>
     private void ListAltNavigation_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (ViewModel is not { IsLicenseLocked: false } vm
+        if (ViewModel is not { } vm
             || e.Source is not Visual source
             || source is TextBox
             || (source.FindAncestorOfType<ListBox>(true) is null
@@ -1509,18 +1502,6 @@ public partial class MainWindow : Window
 
     private void Close_Click(object? sender, RoutedEventArgs e)
         => Close();
-
-    private async void OpenSupport_Click(object? sender, RoutedEventArgs e)
-    {
-        if (DataContext is not MainWindowViewModel vm)
-        {
-            Logger.Log("お問い合わせ: メイン画面の状態を特定できませんでした", LogLevel.Warning);
-            return;
-        }
-
-        var dialog = new SupportDialog(vm.OptUseAcrylicBackground);
-        await dialog.ShowDialog(this);
-    }
 
     private void ToggleMaximize()
         => WindowState = WindowState == WindowState.Maximized

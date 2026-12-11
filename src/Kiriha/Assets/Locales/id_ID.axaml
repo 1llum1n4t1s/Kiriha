@@ -149,43 +149,14 @@
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">Tidak dapat menjalankan: {0}</x:String>
   <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">Tidak dapat memulai PowerShell: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">Tidak dapat menjalankan Terminal: {0}</x:String>
-  <x:String x:Key="Text.License.Activate" xml:space="preserve">Aktifkan</x:String>
-  <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">Kode 6 digit</x:String>
-  <x:String x:Key="Text.License.Deactivate" xml:space="preserve">Nonaktifkan komputer ini</x:String>
-  <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Menonaktifkan komputer ini saja. Pembelian Anda tetap berlaku, jadi Anda bisa mengaktifkan lagi kapan saja dengan email yang sama. Masa coba tidak diperpanjang.</x:String>
-  <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">Email yang dipakai saat membeli</x:String>
-  <x:String x:Key="Text.License.Exit" xml:space="preserve">Keluar</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">Lisensi belum diverifikasi secara daring selama lebih dari 30 hari. Sambungkan ke internet lalu tekan “Verifikasi ulang secara daring”.</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">Lisensi perlu diverifikasi secara daring</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Untuk memakai Kiriha diperlukan lisensi yang aktif (¥1,980, sekali beli).</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredTitle" xml:space="preserve">Masa uji coba Anda telah berakhir</x:String>
-  <x:String x:Key="Text.License.Msg.Activated" xml:space="preserve">Lisensi Anda telah diaktifkan 🎉 Terima kasih!</x:String>
-  <x:String x:Key="Text.License.Msg.CheckOk" xml:space="preserve">Verifikasi selesai. Terima kasih telah memakai Kiriha!</x:String>
-  <x:String x:Key="Text.License.Msg.Checking" xml:space="preserve">Memverifikasi secara daring…</x:String>
-  <x:String x:Key="Text.License.Msg.CodeSent" xml:space="preserve">Kode konfirmasi telah dikirim lewat email. Masukkan 6 digit yang Anda terima.</x:String>
-  <x:String x:Key="Text.License.Msg.CodeTooSoon" xml:space="preserve">Terlalu sering. Tunggu sekitar 30 detik lalu coba lagi.</x:String>
-  <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">Komputer ini telah dinonaktifkan. Anda bisa mengaktifkan lagi kapan saja dengan email yang sama.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Masukkan kode 6 digit dari email.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Masukkan alamat email yang Anda pakai saat membeli.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Kode salah atau sudah kedaluwarsa. Silakan kirim kode baru.</x:String>
-  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Informasi lisensi tidak dapat disimpan. Periksa ruang kosong dan izin, lalu coba lagi.</x:String>
-  <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Pembelian dengan alamat email ini tidak ditemukan. Periksa alamat yang Anda pakai saat membeli.</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Tidak dapat membuka halaman pembelian. Coba lagi nanti.</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">Halaman pembelian terbuka di browser. Setelah selesai, aktifkan lewat kolom email di atas.</x:String>
-  <x:String x:Key="Text.License.Msg.Revoked" xml:space="preserve">Lisensi ini sudah tidak berlaku (misalnya karena pengembalian dana). Silakan beli kembali.</x:String>
-  <x:String x:Key="Text.License.Msg.Sending" xml:space="preserve">Mengirim kode konfirmasi…</x:String>
-  <x:String x:Key="Text.License.Msg.ServerUnreachable" xml:space="preserve">Server tidak dapat dihubungi. Periksa koneksi jaringan Anda lalu coba lagi.</x:String>
-  <x:String x:Key="Text.License.Msg.Verifying" xml:space="preserve">Memverifikasi…</x:String>
-  <x:String x:Key="Text.License.OpenPurchase" xml:space="preserve">Buka halaman pembelian (¥1,980, sekali beli)</x:String>
-  <x:String x:Key="Text.License.PurchaseNote" xml:space="preserve">Tidak perlu akun atau kata sandi. Sekali beli ¥1,980, tanpa batas jumlah komputer.</x:String>
-  <x:String x:Key="Text.License.Recheck" xml:space="preserve">Verifikasi ulang secara daring</x:String>
-  <x:String x:Key="Text.License.RecoverNote" xml:space="preserve">Kami akan mengirim kode konfirmasi ke email yang Anda pakai saat membeli. Kunci lisensi tidak diperlukan.</x:String>
-  <x:String x:Key="Text.License.ResendCode" xml:space="preserve">Kirim ulang kode</x:String>
-  <x:String x:Key="Text.License.SendCode" xml:space="preserve">Kirim kode</x:String>
-  <x:String x:Key="Text.License.Status.Licensed" xml:space="preserve">Lisensi aktif: {0}</x:String>
-  <x:String x:Key="Text.License.Status.OnlineCheck" xml:space="preserve">Lisensi perlu diverifikasi secara daring (sambungkan ke internet)</x:String>
-  <x:String x:Key="Text.License.Status.Trial" xml:space="preserve">Masa uji coba (tersisa {0} hari)</x:String>
-  <x:String x:Key="Text.License.Status.TrialExpired" xml:space="preserve">Uji coba berakhir (diperlukan lisensi)</x:String>
+  <x:String x:Key="Text.Support.CodePlaceholder" xml:space="preserve">Kode 6 digit</x:String>
+  <x:String x:Key="Text.Support.Msg.CodeSent" xml:space="preserve">Kode konfirmasi telah dikirim lewat email. Masukkan 6 digit yang Anda terima.</x:String>
+  <x:String x:Key="Text.Support.Msg.EnterCode" xml:space="preserve">Masukkan kode 6 digit dari email.</x:String>
+  <x:String x:Key="Text.Support.Msg.InvalidCode" xml:space="preserve">Kode salah atau sudah kedaluwarsa. Silakan kirim kode baru.</x:String>
+  <x:String x:Key="Text.Support.Msg.Sending" xml:space="preserve">Mengirim kode konfirmasi…</x:String>
+  <x:String x:Key="Text.Support.Msg.ServerUnreachable" xml:space="preserve">Server tidak dapat dihubungi. Periksa koneksi jaringan Anda lalu coba lagi.</x:String>
+  <x:String x:Key="Text.Support.Msg.Verifying" xml:space="preserve">Memverifikasi…</x:String>
+  <x:String x:Key="Text.Support.ResendCode" xml:space="preserve">Kirim ulang kode</x:String>
   <x:String x:Key="Text.Menu.About" xml:space="preserve">Tentang Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Akses ditolak)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Periksa pembaruan</x:String>
@@ -285,7 +256,6 @@
   <x:String x:Key="Text.Settings.Icons" xml:space="preserve">Ikon</x:String>
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">Bahasa tampilan</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">Secara bawaan, bahasa dideteksi dari bahasa tampilan Windows.</x:String>
-  <x:String x:Key="Text.Settings.License" xml:space="preserve">Lisensi</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">Data dan singgahan</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">Buka folder log</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">Muat ulang Akses cepat</x:String>
@@ -333,7 +303,7 @@
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">Folder yang dibuka di tab baru (kosongkan untuk folder pengguna Anda)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">Pulihkan tab yang terbuka saat aplikasi ditutup</x:String>
   <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">Info aplikasi</x:String>
-  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Versi, lisensi, dukungan, dan pengelolaan data</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Versi, dukungan, dan pengelolaan data</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">Tampilan</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">Tema dan ikon yang membentuk tampilan Kiriha</x:String>
   <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">Daftar berkas</x:String>
@@ -490,7 +460,6 @@
   <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Masalah atau bug</x:String>
   <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">Cara penggunaan atau pertanyaan</x:String>
   <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Permintaan fitur</x:String>
-  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Pembelian atau tagihan</x:String>
   <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Lainnya</x:String>
   <x:String x:Key="Text.Support.Message" xml:space="preserve">Rincian (wajib)</x:String>
   <x:String x:Key="Text.Support.Send" xml:space="preserve">Kirim pertanyaan</x:String>

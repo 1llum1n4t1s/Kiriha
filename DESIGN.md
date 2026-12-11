@@ -57,6 +57,3 @@ Velopack更新・署名・R2配信は [release-process.md](docs/design/release-p
 
 配信HTMLとCloudflare中継の配置は [release-process.md](docs/design/release-process.md#製品ページの配信先) にあります。
 
-## ライセンスの期限監視
-
-試用残日数とオフライン猶予のローカル監視は [security.md](docs/design/security.md) にあります。

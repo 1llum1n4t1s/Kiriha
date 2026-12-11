@@ -19,7 +19,7 @@ Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使�
 
 ## 製品ページの配信先
 
-製品ページの配信HTMLは `../vps-web/lp/kiriha/`（編集元は `../vps-web/tools/lp/templates/`）、公開実体はVPSの `/srv/www/lp/kiriha/` です。Cloudflare側の中継設定は `../vps-web/deploy/lp-gateways/kiriha/` に置きます。配信経路は `../vps-web/deploy/deploy-lp.ps1` で、公開URLと既存のR2・ライセンス通信を維持したまま、VPS側のHTMLを更新します。
+製品ページの配信HTMLは `../vps-web/lp/kiriha/`（編集元は `../vps-web/tools/lp/templates/`）、公開実体はVPSの `/srv/www/lp/kiriha/` です。Cloudflare側の中継設定は `../vps-web/deploy/lp-gateways/kiriha/` に置きます。配信経路は `../vps-web/deploy/deploy-lp.ps1` で、公開URLと既存のR2通信を維持したまま、VPS側のHTMLを更新します。
 
 ## Setupの保全とプロセス検出
 

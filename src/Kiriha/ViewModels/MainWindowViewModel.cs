@@ -1642,10 +1642,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
         ApplyTheme(_settings.ThemePreference);
 
-        // ライセンス状態の初期化（ローカルキャッシュで即決し、裏でオンライン再検証）
-        LicenseService.Initialize();
-        LicenseService.StateChanged += OnLicenseStateChanged;
-
         RefreshBookmarks();
         // 起動時はドライブ列挙（ブロックしうる I/O）をせず、フォールバックのクイックアクセスだけで即描画する。
         // ドライブと画像アイコンはウィンドウ表示直後の RefreshSidebarAsync（バックグラウンド）で埋まる。
@@ -1732,186 +1728,6 @@ public partial class MainWindowViewModel : ObservableObject
             SelectedTab = lastSelectedCandidate;
         }
 
-    }
-
-    // ===== ライセンス（署名付きキー + 買い切り） =====
-
-    /// <summary>ライセンス欄に表示する案内・エラーメッセージ。</summary>
-    [ObservableProperty]
-    private string _licenseMessage = "";
-
-    public string LicenseStatusText => LicenseService.State switch
-    {
-        LicenseState.Licensed => LocalizationService.Text("Text.License.Status.Licensed", LicenseService.Email),
-        LicenseState.Trial => LocalizationService.Text("Text.License.Status.Trial", LicenseService.TrialDaysLeft),
-        LicenseState.OnlineCheckRequired => LocalizationService.Text("Text.License.Status.OnlineCheck"),
-        _ => LocalizationService.Text("Text.License.Status.TrialExpired"),
-    };
-
-    /// <summary>ロック画面に出す見出し（状態により文言を変える）。</summary>
-    public string LicenseLockTitle => LicenseService.State == LicenseState.OnlineCheckRequired
-        ? LocalizationService.Text("Text.License.Lock.OnlineCheckTitle")
-        : LocalizationService.Text("Text.License.Lock.TrialExpiredTitle");
-
-    public string LicenseLockDescription => LicenseService.State == LicenseState.OnlineCheckRequired
-        ? LocalizationService.Text("Text.License.Lock.OnlineCheckBody")
-        : LocalizationService.Text("Text.License.Lock.TrialExpiredBody");
-
-    /// <summary>オンライン再確認ボタンの表示（猶予超過ロック時のみ）。</summary>
-    public bool IsOnlineCheckRequired => LicenseService.State == LicenseState.OnlineCheckRequired;
-
-    /// <summary>試用期限切れ・猶予超過による全画面ロック（認証 / 再確認で即解除）。</summary>
-    public bool IsLicenseLocked
-        => LicenseService.State is LicenseState.TrialExpired or LicenseState.OnlineCheckRequired;
-
-    /// <summary>認証済みでない（購入導線・メール認証欄を表示する状態）。</summary>
-    public bool IsNotLicensed => LicenseService.State != LicenseState.Licensed;
-
-    /// <summary>認証済み（解除ボタンを表示する状態）。</summary>
-    public bool IsLicensed => LicenseService.State == LicenseState.Licensed;
-
-    private void OnLicenseStateChanged()
-    {
-        OnPropertyChanged(nameof(LicenseStatusText));
-        OnPropertyChanged(nameof(LicenseLockTitle));
-        OnPropertyChanged(nameof(LicenseLockDescription));
-        OnPropertyChanged(nameof(IsOnlineCheckRequired));
-        OnPropertyChanged(nameof(IsLicenseLocked));
-        OnPropertyChanged(nameof(IsNotLicensed));
-        OnPropertyChanged(nameof(IsLicensed));
-    }
-
-    /// <summary>この PC の認証を解除して未認証へ戻す（購入は有効なまま。動作確認用）。</summary>
-    [RelayCommand]
-    private void DeactivateLicense()
-    {
-        LicenseService.Deactivate();
-        // 解除直後に前回の入力が残っていると紛らわしいので、認証欄を初期状態へ戻す。
-        LicenseEmailInput = "";
-        LicenseCodeInput = "";
-        IsLicenseCodeSent = false;
-        LicenseMessage = LocalizationService.Text("Text.License.Msg.Deactivated");
-        OnLicenseStateChanged();
-    }
-
-    // ===== メールアドレス + 確認コードでの認証 =====
-    //
-    // 利用者向けの認証導線はこれだけ。署名済み権利証は hub から受け取った後に
-    // LicenseService が内部検証・保存し、画面への表示や直接入力はさせない。
-
-    [ObservableProperty]
-    private string _licenseEmailInput = "";
-
-    [ObservableProperty]
-    private string _licenseCodeInput = "";
-
-    /// <summary>確認コードを送信済み（＝コード入力欄を出す）。</summary>
-    [ObservableProperty]
-    private bool _isLicenseCodeSent;
-
-    /// <summary>hub と通信中（ボタンの二度押しを防ぐ）。</summary>
-    [ObservableProperty]
-    private bool _isLicenseBusy;
-
-    /// <summary>購入時のメールアドレスへ確認コードを送る。</summary>
-    [RelayCommand]
-    private async Task SendLicenseCodeAsync()
-    {
-        if (LicenseEmailInput.Trim().Length == 0)
-        {
-            LicenseMessage = LocalizationService.Text("Text.License.Msg.EnterEmail");
-            return;
-        }
-
-        IsLicenseBusy = true;
-        LicenseMessage = LocalizationService.Text("Text.License.Msg.Sending");
-        var result = await LicenseService.RequestRecoveryCodeAsync(LicenseEmailInput);
-        IsLicenseBusy = false;
-
-        if (result == LicenseService.RecoveryRequestResult.Sent)
-        {
-            // 送信済みでもアドレスを直したくなることはあるので、入力欄は消さず残す。
-            IsLicenseCodeSent = true;
-        }
-
-        LicenseMessage = LocalizationService.Text(result switch
-        {
-            LicenseService.RecoveryRequestResult.Sent => "Text.License.Msg.CodeSent",
-            LicenseService.RecoveryRequestResult.InvalidEmail => "Text.License.Msg.EnterEmail",
-            LicenseService.RecoveryRequestResult.TooSoon => "Text.License.Msg.CodeTooSoon",
-            _ => "Text.License.Msg.ServerUnreachable",
-        });
-    }
-
-    /// <summary>メールで届いた確認コードで認証する。</summary>
-    [RelayCommand]
-    private async Task RedeemLicenseCodeAsync()
-    {
-        if (LicenseCodeInput.Trim().Length == 0)
-        {
-            LicenseMessage = LocalizationService.Text("Text.License.Msg.EnterCode");
-            return;
-        }
-
-        IsLicenseBusy = true;
-        LicenseMessage = LocalizationService.Text("Text.License.Msg.Verifying");
-        var result = await LicenseService.RedeemRecoveryCodeAsync(LicenseEmailInput, LicenseCodeInput);
-        IsLicenseBusy = false;
-
-        if (result == LicenseService.RecoveryRedeemResult.Activated)
-        {
-            LicenseEmailInput = "";
-            LicenseCodeInput = "";
-            IsLicenseCodeSent = false;
-        }
-        else
-        {
-            // 使い切ったコードは二度と通らないので、入力欄を空けて送り直しへ誘導する。
-            LicenseCodeInput = "";
-            IsLicenseCodeSent = result != LicenseService.RecoveryRedeemResult.InvalidCode;
-        }
-
-        LicenseMessage = LocalizationService.Text(result switch
-        {
-            LicenseService.RecoveryRedeemResult.Activated => "Text.License.Msg.Activated",
-            LicenseService.RecoveryRedeemResult.InvalidCode => "Text.License.Msg.InvalidCode",
-            LicenseService.RecoveryRedeemResult.NotPurchased => "Text.License.Msg.NoPurchase",
-            LicenseService.RecoveryRedeemResult.SaveFailed => "Text.License.Msg.SaveFailed",
-            _ => "Text.License.Msg.ServerUnreachable",
-        });
-
-        OnLicenseStateChanged();
-    }
-
-    /// <summary>オフライン猶予超過時のオンライン再確認。</summary>
-    [RelayCommand]
-    private async Task RecheckLicenseAsync()
-    {
-        LicenseMessage = LocalizationService.Text("Text.License.Msg.Checking");
-        var ok = await LicenseService.CheckRevocationAsync();
-        LicenseMessage = LicenseService.State switch
-        {
-            LicenseState.Licensed => LocalizationService.Text("Text.License.Msg.CheckOk"),
-            _ when !ok => LocalizationService.Text("Text.License.Msg.Revoked"),
-            _ => LocalizationService.Text("Text.License.Msg.ServerUnreachable"),
-        };
-        OnLicenseStateChanged();
-    }
-
-    [RelayCommand]
-    private void OpenLicensePurchasePage()
-    {
-        try
-        {
-            System.Diagnostics.Process.Start(
-                new System.Diagnostics.ProcessStartInfo(LicenseService.PurchaseUrl) { UseShellExecute = true })?.Dispose();
-            LicenseMessage = LocalizationService.Text("Text.License.Msg.PurchaseOpened");
-        }
-        catch (Exception ex)
-        {
-            Logger.LogException("購入ページを開けませんでした", ex);
-            LicenseMessage = LocalizationService.Text("Text.License.Msg.PurchaseFailed");
-        }
     }
 
     /// <summary>新しいタブの既定フォルダー（設定 > 起動フォルダー、無効ならユーザーフォルダー）。</summary>
@@ -2736,49 +2552,6 @@ public partial class MainWindowViewModel : ObservableObject
     internal static bool UpdateBookmarkPaths(List<BookmarkNode> list, string oldPath, string newPath)
     {
         var changed = false;
-    /// <summary>
-    /// ビューアーを開くときの保存済み配置。「ウィンドウのサイズと位置を保存する」が OFF なら null
-    /// （既定サイズで中央に開く）。
-    /// </summary>
-    internal MediaViewerSavedPlacement? MediaViewerPlacement
-        => _settings.RememberWindowBounds
-            ? new MediaViewerSavedPlacement(
-                _settings.ViewerWindowWidth,
-                _settings.ViewerWindowHeight,
-                _settings.ViewerWindowX,
-                _settings.ViewerWindowY,
-                _settings.ViewerWindowMaximized)
-            : null;
-
-    /// <summary>
-    /// ビューアーを閉じるときのサイズ・位置・最大化の保存。
-    /// 「ウィンドウのサイズと位置を保存する」が OFF なら何もしない。
-    /// </summary>
-    public void SaveMediaViewerBounds(double width, double height, int x, int y, bool maximized)
-    {
-        if (!_settings.RememberWindowBounds)
-        {
-            return;
-        }
-
-        _settings.ViewerWindowWidth = width;
-        _settings.ViewerWindowHeight = height;
-        _settings.ViewerWindowX = x;
-        _settings.ViewerWindowY = y;
-        _settings.ViewerWindowMaximized = maximized;
-        SettingsService.Save(_settings);
-    }
-
-    /// <summary>
-    /// ダブルクリックを別ウィンドウのビューアーで受けるか。設定が ON の種類の画像・動画だけ true
-    /// （フォルダーは除く）。Kiriha の中だけの動作で、Windows の関連付けには触らない
-    /// （関連付けを取ると、他のアプリで開きたいファイルまで奪ってしまうため）。
-    /// </summary>
-    public bool ShouldOpenInViewer(FileSystemEntry entry)
-        => !entry.IsDirectory
-           && ((OptOpenImagesInGallery && TabViewModel.IsGalleryImage(entry.FullPath))
-               || (OptOpenVideosInGallery && TabViewModel.IsGalleryVideo(entry.FullPath)));
-
         foreach (var node in list)
         {
             if (node.Children is { } children)
@@ -2962,6 +2735,49 @@ public partial class MainWindowViewModel : ObservableObject
             ? (_settings.WindowMonitorX, _settings.WindowMonitorY,
                 _settings.WindowMonitorWidth, _settings.WindowMonitorHeight)
             : null;
+
+    /// <summary>
+    /// ビューアーを開くときの保存済み配置。「ウィンドウのサイズと位置を保存する」が OFF なら null
+    /// （既定サイズで中央に開く）。
+    /// </summary>
+    internal MediaViewerSavedPlacement? MediaViewerPlacement
+        => _settings.RememberWindowBounds
+            ? new MediaViewerSavedPlacement(
+                _settings.ViewerWindowWidth,
+                _settings.ViewerWindowHeight,
+                _settings.ViewerWindowX,
+                _settings.ViewerWindowY,
+                _settings.ViewerWindowMaximized)
+            : null;
+
+    /// <summary>
+    /// ビューアーを閉じるときのサイズ・位置・最大化の保存。
+    /// 「ウィンドウのサイズと位置を保存する」が OFF なら何もしない。
+    /// </summary>
+    public void SaveMediaViewerBounds(double width, double height, int x, int y, bool maximized)
+    {
+        if (!_settings.RememberWindowBounds)
+        {
+            return;
+        }
+
+        _settings.ViewerWindowWidth = width;
+        _settings.ViewerWindowHeight = height;
+        _settings.ViewerWindowX = x;
+        _settings.ViewerWindowY = y;
+        _settings.ViewerWindowMaximized = maximized;
+        SettingsService.Save(_settings);
+    }
+
+    /// <summary>
+    /// ダブルクリックを別ウィンドウのビューアーで受けるか。設定が ON の種類の画像・動画だけ true
+    /// （フォルダーは除く）。Kiriha の中だけの動作で、Windows の関連付けには触らない
+    /// （関連付けを取ると、他のアプリで開きたいファイルまで奪ってしまうため）。
+    /// </summary>
+    public bool ShouldOpenInViewer(FileSystemEntry entry)
+        => !entry.IsDirectory
+           && ((OptOpenImagesInGallery && TabViewModel.IsGalleryImage(entry.FullPath))
+               || (OptOpenVideosInGallery && TabViewModel.IsGalleryVideo(entry.FullPath)));
 
     // ===== タブ操作（Chrome 互換） =====
 

@@ -149,43 +149,14 @@
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">Hindi masimulan: {0}</x:String>
   <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">Hindi masimulan ang PowerShell: {0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">Hindi masimulan ang Terminal: {0}</x:String>
-  <x:String x:Key="Text.License.Activate" xml:space="preserve">I-activate</x:String>
-  <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6-digit na code</x:String>
-  <x:String x:Key="Text.License.Deactivate" xml:space="preserve">I-deactivate ang computer na ito</x:String>
-  <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">Ide-deactivate lang ang computer na ito. Mananatiling valid ang binili mo, kaya puwede kang mag-activate ulit anumang oras gamit ang parehong email. Hindi nadadagdagan ang trial period.</x:String>
-  <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">Email na ginamit sa pagbili</x:String>
-  <x:String x:Key="Text.License.Exit" xml:space="preserve">Lumabas</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">Mahigit 30 araw nang hindi na-verify online ang lisensya. Kumonekta sa internet at pindutin ang “I-verify ulit online”.</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">Kailangang i-verify online ang lisensya</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">Kailangan ng aktibong lisensya para gamitin ang Kiriha (¥1,980, isahang bayad).</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredTitle" xml:space="preserve">Tapos na ang iyong panahon ng pagsubok</x:String>
-  <x:String x:Key="Text.License.Msg.Activated" xml:space="preserve">Na-activate na ang iyong lisensya 🎉 Maraming salamat!</x:String>
-  <x:String x:Key="Text.License.Msg.CheckOk" xml:space="preserve">Tapos na ang pag-verify. Salamat sa paggamit ng Kiriha!</x:String>
-  <x:String x:Key="Text.License.Msg.Checking" xml:space="preserve">Nagve-verify online…</x:String>
-  <x:String x:Key="Text.License.Msg.CodeSent" xml:space="preserve">Nagpadala kami ng confirmation code sa email. Ilagay ang 6 na numerong natanggap mo.</x:String>
-  <x:String x:Key="Text.License.Msg.CodeTooSoon" xml:space="preserve">Masyadong madalas. Maghintay ng mga 30 segundo at subukan ulit.</x:String>
-  <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">Na-deactivate ang computer na ito. Puwede kang mag-activate ulit anumang oras gamit ang parehong email.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">Ilagay ang 6-digit na code mula sa email.</x:String>
-  <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">Ilagay ang email address na ginamit mo sa pagbili.</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">Mali o expired na ang code. Magpadala ulit ng bagong code.</x:String>
-  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">Hindi ma-save ang impormasyon ng lisensya. Suriin ang libreng espasyo at mga pahintulot, pagkatapos ay subukan muli.</x:String>
-  <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">Walang nahanap na pagbili para sa email na ito. Pakisuri ang address na ginamit sa pagbili.</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">Hindi mabuksan ang pahina ng pagbili. Subukan ulit mamaya.</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">Nabuksan ang pahina ng pagbili sa browser. Kapag tapos na, i-activate gamit ang email field sa itaas.</x:String>
-  <x:String x:Key="Text.License.Msg.Revoked" xml:space="preserve">Hindi na wasto ang lisensyang ito (halimbawa, na-refund). Mangyaring bumili ulit.</x:String>
-  <x:String x:Key="Text.License.Msg.Sending" xml:space="preserve">Ipinapadala ang confirmation code…</x:String>
-  <x:String x:Key="Text.License.Msg.ServerUnreachable" xml:space="preserve">Hindi maabot ang server. Tingnan ang iyong koneksyon sa network at subukan ulit.</x:String>
-  <x:String x:Key="Text.License.Msg.Verifying" xml:space="preserve">Bineberipika…</x:String>
-  <x:String x:Key="Text.License.OpenPurchase" xml:space="preserve">Buksan ang pahina ng pagbili (¥1,980, isahang bayad)</x:String>
-  <x:String x:Key="Text.License.PurchaseNote" xml:space="preserve">Walang kailangang account o password. Isang beses na bayad na ¥1,980, walang limitasyon sa bilang ng computer.</x:String>
-  <x:String x:Key="Text.License.Recheck" xml:space="preserve">I-verify ulit online</x:String>
-  <x:String x:Key="Text.License.RecoverNote" xml:space="preserve">Magpapadala kami ng confirmation code sa email na ginamit mo sa pagbili. Hindi na kailangan ng license key.</x:String>
-  <x:String x:Key="Text.License.ResendCode" xml:space="preserve">Ipadala ulit ang code</x:String>
-  <x:String x:Key="Text.License.SendCode" xml:space="preserve">Ipadala ang code</x:String>
-  <x:String x:Key="Text.License.Status.Licensed" xml:space="preserve">Aktibo ang lisensya: {0}</x:String>
-  <x:String x:Key="Text.License.Status.OnlineCheck" xml:space="preserve">Kailangang i-verify online ang lisensya (kumonekta sa internet)</x:String>
-  <x:String x:Key="Text.License.Status.Trial" xml:space="preserve">Panahon ng pagsubok ({0} araw ang natitira)</x:String>
-  <x:String x:Key="Text.License.Status.TrialExpired" xml:space="preserve">Tapos na ang pagsubok (kailangan ng lisensya)</x:String>
+  <x:String x:Key="Text.Support.CodePlaceholder" xml:space="preserve">6-digit na code</x:String>
+  <x:String x:Key="Text.Support.Msg.CodeSent" xml:space="preserve">Nagpadala kami ng confirmation code sa email. Ilagay ang 6 na numerong natanggap mo.</x:String>
+  <x:String x:Key="Text.Support.Msg.EnterCode" xml:space="preserve">Ilagay ang 6-digit na code mula sa email.</x:String>
+  <x:String x:Key="Text.Support.Msg.InvalidCode" xml:space="preserve">Mali o expired na ang code. Magpadala ulit ng bagong code.</x:String>
+  <x:String x:Key="Text.Support.Msg.Sending" xml:space="preserve">Ipinapadala ang confirmation code…</x:String>
+  <x:String x:Key="Text.Support.Msg.ServerUnreachable" xml:space="preserve">Hindi maabot ang server. Tingnan ang iyong koneksyon sa network at subukan ulit.</x:String>
+  <x:String x:Key="Text.Support.Msg.Verifying" xml:space="preserve">Bineberipika…</x:String>
+  <x:String x:Key="Text.Support.ResendCode" xml:space="preserve">Ipadala ulit ang code</x:String>
   <x:String x:Key="Text.Menu.About" xml:space="preserve">Tungkol sa Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(Tinanggihan ang pag-access)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">Maghanap ng update</x:String>
@@ -285,7 +256,6 @@
   <x:String x:Key="Text.Settings.Icons" xml:space="preserve">Mga icon</x:String>
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">Wika ng interface</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">Bilang default, kinukuha ang wika mula sa display language ng Windows.</x:String>
-  <x:String x:Key="Text.Settings.License" xml:space="preserve">Lisensya</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">Data at cache</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">Buksan ang folder ng log</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">I-reload ang Quick access</x:String>
@@ -333,7 +303,7 @@
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">Folder na bubuksan sa mga bagong tab (iwanang blangko para sa iyong user folder)</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">Ibalik ang mga tab na nakabukas noong isinara ang app</x:String>
   <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">Impormasyon ng app</x:String>
-  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Bersyon, lisensya, suporta at pamamahala ng data</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">Bersyon, suporta at pamamahala ng data</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">Hitsura</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">Ang tema at mga icon na bumubuo sa hitsura ng Kiriha</x:String>
   <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">Listahan ng file</x:String>
@@ -490,7 +460,6 @@
   <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">Problema o bug</x:String>
   <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">Paggamit o tanong</x:String>
   <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">Hiling na feature</x:String>
-  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">Pagbili o billing</x:String>
   <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">Iba pa</x:String>
   <x:String x:Key="Text.Support.Message" xml:space="preserve">Mga detalye (kailangan)</x:String>
   <x:String x:Key="Text.Support.Send" xml:space="preserve">Ipadala ang inquiry</x:String>

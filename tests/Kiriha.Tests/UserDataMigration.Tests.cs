@@ -34,8 +34,8 @@ public sealed class UserDataMigrationTests
         var destination = temp.Combine("data");
         foreach (var name in new[]
                  {
-                     "settings.json", "settings.json.bak", "FOLDER-VIEWS.JSON", "license.json.bak", "trial.dat",
-                     "settings-abc.corrupt.json", "license-1.corrupt.json",
+                     "settings.json", "settings.json.bak", "FOLDER-VIEWS.JSON", "folder-views.json.bak",
+                     "settings-abc.corrupt.json",
                      "other.txt", "settings-x.json", "model.bin", @"cache\c.bin",
                      @"logs\a.log", @"logs\sub\b.log",
                  })
@@ -43,8 +43,8 @@ public sealed class UserDataMigrationTests
 
         UserDataMigration.Migrate(source, destination);
 
-        Assert.Equal(Sorted(["settings.json", "settings.json.bak", "FOLDER-VIEWS.JSON", "license.json.bak", "trial.dat",
-            "settings-abc.corrupt.json", "license-1.corrupt.json", @"logs\a.log", @"logs\sub\b.log"]), Files(destination));
+        Assert.Equal(Sorted(["settings.json", "settings.json.bak", "FOLDER-VIEWS.JSON", "folder-views.json.bak",
+            "settings-abc.corrupt.json", @"logs\a.log", @"logs\sub\b.log"]), Files(destination));
     }
 
     [Fact]
@@ -63,12 +63,12 @@ public sealed class UserDataMigrationTests
     {
         using var temp = new TempDirectory();
         Write(temp.Combine("legacy"), "settings.json", "old");
-        Write(temp.Combine("legacy"), "license.json", "license");
+        Write(temp.Combine("legacy"), "folder-views.json", "sample");
         Write(temp.Combine("data"), "settings.json", "new");
 
         UserDataMigration.Migrate(temp.Combine("legacy"), temp.Combine("data"));
 
-        Assert.Equal(["new", "license"], [File.ReadAllText(temp.Combine(@"data\settings.json")), File.ReadAllText(temp.Combine(@"data\license.json"))]);
+        Assert.Equal(["new", "sample"], [File.ReadAllText(temp.Combine(@"data\settings.json")), File.ReadAllText(temp.Combine(@"data\folder-views.json"))]);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public sealed class UserDataMigrationTests
     {
         using var temp = new TempDirectory();
         Directory.CreateDirectory(temp.Combine(@"legacy\settings.json"));
-        Write(temp.Combine("legacy"), "license.json", "license");
+        Write(temp.Combine("legacy"), "folder-views.json", "sample");
 
         var error = Assert.Throws<IOException>(() => UserDataMigration.Migrate(temp.Combine("legacy"), temp.Combine("data")));
 
@@ -179,7 +179,7 @@ public sealed class UserDataMigrationTests
     {
         using var temp = new TempDirectory();
         Write(temp.Combine("legacy"), "settings.json", "old");
-        Write(temp.Combine("legacy"), "license.json", "license");
+        Write(temp.Combine("legacy"), "folder-views.json", "sample");
         Directory.CreateDirectory(temp.Combine(@"data\settings.json"));
 
         var error = Assert.Throws<IOException>(() => UserDataMigration.Migrate(temp.Combine("legacy"), temp.Combine("data")));
@@ -192,7 +192,7 @@ public sealed class UserDataMigrationTests
     public void 移行元の一つが他で開かれていれば何も公開せず一時ファイルも残さない()
     {
         using var temp = new TempDirectory();
-        Write(temp.Combine("legacy"), "license.json", "license");
+        Write(temp.Combine("legacy"), "folder-views.json", "sample");
         var locked = Write(temp.Combine("legacy"), "settings.json", "settings");
         using var holder = new FileStream(locked, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
 

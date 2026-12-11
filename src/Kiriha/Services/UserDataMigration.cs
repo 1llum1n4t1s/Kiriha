@@ -8,8 +8,7 @@ internal static class UserDataMigration
 {
     private static readonly HashSet<string> StateFiles = new(StringComparer.OrdinalIgnoreCase)
     {
-        "settings.json", "settings.json.bak", "folder-views.json", "folder-views.json.bak",
-        "license.json", "license.json.bak", "trial.dat"
+        "settings.json", "settings.json.bak", "folder-views.json", "folder-views.json.bak"
     };
 
     internal static string GetDataDirectory(string localAppData)
@@ -184,8 +183,7 @@ internal static class UserDataMigration
     }
 
     private static bool IsCorruptFile(string name)
-        => (name.StartsWith("settings-", StringComparison.OrdinalIgnoreCase)
-            || name.StartsWith("license-", StringComparison.OrdinalIgnoreCase))
+        => name.StartsWith("settings-", StringComparison.OrdinalIgnoreCase)
             && name.EndsWith(".corrupt.json", StringComparison.OrdinalIgnoreCase);
 
     private static void EnsureRegularFile(string path)

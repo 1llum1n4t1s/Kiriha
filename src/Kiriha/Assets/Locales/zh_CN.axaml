@@ -149,43 +149,14 @@
   <x:String x:Key="Text.Launch.Failed" xml:space="preserve">无法启动: {0}</x:String>
   <x:String x:Key="Text.Launch.PowerShellFailed" xml:space="preserve">无法启动 PowerShell：{0}</x:String>
   <x:String x:Key="Text.Launch.TerminalFailed" xml:space="preserve">无法启动终端: {0}</x:String>
-  <x:String x:Key="Text.License.Activate" xml:space="preserve">激活</x:String>
-  <x:String x:Key="Text.License.CodePlaceholder" xml:space="preserve">6 位验证码</x:String>
-  <x:String x:Key="Text.License.Deactivate" xml:space="preserve">解除本机授权</x:String>
-  <x:String x:Key="Text.License.DeactivateNote" xml:space="preserve">仅解除本机的授权。购买仍然有效，可随时使用同一邮箱重新激活。试用期不会延长。</x:String>
-  <x:String x:Key="Text.License.EmailPlaceholder" xml:space="preserve">购买时使用的邮箱</x:String>
-  <x:String x:Key="Text.License.Exit" xml:space="preserve">退出</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckBody" xml:space="preserve">许可证已超过 30 天未在线验证。请连接到互联网，然后点击“重新在线验证”。</x:String>
-  <x:String x:Key="Text.License.Lock.OnlineCheckTitle" xml:space="preserve">需要在线验证许可证</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredBody" xml:space="preserve">使用 Kiriha 需要已激活的许可证（¥1,980，一次性购买）。</x:String>
-  <x:String x:Key="Text.License.Lock.TrialExpiredTitle" xml:space="preserve">试用期已结束</x:String>
-  <x:String x:Key="Text.License.Msg.Activated" xml:space="preserve">许可证已激活 🎉 非常感谢！</x:String>
-  <x:String x:Key="Text.License.Msg.CheckOk" xml:space="preserve">验证完成。感谢使用 Kiriha！</x:String>
-  <x:String x:Key="Text.License.Msg.Checking" xml:space="preserve">正在在线验证…</x:String>
-  <x:String x:Key="Text.License.Msg.CodeSent" xml:space="preserve">验证码已发送到邮箱，请输入收到的 6 位数字。</x:String>
-  <x:String x:Key="Text.License.Msg.CodeTooSoon" xml:space="preserve">请求过于频繁。请等待约 30 秒后重试。</x:String>
-  <x:String x:Key="Text.License.Msg.Deactivated" xml:space="preserve">已解除本机的授权。可随时使用同一邮箱重新激活。</x:String>
-  <x:String x:Key="Text.License.Msg.EnterCode" xml:space="preserve">请输入邮件中的 6 位验证码。</x:String>
-  <x:String x:Key="Text.License.Msg.EnterEmail" xml:space="preserve">请输入购买时使用的邮箱地址。</x:String>
-  <x:String x:Key="Text.License.Msg.InvalidCode" xml:space="preserve">验证码不正确或已过期，请重新发送验证码。</x:String>
-  <x:String x:Key="Text.License.Msg.SaveFailed" xml:space="preserve">无法保存许可证信息。请检查可用空间和权限，然后重试。</x:String>
-  <x:String x:Key="Text.License.Msg.NoPurchase" xml:space="preserve">未找到使用该邮箱的购买记录，请确认购买时使用的地址。</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseFailed" xml:space="preserve">无法打开购买页面。请稍后重试。</x:String>
-  <x:String x:Key="Text.License.Msg.PurchaseOpened" xml:space="preserve">已在浏览器中打开购买页面。购买完成后，可在上方的邮箱栏进行认证。</x:String>
-  <x:String x:Key="Text.License.Msg.Revoked" xml:space="preserve">此许可证已失效（例如已退款）。请重新购买。</x:String>
-  <x:String x:Key="Text.License.Msg.Sending" xml:space="preserve">正在发送验证码…</x:String>
-  <x:String x:Key="Text.License.Msg.ServerUnreachable" xml:space="preserve">无法连接到服务器。请检查网络连接后重试。</x:String>
-  <x:String x:Key="Text.License.Msg.Verifying" xml:space="preserve">正在验证…</x:String>
-  <x:String x:Key="Text.License.OpenPurchase" xml:space="preserve">打开购买页面（¥1,980，一次性）</x:String>
-  <x:String x:Key="Text.License.PurchaseNote" xml:space="preserve">无需注册账号或密码。¥1,980 一次性买断，可在任意数量的电脑上使用。</x:String>
-  <x:String x:Key="Text.License.Recheck" xml:space="preserve">重新在线验证</x:String>
-  <x:String x:Key="Text.License.RecoverNote" xml:space="preserve">我们会向购买时使用的邮箱发送验证码，无需输入许可密钥。</x:String>
-  <x:String x:Key="Text.License.ResendCode" xml:space="preserve">重新发送验证码</x:String>
-  <x:String x:Key="Text.License.SendCode" xml:space="preserve">发送验证码</x:String>
-  <x:String x:Key="Text.License.Status.Licensed" xml:space="preserve">许可证已激活: {0}</x:String>
-  <x:String x:Key="Text.License.Status.OnlineCheck" xml:space="preserve">需要在线验证许可证（请连接到互联网）</x:String>
-  <x:String x:Key="Text.License.Status.Trial" xml:space="preserve">试用期（剩余 {0} 天）</x:String>
-  <x:String x:Key="Text.License.Status.TrialExpired" xml:space="preserve">试用期结束（需要许可证）</x:String>
+  <x:String x:Key="Text.Support.CodePlaceholder" xml:space="preserve">6 位验证码</x:String>
+  <x:String x:Key="Text.Support.Msg.CodeSent" xml:space="preserve">验证码已发送到邮箱，请输入收到的 6 位数字。</x:String>
+  <x:String x:Key="Text.Support.Msg.EnterCode" xml:space="preserve">请输入邮件中的 6 位验证码。</x:String>
+  <x:String x:Key="Text.Support.Msg.InvalidCode" xml:space="preserve">验证码不正确或已过期，请重新发送验证码。</x:String>
+  <x:String x:Key="Text.Support.Msg.Sending" xml:space="preserve">正在发送验证码…</x:String>
+  <x:String x:Key="Text.Support.Msg.ServerUnreachable" xml:space="preserve">无法连接到服务器。请检查网络连接后重试。</x:String>
+  <x:String x:Key="Text.Support.Msg.Verifying" xml:space="preserve">正在验证…</x:String>
+  <x:String x:Key="Text.Support.ResendCode" xml:space="preserve">重新发送验证码</x:String>
   <x:String x:Key="Text.Menu.About" xml:space="preserve">关于 Kiriha</x:String>
   <x:String x:Key="Text.Menu.AccessDenied" xml:space="preserve">(无法访问)</x:String>
   <x:String x:Key="Text.Menu.CheckUpdate" xml:space="preserve">检查更新</x:String>
@@ -285,7 +256,6 @@
   <x:String x:Key="Text.Settings.Icons" xml:space="preserve">图标</x:String>
   <x:String x:Key="Text.Settings.Language" xml:space="preserve">显示语言</x:String>
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">默认情况下会根据 Windows 的显示语言自动选择。</x:String>
-  <x:String x:Key="Text.Settings.License" xml:space="preserve">许可证</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">数据与缓存</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">打开日志文件夹</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">重新加载快速访问</x:String>
@@ -333,7 +303,7 @@
   <x:String x:Key="Text.Settings.Startup.PathCaption" xml:space="preserve">新标签页打开的文件夹（留空则为用户文件夹）</x:String>
   <x:String x:Key="Text.Settings.Startup.RestoreTabs" xml:space="preserve">下次启动时恢复上次关闭时打开的标签页</x:String>
   <x:String x:Key="Text.Settings.Tab.About" xml:space="preserve">应用信息</x:String>
-  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">版本、许可证、支持与数据管理</x:String>
+  <x:String x:Key="Text.Settings.Tab.About.Subtitle" xml:space="preserve">版本、支持与数据管理</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance" xml:space="preserve">外观</x:String>
   <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">用主题和图标决定 Kiriha 的样子</x:String>
   <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">文件列表</x:String>
@@ -490,7 +460,6 @@
   <x:String x:Key="Text.Support.Category.Bug" xml:space="preserve">问题或错误</x:String>
   <x:String x:Key="Text.Support.Category.Question" xml:space="preserve">使用方法或问题</x:String>
   <x:String x:Key="Text.Support.Category.Feature" xml:space="preserve">功能建议</x:String>
-  <x:String x:Key="Text.Support.Category.Billing" xml:space="preserve">购买或付款</x:String>
   <x:String x:Key="Text.Support.Category.Other" xml:space="preserve">其他</x:String>
   <x:String x:Key="Text.Support.Message" xml:space="preserve">详细内容（必填）</x:String>
   <x:String x:Key="Text.Support.Send" xml:space="preserve">提交咨询</x:String>
