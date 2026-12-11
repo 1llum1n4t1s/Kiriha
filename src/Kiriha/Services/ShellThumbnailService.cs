@@ -22,7 +22,6 @@ internal static partial class ShellThumbnailService
     private const uint DiNormal = 0x00000003;
     private const uint DibRgbColors = 0;
     private const uint BiRgb = 0;
-    private const int RpcEChangedMode = unchecked((int)0x80010106);
     private const int ShilLarge = 0;
     private const int ShilSmall = 1;
     private const int ShilExtraLarge = 2;
@@ -89,9 +88,8 @@ internal static partial class ShellThumbnailService
             return TryGetIcon(path, requestedSize);
         }
 
-        var initializeResult = CoInitializeEx(0, 0);
-        var shouldUninitialize = initializeResult >= 0;
-        if (initializeResult < 0 && initializeResult != RpcEChangedMode)
+        var initializeResult = ComApartment.Initialize(ComApartment.Multithreaded, out var shouldUninitialize);
+        if (ComApartment.IsFailure(initializeResult))
         {
             return null;
         }
@@ -135,7 +133,7 @@ internal static partial class ShellThumbnailService
         {
             if (shouldUninitialize)
             {
-                CoUninitialize();
+                ComApartment.CoUninitialize();
             }
         }
 
@@ -153,9 +151,8 @@ internal static partial class ShellThumbnailService
             return null;
         }
 
-        var initializeResult = CoInitializeEx(0, 0);
-        var shouldUninitialize = initializeResult >= 0;
-        if (initializeResult < 0 && initializeResult != RpcEChangedMode)
+        var initializeResult = ComApartment.Initialize(ComApartment.Multithreaded, out var shouldUninitialize);
+        if (ComApartment.IsFailure(initializeResult))
         {
             return null;
         }
@@ -228,7 +225,7 @@ internal static partial class ShellThumbnailService
         {
             if (shouldUninitialize)
             {
-                CoUninitialize();
+                ComApartment.CoUninitialize();
             }
         }
     }
@@ -595,16 +592,15 @@ internal static partial class ShellThumbnailService
         AlphaFormat alphaFormat,
         int pendingRetryCount)
     {
-        var initializeResult = CoInitializeEx(0, 0);
-        var shouldUninitialize = initializeResult >= 0;
-        if (initializeResult < 0 && initializeResult != RpcEChangedMode)
+        var initializeResult = ComApartment.Initialize(ComApartment.Multithreaded, out var shouldUninitialize);
+        if (ComApartment.IsFailure(initializeResult))
         {
             return null;
         }
 
         try
         {
-            if (SHCreateItemFromParsingName(
+            if (ComApartment.SHCreateItemFromParsingName(
                     path,
                     0,
                     IidIShellItemImageFactory,
@@ -645,7 +641,7 @@ internal static partial class ShellThumbnailService
         {
             if (shouldUninitialize)
             {
-                CoUninitialize();
+                ComApartment.CoUninitialize();
             }
         }
     }
@@ -748,19 +744,6 @@ internal static partial class ShellThumbnailService
 
         return bitmap;
     }
-
-    [LibraryImport("ole32.dll")]
-    private static partial int CoInitializeEx(nint reserved, uint coInit);
-
-    [LibraryImport("ole32.dll")]
-    private static partial void CoUninitialize();
-
-    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int SHCreateItemFromParsingName(
-        string path,
-        nint bindContext,
-        in Guid interfaceId,
-        out nint shellItem);
 
     [LibraryImport("shell32.dll", EntryPoint = "SHGetFileInfoW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint SHGetFileInfo(

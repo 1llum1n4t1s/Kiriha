@@ -68,7 +68,6 @@ internal static partial class FileOperationService
     private static readonly Guid IidIFileOperation = new("947aab5f-0a5c-4c13-b4d6-4bf7836fc9f8");
     private static readonly Guid IidIShellItem = new("43826d1e-e718-42ee-bc55-a1e261c37bfe");
 
-    private const int RpcEChangedMode = unchecked((int)0x80010106);
     /// <summary>ユーザーが進捗ダイアログでキャンセルしたときに PerformOperations が返す HRESULT。</summary>
     private const int CoprocErrorCancelled = unchecked((int)0x80270000);
     private const int CopyEngineSharingViolationSource = unchecked((int)0x80270027);
@@ -445,9 +444,8 @@ internal static partial class FileOperationService
         IFileOperationProgressSink? sink,
         nint ownerWindow)
     {
-        var initializeResult = CoInitializeEx(0, CoinitApartmentThreaded);
-        var shouldUninitialize = initializeResult >= 0;
-        if (initializeResult < 0 && initializeResult != RpcEChangedMode)
+        var initializeResult = ComApartment.Initialize(ComApartment.ApartmentThreaded, out var shouldUninitialize);
+        if (ComApartment.IsFailure(initializeResult))
         {
             return Fail(operationName, initializeResult, destination);
         }
@@ -456,7 +454,7 @@ internal static partial class FileOperationService
         uint? adviseCookie = null;
         try
         {
-            var hr = CoCreateInstance(
+            var hr = ComApartment.CoCreateInstance(
                 ClsidFileOperation,
                 0,
                 ClsctxInprocServer,
@@ -555,7 +553,7 @@ internal static partial class FileOperationService
             ComRelease.Release(operation);
             if (shouldUninitialize)
             {
-                CoUninitialize();
+                ComApartment.CoUninitialize();
             }
         }
     }
@@ -640,7 +638,7 @@ internal static partial class FileOperationService
 
     private static IShellItem CreateShellItem(string path)
     {
-        var hr = SHCreateItemFromParsingName(path, 0, IidIShellItem, out var pointer);
+        var hr = ComApartment.SHCreateItemFromParsingName(path, 0, IidIShellItem, out var pointer);
         var item = WrapShellItem(hr, pointer);
         (t_shellItems ??= []).Add(item);
         return item;
@@ -676,7 +674,7 @@ internal static partial class FileOperationService
         {
             while (true)
             {
-                var hr = SHCreateItemFromParsingName(candidate, 0, IidIShellItem, out var pointer);
+                var hr = ComApartment.SHCreateItemFromParsingName(candidate, 0, IidIShellItem, out var pointer);
                 if (hr >= 0 && pointer != 0)
                 {
                     current = WrapShellItem(hr, pointer);
@@ -771,29 +769,7 @@ internal static partial class FileOperationService
         items.Clear();
     }
 
-    private const uint CoinitApartmentThreaded = 0x2;
     private const uint ClsctxInprocServer = 0x1;
-
-    [LibraryImport("ole32.dll")]
-    private static partial int CoInitializeEx(nint reserved, uint coInit);
-
-    [LibraryImport("ole32.dll")]
-    private static partial void CoUninitialize();
-
-    [LibraryImport("ole32.dll")]
-    private static partial int CoCreateInstance(
-        in Guid classId,
-        nint outer,
-        uint context,
-        in Guid interfaceId,
-        out nint instance);
-
-    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int SHCreateItemFromParsingName(
-        string path,
-        nint bindContext,
-        in Guid interfaceId,
-        out nint shellItem);
 
     [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
     private static partial int SHCreateItemFromRelativeName(

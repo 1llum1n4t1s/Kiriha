@@ -104,7 +104,7 @@ internal static partial class QuickAccessService
 
     private static bool InvokeItemVerbCore(nint hwnd, string path, string verb)
     {
-        var hr = SHCreateItemFromParsingName(QuickAccessParsingName, 0, IidIShellItem, out var rootPtr);
+        var hr = ComApartment.SHCreateItemFromParsingName(QuickAccessParsingName, 0, IidIShellItem, out var rootPtr);
         if (hr < 0 || rootPtr == 0)
         {
             return false;
@@ -242,7 +242,7 @@ internal static partial class QuickAccessService
     {
         var folders = new List<(string Name, string Path)>();
         var recent = new List<(string Name, string Path)>();
-        var hr = SHCreateItemFromParsingName(QuickAccessParsingName, 0, IidIShellItem, out var rootPtr);
+        var hr = ComApartment.SHCreateItemFromParsingName(QuickAccessParsingName, 0, IidIShellItem, out var rootPtr);
         if (hr < 0 || rootPtr == 0)
         {
             throw new COMException("クイックアクセスの Shell 項目を取得できませんでした", hr);
@@ -386,9 +386,6 @@ internal static partial class QuickAccessService
             }
         }
     }
-
-    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int SHCreateItemFromParsingName(string pszPath, nint pbc, in Guid riid, out nint ppv);
 
     [LibraryImport("shell32.dll")]
     private static partial int SHGetIDListFromObject(nint punk, out nint ppidl);

@@ -154,7 +154,7 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
 
     private unsafe void MonitorThread()
     {
-        var initialized = CoInitializeEx(0, CoinitApartmentThreaded) >= 0;
+        var initialized = ComApartment.CoInitializeEx(0, CoinitApartmentThreaded) >= 0;
         try
         {
             _threadId = GetCurrentThreadId();
@@ -223,7 +223,7 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
             MonitorThreadOwners.TryRemove(_threadId, out _);
             if (initialized)
             {
-                CoUninitialize();
+                ComApartment.CoUninitialize();
             }
         }
     }
@@ -501,7 +501,7 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
     private static unsafe bool TryGetExplorerLocation(nint targetHwnd, out string locationUrl)
     {
         locationUrl = "";
-        var hr = CoCreateInstance(
+        var hr = ComApartment.CoCreateInstance(
             in ClsidShellWindows,
             0,
             ClsctxInprocServer | ClsctxLocalServer,
@@ -758,20 +758,6 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
         public readonly NativePoint Point;
         public readonly uint Private;
     }
-
-    [LibraryImport("ole32.dll")]
-    private static partial int CoInitializeEx(nint reserved, uint coInit);
-
-    [LibraryImport("ole32.dll")]
-    private static partial void CoUninitialize();
-
-    [LibraryImport("ole32.dll")]
-    private static partial int CoCreateInstance(
-        in Guid classId,
-        nint outer,
-        uint context,
-        in Guid interfaceId,
-        out nint instance);
 
     [LibraryImport("oleaut32.dll")]
     private static partial int VariantClear(ref Variant variant);

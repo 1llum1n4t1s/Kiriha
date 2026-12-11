@@ -13,9 +13,7 @@ internal static partial class ShellLinkService
 {
     private static readonly Guid ClsidShellLink = new("00021401-0000-0000-c000-000000000046");
     private static readonly Guid IidIShellLinkW = new("000214f9-0000-0000-c000-000000000046");
-    private const int RpcEChangedMode = unchecked((int)0x80010106);
     private const int EFail = unchecked((int)0x80004005);
-    private const uint CoinitApartmentThreaded = 0x2;
     private const uint ClsctxInprocServer = 0x1;
     private const uint StgmRead = 0;
     private const uint SlgpRawPath = 0x4;
@@ -36,9 +34,8 @@ internal static partial class ShellLinkService
     private static FileOperationResult CreateCore(
         IEnumerable<(string Path, byte[]? IdList)> targets, string destDir, List<string>? created)
     {
-        var initializeResult = CoInitializeEx(0, CoinitApartmentThreaded);
-        var shouldUninitialize = initializeResult >= 0;
-        if (initializeResult < 0 && initializeResult != RpcEChangedMode)
+        var initializeResult = ComApartment.Initialize(ComApartment.ApartmentThreaded, out var shouldUninitialize);
+        if (ComApartment.IsFailure(initializeResult))
         {
             return new FileOperationResult(FileOperationOutcome.Failed, initializeResult);
         }
@@ -71,7 +68,7 @@ internal static partial class ShellLinkService
         {
             if (shouldUninitialize)
             {
-                CoUninitialize();
+                ComApartment.CoUninitialize();
             }
         }
     }
@@ -85,9 +82,8 @@ internal static partial class ShellLinkService
             return false;
         }
 
-        var initializeResult = CoInitializeEx(0, CoinitApartmentThreaded);
-        var shouldUninitialize = initializeResult >= 0;
-        if (initializeResult < 0 && initializeResult != RpcEChangedMode)
+        var initializeResult = ComApartment.Initialize(ComApartment.ApartmentThreaded, out var shouldUninitialize);
+        if (ComApartment.IsFailure(initializeResult))
         {
             return false;
         }
@@ -97,7 +93,7 @@ internal static partial class ShellLinkService
         IShellLinkW? link = null;
         try
         {
-            var hr = CoCreateInstance(ClsidShellLink, 0, ClsctxInprocServer, IidIShellLinkW, out instance);
+            var hr = ComApartment.CoCreateInstance(ClsidShellLink, 0, ClsctxInprocServer, IidIShellLinkW, out instance);
             if (hr < 0 || instance == 0)
             {
                 return false;
@@ -133,7 +129,7 @@ internal static partial class ShellLinkService
             if (buffer != 0) Marshal.FreeHGlobal(buffer);
             if (instance != 0) Marshal.Release(instance);
             ComRelease.Release(link);
-            if (shouldUninitialize) CoUninitialize();
+            if (shouldUninitialize) ComApartment.CoUninitialize();
         }
     }
 
@@ -150,7 +146,7 @@ internal static partial class ShellLinkService
             return 0;
         }
 
-        var hr = CoCreateInstance(ClsidShellLink, 0, ClsctxInprocServer, IidIShellLinkW, out var instance);
+        var hr = ComApartment.CoCreateInstance(ClsidShellLink, 0, ClsctxInprocServer, IidIShellLinkW, out var instance);
         if (hr < 0 || instance == 0)
         {
             return hr < 0 ? hr : EFail;
@@ -251,22 +247,8 @@ internal static partial class ShellLinkService
         return Path.GetFileName(candidate);
     }
 
-    [LibraryImport("ole32.dll")]
-    private static partial int CoInitializeEx(nint reserved, uint coInit);
-
     [LibraryImport("shell32.dll")]
     private static partial int SHGetNameFromIDList(nint idList, uint nameKind, out nint name);
-
-    [LibraryImport("ole32.dll")]
-    private static partial void CoUninitialize();
-
-    [LibraryImport("ole32.dll")]
-    private static partial int CoCreateInstance(
-        in Guid classId,
-        nint outer,
-        uint context,
-        in Guid interfaceId,
-        out nint instance);
 }
 
 /// <summary>ショートカット（.lnk）の作成に使う COM。メソッドは vtable 順に並べる必要があるため、

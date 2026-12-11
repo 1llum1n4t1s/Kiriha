@@ -73,13 +73,14 @@ internal static partial class MediaEngineInterop
     [LibraryImport("mfplat.dll")]
     internal static partial int MFCreateAttributes(out nint attributes, uint initialSize);
 
-    [LibraryImport("ole32.dll")]
-    internal static partial int CoCreateInstance(
+    /// <summary><see cref="ComApartment.CoCreateInstance"/> への委譲（呼び出し元の記述を保つため残す）。</summary>
+    internal static int CoCreateInstance(
         in Guid classId,
         nint outer,
         uint context,
         in Guid interfaceId,
-        out nint instance);
+        out nint instance)
+        => ComApartment.CoCreateInstance(classId, outer, context, interfaceId, out instance);
 
     [StructLayout(LayoutKind.Sequential)]
     internal struct NativeRect

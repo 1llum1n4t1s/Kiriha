@@ -14,7 +14,6 @@ namespace Kiriha.Services;
 internal static partial class ImageMetadataService
 {
     private static readonly Guid IidIPropertyStore = new("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99");
-    private const int RpcEChangedMode = unchecked((int)0x80010106);
 
     // プロパティの FMTID（System.* / System.Image.* / System.Photo.* / System.Photo.LensModel）
     private static readonly Guid FmtSummary = new("b725f130-47ef-101a-a5f1-02608c9eebac");
@@ -48,9 +47,8 @@ internal static partial class ImageMetadataService
         var result = new List<(string, string)>();
 
         // ThreadPool（未初期化なら MTA）でシェル COM を呼ぶため明示的に初期化する
-        var init = CoInitializeEx(0, 0);
-        var shouldUninitialize = init >= 0;
-        if (init < 0 && init != RpcEChangedMode)
+        var init = ComApartment.Initialize(ComApartment.Multithreaded, out var shouldUninitialize);
+        if (ComApartment.IsFailure(init))
         {
             return result;
         }
@@ -101,7 +99,7 @@ internal static partial class ImageMetadataService
             ComRelease.Release(store);
             if (shouldUninitialize)
             {
-                CoUninitialize();
+                ComApartment.CoUninitialize();
             }
         }
 
@@ -140,12 +138,6 @@ internal static partial class ImageMetadataService
 
     [LibraryImport("ole32.dll")]
     private static partial int PropVariantClear(ref PropVariant pvar);
-
-    [LibraryImport("ole32.dll")]
-    private static partial int CoInitializeEx(nint reserved, uint coInit);
-
-    [LibraryImport("ole32.dll")]
-    private static partial void CoUninitialize();
 }
 
 [StructLayout(LayoutKind.Sequential)]
