@@ -18,7 +18,7 @@ internal enum FirstPassKind
 /// <summary>
 /// Shell で削除できない NUL の項目を、確認のうえ完全削除する流れの、COM・I/O を使わない判定と整形。
 /// 実行（事前の列挙・確認ダイアログ・<see cref="ExtendedPathDeleter"/>・従来の通常削除）は
-/// <c>TabViewModel.DeleteWithPermanentFallbackAsync</c> が行う。
+/// <c>DeleteWorkflow.DeleteWithPermanentFallbackAsync</c> が行う。
 /// 実測で確かめた事実（Shell で失敗するのは葉の名前が NUL の項目だけ）にだけ頼り、
 /// 完全削除するのは NUL の項目だけで、ほかの項目は Shell の通常削除（ごみ箱・確認つき）へ渡す。
 /// </summary>

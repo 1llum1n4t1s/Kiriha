@@ -233,10 +233,9 @@ public partial class MainWindow
 
         var recycled = new List<RecycledItem>();
         var targets = paths.ToList();
-        // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じ流れ。ツリー / お気に入り経由には選択中タブが無いこともあるため
-        // MainWindowViewModel.SelectedTab（null 許容）をそのまま渡す。
-        var (result, permanentlyDeleted) = await TabViewModel.DeleteWithPermanentFallbackAsync(
-            vm.SelectedTab, targets, permanent: false, recycled);
+        // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じ流れ（選択中のタブには依存しない）。
+        var (result, permanentlyDeleted) = await DeleteWorkflow.DeleteWithPermanentFallbackAsync(
+            targets, permanent: false, recycled);
 
         // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じく、失敗時でも部分成功分は Ctrl+Z で戻せるように
         // 積んでおく（複数指定の一部だけ消えて中断した分も実際に戻せるようにする）。
@@ -260,7 +259,7 @@ public partial class MainWindow
                 }
 
                 // ステータスバーは設定タブ選択中などで見えないため、ウィンドウ単位のダイアログでも知らせる
-                await TabViewModel.ReportDeleteFailureAsync(targets, result);
+                await DeleteWorkflow.ReportDeleteFailureAsync(targets, result);
             }
             else if (permanentlyDeleted > 0)
             {

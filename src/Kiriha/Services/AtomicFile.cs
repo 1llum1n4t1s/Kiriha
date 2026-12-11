@@ -1,5 +1,3 @@
-using System.Text;
-
 namespace Kiriha.Services;
 
 /// <summary>
@@ -54,10 +52,6 @@ internal static class AtomicFile
             }
         }
     }
-
-    /// <summary>文字列を UTF-8（BOM なし）で原子的に書き込む。</summary>
-    public static void WriteAllText(string path, string text, string? backupPath = null)
-        => WriteAllBytes(path, new UTF8Encoding(false).GetBytes(text), backupPath);
 
     /// <summary>一時ファイルを本ファイルへ差し替える。</summary>
     private static void Replace(string temporary, string destination, string? backupPath)

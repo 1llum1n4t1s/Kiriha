@@ -107,8 +107,7 @@ public sealed class PermanentDeleteFlowTests
         bool permanent = true,
         Func<string, bool>? isProtected = null,
         Func<string, Task<bool>>? confirm = null)
-        => TabViewModel.DeleteWithPermanentFallbackAsync(
-            owner: null,
+        => DeleteWorkflow.DeleteWithPermanentFallbackAsync(
             targets,
             permanent,
             [],
@@ -552,16 +551,16 @@ public sealed class PermanentDeleteFlowTests
             return Task.CompletedTask;
         }
 
-        TabViewModel.DeleteFailureReported += Handler;
+        DeleteWorkflow.DeleteFailureReported += Handler;
         try
         {
-            await TabViewModel.ReportDeleteFailureAsync(
+            await DeleteWorkflow.ReportDeleteFailureAsync(
                 [@"C:\x\first.txt", @"C:\x\other.txt"],
                 new FileOperationResult(FileOperationOutcome.Failed, 5, @"C:\x\other.txt"));
         }
         finally
         {
-            TabViewModel.DeleteFailureReported -= Handler;
+            DeleteWorkflow.DeleteFailureReported -= Handler;
         }
 
         Assert.NotNull(shown);

@@ -34,8 +34,7 @@ public sealed class NulDeleteIntegrationTests
         public void AssertNotGivenToShell(string target) => Assert.DoesNotContain(target, GivenToShell);
 
         public async Task<(FileOperationResult Result, int Deleted)> ExecuteAsync(List<string> targets, bool approve = true)
-            => await TabViewModel.DeleteWithPermanentFallbackAsync(
-                owner: null,
+            => await DeleteWorkflow.DeleteWithPermanentFallbackAsync(
                 targets,
                 permanent: true,
                 [],

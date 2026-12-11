@@ -495,9 +495,22 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void FilmstripItem_DataContextChanged(object? sender, EventArgs e)
     {
-        if (sender is Control { DataContext: ViewerThumb thumb })
+        if (sender is not Control container)
         {
-            _ = thumb.EnsureLoadedAsync();
+            return;
+        }
+
+        // コンテナーが別のコマへ使い回されたら、前のコマは画面の外へ出たので、順番待ちの取得を取りやめさせる
+        var current = container.DataContext as ViewerThumb;
+        if (container.Tag is ViewerThumb previous && !ReferenceEquals(previous, current))
+        {
+            previous.MarkOffscreen();
+        }
+
+        container.Tag = current;
+        if (current is not null)
+        {
+            _ = current.EnsureLoadedAsync();
         }
     }
 

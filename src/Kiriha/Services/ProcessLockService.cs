@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 namespace Kiriha.Services;
 
 /// <summary>Restart Manager が報告する、パスを使用中（ロック中）のプロセスの情報。
-/// TabViewModel.DeleteLockedByProcessRequested のイベント引数に使うため public。
+/// DeleteWorkflow.DeleteLockedByProcessRequested のイベント引数にも使う。
 /// StartTimeUtc は Kill 前の PID 再利用チェック用（確認ダイアログ表示中にロック元プロセスが
 /// 終了し、その PID が別プロセスへ再利用されると無関係なプロセスを終了しかねないため）。</summary>
 public readonly record struct LockingProcessInfo(string ProcessName, int ProcessId, DateTime StartTimeUtc);

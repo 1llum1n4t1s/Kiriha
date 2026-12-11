@@ -69,6 +69,11 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- 常駐するデスクトップアプリなので、ConserveMemory で圧縮を積極化して断片化したヒープを OS へ返す（スループットは少し落ちる）。 -->
+    <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
+  </ItemGroup>
+
+  <ItemGroup>
     <!-- VelopackUpdateDialog: ViewModel / DefaultStrings / DefaultIcons などが XAML compiled binding 経由でしか参照されないため、AOT trim で削られないよう root 化する -->
     <TrimmerRootAssembly Include="VelopackUpdateDialog" />
     <TrimmerRootAssembly Include="Velopack" />

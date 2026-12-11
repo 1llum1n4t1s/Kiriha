@@ -156,13 +156,13 @@ public partial class MainWindow : Window
         TabViewModel.ToastRequested += OnTabToastRequested;
 
         // 削除が使用中エラーで失敗したとき、ロック中プロセスを閉じて続行するかの確認
-        TabViewModel.DeleteLockedByProcessRequested += OnTabDeleteLockedByProcessRequested;
+        DeleteWorkflow.DeleteLockedByProcessRequested += OnTabDeleteLockedByProcessRequested;
 
         // 削除が最終的に失敗し、シェルも理由を出していないときの通知ダイアログ
-        TabViewModel.DeleteFailureReported += OnTabDeleteFailureReported;
+        DeleteWorkflow.DeleteFailureReported += OnTabDeleteFailureReported;
 
         // Shell で削除できない名前が NUL の項目を、Shell へ渡す前に確認して完全削除へ進めるか
-        TabViewModel.PermanentDeleteRequested += OnTabPermanentDeleteRequested;
+        DeleteWorkflow.PermanentDeleteRequested += OnTabPermanentDeleteRequested;
 
         // アクセス拒否のフォルダーを、Explorer と同じく確認のうえ権限を取得して開く
         TabViewModel.FolderAccessRequested += OnTabFolderAccessRequested;
@@ -256,11 +256,21 @@ public partial class MainWindow : Window
         };
         Opened += onFirstOpened;
 
+        // 非アクティブのまま一定時間たったら、ヒープを圧縮して作業セットを OS へ返す。
+        // 動画・スライドショーの再生中とギャラリー超解像の処理中は見送る（述語は UI スレッドで評価される）。
+        var memoryTrimmer = new Services.BackgroundMemoryTrimmer(() =>
+            Services.GalleryMlService.IsProcessing
+            || (_mediaViewer?.ViewModel is { } viewer && (viewer.IsSlideshow || viewer.IsVideoPlaying))
+            || (ViewModel?.Tabs.Any(t => t.IsVideoPlaying) ?? false));
+        Deactivated += (_, _) => memoryTrimmer.OnDeactivated();
+        Closed += (_, _) => memoryTrimmer.Dispose();
+
         // ウィンドウ復帰時: 貼り付け活性の再評価 + 切り取り表示の再同期 + PC ビューのドライブ情報更新。
         // エクスプローラー側で別の切り取り/コピーが行われても、Kiriha に戻った時点で半透明表示が
         // 実際のクリップボード状態に追従する（古い「切り取り中」表示が残らない）。
         Activated += (_, _) =>
         {
+            memoryTrimmer.OnActivated();
             Services.ClipboardFileService.SyncFromClipboard();
             ViewModel?.NotifyClipboardChanged();
             if (ViewModel?.SelectedTab is { IsSettingsTab: false } tab
@@ -4169,9 +4179,8 @@ public partial class MainWindow : Window
         _marqueePointer = e.Pointer;
         _marqueeModifiers = e.KeyModifiers;
         _marqueeSelectionBaseline = [.. GetSelectedEntries(listBox)];
-        _marqueeDisplayOrder = listBox.DataContext is TabViewModel tab
-            ? tab.Entries.Select((entry, index) => (entry, index)).ToDictionary(pair => pair.entry, pair => pair.index)
-            : null;
+        // 表示順の索引は、ドラッグが実際に始まった最初の選択適用まで作らない（単なるクリックで全件走査しない）。
+        _marqueeDisplayOrder = null;
 
         if (GetMarqueeSurfaceBounds() is not { } surfaceBounds)
         {
@@ -4291,6 +4300,13 @@ public partial class MainWindow : Window
             return;
         }
         _lastMarqueeSelected = selected;
+
+        if (_marqueeDisplayOrder is null && listBox.DataContext is TabViewModel orderTab)
+        {
+            _marqueeDisplayOrder = orderTab.Entries
+                .Select((entry, index) => (entry, index))
+                .ToDictionary(pair => pair.entry, pair => pair.index);
+        }
 
         IEnumerable<FileSystemEntry> ordered = _marqueeDisplayOrder is { } displayOrder
             ? selected.OrderBy(entry => displayOrder.GetValueOrDefault(entry, int.MaxValue))
@@ -5059,6 +5075,7 @@ public partial class MainWindow : Window
         {
             RemoveTabDropPreview();
             ClearBookmarkDropMark();
+            StopBookmarkAutoScroll();
             e.DragEffects = isExistingPin ? DragDropEffects.Move : DragDropEffects.Copy;
             UpdateQuickAccessDropVisual(e.DragEffects, isExistingPin);
             e.Handled = true;
@@ -5067,6 +5084,8 @@ public partial class MainWindow : Window
 
         ClearQuickAccessDropMark();
         ClearBookmarkDropMark();
+        // お気に入りペインの縁から直接ほかの領域へ移ったときも、ペインの自動スクロールを止める。
+        StopBookmarkAutoScroll();
 
         // タブバー全域は「新しいタブで開く」（タブ行の上下どちら寄りかで挿入位置を決める）
         if (IsOnVerticalTabStrip(e))
@@ -5925,7 +5944,7 @@ public partial class MainWindow : Window
 
     /// <summary>削除が使用中エラー（共有違反 / ロック違反）で失敗したとき、ロック中プロセスを閉じて
     /// 削除を続行してよいか確認する。同名プロセスはまとめてカンマ区切りで表示する。</summary>
-    private async Task<bool> OnTabDeleteLockedByProcessRequested(TabViewModel? tab, IReadOnlyList<LockingProcessInfo> processes)
+    private async Task<bool> OnTabDeleteLockedByProcessRequested(IReadOnlyList<LockingProcessInfo> processes)
     {
         var names = string.Join(", ", processes.Select(p => p.ProcessName).Distinct(StringComparer.OrdinalIgnoreCase));
         return await ConfirmAsync(

@@ -629,7 +629,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
     /// <summary>
     /// 表示中のファイルをごみ箱へ送り（Ctrl+Z で戻せるよう履歴に積む）、次のファイルを出す。
-    /// 流れはファイル一覧の削除と同じ <see cref="TabViewModel.DeleteWithPermanentFallbackAsync"/>。
+    /// 流れはファイル一覧の削除と同じ <see cref="DeleteWorkflow.DeleteWithPermanentFallbackAsync"/>。
     /// 再生中の動画はファイルを掴んでいるので、先に止める（消せなかったら読み直して再生へ戻す）。
     /// </summary>
     [RelayCommand]
@@ -651,7 +651,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             }
 
             var recycled = new List<RecycledItem>();
-            var (result, _) = await TabViewModel.DeleteWithPermanentFallbackAsync(null, [path], false, recycled);
+            var (result, _) = await DeleteWorkflow.DeleteWithPermanentFallbackAsync([path], false, recycled);
             FileUndoService.RecordDeleted(recycled);
             if (_disposed)
             {
@@ -672,7 +672,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
             if (!result.IsCancelled)
             {
-                ShowNotice(LocalizationService.Text("Text.Op.DeleteFailed", TabViewModel.FormatOpError(result.NativeErrorCode)));
+                ShowNotice(LocalizationService.Text("Text.Op.DeleteFailed", DeleteWorkflow.FormatOpError(result.NativeErrorCode)));
             }
         }
         finally
@@ -1258,6 +1258,10 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
     private bool _requested;
     private bool _disposed;
 
+    /// <summary>コマが画面の外へ出た（コンテナーが別のコマへ使い回された）印。取得の順番待ちを終えた時点で
+    /// 立っていれば取得を行わず、次に出たときに取り直す。</summary>
+    private bool _offscreen;
+
     /// <summary>取り直しの世代。古い取得が後から終わっても、新しい結果を上書きしないための印。</summary>
     private int _generation;
 
@@ -1271,6 +1275,8 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
     /// <summary>まだ取っていなければ取りに行く（コマが実体化されたときに呼ぶ）。</summary>
     public async Task EnsureLoadedAsync()
     {
+        // 順番待ちの最中に再び出たときは、そのまま取得を続けさせる
+        _offscreen = false;
         if (_requested || _disposed)
         {
             return;
@@ -1286,6 +1292,18 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
             {
                 if (_disposed)
                 {
+                    return;
+                }
+
+                if (_offscreen)
+                {
+                    // 順番待ちの間に画面の外へ出た。通り過ぎたコマの取得で止まったコマを待たせないよう取らず、次に出たときに取り直す。
+                    // 待っている間に Reset で取り直しが始まっていたら、その新しい要求の印は消さない。
+                    if (generation == _generation)
+                    {
+                        _requested = false;
+                    }
+
                     return;
                 }
 
@@ -1312,6 +1330,9 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
         Thumbnail = bitmap;
         old?.Dispose();
     }
+
+    /// <summary>コマが画面の外へ出たとき（コンテナーが別のコマへ使い回されたとき）に呼ぶ。</summary>
+    public void MarkOffscreen() => _offscreen = true;
 
     /// <summary>画像が書き換わったとき（回転）に、次に出たときもう一度取り直せるようにする。</summary>
     public void Reset()

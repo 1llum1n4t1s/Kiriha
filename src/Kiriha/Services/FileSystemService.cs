@@ -79,8 +79,7 @@ public static partial class FileSystemService
     /// <summary>
     /// ドライブ 1 台ぶんの容量表示（"空き 180 GB / 全体 476 GB"）と使用率。
     /// <see cref="DriveInfo.AvailableFreeSpace"/> / <see cref="DriveInfo.TotalSize"/> は同期 P/Invoke で、
-    /// 切断中のネットワークドライブなどでは例外になりうる（TabViewModel.UpdateFreeSpace も同じ理由で
-    /// try/catch している）。ここで握らないと 1 台の異常で PC ビュー全体が開けなくなるため、
+    /// 切断中のネットワークドライブなどでは例外になりうる。ここで握らないと 1 台の異常で PC ビュー全体が開けなくなるため、
     /// 失敗したドライブは容量表示なしで一覧に残す。
     /// </summary>
     public static (string SizeText, double UsedPercent) GetDriveSpace(DriveInfo drive)

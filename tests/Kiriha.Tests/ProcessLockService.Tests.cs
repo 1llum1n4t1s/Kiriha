@@ -221,20 +221,19 @@ public sealed class ProcessLockServiceTests
             var lockedPath = temp.CreateFile("locked.txt");
             // PowerShell を、ファイルを保持する独立プロセスとして使う（準備完了まで待ち、Dispose で確実に止める）。
             using var helper = FileLockHolder.Start(lockedPath);
-            Func<TabViewModel?, IReadOnlyList<LockingProcessInfo>, Task<bool>>? handler = null;
+            Func<IReadOnlyList<LockingProcessInfo>, Task<bool>>? handler = null;
             try
             {
                 var confirmationRequested = false;
-                handler = (_, processes) =>
+                handler = processes =>
                 {
                     confirmationRequested = processes.Any(process => process.ProcessId == helper.Id);
                     return Task.FromResult(true);
                 };
-                TabViewModel.DeleteLockedByProcessRequested += handler;
+                DeleteWorkflow.DeleteLockedByProcessRequested += handler;
 
                 var retryDeleteCalled = false;
-                var result = await TabViewModel.RetryAfterClosingLockingProcessesAsync(
-                    owner: null,
+                var result = await DeleteWorkflow.RetryAfterClosingLockingProcessesAsync(
                     [lockedPath],
                     permanent: true,
                     [],
@@ -259,7 +258,7 @@ public sealed class ProcessLockServiceTests
             {
                 if (handler is not null)
                 {
-                    TabViewModel.DeleteLockedByProcessRequested -= handler;
+                    DeleteWorkflow.DeleteLockedByProcessRequested -= handler;
                 }
             }
         }
@@ -275,20 +274,19 @@ public sealed class ProcessLockServiceTests
             File.WriteAllText(lockedPath, "locked");
             // PowerShell を、ファイルを保持する独立プロセスとして使う（準備完了まで待ち、Dispose で確実に止める）。
             using var helper = FileLockHolder.Start(lockedPath);
-            Func<TabViewModel?, IReadOnlyList<LockingProcessInfo>, Task<bool>>? handler = null;
+            Func<IReadOnlyList<LockingProcessInfo>, Task<bool>>? handler = null;
             try
             {
                 var confirmationRequested = false;
-                handler = (_, processes) =>
+                handler = processes =>
                 {
                     confirmationRequested |= processes.Any(process => process.ProcessId == helper.Id);
                     return Task.FromResult(true);
                 };
-                TabViewModel.DeleteLockedByProcessRequested += handler;
+                DeleteWorkflow.DeleteLockedByProcessRequested += handler;
 
                 IReadOnlyList<string>? retried = null;
-                var result = await TabViewModel.RetryAfterClosingLockingProcessesAsync(
-                    owner: null,
+                var result = await DeleteWorkflow.RetryAfterClosingLockingProcessesAsync(
                     [folder],
                     permanent: true,
                     [],
@@ -311,7 +309,7 @@ public sealed class ProcessLockServiceTests
             {
                 if (handler is not null)
                 {
-                    TabViewModel.DeleteLockedByProcessRequested -= handler;
+                    DeleteWorkflow.DeleteLockedByProcessRequested -= handler;
                 }
             }
         }
@@ -365,8 +363,7 @@ public sealed class ProcessLockServiceTests
             var failure = new FileOperationResult(FileOperationOutcome.Failed, unchecked((int)0x80270027));
             var retryDeleteCalled = false;
 
-            var result = await TabViewModel.RetryAfterClosingLockingProcessesAsync(
-                owner: null,
+            var result = await DeleteWorkflow.RetryAfterClosingLockingProcessesAsync(
                 [path],
                 permanent: false,
                 [],
@@ -390,20 +387,19 @@ public sealed class ProcessLockServiceTests
             var lockedPath = temp.CreateFile("locked.txt");
             // PowerShell を、ファイルを保持する独立プロセスとして使う（準備完了まで待ち、Dispose で確実に止める）。
             using var helper = FileLockHolder.Start(lockedPath);
-            Func<TabViewModel?, IReadOnlyList<LockingProcessInfo>, Task<bool>>? handler = null;
+            Func<IReadOnlyList<LockingProcessInfo>, Task<bool>>? handler = null;
             try
             {
                 var confirmationRequested = false;
-                handler = (_, processes) =>
+                handler = processes =>
                 {
                     confirmationRequested |= processes.Any(process => process.ProcessId == helper.Id);
                     return Task.FromResult(false);
                 };
-                TabViewModel.DeleteLockedByProcessRequested += handler;
+                DeleteWorkflow.DeleteLockedByProcessRequested += handler;
 
                 var retryDeleteCalled = false;
-                var result = await TabViewModel.RetryAfterClosingLockingProcessesAsync(
-                    owner: null,
+                var result = await DeleteWorkflow.RetryAfterClosingLockingProcessesAsync(
                     [lockedPath],
                     permanent: false,
                     [],
@@ -425,7 +421,7 @@ public sealed class ProcessLockServiceTests
             {
                 if (handler is not null)
                 {
-                    TabViewModel.DeleteLockedByProcessRequested -= handler;
+                    DeleteWorkflow.DeleteLockedByProcessRequested -= handler;
                 }
             }
         }
