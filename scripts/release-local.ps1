@@ -322,6 +322,7 @@ foreach ($plan in $publishPlans) {
             --icon (Join-Path 'src' 'Kiriha' 'icon' 'app.ico') `
             --packDir $plan.PublishDir `
             --outputDir $ArtifactsDir `
+            --runtime $plan.Runtime `
             --channel $plan.Channel `
             --shortcuts 'StartMenuRoot,Desktop' `
             --signTemplate $SignTemplate
