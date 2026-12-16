@@ -306,7 +306,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         if (TabViewModel.IsShellDecodedImage(Path.GetExtension(path).ToLowerInvariant()))
         {
             // シェル呼び出しはキャンセルを受け付けないので、戻ってから世代を確認して捨てる
-            bitmap = ShellThumbnailService.TryGetThumbnail(path, ShellDecodeSize);
+            bitmap = ShellThumbnailService.WaitForThumbnail(path, ShellDecodeSize, token);
             if (token.IsCancellationRequested)
             {
                 bitmap?.Dispose();
@@ -1287,18 +1287,40 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
         Bitmap? bitmap;
         try
         {
-            await Gate.WaitAsync();
-            try
+            for (var attempt = 0; ; attempt++)
             {
-                if (_disposed)
+                var isPending = false;
+                await Gate.WaitAsync();
+                try
                 {
-                    return;
+                    if (_disposed || generation != _generation)
+                    {
+                        return;
+                    }
+
+                    if (_offscreen)
+                    {
+                        // 順番待ちの間に画面の外へ出た。通り過ぎたコマの取得で止まったコマを待たせないよう取らず、次に出たときに取り直す。
+                        _requested = false;
+                        return;
+                    }
+
+                    bitmap = await Task.Run(() => ShellThumbnailService.TryGetThumbnail(Entry.FullPath, ThumbSize, out isPending));
+                }
+                finally
+                {
+                    Gate.Release();
                 }
 
-                if (_offscreen)
+                if (!isPending)
                 {
-                    // 順番待ちの間に画面の外へ出た。通り過ぎたコマの取得で止まったコマを待たせないよう取らず、次に出たときに取り直す。
-                    // 待っている間に Reset で取り直しが始まっていたら、その新しい要求の印は消さない。
+                    break;
+                }
+
+                // OneDrive などが取り寄せている間は、同時に取りに行く枠を空けて待ってから取り直す。
+                if (ShellThumbnailService.GetPendingThumbnailRetryDelay(attempt) is not { } delay)
+                {
+                    // 待っても準備中のままなら、次に出たときに取り直す。
                     if (generation == _generation)
                     {
                         _requested = false;
@@ -1307,11 +1329,7 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
                     return;
                 }
 
-                bitmap = await Task.Run(() => ShellThumbnailService.TryGetThumbnail(Entry.FullPath, ThumbSize));
-            }
-            finally
-            {
-                Gate.Release();
+                await Task.Delay(delay);
             }
         }
         catch (Exception ex)

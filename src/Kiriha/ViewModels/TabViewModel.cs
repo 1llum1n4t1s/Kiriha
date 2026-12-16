@@ -988,7 +988,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         // シェル呼び出しはキャンセルを受け付けないので、戻ってから世代を確認して捨てる。
-        var shell = ShellThumbnailService.TryGetThumbnail(path, GalleryDecodeWidth);
+        var shell = ShellThumbnailService.WaitForThumbnail(path, GalleryDecodeWidth, token);
         if (token.IsCancellationRequested)
         {
             shell?.Dispose();
@@ -2082,7 +2082,7 @@ public partial class TabViewModel : ObservableObject
                         ? await Task.Run(() => DecodeGalleryBitmap(entry.FullPath, cts.Token), cts.Token)
                         : await Task.Run(
                             () => isShellImage
-                                ? ShellThumbnailService.TryGetThumbnail(entry.FullPath, PreviewPaneDecodeWidth)
+                                ? ShellThumbnailService.WaitForThumbnail(entry.FullPath, PreviewPaneDecodeWidth, cts.Token)
                                 : ImageDecodeService.TryDecodeToWidth(entry.FullPath, PreviewPaneDecodeWidth, cts.Token),
                             cts.Token) is { } plain
                             ? new GalleryImage(plain, DisplaySized: false)
@@ -2968,48 +2968,81 @@ public partial class TabViewModel : ObservableObject
         var token = scope.Token;
         var skippedOutsideViewport = false;
         var finalQueued = false;
+        var shellPending = false;
         void RequireVisible()
         {
             if (_thumbnailVisibleEntries.ContainsKey(entry)) return;
             skippedOutsideViewport = true;
             throw new OperationCanceledException();
         }
+        Task<Bitmap?> LoadShellThumbnailAsync(int size) => LoadThumbnailAsync(scope, token, () =>
+        {
+            RequireVisible();
+            return ShellThumbnailService.TryGetThumbnail(entry.FullPath, size, out shellPending);
+        });
+        // OneDrive などが取り寄せている間は、同時実行枠を空けて待ってから取り直す。
+        async Task<Bitmap?> WaitForShellThumbnailAsync(int size)
+        {
+            for (var attempt = 0; ; attempt++)
+            {
+                var bitmap = await LoadShellThumbnailAsync(size).ConfigureAwait(false);
+                if (!shellPending || ShellThumbnailService.GetPendingThumbnailRetryDelay(attempt) is not { } delay)
+                {
+                    return bitmap;
+                }
+
+                await Task.Delay(delay, token).ConfigureAwait(false);
+            }
+        }
         try
         {
+            // 自前のデコードはファイル全体を読むため、クラウドのみのファイルでは一覧を見ただけで原本が
+            // ダウンロードされる。Explorer と同じく、提供元が返すサムネイルだけを使う（PDF も取れる）。
+            if (!useShellThumbnail)
+            {
+                useShellThumbnail = await Task.Run(() => ShellThumbnailService.IsCloudOnly(entry.FullPath), token)
+                    .ConfigureAwait(false);
+            }
+
             // 1段目: ファイルが持つ低解像度サムネイル（Exif 埋め込み / Windows のサムネイルキャッシュ）。
             // 2段目よりずっと速く返るので、まず絵を出して体感速度を上げる。
-            // PDF は Shell からサムネイルを取れないため飛ばす。
-            if (!isPdf && entry.Thumbnail is null)
+            // 手元にある PDF は Shell からサムネイルを取れないため飛ばす。
+            if ((!isPdf || useShellThumbnail) && entry.Thumbnail is null)
             {
-                var preview = await LoadThumbnailAsync(
-                    scope,
-                    token,
-                    () =>
-                    {
-                        RequireVisible();
-                        return ShellThumbnailService.TryGetThumbnail(entry.FullPath, ThumbnailPreviewPixelSize);
-                    })
-                    .ConfigureAwait(false);
+                // 準備中でも待たない（2段目の表示を遅らせないため）。
+                var preview = await LoadShellThumbnailAsync(ThumbnailPreviewPixelSize).ConfigureAwait(false);
                 PostThumbnail(entry, preview, token, isFinal: false);
             }
 
             // 2段目: 表示解像度。同時実行枠を握り直すため、画面内の各項目へ1段目が行き渡ってから走る。
-            var full = await LoadThumbnailAsync(scope, token, () =>
+            var full = useShellThumbnail
+                ? await WaitForShellThumbnailAsync(ThumbnailPixelSize).ConfigureAwait(false)
+                : await LoadThumbnailAsync(scope, token, () =>
+                {
+                    // スクロールで画面外へ出た待機要求は、デコードせず終える。
+                    RequireVisible();
+                    if (isPdf)
+                    {
+                        return PdfThumbnailService.TryGetThumbnail(entry.FullPath, ThumbnailPixelSize);
+                    }
+
+                    return ImageDecodeService.TryDecodeToWidth(entry.FullPath, ThumbnailPixelSize, token);
+                }).ConfigureAwait(false);
+            if (full is null && shellPending)
             {
-                // スクロールで画面外へ出た待機要求は、デコードせず終える。
-                RequireVisible();
-                if (isPdf)
+                // デコードできない画像は1段目の絵が頼りなので、準備中だったなら待って取り直す。
+                if (!useShellThumbnail)
                 {
-                    return PdfThumbnailService.TryGetThumbnail(entry.FullPath, ThumbnailPixelSize);
+                    full = await WaitForShellThumbnailAsync(ThumbnailPreviewPixelSize).ConfigureAwait(false);
                 }
 
-                if (useShellThumbnail)
+                // 待っても準備中のままなら完了扱いにせず、次に表示領域の通知が来たときに取り直す。
+                if (full is null && shellPending)
                 {
-                    return ShellThumbnailService.TryGetThumbnail(entry.FullPath, ThumbnailPixelSize);
+                    return;
                 }
+            }
 
-                return ImageDecodeService.TryDecodeToWidth(entry.FullPath, ThumbnailPixelSize, token);
-            }).ConfigureAwait(false);
             PostThumbnail(entry, full, token, isFinal: true, completedScope: scope);
             finalQueued = true;
         }

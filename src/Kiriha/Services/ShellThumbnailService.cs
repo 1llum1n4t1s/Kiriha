@@ -44,6 +44,19 @@ internal static partial class ShellThumbnailService
     private const int PendingRetryCount = 3;
     private static readonly TimeSpan PendingRetryDelay = TimeSpan.FromMilliseconds(120);
 
+    /// <summary>GetImage が「サムネイルを取り寄せている途中」を示す HRESULT（WTS_E_EXTRACTIONPENDING）。
+    /// OneDrive の同期フォルダーでは、実体がローカルにあるファイルでも、初めて要求したサイズごとに
+    /// まずこの値が返り、1～2 秒後に同じ要求を出し直すと取れる（実測）。</summary>
+    private const int ExtractionPending = unchecked((int)0x8004B205);
+
+    /// <summary>準備中のサムネイルを取り直す間隔。最初の 1 秒は細かく、その後は 1 秒おきに、合計約 12 秒待つ。</summary>
+    private const int ShortPendingThumbnailRetries = 4;
+    private const int MaxPendingThumbnailRetries = 15;
+
+    /// <summary>中身を読むと原本のダウンロードが始まるファイルの属性
+    /// （FILE_ATTRIBUTE_RECALL_ON_OPEN / FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS）。</summary>
+    private const FileAttributes RecallAttributes = (FileAttributes)(0x00040000 | 0x00400000);
+
     private static readonly Guid IidIShellItemImageFactory =
         new("bcc18b79-ba16-442f-80c4-8a59c30c463b");
     private static readonly Guid IidIImageList =
@@ -53,8 +66,58 @@ internal static partial class ShellThumbnailService
     /// Shell が生成したサムネイルを Avalonia の Bitmap へコピーする。
     /// サムネイルハンドラーやコーデックがない場合は null を返す。
     /// </summary>
-    public static Bitmap? TryGetThumbnail(string path, int requestedSize)
-        => TryGetShellImage(path, requestedSize, SiigbfThumbnailOnly, AlphaFormat.Opaque, pendingRetryCount: 0);
+    /// <param name="path">対象の絶対パス。</param>
+    /// <param name="requestedSize">外接矩形の一辺（画素）。</param>
+    /// <param name="isPending">取り寄せの途中で、<see cref="GetPendingThumbnailRetryDelay"/> だけ待って
+    /// 同じ要求を出し直せば取れる見込みがあるか。恒久的な失敗では false。</param>
+    public static Bitmap? TryGetThumbnail(string path, int requestedSize, out bool isPending)
+    {
+        var bitmap = TryGetShellImage(
+            path, requestedSize, SiigbfThumbnailOnly, AlphaFormat.Opaque, pendingRetryCount: 0, out var result);
+        isPending = bitmap is null && IsThumbnailPending(result);
+        return bitmap;
+    }
+
+    /// <summary>準備中のサムネイルを、取れるまで呼び出しスレッドで待って取得する。1 枚だけを表示する
+    /// プレビュー・ギャラリー・ビューアー用。多数を並べる一覧では、待つ間に同時実行枠を塞がないよう
+    /// <see cref="TryGetThumbnail"/> を使って枠の外で待つ。</summary>
+    public static Bitmap? WaitForThumbnail(string path, int requestedSize, CancellationToken token)
+    {
+        for (var attempt = 0; !token.IsCancellationRequested; attempt++)
+        {
+            var bitmap = TryGetThumbnail(path, requestedSize, out var isPending);
+            if (!isPending || GetPendingThumbnailRetryDelay(attempt) is not { } delay)
+            {
+                return bitmap;
+            }
+
+            Thread.Sleep(delay);
+        }
+
+        return null;
+    }
+
+    /// <summary>原本が手元に無い、OneDrive などのクラウドのみのファイルか。属性だけを見るのでダウンロードは起きない。</summary>
+    public static bool IsCloudOnly(string path)
+    {
+        try
+        {
+            return (File.GetAttributes(path) & RecallAttributes) != 0;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            // 読めない理由は、後に続く読み込み側が扱う。
+            return false;
+        }
+    }
+
+    internal static bool IsThumbnailPending(int result) => result is ExtractionPending or EPending;
+
+    /// <summary>準備中だった <paramref name="attempt"/> 回目（0 始まり）の要求の後に待つ時間。打ち切るなら null。</summary>
+    internal static TimeSpan? GetPendingThumbnailRetryDelay(int attempt)
+        => attempt < ShortPendingThumbnailRetries ? TimeSpan.FromMilliseconds(250)
+            : attempt < MaxPendingThumbnailRetries ? TimeSpan.FromSeconds(1)
+            : null;
 
     /// <summary>Shell が項目に割り当てた Windows 標準アイコンを取得する。
     /// サムネイルと違って代わりに出せる絵が無く、取れなければ空欄になってしまうため、
@@ -66,12 +129,12 @@ internal static partial class ShellThumbnailService
         // 形式もあるため、この種類だけは従来経路を先にする。
         if (UsesPerItemIcon(Path.GetExtension(path)))
         {
-            return TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount)
+            return TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount, out _)
                 ?? TryGetSystemImageListIcon(path, requestedSize);
         }
 
         return TryGetSystemImageListIcon(path, requestedSize)
-            ?? TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount);
+            ?? TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount, out _);
     }
 
     /// <summary>
@@ -590,8 +653,10 @@ internal static partial class ShellThumbnailService
         int requestedSize,
         uint flags,
         AlphaFormat alphaFormat,
-        int pendingRetryCount)
+        int pendingRetryCount,
+        out int imageResult)
     {
+        imageResult = 0;
         var initializeResult = ComApartment.Initialize(ComApartment.Multithreaded, out var shouldUninitialize);
         if (ComApartment.IsFailure(initializeResult))
         {
@@ -616,7 +681,7 @@ internal static partial class ShellThumbnailService
             try
             {
                 if (!TryGetImageWithPendingRetry(
-                        factory, requestedSize, flags, pendingRetryCount, out var hBitmap))
+                        factory, requestedSize, flags, pendingRetryCount, out var hBitmap, out imageResult))
                 {
                     return null;
                 }
@@ -653,11 +718,12 @@ internal static partial class ShellThumbnailService
         int requestedSize,
         uint flags,
         int retryCount,
-        out nint hBitmap)
+        out nint hBitmap,
+        out int imageResult)
     {
         for (var attempt = 0; ; attempt++)
         {
-            var imageResult = factory.GetImage(
+            imageResult = factory.GetImage(
                 new NativeSize(requestedSize, requestedSize),
                 flags,
                 out hBitmap);
