@@ -63,7 +63,7 @@ public sealed class ThemeServiceBuildAcrylicResourcesTests
         var resources = ThemeService.BuildAcrylicResources(ThemeVariant.Light, true);
 
         Assert.Equal(
-            (Color.Parse("#E4EEFC"), Color.FromArgb(0x99, 0xE4, 0xEE, 0xFC)),
+            (Color.Parse("#E4EEFC"), Color.FromArgb(0x80, 0xE4, 0xEE, 0xFC)),
             ((Color)resources["AcrylicTintColor"], BrushColor(resources, "AcrylicScrimBrush")));
     }
 

@@ -59,8 +59,6 @@
                     <SolidColorBrush x:Key="TreeInputErrorBorder" Color="#C42B1C" />
                     <SolidColorBrush x:Key="TreeInputErrorText" Color="#B3261E" />
                     <Color x:Key="AcrylicTintColor">#DEE1E6</Color>
-                    <Color x:Key="DialogWindowColor">#F2F2F7</Color>
-                    <SolidColorBrush x:Key="DialogWindowBrush" Color="#F2F2F7" />
                 </ResourceDictionary>
                 <!-- Chrome ダーク配色 -->
                 <ResourceDictionary x:Key="Dark">
@@ -114,8 +112,6 @@
                     <SolidColorBrush x:Key="TreeInputErrorBorder" Color="#BE1100" />
                     <SolidColorBrush x:Key="TreeInputErrorText" Color="#F48771" />
                     <Color x:Key="AcrylicTintColor">#202124</Color>
-                    <Color x:Key="DialogWindowColor">#1C1C1E</Color>
-                    <SolidColorBrush x:Key="DialogWindowBrush" Color="#1C1C1E" />
                 </ResourceDictionary>
                 <!-- One Dark 配色（Atom One Dark 由来の青みがかったダーク）。
                      ThemeDictionaries のキーは ThemeVariant 型で、既定コンバーターは Light/Dark/Default の
@@ -168,8 +164,6 @@
                     <SolidColorBrush x:Key="TreeInputErrorBorder" Color="#BE1100" />
                     <SolidColorBrush x:Key="TreeInputErrorText" Color="#F48771" />
                     <Color x:Key="AcrylicTintColor">#21252B</Color>
-                    <Color x:Key="DialogWindowColor">#1C1C1E</Color>
-                    <SolidColorBrush x:Key="DialogWindowBrush" Color="#1C1C1E" />
                 </ResourceDictionary>
                 <!-- Dim 配色（X / 旧 Twitter の「Dim」と同じ紺寄りのダーク）。
                      地の #15202B と面の #1E2732、境界の #38444D という 3 色が Dim の見た目を決めている。 -->
@@ -217,8 +211,6 @@
                     <SolidColorBrush x:Key="TreeInputErrorBorder" Color="#BE1100" />
                     <SolidColorBrush x:Key="TreeInputErrorText" Color="#F48771" />
                     <Color x:Key="AcrylicTintColor">#15202B</Color>
-                    <Color x:Key="DialogWindowColor">#1E2732</Color>
-                    <SolidColorBrush x:Key="DialogWindowBrush" Color="#1E2732" />
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
@@ -242,8 +234,6 @@
             <ResourceInclude x:Key="ta_IN" Source="/Assets/Locales/ta_IN.axaml" />
             <ResourceInclude x:Key="sa" Source="/Assets/Locales/sa.axaml" />
             <ResourceInclude x:Key="la" Source="/Assets/Locales/la.axaml" />
-
-            <SolidColorBrush x:Key="DialogAccentTintBrush" Color="Transparent" />
 
             <!-- 独自描画コンテキストメニュー（Windows 11 風）の ControlTheme。ポップアップは別の
                  PopupRoot に載るため、Window の StyleInclude ではなくアプリ全体のリソースに置く。 -->

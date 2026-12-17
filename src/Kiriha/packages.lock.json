@@ -110,9 +110,9 @@
       },
       "VelopackUpdateDialog.Avalonia": {
         "type": "Direct",
-        "requested": "[1.0.25, )",
-        "resolved": "1.0.25",
-        "contentHash": "zdlJvHTKBvUKsecWxEkhdruXsv8jaD3SpSgTPl6s51ESxEvBXm0tLNL/I7ceONz5vzSn5Zb3uGgnUFfI666mTw==",
+        "requested": "[1.0.28, )",
+        "resolved": "1.0.28",
+        "contentHash": "Gie/nocqTgbZf+18SPEYQg0NOH8yKsWLyiXk4ozZCGzSvP8fn+Goz5DMUtrfUUk1oRLHyIjvU1rvb++H49lVig==",
         "dependencies": {
           "Avalonia": "12.2.1",
           "CommunityToolkit.Mvvm": "8.4.2",

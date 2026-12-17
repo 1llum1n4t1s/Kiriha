@@ -129,27 +129,18 @@ public static class UpdateService
         {
             Content = LocalizationService.Text("Text.Common.Close"),
             IsDefault = true,
-            MinWidth = 80,
-            HorizontalContentAlignment = HorizontalAlignment.Center,
+            MinWidth = 100,
             HorizontalAlignment = HorizontalAlignment.Right,
         };
         var dialog = new ThemedDialogWindow(useAcrylic)
         {
             Title = KirihaUpdateStrings.Instance.Title,
-            SizeToContent = SizeToContent.WidthAndHeight,
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             CanResize = false,
-            DialogContent = new StackPanel
-            {
-                Margin = new Avalonia.Thickness(20),
-                Spacing = 16,
-                MinWidth = 280,
-                Children =
-                {
-                    new TextBlock { Text = message, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
-                    ok,
-                },
-            },
+            DialogContent = new TextBlock { Text = message, FontSize = 14, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
+            DialogActions = ok,
         };
         ok.Click += (_, _) => dialog.Close();
         await dialog.ShowDialog(owner);

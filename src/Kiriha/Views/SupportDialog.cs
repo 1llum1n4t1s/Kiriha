@@ -12,10 +12,10 @@ namespace Kiriha.Views;
 /// <summary>メール認証を挟んでKagayoi Supportへ問い合わせを登録するダイアログ。</summary>
 internal sealed class SupportDialog : ThemedDialogWindow
 {
-    internal const double CompactMinHeight = 420;
-    internal const double CompactHeight = 460;
-    internal const double VerificationMinHeight = 520;
-    internal const double VerificationHeight = 540;
+    internal const double CompactMinHeight = 470;
+    internal const double CompactHeight = 500;
+    internal const double VerificationMinHeight = 560;
+    internal const double VerificationHeight = 580;
 
     private static readonly SupportApiClient Client = new(
         new SupportClientOptions
@@ -98,11 +98,10 @@ internal sealed class SupportDialog : ThemedDialogWindow
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Margin = new Thickness(22, 0, 22, 18),
-            Spacing = 10,
+            Spacing = 8,
             Children = { statusButton, _cancelButton, _sendButton },
         };
-        _message.Margin = new Thickness(22, 0, 22, 8);
+        _message.Margin = new Thickness(0, 8, 0, 0);
         var nameAndEmail = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,12,*"),
@@ -128,7 +127,6 @@ internal sealed class SupportDialog : ThemedDialogWindow
         var messageLabel = Label("Text.Support.Message");
         var form = new Grid
         {
-            Margin = new Thickness(22, 16, 22, 8),
             RowDefinitions = new RowDefinitions("Auto,Auto,Auto,Auto,Auto,*,Auto"),
             RowSpacing = 7,
         };
@@ -140,13 +138,12 @@ internal sealed class SupportDialog : ThemedDialogWindow
         AddRow(form, _contentBox, 5);
         AddRow(form, _codePanel, 6);
 
-        var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto,Auto") };
+        var layout = new Grid { RowDefinitions = new RowDefinitions("*,Auto") };
         Grid.SetRow(_message, 1);
-        Grid.SetRow(actions, 2);
         layout.Children.Add(form);
         layout.Children.Add(_message);
-        layout.Children.Add(actions);
         DialogContent = layout;
+        DialogActions = actions;
         Opened += (_, _) => _nameBox.Focus();
     }
 

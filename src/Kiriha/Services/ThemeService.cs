@@ -120,8 +120,6 @@ public static class ThemeService
         app.Resources["AccentBrush"] = new SolidColorBrush(accent);
         app.Resources["AccentSelectionBrush"] = new SolidColorBrush(Color.FromArgb(0x38, accent.R, accent.G, accent.B));
         app.Resources["AccentHoverBrush"] = new SolidColorBrush(Color.FromArgb(0x20, accent.R, accent.G, accent.B));
-        // Lhamiel のダイアログと同じ、ごく薄いアクセント tint（約9%）。
-        app.Resources["DialogAccentTintBrush"] = new SolidColorBrush(Color.FromArgb(0x18, accent.R, accent.G, accent.B));
 
         ApplyAcrylicBackgrounds(app);
     }
@@ -199,7 +197,7 @@ public static class ThemeService
     /// <summary>ぼかしの上に敷くテーマ色の膜の不透明度。タブストリップや垂直タブの背後など、
     /// 面が乗らない場所の濃さはこれで決まる。0 にすると壁紙のぼかしがそのまま出て、
     /// 不透明な面と明らかに色が違って見えるので、テーマの色味は残る程度に留める。</summary>
-    private const byte ScrimAlpha = 0x99;
+    private const byte ScrimAlpha = 0x80;
 
     /// <summary>独自コンテキストメニューの地色の不透明度。ぼかしの質感は残しつつ、
     /// 背後のファイル一覧の文字が透けて読めてしまわない濃さにする（本文の面より少し濃い）。</summary>

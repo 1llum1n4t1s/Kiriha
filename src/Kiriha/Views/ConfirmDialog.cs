@@ -1,4 +1,3 @@
-using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -42,9 +41,6 @@ internal static class ConfirmDialog
             IsDefault = !cancelByDefault || !showCancel,
             IsCancel = !showCancel,
             MinWidth = 100,
-            Padding = new Thickness(16, 8),
-            CornerRadius = new CornerRadius(10),
-            HorizontalContentAlignment = HorizontalAlignment.Center,
         };
         var cancel = new Button
         {
@@ -52,15 +48,12 @@ internal static class ConfirmDialog
             IsCancel = true,
             IsDefault = cancelByDefault,
             MinWidth = 100,
-            Padding = new Thickness(16, 8),
-            CornerRadius = new CornerRadius(10),
-            HorizontalContentAlignment = HorizontalAlignment.Center,
         };
         var buttons = new StackPanel
         {
             Orientation = Orientation.Horizontal,
             HorizontalAlignment = HorizontalAlignment.Right,
-            Spacing = 10,
+            Spacing = 8,
             Children = { ok },
         };
         if (showCancel)
@@ -71,20 +64,12 @@ internal static class ConfirmDialog
         var dialog = new ThemedDialogWindow(useAcrylic)
         {
             Title = title,
-            SizeToContent = SizeToContent.WidthAndHeight,
+            Width = 420,
+            SizeToContent = SizeToContent.Height,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             CanResize = false,
-            DialogContent = new StackPanel
-            {
-                Margin = new Thickness(20),
-                Spacing = 16,
-                MaxWidth = 420,
-                Children =
-                {
-                    new TextBlock { Text = message, TextWrapping = TextWrapping.Wrap },
-                    buttons,
-                },
-            },
+            DialogContent = new TextBlock { Text = message, FontSize = 14, TextWrapping = TextWrapping.Wrap },
+            DialogActions = buttons,
         };
         var parts = new ConfirmDialogParts(dialog, ok, cancel);
         ok.Click += (_, _) => { parts.Confirmed = true; dialog.Close(); };
