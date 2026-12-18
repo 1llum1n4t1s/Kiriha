@@ -1323,12 +1323,12 @@ public partial class MainWindow : Window
         }
         else
         {
-            // キャンセル時、新規作成直後なら作ったばかりの空フォルダーはここで消える
-            await tab.CancelPendingNewFolderAsync(entry);
+            // キャンセル時、新規作成直後なら作ったばかりの空フォルダー・空ファイルはここで消える
+            await tab.CancelPendingNewItemAsync(entry);
         }
 
         // ダイアログを閉じると Avalonia は「開く直前にフォーカスがあった要素」へ戻す。
-        // 起点がコマンドバーの「新規フォルダー」「名前の変更」ボタンだと、確定直後の Enter が
+        // 起点がコマンドバーの「新規フォルダー」「新規ファイル」「名前の変更」ボタンだと、確定直後の Enter が
         // そのボタンを再実行してしまう（新しいダイアログが開く）ため、一覧へ返す。
         // 戻し先は選択行に任せる: 改名成功なら新しい名前の行、失敗なら元の行、
         // 新規作成のキャンセルなら作った行は消えているので残っている選択行が正解になる。
@@ -6550,6 +6550,14 @@ public partial class MainWindow : Window
         if (sender is Button { DataContext: TabViewModel tab })
         {
             tab.CreateNewFolder();
+        }
+    }
+
+    private void NewFileButton_Click(object? sender, RoutedEventArgs e)
+    {
+        if (sender is Button { DataContext: TabViewModel tab })
+        {
+            tab.CreateNewTextFile();
         }
     }
 

@@ -58,6 +58,7 @@
   <x:String x:Key="Text.Command.DeleteTip" xml:space="preserve">Hapus (Delete)</x:String>
   <x:String x:Key="Text.Command.More" xml:space="preserve">Lihat lainnya</x:String>
   <x:String x:Key="Text.Command.NewFolder" xml:space="preserve">Folder baru</x:String>
+  <x:String x:Key="Text.Command.NewFile" xml:space="preserve">File baru</x:String>
   <x:String x:Key="Text.Command.Options" xml:space="preserve">Opsi</x:String>
   <x:String x:Key="Text.Command.Paste" xml:space="preserve">Tempel</x:String>
   <x:String x:Key="Text.Command.PasteTip" xml:space="preserve">Tempel (Ctrl+V)</x:String>
@@ -182,7 +183,9 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Naik satu tingkat (klik kanan untuk folder induk)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Tidak dapat membuat: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Folder baru</x:String>
+  <x:String x:Key="Text.New.TextDocumentName" xml:space="preserve">Dokumen Teks Baru</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Tidak dapat membatalkan pembuatan folder baru: {0}</x:String>
+  <x:String x:Key="Text.New.FileUndoFailed" xml:space="preserve">Tidak dapat membatalkan pembuatan file baru: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item disalin</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Gagal menghapus ({0})</x:String>
   <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} lainnya)</x:String>

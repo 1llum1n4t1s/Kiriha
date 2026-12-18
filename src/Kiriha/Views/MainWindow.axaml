@@ -469,6 +469,15 @@
                                     </StackPanel>
                                 </Button>
 
+                                <!-- 新規ファイル（エクスプローラーの「新規作成 → テキスト ドキュメント」と同じく空の .txt を作って名前入力へ）。
+                                     E8A5 = Document。Segoe Fluent Icons と Segoe MDL2 Assets の両方にある。
+                                     コマンドバーには折り返しが無いため、幅を取らないアイコンのみのボタンにする。 -->
+                                <Button Classes="cmd cmdicon" Content="&#xE8A5;" VerticalAlignment="Center"
+                                        Click="NewFileButton_Click"
+                                        IsEnabled="{Binding CanCreateNew}"
+                                        ToolTip.Tip="{DynamicResource Text.Command.NewFile}"
+                                        AutomationProperties.Name="{DynamicResource Text.Command.NewFile}" />
+
                                 <!-- 今見ているフォルダーをターミナルで開く（新しいフォルダーと同じ「現在のフォルダーに効く」グループ）。
                                      E756 = CommandPrompt。Segoe Fluent Icons と Segoe MDL2 Assets の両方にあるので
                                      Fluent を持たない Windows 10 でも豆腐にならない。

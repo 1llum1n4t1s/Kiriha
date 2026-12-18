@@ -841,6 +841,67 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     }
 
+    // ---- 新規ファイル（CreateNewTextFile） ----
+
+    [Fact]
+    public async Task 新規ファイルを作ると空のテキストを選択して名前入力を依頼する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("new-file");
+        var tab = await OpenAsync(temp.Root);
+        var requested = new TaskCompletionSource<FileSystemEntry>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
+        try
+        {
+            tab.CreateNewTextFile();
+            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+            var expected = Path.Combine(temp.Root, LocalizationService.Text("Text.New.TextDocumentName") + ".txt");
+            Assert.Equal((expected, true, 0L, expected),
+                (entry.FullPath, File.Exists(expected), new FileInfo(expected).Length, tab.SelectedEntry?.FullPath));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 新規ファイルの名前入力をキャンセルすると空のファイルを消す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("new-file-cancel");
+        var tab = await OpenAsync(temp.Root);
+        var requested = new TaskCompletionSource<FileSystemEntry>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
+        try
+        {
+            tab.CreateNewTextFile();
+            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            await tab.CancelPendingNewItemAsync(entry);
+
+            Assert.False(File.Exists(entry.FullPath));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 名前入力中に書き込まれた新規ファイルはキャンセルしても残す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("new-file-written");
+        var tab = await OpenAsync(temp.Root);
+        var requested = new TaskCompletionSource<FileSystemEntry>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
+        try
+        {
+            tab.CreateNewTextFile();
+            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            await File.WriteAllTextAsync(entry.FullPath, "keep");
+            await tab.CancelPendingNewItemAsync(entry);
+
+            Assert.Equal("keep", await File.ReadAllTextAsync(entry.FullPath));
+        }
+        finally { tab.Detach(); }
+    }
+
     // ---- ドロップ（DropFilesAsync / DropShortcutsAsync） ----
 
     [Fact]

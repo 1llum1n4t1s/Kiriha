@@ -58,6 +58,7 @@
   <x:String x:Key="Text.Command.DeleteTip" xml:space="preserve">删除 (Delete)</x:String>
   <x:String x:Key="Text.Command.More" xml:space="preserve">查看更多</x:String>
   <x:String x:Key="Text.Command.NewFolder" xml:space="preserve">新建文件夹</x:String>
+  <x:String x:Key="Text.Command.NewFile" xml:space="preserve">新建文件</x:String>
   <x:String x:Key="Text.Command.Options" xml:space="preserve">选项</x:String>
   <x:String x:Key="Text.Command.Paste" xml:space="preserve">粘贴</x:String>
   <x:String x:Key="Text.Command.PasteTip" xml:space="preserve">粘贴 (Ctrl+V)</x:String>
@@ -182,7 +183,9 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">向上一级（右键查看上级文件夹）</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">无法创建: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">新建文件夹</x:String>
+  <x:String x:Key="Text.New.TextDocumentName" xml:space="preserve">新建文本文档</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">无法撤销新建文件夹: {0}</x:String>
+  <x:String x:Key="Text.New.FileUndoFailed" xml:space="preserve">无法撤销新建文件: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">已复制 {0} 个项目</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">删除失败（{0}）</x:String>
   <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} 等另外 {1} 项</x:String>

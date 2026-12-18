@@ -58,6 +58,7 @@
   <x:String x:Key="Text.Command.DeleteTip" xml:space="preserve">अपनय (Delete)</x:String>
   <x:String x:Key="Text.Command.More" xml:space="preserve">अधिकं पश्य</x:String>
   <x:String x:Key="Text.Command.NewFolder" xml:space="preserve">नवीनं सञ्चिकाकोष्ठम्</x:String>
+  <x:String x:Key="Text.Command.NewFile" xml:space="preserve">नवीना सञ्चिका</x:String>
   <x:String x:Key="Text.Command.Options" xml:space="preserve">विकल्पाः</x:String>
   <x:String x:Key="Text.Command.Paste" xml:space="preserve">लेपय</x:String>
   <x:String x:Key="Text.Command.PasteTip" xml:space="preserve">लेपय (Ctrl+V)</x:String>
@@ -182,7 +183,9 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">एकं स्तरम् ऊर्ध्वम् (पितृकोष्ठेभ्यः दक्षिणनुदनम्)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">रचना न शक्यते: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">नवीनं सञ्चिकाकोष्ठम्</x:String>
+  <x:String x:Key="Text.New.TextDocumentName" xml:space="preserve">नवीनं पाठ्यपत्रम्</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">नवीनकोष्ठरचनायाः निवर्तनं न शक्यते: {0}</x:String>
+  <x:String x:Key="Text.New.FileUndoFailed" xml:space="preserve">नवीनसञ्चिकारचनायाः निवर्तनं न शक्यते: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} वस्तूनि प्रतिलिखितानि</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">अपनयनं विफलम् ({0})</x:String>
   <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} अन्ये)</x:String>

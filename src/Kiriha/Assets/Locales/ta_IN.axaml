@@ -58,6 +58,7 @@
   <x:String x:Key="Text.Command.DeleteTip" xml:space="preserve">நீக்கு (Delete)</x:String>
   <x:String x:Key="Text.Command.More" xml:space="preserve">மேலும் காண்க</x:String>
   <x:String x:Key="Text.Command.NewFolder" xml:space="preserve">புதிய கோப்புறை</x:String>
+  <x:String x:Key="Text.Command.NewFile" xml:space="preserve">புதிய கோப்பு</x:String>
   <x:String x:Key="Text.Command.Options" xml:space="preserve">விருப்பங்கள்</x:String>
   <x:String x:Key="Text.Command.Paste" xml:space="preserve">ஒட்டு</x:String>
   <x:String x:Key="Text.Command.PasteTip" xml:space="preserve">ஒட்டு (Ctrl+V)</x:String>
@@ -182,7 +183,9 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">ஒரு நிலை மேலே (மேல் கோப்புறைகளுக்கு வலது கிளிக்)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">உருவாக்க முடியவில்லை: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">புதிய கோப்புறை</x:String>
+  <x:String x:Key="Text.New.TextDocumentName" xml:space="preserve">புதிய உரை ஆவணம்</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">புதிய கோப்புறை உருவாக்கத்தை மீளமைக்க முடியவில்லை: {0}</x:String>
+  <x:String x:Key="Text.New.FileUndoFailed" xml:space="preserve">புதிய கோப்பு உருவாக்கத்தை மீளமைக்க முடியவில்லை: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} உருப்படிகள் நகலெடுக்கப்பட்டன</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">நீக்குதல் தோல்வியடைந்தது ({0})</x:String>
   <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} மேலும்)</x:String>

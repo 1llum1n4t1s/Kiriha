@@ -58,6 +58,7 @@
   <x:String x:Key="Text.Command.DeleteTip" xml:space="preserve">Excluir (Delete)</x:String>
   <x:String x:Key="Text.Command.More" xml:space="preserve">Ver mais</x:String>
   <x:String x:Key="Text.Command.NewFolder" xml:space="preserve">Nova pasta</x:String>
+  <x:String x:Key="Text.Command.NewFile" xml:space="preserve">Novo arquivo</x:String>
   <x:String x:Key="Text.Command.Options" xml:space="preserve">Opções</x:String>
   <x:String x:Key="Text.Command.Paste" xml:space="preserve">Colar</x:String>
   <x:String x:Key="Text.Command.PasteTip" xml:space="preserve">Colar (Ctrl+V)</x:String>
@@ -182,7 +183,9 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Subir um nível (clique com o botão direito para as pastas superiores)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Não foi possível criar: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Nova pasta</x:String>
+  <x:String x:Key="Text.New.TextDocumentName" xml:space="preserve">Novo Documento de Texto</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Não foi possível desfazer a criação da nova pasta: {0}</x:String>
+  <x:String x:Key="Text.New.FileUndoFailed" xml:space="preserve">Não foi possível desfazer a criação do novo arquivo: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item(ns) copiado(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Falha ao excluir ({0})</x:String>
   <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} outros)</x:String>

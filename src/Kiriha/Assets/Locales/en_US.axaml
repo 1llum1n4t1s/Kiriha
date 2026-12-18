@@ -58,6 +58,7 @@
   <x:String x:Key="Text.Command.DeleteTip" xml:space="preserve">Delete (Delete)</x:String>
   <x:String x:Key="Text.Command.More" xml:space="preserve">See more</x:String>
   <x:String x:Key="Text.Command.NewFolder" xml:space="preserve">New folder</x:String>
+  <x:String x:Key="Text.Command.NewFile" xml:space="preserve">New file</x:String>
   <x:String x:Key="Text.Command.Options" xml:space="preserve">Options</x:String>
   <x:String x:Key="Text.Command.Paste" xml:space="preserve">Paste</x:String>
   <x:String x:Key="Text.Command.PasteTip" xml:space="preserve">Paste (Ctrl+V)</x:String>
@@ -182,7 +183,9 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Up one level (right-click for parent folders)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Could not create: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">New folder</x:String>
+  <x:String x:Key="Text.New.TextDocumentName" xml:space="preserve">New Text Document</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Could not undo creating the new folder: {0}</x:String>
+  <x:String x:Key="Text.New.FileUndoFailed" xml:space="preserve">Could not undo creating the new file: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">Copied {0} item(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Delete failed ({0})</x:String>
   <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} more)</x:String>

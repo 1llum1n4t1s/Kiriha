@@ -133,7 +133,7 @@ internal static class FileUndoService
         }
     }
 
-    /// <summary>新規フォルダーの名前入力をキャンセルして実体を消したとき、その作成履歴も取り除く。</summary>
+    /// <summary>新規フォルダー・新規ファイルの名前入力をキャンセルして実体を消したとき、その作成履歴も取り除く。</summary>
     public static void ForgetCreatedPath(string path)
     {
         lock (Gate)

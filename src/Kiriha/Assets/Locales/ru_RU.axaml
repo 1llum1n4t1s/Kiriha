@@ -58,6 +58,7 @@
   <x:String x:Key="Text.Command.DeleteTip" xml:space="preserve">Удалить (Delete)</x:String>
   <x:String x:Key="Text.Command.More" xml:space="preserve">Показать больше</x:String>
   <x:String x:Key="Text.Command.NewFolder" xml:space="preserve">Новая папка</x:String>
+  <x:String x:Key="Text.Command.NewFile" xml:space="preserve">Новый файл</x:String>
   <x:String x:Key="Text.Command.Options" xml:space="preserve">Параметры</x:String>
   <x:String x:Key="Text.Command.Paste" xml:space="preserve">Вставить</x:String>
   <x:String x:Key="Text.Command.PasteTip" xml:space="preserve">Вставить (Ctrl+V)</x:String>
@@ -182,7 +183,9 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">На уровень вверх (правый клик — родительские папки)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Не удалось создать: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Новая папка</x:String>
+  <x:String x:Key="Text.New.TextDocumentName" xml:space="preserve">Новый текстовый документ</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Не удалось отменить создание новой папки: {0}</x:String>
+  <x:String x:Key="Text.New.FileUndoFailed" xml:space="preserve">Не удалось отменить создание нового файла: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">Скопировано объектов: {0}</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Не удалось удалить ({0})</x:String>
   <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (и ещё {1})</x:String>

@@ -58,6 +58,7 @@
   <x:String x:Key="Text.Command.DeleteTip" xml:space="preserve">Tanggalin (Delete)</x:String>
   <x:String x:Key="Text.Command.More" xml:space="preserve">Tumingin pa</x:String>
   <x:String x:Key="Text.Command.NewFolder" xml:space="preserve">Bagong folder</x:String>
+  <x:String x:Key="Text.Command.NewFile" xml:space="preserve">Bagong file</x:String>
   <x:String x:Key="Text.Command.Options" xml:space="preserve">Mga opsyon</x:String>
   <x:String x:Key="Text.Command.Paste" xml:space="preserve">I-paste</x:String>
   <x:String x:Key="Text.Command.PasteTip" xml:space="preserve">I-paste (Ctrl+V)</x:String>
@@ -182,7 +183,9 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Umakyat ng isang antas (i-right click para sa mga folder sa itaas)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Hindi magawa: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Bagong folder</x:String>
+  <x:String x:Key="Text.New.TextDocumentName" xml:space="preserve">Bagong text document</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Hindi ma-undo ang paggawa ng bagong folder: {0}</x:String>
+  <x:String x:Key="Text.New.FileUndoFailed" xml:space="preserve">Hindi ma-undo ang paggawa ng bagong file: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} item ang nakopya</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Nabigo ang pagtanggal ({0})</x:String>
   <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} pa)</x:String>

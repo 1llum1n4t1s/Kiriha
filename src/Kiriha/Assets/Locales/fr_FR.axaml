@@ -58,6 +58,7 @@
   <x:String x:Key="Text.Command.DeleteTip" xml:space="preserve">Supprimer (Suppr)</x:String>
   <x:String x:Key="Text.Command.More" xml:space="preserve">Voir plus</x:String>
   <x:String x:Key="Text.Command.NewFolder" xml:space="preserve">Nouveau dossier</x:String>
+  <x:String x:Key="Text.Command.NewFile" xml:space="preserve">Nouveau fichier</x:String>
   <x:String x:Key="Text.Command.Options" xml:space="preserve">Options</x:String>
   <x:String x:Key="Text.Command.Paste" xml:space="preserve">Coller</x:String>
   <x:String x:Key="Text.Command.PasteTip" xml:space="preserve">Coller (Ctrl+V)</x:String>
@@ -182,7 +183,9 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">Remonter d'un niveau (clic droit pour les dossiers parents)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">Création impossible : {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">Nouveau dossier</x:String>
+  <x:String x:Key="Text.New.TextDocumentName" xml:space="preserve">Nouveau document texte</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">Impossible d'annuler la création du nouveau dossier : {0}</x:String>
+  <x:String x:Key="Text.New.FileUndoFailed" xml:space="preserve">Impossible d'annuler la création du nouveau fichier : {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} élément(s) copié(s)</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">Échec de la suppression ({0})</x:String>
   <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} (+{1} autres)</x:String>

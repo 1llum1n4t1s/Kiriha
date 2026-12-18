@@ -47,6 +47,8 @@ public partial class MainWindow
     // Fluent を持たない Windows 10 でも豆腐にならない（両フォントで描画を確認済み）。
     private const string GlyphSelectAll = "\uE9D5";
     private const string GlyphNewFolder = "\uE8F4";
+    // Document (E8A5)。Segoe Fluent Icons と Segoe MDL2 Assets の両方にある
+    private const string GlyphNewFile = "\uE8A5";
     private const string GlyphSort = "\uE8CB";
     private const string GlyphView = "\uE890";
     private const string GlyphTerminal = "\uE756";
@@ -275,7 +277,7 @@ public partial class MainWindow
 
     /// <summary>
     /// 背景（何も無いところ）を右クリックしたときの、上部の横並びアイコン行
-    /// （貼り付け / すべて選択 / 新規フォルダー / 最新の情報に更新 / プロパティ）。
+    /// （貼り付け / すべて選択 / 新規フォルダー / 新規ファイル / 最新の情報に更新 / プロパティ）。
     /// </summary>
     /// <remarks>
     /// 選択時のアイコン行がエクスプローラーの並びをなぞっているのに対し、こちらは Kiriha 独自。
@@ -310,6 +312,13 @@ public partial class MainWindow
             Glyph = GlyphNewFolder,
             IsEnabled = tab.CanCreateNew,
             Invoke = tab.CreateNewFolder,
+        });
+        header.Add(new ExplorerMenuEntry
+        {
+            Text = LocalizationService.Text("Text.Command.NewFile"),
+            Glyph = GlyphNewFile,
+            IsEnabled = tab.CanCreateNew,
+            Invoke = tab.CreateNewTextFile,
         });
         header.Add(new ExplorerMenuEntry
         {

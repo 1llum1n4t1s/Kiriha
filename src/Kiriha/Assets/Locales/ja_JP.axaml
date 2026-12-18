@@ -58,6 +58,7 @@
   <x:String x:Key="Text.Command.DeleteTip" xml:space="preserve">削除 (Delete)</x:String>
   <x:String x:Key="Text.Command.More" xml:space="preserve">もっと見る</x:String>
   <x:String x:Key="Text.Command.NewFolder" xml:space="preserve">新規フォルダ作成</x:String>
+  <x:String x:Key="Text.Command.NewFile" xml:space="preserve">新規ファイル作成</x:String>
   <x:String x:Key="Text.Command.Options" xml:space="preserve">オプション</x:String>
   <x:String x:Key="Text.Command.Paste" xml:space="preserve">貼り付け</x:String>
   <x:String x:Key="Text.Command.PasteTip" xml:space="preserve">貼り付け (Ctrl+V)</x:String>
@@ -182,7 +183,9 @@
   <x:String x:Key="Text.Nav.UpTip" xml:space="preserve">1 つ上へ (右クリックで祖先一覧)</x:String>
   <x:String x:Key="Text.New.CreateFailed" xml:space="preserve">作成できませんでした: {0}</x:String>
   <x:String x:Key="Text.New.FolderName" xml:space="preserve">新しいフォルダー</x:String>
+  <x:String x:Key="Text.New.TextDocumentName" xml:space="preserve">新しいテキスト ドキュメント</x:String>
   <x:String x:Key="Text.New.UndoFailed" xml:space="preserve">新規フォルダーの作成を取り消せませんでした: {0}</x:String>
+  <x:String x:Key="Text.New.FileUndoFailed" xml:space="preserve">新規ファイルの作成を取り消せませんでした: {0}</x:String>
   <x:String x:Key="Text.Op.Copied" xml:space="preserve">{0} 個の項目をコピーしました</x:String>
   <x:String x:Key="Text.Op.DeleteFailed" xml:space="preserve">削除に失敗しました（{0}）</x:String>
   <x:String x:Key="Text.Op.DeleteSubjectWithMore" xml:space="preserve">{0} ほか {1} 件</x:String>

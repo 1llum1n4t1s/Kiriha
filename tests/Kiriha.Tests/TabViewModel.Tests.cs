@@ -111,6 +111,20 @@ public sealed class TabViewModelTests
     }
 
     [Fact]
+    public void 競合した新規ファイルは拡張子の前に番号を付けて作成すること()
+    {
+        using var temp = new TempDirectory("unique-file");
+        var existing = temp.Combine("新しいテキスト ドキュメント.txt");
+        File.WriteAllText(existing, "keep");
+
+        var created = TabViewModel.CreateUniqueFile(temp.Root, "新しいテキスト ドキュメント", ".txt");
+
+        Assert.Equal(
+            (temp.Combine("新しいテキスト ドキュメント (2).txt"), 0L, "keep"),
+            (created, new FileInfo(created).Length, File.ReadAllText(existing)));
+    }
+
+    [Fact]
     public async Task ファイルパスへの移動は親フォルダーを開いて対象を選択すること()
     {
         using var temp = new TempDirectory("file-navigation");

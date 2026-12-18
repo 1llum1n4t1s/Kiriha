@@ -254,7 +254,7 @@ public partial class TabViewModel : ObservableObject
     public readonly record struct ToastRequest(string Label, string Message);
 
     private List<FileSystemEntry> _selection = new();
-    private readonly HashSet<string> _pendingNewFolderPaths = new(StringComparer.OrdinalIgnoreCase);
+    private readonly HashSet<string> _pendingNewItemPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _newItemGate = new(1, 1);
     /// <summary>アプリ全体の Ctrl+Z / Ctrl+Y を直列化し、キー連打で履歴を飛ばさない。</summary>
     private static readonly SemaphoreSlim FileHistoryGate = new(1, 1);
@@ -5811,7 +5811,7 @@ public partial class TabViewModel : ObservableObject
         if (_isDetached) return null;
         // OK でダイアログを閉じた時点で新規作成の保留状態は終了する。
         // 入力不備で改名できなかった場合も、後の通常リネームのキャンセルで削除されないようにする。
-        _pendingNewFolderPaths.Remove(entry.FullPath);
+        _pendingNewItemPaths.Remove(entry.FullPath);
 
         newName = newName.Trim();
         if (newName.Length == 0 || newName == entry.Name)
@@ -6106,10 +6106,28 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        _ = CreateNewFolderAsync();
+        var baseName = LocalizationService.Text("Text.New.FolderName");
+        _ = CreateNewItemAsync(directory => CreateUniqueDirectory(directory, baseName));
     }
 
-    private async Task CreateNewFolderAsync()
+    /// <summary>
+    /// 新規テキスト ドキュメント（空の .txt）を作成し、選択して即リネーム入力へ。
+    /// エクスプローラーの「新規作成 → テキスト ドキュメント」と同じ名前・拡張子にする。
+    /// </summary>
+    public void CreateNewTextFile()
+    {
+        if (!CanCreateNew)
+        {
+            return;
+        }
+
+        var stem = LocalizationService.Text("Text.New.TextDocumentName");
+        _ = CreateNewItemAsync(directory => CreateUniqueFile(directory, stem, ".txt"));
+    }
+
+    /// <summary>新規フォルダー・新規ファイルの共通処理。作成・Undo 登録・再読み込み・選択・名前入力を行う。</summary>
+    /// <param name="create">現在のフォルダーを受け取り、排他作成した項目のパスを返す（バックグラウンドで実行）。</param>
+    private async Task CreateNewItemAsync(Func<string, string> create)
     {
         if (CurrentPath == FileSystemService.ComputerPath)
         {
@@ -6122,17 +6140,14 @@ public partial class TabViewModel : ObservableObject
             await _newItemGate.WaitAsync(_lifetimeCts.Token);
             entered = true;
             var currentPath = CurrentPath;
-            var baseName = LocalizationService.Text("Text.New.FolderName");
-            var path = await Task.Run(
-                () => CreateUniqueDirectory(currentPath, baseName),
-                _lifetimeCts.Token);
+            var path = await Task.Run(() => create(currentPath), _lifetimeCts.Token);
             FileUndoService.RecordCreated([path]);
             if (_isDetached || !WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
             {
                 return;
             }
 
-            _pendingNewFolderPaths.Add(path);
+            _pendingNewItemPaths.Add(path);
             await NavigateToAsync(currentPath, record: false);
 
             var created = Entries.FirstOrDefault(e => string.Equals(e.FullPath, path, StringComparison.OrdinalIgnoreCase));
@@ -6188,25 +6203,71 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>新規フォルダーの名前入力をキャンセルした場合だけ、作成済みの空フォルダーを取り消す。</summary>
-    public async Task CancelPendingNewFolderAsync(FileSystemEntry entry)
+    /// <summary>
+    /// 空ファイルを排他作成する（FileMode.CreateNew）。空き名の確認後に同名項目が現れたら、
+    /// 上書きせずに名前を取り直す。名前は「stem (2).ext」の形で番号を付ける（エクスプローラーと同じ）。
+    /// </summary>
+    internal static string CreateUniqueFile(string directory, string stem, string extension)
     {
-        if (!_pendingNewFolderPaths.Remove(entry.FullPath))
+        const int maxAttempts = 16;
+        for (var attempt = 1; ; attempt++)
+        {
+            var path = GetUniquePath(directory, stem, extension);
+            try
+            {
+                using (new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                }
+
+                return path;
+            }
+            catch (IOException) when (File.Exists(path) || Directory.Exists(path))
+            {
+                // 空き名を調べた直後に同名項目が現れた場合は、新しい候補へ進む。
+            }
+
+            if (attempt >= maxAttempts)
+            {
+                throw new IOException("同名ファイルとの競合が続いたため作成できませんでした");
+            }
+        }
+    }
+
+    /// <summary>
+    /// 新規フォルダー・新規ファイルの名前入力をキャンセルした場合だけ、作成済みの空の項目を取り消す。
+    /// 入力中に中身が書き込まれていた場合は消さない。
+    /// </summary>
+    public async Task CancelPendingNewItemAsync(FileSystemEntry entry)
+    {
+        if (!_pendingNewItemPaths.Remove(entry.FullPath))
         {
             return;
         }
 
+        var isDirectory = entry.IsDirectory;
         try
         {
-            // ダイアログ表示中に内容が追加されていた場合は IOException になり、誤削除しない。
             var deleted = await Task.Run(() =>
             {
-                if (!Directory.Exists(entry.FullPath))
+                if (isDirectory)
+                {
+                    if (!Directory.Exists(entry.FullPath))
+                    {
+                        return false;
+                    }
+
+                    // ダイアログ表示中に内容が追加されていた場合は IOException になり、誤削除しない。
+                    Directory.Delete(entry.FullPath);
+                    return true;
+                }
+
+                var file = new FileInfo(entry.FullPath);
+                if (!file.Exists || file.Length != 0)
                 {
                     return false;
                 }
 
-                Directory.Delete(entry.FullPath);
+                file.Delete();
                 return true;
             }, _lifetimeCts.Token);
             if (!deleted)
@@ -6223,7 +6284,7 @@ public partial class TabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            SetStatus("Text.New.UndoFailed", ex.Message);
+            SetStatus(isDirectory ? "Text.New.UndoFailed" : "Text.New.FileUndoFailed", ex.Message);
         }
     }
 
@@ -6276,13 +6337,13 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    private static string GetUniquePath(string directory, string baseName)
+    private static string GetUniquePath(string directory, string baseName, string extension = "")
     {
-        var candidate = Path.Combine(directory, baseName);
+        var candidate = Path.Combine(directory, baseName + extension);
         var i = 2;
         while (File.Exists(candidate) || Directory.Exists(candidate))
         {
-            candidate = Path.Combine(directory, $"{baseName} ({i})");
+            candidate = Path.Combine(directory, $"{baseName} ({i}){extension}");
             i++;
         }
 
