@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Basso</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Normale</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Alto</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Documento di testo</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Documento Markdown</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">File {0}</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">Nuovo documento Markdown</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">Nuovo {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">Nessun tipo di file disponibile</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">Elementi di «Nuovo file»</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">Questi elementi compaiono nell'elenco «Nuovo file» della barra dei comandi e del menu contestuale. I tipi di file registrati in questo PC vengono aggiunti automaticamente dopo di essi. Se l'estensione coincide, ha la precedenza l'elemento definito qui e viene creato un file vuoto.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">Nome visualizzato</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">Estensione</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">Aggiungi</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">Ripristina gli elementi iniziali</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Il nome deve contenere da 1 a 64 caratteri e non può includere caratteri non consentiti nei nomi di file.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">L'estensione deve contenere da 1 a 16 caratteri (ad esempio, md) e non può includere punti, spazi o caratteri non consentiti nei nomi di file.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Esiste già un elemento per l'estensione {0}.</x:String>
 </ResourceDictionary>

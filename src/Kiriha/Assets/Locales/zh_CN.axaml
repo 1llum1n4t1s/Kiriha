@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">较少</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">标准</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">较多</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">文本文档</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown 文档</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} 文件</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">新建 Markdown 文档</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">新建 {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">没有可创建的文件类型</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">“新建文件”项目</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">这些项目会显示在命令栏和右键菜单的“新建文件”列表中。此电脑上注册的文件类型会自动排在它们之后。扩展名相同时，以这里的项目为准，并创建空文件。</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">显示名称</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">扩展名</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">添加</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">恢复初始项目</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">显示名称须为 1～64 个字符，且不能包含文件名中不允许的字符。</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">扩展名须为 1～16 个字符（例如 md），且不能包含句点、空格或文件名中不允许的字符。</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">扩展名 {0} 的项目已存在。</x:String>
 </ResourceDictionary>

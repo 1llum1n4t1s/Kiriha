@@ -65,6 +65,23 @@ public sealed class RecursiveSearchWalkerTests
     }
 
     [Fact]
+    public async Task ワイルドカードを含む語は名前全体と照合しサブフォルダーも探す()
+    {
+        using var temp = new TempDirectory("walker-wildcard");
+        var dir = temp.CreateSubDirectory(Path.Combine("a", "b"));
+        var top = temp.Combine("report.txt");
+        var deep = Path.Combine(dir, "MEMO.TXT");
+        File.WriteAllText(top, "x");
+        File.WriteAllText(deep, "x");
+        File.WriteAllText(temp.Combine("report.txt.bak"), "x");
+        File.WriteAllText(Path.Combine(dir, "notes.md"), "x");
+
+        var (paths, _) = await RunAsync(temp.Root, "*.txt");
+
+        Assert.Equal(new[] { top, deep }.Order(StringComparer.Ordinal), paths.Order(StringComparer.Ordinal));
+    }
+
+    [Fact]
     public async Task フォルダー自身の名前にも一致し中も走査する()
     {
         using var temp = new TempDirectory("walker-dir");

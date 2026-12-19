@@ -257,6 +257,10 @@ public sealed class AppSettings
     /// （詳細は <see cref="TerminalLauncher.RunAsAdmin"/>）。</summary>
     public bool RunTerminalAsAdmin { get; set; }
 
+    /// <summary>「新規ファイル作成」の一覧に出す項目（保存順に並ぶ）。プロパティが無い旧設定は初期項目（<see cref="NewFileItemRules.CreateDefaults"/>）になり、
+    /// 空の配列は空のまま保つ。この PC の ShellNew 登録は保存せず、実行時に走査して後ろへ足す。</summary>
+    public List<Kiriha.Models.NewFileItemSetting> NewFileItems { get; set; } = NewFileItemRules.CreateDefaults();
+
     /// <summary>最小化時にタスクバーではなくタスクトレイに格納する（Discord と同等の挙動、既定 OFF）。</summary>
     public bool MinimizeToTray { get; set; }
 
@@ -374,6 +378,7 @@ public static class SettingsService
         settings.Bookmarks = settings.Bookmarks?.OfType<Kiriha.Models.BookmarkNode>().ToList() ?? [];
         NormalizeBookmarkChildren(settings.Bookmarks);
         settings.QuickAccessOrder = settings.QuickAccessOrder?.OfType<string>().ToList() ?? [];
+        settings.NewFileItems = NewFileItemRules.Normalize(settings.NewFileItems);
         return settings;
     }
 

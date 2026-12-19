@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Rendah</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Standar</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Tinggi</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Dokumen Teks</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Dokumen Markdown</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">File {0}</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">Dokumen Markdown Baru</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">{0} Baru</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">Tidak ada jenis file yang tersedia</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">Item "File baru"</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">Item ini ditampilkan di daftar "File baru" pada bilah perintah dan menu klik kanan. Jenis file yang terdaftar di PC ini ditambahkan otomatis setelahnya. Jika ekstensinya sama, item di sini diutamakan dan membuat file kosong.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">Nama tampilan</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">Ekstensi</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">Tambah</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">Pulihkan item awal</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Nama tampilan harus 1 sampai 64 karakter dan tidak boleh berisi karakter yang tidak dapat dipakai pada nama file.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">Ekstensi harus 1 sampai 16 karakter (misalnya, md) dan tidak boleh berisi titik, spasi, atau karakter yang tidak dapat dipakai pada nama file.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Item untuk ekstensi {0} sudah ada.</x:String>
 </ResourceDictionary>

@@ -4,19 +4,47 @@ using System.Runtime.InteropServices.Marshalling;
 namespace Kiriha.Services;
 
 /// <summary>
-/// シェルコンテキストメニューの末尾へ足すアプリ独自の項目（区切り線付きで 1 件だけ）。
+/// シェルコンテキストメニューの末尾へ足すアプリ独自の項目。
 /// シェル側の verb ではないので、選択時は <see cref="Invoke"/> をそのまま呼ぶ。
 /// </summary>
-/// <param name="Text">メニューに出す表示名（ローカライズ済みの文字列）。</param>
-/// <param name="Invoke">選択されたときに実行する処理。</param>
+/// <param name="Text">メニューに出す表示名（ローカライズ済みの文字列。「&amp;」はアクセスキーとして解釈される）。</param>
+/// <param name="Invoke">選択されたときに実行する処理。<see cref="Children"/> を持つ項目では呼ばれない。</param>
 /// <param name="StockIconId">項目の左に出すシェル標準アイコン（SIID_*）。</param>
 internal sealed record ShellMenuExtraItem(string Text, Action Invoke, uint StockIconId)
 {
+    /// <summary>区切り線。<see cref="Children"/> の中の区切りに使う。</summary>
+    public static ShellMenuExtraItem Separator { get; } = new(string.Empty, static () => { }, 0) { IsSeparator = true };
+
     /// <summary>
     /// この項目が肩代わりするシェル verb。同じ機能が 2 行並ばないよう、メニューから取り除く。
     /// 判定は表示名ではなく正規 verb 名で行う（表示名は Windows の UI 言語で変わる）。
     /// </summary>
     public IReadOnlyCollection<string> ReplacesShellVerbs { get; init; } = [];
+
+    /// <summary>子の項目。1 件以上あればサブメニューとして出す。</summary>
+    public IReadOnlyList<ShellMenuExtraItem> Children { get; init; } = [];
+
+    /// <summary>
+    /// 先頭ドット付きの拡張子（例: ".md"）。指定すると、その拡張子に登録された Windows のアイコンを使い、
+    /// 取れなかったときだけ <see cref="StockIconId"/> へ戻す。
+    /// </summary>
+    public string? IconExtension { get; init; }
+
+    /// <summary>
+    /// アイコン用の Segoe Fluent Icons の字形。指定すると <see cref="GlyphColor"/> で描いた字形を使い、
+    /// 描けなかったときだけ <see cref="StockIconId"/> へ戻す。シェルの標準アイコンに合う色付きの絵が無い項目
+    /// （「新規ファイル作成」）を、ツールバーと同じ絵で出すために使う。
+    /// </summary>
+    public string? Glyph { get; init; }
+
+    /// <summary><see cref="Glyph"/> の色（0xRRGGBB）。</summary>
+    public uint GlyphColor { get; init; }
+
+    /// <summary>選べる状態か。false なら灰色で出す。</summary>
+    public bool IsEnabled { get; init; } = true;
+
+    /// <summary>区切り線か。</summary>
+    public bool IsSeparator { get; init; }
 }
 
 /// <summary>
@@ -40,7 +68,20 @@ internal static partial class ShellContextMenuService
     private const uint MfString = 0x0000;
     private const uint MfSeparator = 0x0800;
     private const uint MfByPosition = 0x0400;
+    private const uint MfGrayed = 0x0001;
+    private const uint MfPopup = 0x0010;
     private const uint MiimBitmap = 0x0080;
+    private const uint MiimId = 0x0002;
+    private const uint MiimFType = 0x0100;
+    private const uint MftSeparator = 0x0800;
+
+    /// <summary>Windows の「新規作成」サブメニューの正規 verb（実測）。Kiriha の「新規ファイル作成」と重なるので落とす。</summary>
+    public const string NewMenuVerb = "New";
+
+    private const uint FileAttributeNormal = 0x0080;
+    private const uint ShgfiIcon = 0x0000_0100;
+    private const uint ShgfiSmallIcon = 0x0000_0001;
+    private const uint ShgfiUseFileAttributes = 0x0000_0010;
 
     private const int SmCxSmIcon = 49;
     private const int SmCySmIcon = 50;
@@ -52,7 +93,7 @@ internal static partial class ShellContextMenuService
     private const uint ShgsiSmallIcon = 0x0000_0001;
 
     /// <summary>アプリ独自項目のコマンド ID。シェル項目は 1〜0x7FFF を使うので、その外側を割り当てる。</summary>
-    private const int ExtraItemCommandId = 0x8000;
+    internal const int ExtraItemCommandId = 0x8000;
 
     /// <summary>CMIC_MASK_UNICODE。立てると *W フィールドが使われる。</summary>
     private const uint CmicMaskUnicode = 0x0000_4000;
@@ -444,19 +485,12 @@ internal static partial class ShellContextMenuService
             // アプリ独自の項目（「新しいタブで開く」「エクスプローラーで開く」等）はシェル項目の後ろへ足す。
             // シェル拡張の項目を押しのけないよう、必ず QueryContextMenu の後に追加する。
             // コマンド ID は ExtraItemCommandId から連番。シェルが使う 1〜0x7FFF の外側なので衝突しない。
+            // サブメニューの子も同じ連番に含め、選ばれた ID から実行する処理を引けるようにする。
+            var extraActions = new List<Action>();
             if (extraItems.Count > 0)
             {
                 AppendMenu(hmenu, MfSeparator, 0, string.Empty);
-                for (var i = 0; i < extraItems.Count; i++)
-                {
-                    var id = ExtraItemCommandId + i;
-                    AppendMenu(hmenu, MfString, (nuint)id, extraItems[i].Text);
-                    var bitmap = SetMenuItemStockIcon(hmenu, id, extraItems[i].StockIconId);
-                    if (bitmap != 0)
-                    {
-                        extraBitmaps.Add(bitmap);
-                    }
-                }
+                AppendExtraItems(hmenu, extraItems, extraActions, extraBitmaps);
             }
 
             // 前面でないウィンドウからだとメニュー外クリックで閉じなくなるため前面化する
@@ -473,9 +507,9 @@ internal static partial class ShellContextMenuService
                 return false;
             }
 
-            if (cmd >= ExtraItemCommandId && cmd < ExtraItemCommandId + extraItems.Count)
+            if (cmd >= ExtraItemCommandId && cmd < ExtraItemCommandId + extraActions.Count)
             {
-                extraItems[cmd - ExtraItemCommandId].Invoke();
+                extraActions[cmd - ExtraItemCommandId]();
                 return true;
             }
 
@@ -564,21 +598,115 @@ internal static partial class ShellContextMenuService
 
         for (var i = GetMenuItemCount(hmenu) - 1; i >= 0; i--)
         {
-            var id = GetMenuItemID(hmenu, i);
-            if (id > 0 && TryGetVerb(menu, id) is { Length: > 0 } verb && removable.Contains(verb))
+            var id = GetCommandIdAt(hmenu, i);
+            if (id is > 0 and <= 0x7FFF && TryGetVerb(menu, id) is { Length: > 0 } verb && removable.Contains(verb))
             {
                 DeleteMenu(hmenu, (uint)i, MfByPosition);
+            }
+        }
+
+        CollapseSeparators(hmenu);
+    }
+
+    /// <summary>
+    /// 項目を取り除いた跡に残る、先頭と連続の区切り線を畳む（Win32 のメニューは自動では畳まない）。
+    /// 末尾の区切り線は、この後ろに独自項目を足すので残す。
+    /// </summary>
+    internal static unsafe void CollapseSeparators(nint hmenu)
+    {
+        var previousIsSeparator = true; // 先頭の区切り線も消すため、直前を区切り線とみなして始める
+        for (var i = 0; i < GetMenuItemCount(hmenu);)
+        {
+            var info = new MenuItemInfoW { Size = (uint)sizeof(MenuItemInfoW), Mask = MiimFType };
+            var isSeparator = GetMenuItemInfo(hmenu, (uint)i, true, ref info) && (info.Type & MftSeparator) != 0;
+            if (isSeparator && previousIsSeparator)
+            {
+                DeleteMenu(hmenu, (uint)i, MfByPosition);
+                continue;
+            }
+
+            previousIsSeparator = isSeparator;
+            i++;
+        }
+    }
+
+    /// <summary>
+    /// 位置 <paramref name="position"/> の項目のコマンド ID。サブメニューの項目も含める
+    /// （GetMenuItemID はサブメニューに -1 を返すが、Windows の「新規作成」はサブメニューの項目自体に
+    /// ID と verb "New" を持つ —— 実測で確認）。
+    /// </summary>
+    private static unsafe int GetCommandIdAt(nint hmenu, int position)
+    {
+        var info = new MenuItemInfoW { Size = (uint)sizeof(MenuItemInfoW), Mask = MiimId };
+        return GetMenuItemInfo(hmenu, (uint)position, true, ref info) ? (int)info.Id : 0;
+    }
+
+    /// <summary>
+    /// アプリ独自の項目を <paramref name="hmenu"/> の末尾へ足す。子を持つ項目はサブメニューにする（再帰）。
+    /// 選べる項目には <c>ExtraItemCommandId + actions の添字</c> をコマンド ID として割り当てる。
+    /// </summary>
+    /// <param name="bitmaps">作成したアイコンの HBITMAP。メニューを破棄した後に呼び出し側が解放する。</param>
+    internal static void AppendExtraItems(
+        nint hmenu, IReadOnlyList<ShellMenuExtraItem> items, List<Action> actions, List<nint> bitmaps)
+    {
+        foreach (var item in items)
+        {
+            if (item.IsSeparator)
+            {
+                AppendMenu(hmenu, MfSeparator, 0, string.Empty);
+                continue;
+            }
+
+            var flags = MfString | (item.IsEnabled ? 0 : MfGrayed);
+            if (item.Children.Count > 0)
+            {
+                var submenu = CreatePopupMenu();
+                if (submenu == 0)
+                {
+                    continue;
+                }
+
+                AppendExtraItems(submenu, item.Children, actions, bitmaps);
+
+                // 親へ付けたサブメニューは、親の DestroyMenu で一緒に破棄される。
+                if (!AppendMenu(hmenu, flags | MfPopup, (nuint)submenu, item.Text))
+                {
+                    DestroyMenu(submenu);
+                    continue;
+                }
+            }
+            else
+            {
+                AppendMenu(hmenu, flags, (nuint)(ExtraItemCommandId + actions.Count), item.Text);
+                actions.Add(item.Invoke);
+            }
+
+            var bitmap = SetMenuItemIcon(hmenu, GetMenuItemCount(hmenu) - 1, item);
+            if (bitmap != 0)
+            {
+                bitmaps.Add(bitmap);
             }
         }
     }
 
     /// <summary>
-    /// メニュー項目の左へシェルの標準アイコンを付ける。戻り値は作成した HBITMAP
+    /// 位置 <paramref name="position"/> のメニュー項目の左へアイコンを付ける。戻り値は作成した HBITMAP
     /// （メニューを破棄した後に <c>DeleteObject</c> する。0 なら付けられなかった）。
     /// </summary>
-    private static unsafe nint SetMenuItemStockIcon(nint hmenu, int commandId, uint stockIconId)
+    /// <remarks>サブメニューの項目はコマンド ID を持たないので、位置で指定する。</remarks>
+    private static unsafe nint SetMenuItemIcon(nint hmenu, int position, ShellMenuExtraItem item)
     {
-        var bitmap = CreateStockIconBitmap(stockIconId);
+        var bitmap = item.Glyph is { Length: > 0 } glyph ? CreateGlyphBitmap(glyph, item.GlyphColor) : 0;
+        if (bitmap == 0 && item.IconExtension is { Length: > 0 } extension)
+        {
+            bitmap = CreateExtensionIconBitmap(extension);
+        }
+
+        if (bitmap == 0)
+        {
+            bitmap = CreateStockIconBitmap(item.StockIconId);
+        }
+
         if (bitmap == 0)
         {
             return 0;
@@ -590,7 +718,7 @@ internal static partial class ShellContextMenuService
             Mask = MiimBitmap,
             BitmapItem = bitmap,
         };
-        if (!SetMenuItemInfo(hmenu, (uint)commandId, false, ref info))
+        if (!SetMenuItemInfo(hmenu, (uint)position, true, ref info))
         {
             DeleteObject(bitmap);
             return 0;
@@ -608,6 +736,115 @@ internal static partial class ShellContextMenuService
             return 0;
         }
 
+        return CreateIconBitmap(icon.Icon);
+    }
+
+    /// <summary>
+    /// 拡張子に登録されたアイコン（小）を描き起こす。ファイルは実在しなくてよい（SHGFI_USEFILEATTRIBUTES）。
+    /// </summary>
+    private static unsafe nint CreateExtensionIconBitmap(string extension)
+    {
+        var info = new ShFileInfoW();
+        if (SHGetFileInfo(extension, FileAttributeNormal, ref info, (uint)sizeof(ShFileInfoW),
+                ShgfiIcon | ShgfiSmallIcon | ShgfiUseFileAttributes) == 0
+            || info.Icon == 0)
+        {
+            return 0;
+        }
+
+        return CreateIconBitmap(info.Icon);
+    }
+
+    /// <summary>
+    /// 字形 1 文字を色 <paramref name="rgb"/>（0xRRGGBB）で、アルファ付き 32bpp のビットマップへ描く。
+    /// GDI の文字描画はアルファを書かないので、黒地に白で描いた明るさをそのまま不透明度に使う
+    /// （ClearType の色にじみを避けるため、グレースケールのアンチエイリアスで描く）。
+    /// </summary>
+    private static unsafe nint CreateGlyphBitmap(string glyph, uint rgb)
+    {
+        var cx = GetSystemMetrics(SmCxSmIcon);
+        var cy = GetSystemMetrics(SmCySmIcon);
+        var hdc = CreateCompatibleDC(0);
+        if (hdc == 0)
+        {
+            return 0;
+        }
+
+        nint bitmap = 0;
+        nint font = 0;
+        try
+        {
+            var header = new BitmapInfoHeader
+            {
+                Size = (uint)sizeof(BitmapInfoHeader),
+                Width = cx,
+                Height = -cy,
+                Planes = 1,
+                BitCount = 32,
+            };
+            bitmap = CreateDIBSection(hdc, ref header, 0, out var bits, 0, 0);
+            if (bitmap == 0 || bits == 0)
+            {
+                return 0;
+            }
+
+            // Windows 11 は Segoe Fluent Icons、Windows 10 は同じ符号位置を持つ Segoe MDL2 Assets
+            font = CreateFont(-cy, 0, 0, 0, FwNormal, 0, 0, 0, DefaultCharset, 0, 0, AntialiasedQuality, 0, "Segoe Fluent Icons");
+            if (font == 0)
+            {
+                font = CreateFont(-cy, 0, 0, 0, FwNormal, 0, 0, 0, DefaultCharset, 0, 0, AntialiasedQuality, 0, "Segoe MDL2 Assets");
+            }
+
+            if (font == 0)
+            {
+                DeleteObject(bitmap);
+                return 0;
+            }
+
+            var previousBitmap = SelectObject(hdc, bitmap);
+            var previousFont = SelectObject(hdc, font);
+            SetBkMode(hdc, Transparent);
+            SetTextColor(hdc, 0x00FFFFFF);
+            var rect = new Rect { Right = cx, Bottom = cy };
+            DrawText(hdc, glyph, glyph.Length, ref rect, DtCenter | DtVCenter | DtSingleLine | DtNoPrefix);
+            GdiFlush();
+            SelectObject(hdc, previousFont);
+            SelectObject(hdc, previousBitmap);
+
+            // 白で描いた明るさ＝不透明度。メニューは乗算済みアルファで合成するので、色にも掛けておく
+            var r = (rgb >> 16) & 0xFF;
+            var g = (rgb >> 8) & 0xFF;
+            var b = rgb & 0xFF;
+            var pixels = new Span<uint>((void*)bits, cx * cy);
+            for (var i = 0; i < pixels.Length; i++)
+            {
+                var alpha = pixels[i] & 0xFF;
+                pixels[i] = alpha << 24 | (r * alpha / 255) << 16 | (g * alpha / 255) << 8 | (b * alpha / 255);
+            }
+
+            var result = bitmap;
+            bitmap = 0;
+            return result;
+        }
+        finally
+        {
+            if (bitmap != 0)
+            {
+                DeleteObject(bitmap);
+            }
+
+            if (font != 0)
+            {
+                DeleteObject(font);
+            }
+
+            DeleteDC(hdc);
+        }
+    }
+
+    /// <summary>HICON をメニューが扱える 32bpp のビットマップへ描き起こし、HICON は破棄する。</summary>
+    private static unsafe nint CreateIconBitmap(nint hicon)
+    {
         try
         {
             var cx = GetSystemMetrics(SmCxSmIcon);
@@ -636,7 +873,7 @@ internal static partial class ShellContextMenuService
                 }
 
                 var previous = SelectObject(hdc, bitmap);
-                DrawIconEx(hdc, 0, 0, icon.Icon, cx, cy, 0, 0, DiNormal);
+                DrawIconEx(hdc, 0, 0, hicon, cx, cy, 0, 0, DiNormal);
                 SelectObject(hdc, previous);
                 return bitmap;
             }
@@ -647,7 +884,7 @@ internal static partial class ShellContextMenuService
         }
         finally
         {
-            DestroyIcon(icon.Icon);
+            DestroyIcon(hicon);
         }
     }
 
@@ -747,6 +984,11 @@ internal static partial class ShellContextMenuService
     private static partial bool SetMenuItemInfo(nint hMenu, uint item,
         [MarshalAs(UnmanagedType.Bool)] bool byPosition, ref MenuItemInfoW info);
 
+    [LibraryImport("user32.dll", EntryPoint = "GetMenuItemInfoW")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetMenuItemInfo(nint hMenu, uint item,
+        [MarshalAs(UnmanagedType.Bool)] bool byPosition, ref MenuItemInfoW info);
+
     [LibraryImport("user32.dll")]
     private static partial int GetSystemMetrics(int index);
 
@@ -761,6 +1003,42 @@ internal static partial class ShellContextMenuService
 
     [LibraryImport("gdi32.dll")]
     private static partial nint CreateCompatibleDC(nint hdc);
+
+    private const int FwNormal = 400;
+    private const uint DefaultCharset = 1;
+    private const uint AntialiasedQuality = 4;
+    private const int Transparent = 1;
+    private const uint DtCenter = 0x0001;
+    private const uint DtVCenter = 0x0004;
+    private const uint DtSingleLine = 0x0020;
+    private const uint DtNoPrefix = 0x0800;
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Rect
+    {
+        public int Left;
+        public int Top;
+        public int Right;
+        public int Bottom;
+    }
+
+    [LibraryImport("gdi32.dll", EntryPoint = "CreateFontW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint CreateFont(int height, int width, int escapement, int orientation, int weight,
+        uint italic, uint underline, uint strikeOut, uint charSet, uint outPrecision, uint clipPrecision,
+        uint quality, uint pitchAndFamily, string faceName);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial int SetBkMode(nint hdc, int mode);
+
+    [LibraryImport("gdi32.dll")]
+    private static partial uint SetTextColor(nint hdc, uint color);
+
+    [LibraryImport("gdi32.dll")]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GdiFlush();
+
+    [LibraryImport("user32.dll", EntryPoint = "DrawTextW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial int DrawText(nint hdc, string text, int count, ref Rect rect, uint format);
 
     [LibraryImport("gdi32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
@@ -811,6 +1089,20 @@ internal static partial class ShellContextMenuService
         public int YPelsPerMeter;
         public uint ClrUsed;
         public uint ClrImportant;
+    }
+
+    [LibraryImport("shell32.dll", EntryPoint = "SHGetFileInfoW", StringMarshalling = StringMarshalling.Utf16)]
+    private static partial nint SHGetFileInfo(string path, uint fileAttributes, ref ShFileInfoW info, uint infoSize, uint flags);
+
+    /// <summary>SHFILEINFOW。</summary>
+    [StructLayout(LayoutKind.Sequential)]
+    private unsafe struct ShFileInfoW
+    {
+        public nint Icon;
+        public int IconIndex;
+        public uint Attributes;
+        public fixed char DisplayName[260];
+        public fixed char TypeName[80];
     }
 
     [StructLayout(LayoutKind.Sequential)]

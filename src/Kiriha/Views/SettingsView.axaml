@@ -259,6 +259,80 @@
                                            Text="{DynamicResource Text.Settings.ContextMenu.Note}" />
                             </StackPanel>
                         </HeaderedContentControl>
+
+                        <!-- 「新規ファイル作成」の一覧（コマンドバーと背景の右クリック）に出す項目。
+                             ここの項目は空のファイルを作る。この PC の ShellNew 登録は自動で後ろへ並ぶ。 -->
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.NewFile}">
+                            <StackPanel Spacing="10">
+                                <TextBlock Classes="settingscaption" Margin="0" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.NewFile.Note}" />
+
+                                <ItemsControl ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NewFileItems}">
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:NewFileItemViewModel">
+                                            <Grid ColumnDefinitions="Auto,*,Auto,Auto" Margin="0,2">
+                                                <Panel Grid.Column="0" Width="16" Height="16" Margin="0,0,10,0" VerticalAlignment="Center">
+                                                    <Image Source="{Binding Icon}" Width="16" Height="16"
+                                                           IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNotNull}}" />
+                                                    <TextBlock Classes="fico" Text="&#xE8A5;" FontSize="14"
+                                                               HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                               IsVisible="{Binding Icon, Converter={x:Static ObjectConverters.IsNull}}" />
+                                                </Panel>
+                                                <TextBlock Grid.Column="1" Text="{Binding DisplayName}" FontSize="13"
+                                                           VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                <TextBlock Grid.Column="2" Text="{Binding Extension}" FontSize="12.5"
+                                                           Foreground="{DynamicResource TextSecondary}"
+                                                           Margin="12,0" VerticalAlignment="Center" />
+                                                <Button Grid.Column="3" Classes="cmd cmdicon" Content="&#xE74D;"
+                                                        VerticalAlignment="Center"
+                                                        ToolTip.Tip="{DynamicResource Text.Common.Delete}"
+                                                        AutomationProperties.Name="{DynamicResource Text.Common.Delete}"
+                                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveNewFileItemCommand}"
+                                                        CommandParameter="{Binding}" />
+                                            </Grid>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+
+                                <!-- 追加の入力。プレースホルダーは使わず、ラベルを上に置く。Enter でも追加できる。 -->
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="{DynamicResource Text.Settings.NewFile.NameLabel}" FontSize="13" />
+                                        <TextBox Classes="settingsfield" MinWidth="220" MaxLength="64"
+                                                 AutomationProperties.Name="{DynamicResource Text.Settings.NewFile.NameLabel}"
+                                                 Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NewFileNameInput, Mode=TwoWay}">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter"
+                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).AddNewFileItemCommand}" />
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                    </StackPanel>
+                                    <StackPanel Spacing="4">
+                                        <TextBlock Text="{DynamicResource Text.Settings.NewFile.ExtensionLabel}" FontSize="13" />
+                                        <TextBox Classes="settingsfield" MinWidth="120" MaxLength="20"
+                                                 AutomationProperties.Name="{DynamicResource Text.Settings.NewFile.ExtensionLabel}"
+                                                 Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NewFileExtensionInput, Mode=TwoWay}">
+                                            <TextBox.KeyBindings>
+                                                <KeyBinding Gesture="Enter"
+                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).AddNewFileItemCommand}" />
+                                            </TextBox.KeyBindings>
+                                        </TextBox>
+                                    </StackPanel>
+                                    <Button Classes="cmd" VerticalAlignment="Bottom"
+                                            Content="{DynamicResource Text.Settings.NewFile.Add}"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).AddNewFileItemCommand}" />
+                                </StackPanel>
+
+                                <TextBlock FontSize="12" TextWrapping="Wrap"
+                                           Foreground="{DynamicResource TreeInputErrorText}"
+                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NewFileItemError, Converter={x:Static StringConverters.IsNotNullOrEmpty}}"
+                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).NewFileItemError}" />
+
+                                <Button Classes="cmd" HorizontalAlignment="Left"
+                                        Content="{DynamicResource Text.Settings.NewFile.RestoreDefaults}"
+                                        Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RestoreNewFileItemDefaultsCommand}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
                     </StackPanel>
                 </ScrollViewer>
             </TabItem>

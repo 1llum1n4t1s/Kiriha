@@ -166,6 +166,14 @@ public partial class MainWindow
             CreateFileListTarget(tab, paths, !isBackground && SelectionMatches(tab, paths), screen), kirihaVerbs);
         kirihaVerbs.IntersectWith(WindowsTerminalVerbs.Append("runas"));
 
+        // 背景では Windows の「新規作成」を Kiriha の「新規フォルダー作成」「新規ファイル作成」に置き換える
+        // （同じ役割の項目が 2 つ並ぶのを避ける。Windows 側のショートカット作成はこのメニューから無くなる）。
+        if (isBackground)
+        {
+            kirihaVerbs.Add(ShellContextMenuService.NewMenuVerb);
+            extras.InsertRange(0, [BuildNewFolderEntry(tab), BuildNewFileSubMenu(tab)]);
+        }
+
         var items = ConvertShellItems(
             session,
             session.Items,
@@ -215,6 +223,11 @@ public partial class MainWindow
         {
             items.Add(BuildSortSubMenu(tab));
             items.Add(BuildViewSubMenu(tab));
+            items.Add(ExplorerMenuEntry.Separator);
+
+            // Modern では Windows の「新規作成」を出さないので、Kiriha の一覧だけになる。
+            // Shell / System では Windows の「新規作成」に加えて、末尾の Kiriha の項目にも並べる。
+            items.Add(BuildNewFileSubMenu(tab));
             items.Add(ExplorerMenuEntry.Separator);
         }
 
@@ -277,7 +290,8 @@ public partial class MainWindow
 
     /// <summary>
     /// 背景（何も無いところ）を右クリックしたときの、上部の横並びアイコン行
-    /// （貼り付け / すべて選択 / 新規フォルダー / 新規ファイル / 最新の情報に更新 / プロパティ）。
+    /// （貼り付け / すべて選択 / 新規フォルダー / 最新の情報に更新 / プロパティ）。
+    /// 新規ファイルは種類を選ぶ一覧になるため、アイコン行ではなく本文のサブメニュー（<see cref="BuildNewFileSubMenu"/>）に置く。
     /// </summary>
     /// <remarks>
     /// 選択時のアイコン行がエクスプローラーの並びをなぞっているのに対し、こちらは Kiriha 独自。
@@ -315,13 +329,6 @@ public partial class MainWindow
         });
         header.Add(new ExplorerMenuEntry
         {
-            Text = LocalizationService.Text("Text.Command.NewFile"),
-            Glyph = GlyphNewFile,
-            IsEnabled = tab.CanCreateNew,
-            Invoke = tab.CreateNewTextFile,
-        });
-        header.Add(new ExplorerMenuEntry
-        {
             Text = LocalizationService.Text("Text.Command.Refresh"),
             Glyph = GlyphRefresh,
             Invoke = () => tab.RefreshCommand.Execute(null),
@@ -336,6 +343,15 @@ public partial class MainWindow
         excludedVerbs.Add("paste");
         excludedVerbs.Add("properties");
     }
+
+    /// <summary>背景メニュー（シェル）の「新規フォルダー作成」。Windows の「新規作成」を外す代わりに置く。</summary>
+    private static ExplorerMenuEntry BuildNewFolderEntry(TabViewModel tab) => new()
+    {
+        Text = LocalizationService.Text("Text.Command.NewFolder"),
+        Glyph = GlyphNewFolder,
+        IsEnabled = tab.CanCreateNew,
+        Invoke = tab.CreateNewFolder,
+    };
 
     /// <summary>背景メニューの「並べ替え」。コマンドバーの並べ替えボタンと同じ中身。</summary>
     private static ExplorerMenuEntry BuildSortSubMenu(TabViewModel tab)

@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">अल्पः</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">सामान्यः</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">अधिकः</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">पाठ्यपत्रम्</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown पत्रम्</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} सञ्चिका</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">नवीनं Markdown पत्रम्</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">नवीनम् {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">रचयितुं योग्याः सञ्चिकाप्रकाराः न सन्ति</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">«नवीना सञ्चिका» इत्यस्य वस्तूनि</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">एतानि वस्तूनि आज्ञापट्टिकायां दक्षिणक्लिक्-सूच्यां च «नवीना सञ्चिका» इति सूच्यां दृश्यन्ते। अस्मिन् PC मध्ये पञ्जीकृताः सञ्चिकाप्रकाराः एतेषां पश्चात् स्वयं योज्यन्ते। विस्तारः समानः चेत् अत्रत्यं वस्तु प्राधान्यं लभते, रिक्तां सञ्चिकां च रचयति।</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">प्रदर्शननाम</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">विस्तारः</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">योजय</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">प्रारम्भिकवस्तूनि पुनःस्थापय</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">प्रदर्शननाम 1 तः 64 अक्षराणि भवेत्, सञ्चिकानाम्नि अननुमतानि अक्षराणि च न योज्यानि।</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">विस्तारः 1 तः 16 अक्षराणि भवेत् (यथा md); बिन्दुः, रिक्तस्थानं, सञ्चिकानाम्नि अननुमतानि अक्षराणि च न योज्यानि।</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">{0} विस्तारस्य वस्तु पूर्वमेव अस्ति।</x:String>
 </ResourceDictionary>

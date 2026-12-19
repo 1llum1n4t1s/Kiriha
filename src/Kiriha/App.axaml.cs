@@ -109,6 +109,10 @@ public partial class App : Application
                 // 実際に右クリックする前に捨て呼び出しを済ませておく（詳細は WarmUp のコメント）。
                 Services.ShellMenuSession.WarmUp();
 
+                // 「新規ファイル作成」の一覧に出す、この PC の ShellNew 登録の走査。レジストリを大量に読むため
+                // UI スレッドでは行わず背景で始める（メニューは手元の結果で即表示し、古ければ開くたびに再走査する）。
+                viewModel.NewFileCatalog.StartRefresh();
+
                 // 右クリックメニューと既定フォルダーアプリの登録が崩れていれば直す。
                 // メニュー名の解決に Application.Resources を使うため、言語が確定するこの時点で行う
                 // （崩れていなければレジストリを読むだけで何も書かない）。

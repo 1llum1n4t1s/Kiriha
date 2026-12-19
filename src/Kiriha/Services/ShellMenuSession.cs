@@ -426,7 +426,8 @@ internal sealed partial class ShellMenuSession : IDisposable
                 Text = display,
                 Shortcut = shortcut,
                 CommandId = info.SubMenu != 0 ? 0 : (int)info.Id,
-                Verb = info.SubMenu != 0 ? null : TryGetVerb((int)info.Id),
+                // サブメニューの項目も ID を持てば verb を引く（Windows の「新規作成」は "New" を返す）。
+                Verb = info.SubMenu == 0 || info.Id is > 0 and <= 0x7FFF ? TryGetVerb((int)info.Id) : null,
                 IsEnabled = (info.State & MfsGrayed) == 0,
                 IsChecked = (info.State & MfsChecked) != 0,
                 IsDefault = (info.State & MfsDefault) != 0,

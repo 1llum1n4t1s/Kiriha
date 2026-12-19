@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Меньше</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Обычно</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Больше</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Текстовый документ</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Документ Markdown</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">Файл {0}</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">Новый документ Markdown</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">Новый {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">Нет доступных типов файлов</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">Элементы «Новый файл»</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">Эти элементы отображаются в списке «Новый файл» на панели команд и в контекстном меню. Типы файлов, зарегистрированные на этом компьютере, добавляются после них автоматически. Если расширение совпадает, приоритет у элемента отсюда, и создаётся пустой файл.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">Отображаемое имя</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">Расширение</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">Добавить</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">Восстановить исходные элементы</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Отображаемое имя должно содержать от 1 до 64 символов и не может включать символы, недопустимые в именах файлов.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">Расширение должно содержать от 1 до 16 символов (например, md) и не может включать точку, пробел и символы, недопустимые в именах файлов.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Элемент для расширения {0} уже существует.</x:String>
 </ResourceDictionary>

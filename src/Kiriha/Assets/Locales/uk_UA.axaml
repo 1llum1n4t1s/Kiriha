@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Менше</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Звичайно</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Більше</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Текстовий документ</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Документ Markdown</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">Файл {0}</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">Новий документ Markdown</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">Новий {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">Немає доступних типів файлів</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">Елементи «Новий файл»</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">Ці елементи відображаються в списку «Новий файл» на панелі команд і в контекстному меню. Типи файлів, зареєстровані на цьому ПК, додаються після них автоматично. Якщо розширення збігається, пріоритет має елемент звідси, і створюється порожній файл.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">Відображувана назва</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">Розширення</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">Додати</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">Відновити початкові елементи</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Відображувана назва має містити від 1 до 64 символів і не може містити символи, недопустимі в іменах файлів.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">Розширення має містити від 1 до 16 символів (наприклад, md) і не може містити крапку, пробіл чи символи, недопустимі в іменах файлів.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Елемент для розширення {0} уже існує.</x:String>
 </ResourceDictionary>

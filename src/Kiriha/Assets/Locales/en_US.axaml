@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Low</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Normal</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">High</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Text Document</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown Document</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} File</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">New Markdown Document</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">New {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">No file types available</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">New file items</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">These items appear in the New file list on the command bar and in the right-click menu. File types registered on this PC are added after them automatically. If an extension is the same, the item here takes priority and creates an empty file.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">Display name</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">Extension</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">Add</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">Restore default items</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">The display name must be 1 to 64 characters and cannot contain characters that are not allowed in file names.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">The extension must be 1 to 16 characters (for example, md) and cannot contain periods, spaces, or characters that are not allowed in file names.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">An item for the extension {0} already exists.</x:String>
 </ResourceDictionary>

@@ -112,6 +112,73 @@ public class SettingsServiceTests
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.corrupt.json"));
     }
 
+    // ---- 新規ファイルの項目 ----
+
+    [Fact]
+    public void 新規ファイルの項目が無い旧い設定は既定の2件になる()
+    {
+        using var scope = new AppStorageScope();
+        File.WriteAllText(scope.SettingsPath, """{"SidebarWidth":321}""");
+
+        var settings = SettingsService.Load();
+
+        Assert.Equal(["Text", "Markdown", "Csv", "Sql", "Json", "Yaml", "Toml"], settings.NewFileItems.Select(item => item.Preset));
+    }
+
+    [Fact]
+    public void 空の配列の新規ファイルの項目は空のまま読む()
+    {
+        using var scope = new AppStorageScope();
+        File.WriteAllText(scope.SettingsPath, """{"NewFileItems":[]}""");
+
+        Assert.Empty(SettingsService.Load().NewFileItems);
+    }
+
+    [Fact]
+    public void nullの新規ファイルの項目は既定の2件になる()
+    {
+        using var scope = new AppStorageScope();
+        File.WriteAllText(scope.SettingsPath, """{"NewFileItems":null}""");
+
+        Assert.Equal(["Text", "Markdown", "Csv", "Sql", "Json", "Yaml", "Toml"], SettingsService.Load().NewFileItems.Select(item => item.Preset));
+    }
+
+    [Fact]
+    public void 新規ファイルの利用者項目は保存して読み直せ組み込み項目は識別子だけが残る()
+    {
+        using var scope = new AppStorageScope();
+        var settings = new AppSettings
+        {
+            NewFileItems =
+            [
+                new NewFileItemSetting { Preset = "Markdown" },
+                new NewFileItemSetting { Name = "設定ファイル", Extension = "cfg" },
+            ],
+        };
+
+        SettingsService.Save(settings);
+        var json = File.ReadAllText(scope.SettingsPath);
+        var loaded = SettingsService.Load();
+
+        Assert.Contains("\"Markdown\"", json);
+        Assert.Equal(
+            [("Markdown", null, null), (null, "設定ファイル", ".cfg")],
+            loaded.NewFileItems.Select(item => (item.Preset, item.Name, item.Extension)));
+    }
+
+    [Fact]
+    public void 不正な新規ファイルの項目は読み込み時に除かれる()
+    {
+        using var scope = new AppStorageScope();
+        File.WriteAllText(
+            scope.SettingsPath,
+            """{"NewFileItems":[null,{"Name":"x","Extension":"a.b"},{"Name":"ok","Extension":"*.ok"}]}""");
+
+        var item = Assert.Single(SettingsService.Load().NewFileItems);
+
+        Assert.Equal(("ok", ".ok"), (item.Name, item.Extension));
+    }
+
     /// <summary>読めなかった理由が内容の破損ではなく I/O の失敗なら、壊れたものとして退避しない。</summary>
     [Fact]
     public void 本体を開けないだけなら退避せず既定値を返すこと()

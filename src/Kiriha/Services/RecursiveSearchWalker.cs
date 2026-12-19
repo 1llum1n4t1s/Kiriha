@@ -45,7 +45,7 @@ internal static class RecursiveSearchWalker
             : Math.Clamp(Environment.ProcessorCount, 2, 8);
 
     /// <summary>
-    /// 検索を始める。<paramref name="query"/> は名前の部分一致（大文字小文字を区別しない）。
+    /// 検索を始める。<paramref name="query"/> は <see cref="SearchNameMatcher"/> で照合する（部分一致。「*」「?」を含めば名前全体へのワイルドカード）。
     /// 隠し属性は <paramref name="showHidden"/> が false のときだけ除外し、システム属性は常に除外する
     /// （除外したフォルダーの中へは潜らない）。再解析ポイント（ジャンクション・シンボリックリンク）の先へは潜らない。
     /// </summary>
@@ -180,6 +180,7 @@ internal static class RecursiveSearchWalker
         CancellationTokenSource stop)
     {
         var stopToken = stop.Token;
+        var matcher = new SearchNameMatcher(query);
         try
         {
             // SysEntry は FindNextFile 由来のメタデータをそのまま返すので、FileInfo / DirectoryInfo の
@@ -190,7 +191,7 @@ internal static class RecursiveSearchWalker
                 (ref SysEntry e) =>
                 {
                     var child = IsTraversableDirectory(ref e) ? e.ToFullPath() : null;
-                    var hit = e.FileName.Contains(query, StringComparison.OrdinalIgnoreCase) ? factory(ref e) : null;
+                    var hit = matcher.IsMatch(e.FileName) ? factory(ref e) : null;
                     return (hit, child);
                 },
                 options)
@@ -198,7 +199,7 @@ internal static class RecursiveSearchWalker
                 ShouldIncludePredicate = (ref SysEntry e) =>
                 {
                     stopToken.ThrowIfCancellationRequested();
-                    return IsTraversableDirectory(ref e) || e.FileName.Contains(query, StringComparison.OrdinalIgnoreCase);
+                    return IsTraversableDirectory(ref e) || matcher.IsMatch(e.FileName);
                 },
             };
 

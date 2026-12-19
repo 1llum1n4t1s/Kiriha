@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Faible</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Standard</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Élevée</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Document texte</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Document Markdown</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">Fichier {0}</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">Nouveau document Markdown</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">Nouveau {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">Aucun type de fichier disponible</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">Éléments de « Nouveau fichier »</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">Ces éléments apparaissent dans la liste « Nouveau fichier » de la barre de commandes et du menu contextuel. Les types de fichier enregistrés sur ce PC sont ajoutés automatiquement à la suite. Si l'extension est identique, l'élément défini ici est prioritaire et crée un fichier vide.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">Nom affiché</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">Extension</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">Ajouter</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">Restaurer les éléments initiaux</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Le nom affiché doit comporter de 1 à 64 caractères et ne peut pas contenir de caractères interdits dans un nom de fichier.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">L'extension doit comporter de 1 à 16 caractères (par exemple, md) et ne peut contenir ni point, ni espace, ni caractère interdit dans un nom de fichier.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Un élément existe déjà pour l'extension {0}.</x:String>
 </ResourceDictionary>

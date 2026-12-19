@@ -488,6 +488,29 @@ public sealed class TabViewModelNavigationTests : IDisposable
     }
 
     [Fact]
+    public async Task ワイルドカードを含む検索語は名前全体と照合して一覧を絞り込む()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("filter-wildcard");
+        foreach (var name in new[] { "report.txt", "old report.txt", "photo.png", "report.txt.bak" }) temp.CreateFile(name);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SearchText = "*.TXT";
+            tab.ApplyFilter();
+            var byExtension = EntryNames(tab);
+
+            tab.SearchText = "rep*";
+            tab.ApplyFilter();
+
+            Assert.Equal(
+                ("old report.txt,report.txt", "report.txt,report.txt.bak"),
+                (byExtension, EntryNames(tab)));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
     public async Task 再帰検索はサブフォルダーの一致を場所つきで一覧にする()
     {
         using var storage = new AppStorageScope();
@@ -841,7 +864,114 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     }
 
-    // ---- 新規ファイル（CreateNewTextFile） ----
+    // ---- 新規ファイル（CreateNewFile） ----
+
+    private static NewFileChoice TextChoice { get; } =
+        new("テキスト ドキュメント", ".txt", "Text.New.TextDocumentName", NewFileContent.Empty, false, null);
+
+    private static NewFileChoice MarkdownChoice { get; } =
+        new("Markdown ドキュメント", ".md", "Text.New.MarkdownDocumentName", NewFileContent.Empty, false, null);
+
+    [Fact]
+    public async Task マークダウンの新規ファイルは完全名の長さ0のmdを作る()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("new-file-md");
+        var tab = await OpenAsync(temp.Root);
+        var requested = new TaskCompletionSource<FileSystemEntry>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
+        try
+        {
+            tab.CreateNewFile(MarkdownChoice);
+            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+            var expected = Path.Combine(temp.Root, "新しい Markdown ドキュメント.md");
+            Assert.Equal((expected, 0L), (entry.FullPath, new FileInfo(expected).Length));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 利用者項目の新規ファイルは新しい表示名の名前で空のファイルを作り重複には番号を付ける()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("new-file-user");
+        temp.CreateFile("新規 設定ファイル.cfg", 5);
+        var tab = await OpenAsync(temp.Root);
+        var requested = new TaskCompletionSource<FileSystemEntry>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
+        try
+        {
+            tab.CreateNewFile(new NewFileChoice("設定ファイル", ".cfg", null, NewFileContent.Empty, false, null));
+            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+
+            var expected = temp.Combine("新規 設定ファイル (2).cfg");
+            Assert.Equal((expected, 0L, 5L), (entry.FullPath, new FileInfo(expected).Length, new FileInfo(temp.Combine("新規 設定ファイル.cfg")).Length));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task Windowsの項目のバイト列とテンプレートは中身ごと作る()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("new-file-content");
+        var template = temp.CreateFile("template.dat", 0);
+        await File.WriteAllBytesAsync(template, [9, 8, 7, 6]);
+        var tab = await OpenAsync(temp.Root);
+        var requested = new List<FileSystemEntry>();
+        tab.RenameRequested += (_, entry) => requested.Add(entry);
+        try
+        {
+            tab.CreateNewFile(new NewFileChoice("Data 型", ".dta", null, NewFileContent.FromBytes([1, 2, 3]), true, null));
+            await WaitUntilAsync(() => requested.Count == 1, "1 件目の名前入力依頼");
+            tab.CreateNewFile(new NewFileChoice("テンプレート型", ".tpl", null, NewFileContent.FromTemplate(template), true, null));
+            await WaitUntilAsync(() => requested.Count == 2, "2 件目の名前入力依頼");
+
+            Assert.Equal(
+                ("010203", "09080706"),
+                (Convert.ToHexString(await File.ReadAllBytesAsync(temp.Combine("新規 Data 型.dta"))),
+                    Convert.ToHexString(await File.ReadAllBytesAsync(temp.Combine("新規 テンプレート型.tpl")))));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task テンプレートが無ければ何も作らず作成失敗を表示する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("new-file-missing-template");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.CreateNewFile(new NewFileChoice("テンプレート型", ".tpl", null, NewFileContent.FromTemplate(temp.Combine("gone.tpl")), true, null));
+            await WaitUntilAsync(() => tab.StatusText.StartsWith("作成できませんでした", StringComparison.Ordinal), "作成失敗の表示");
+
+            Assert.Empty(Directory.GetFileSystemEntries(temp.Root));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 空でないテンプレートのファイルは名前入力をキャンセルしても残す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("new-file-template-cancel");
+        var template = temp.CreateFile("template.dat", 0);
+        await File.WriteAllBytesAsync(template, [1, 2, 3]);
+        var tab = await OpenAsync(temp.Root);
+        var requested = new TaskCompletionSource<FileSystemEntry>(TaskCreationOptions.RunContinuationsAsynchronously);
+        tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
+        try
+        {
+            tab.CreateNewFile(new NewFileChoice("テンプレート型", ".tpl", null, NewFileContent.FromTemplate(template), true, null));
+            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            await tab.CancelPendingNewItemAsync(entry);
+
+            Assert.Equal(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(entry.FullPath));
+        }
+        finally { tab.Detach(); }
+    }
 
     [Fact]
     public async Task 新規ファイルを作ると空のテキストを選択して名前入力を依頼する()
@@ -853,7 +983,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
         try
         {
-            tab.CreateNewTextFile();
+            tab.CreateNewFile(TextChoice);
             var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
 
             var expected = Path.Combine(temp.Root, LocalizationService.Text("Text.New.TextDocumentName") + ".txt");
@@ -873,7 +1003,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
         try
         {
-            tab.CreateNewTextFile();
+            tab.CreateNewFile(TextChoice);
             var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
             await tab.CancelPendingNewItemAsync(entry);
 
@@ -892,7 +1022,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
         try
         {
-            tab.CreateNewTextFile();
+            tab.CreateNewFile(TextChoice);
             var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
             await File.WriteAllTextAsync(entry.FullPath, "keep");
             await tab.CancelPendingNewItemAsync(entry);

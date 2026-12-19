@@ -138,6 +138,50 @@ internal static partial class ShellThumbnailService
     }
 
     /// <summary>
+    /// 拡張子（".md" など）に登録された Windows のアイコンを取得する。ファイルの実在は要らない。
+    /// 新規ファイルの一覧のように、まだファイルが無い種類の絵を出すために使う。
+    /// 取得できなければ null（呼び出し側はグリフで代用する）。
+    /// </summary>
+    public static Bitmap? TryGetExtensionIcon(string extension, int size = 32)
+    {
+        if (string.IsNullOrEmpty(extension) || size <= 0)
+        {
+            return null;
+        }
+
+        var initializeResult = ComApartment.Initialize(ComApartment.Multithreaded, out var shouldUninitialize);
+        if (ComApartment.IsFailure(initializeResult))
+        {
+            return null;
+        }
+
+        try
+        {
+            return TryGetSystemIconIndex(
+                    extension,
+                    FileAttributeNormal,
+                    ShgfiUseFileAttributes,
+                    out var index,
+                    out _,
+                    out var imageList)
+                ? TryCopySystemIcon(index, size, imageList)
+                : null;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException($"拡張子のアイコンを読み込めませんでした: {extension}", ex);
+            return null;
+        }
+        finally
+        {
+            if (shouldUninitialize)
+            {
+                ComApartment.CoUninitialize();
+            }
+        }
+    }
+
+    /// <summary>
     /// フォルダーツリー用の <see cref="TryGetIcon"/>。システムイメージ一覧の番号が同じフォルダーには
     /// <paramref name="sharedByIndex"/> の画像を共有して返す（呼び出し側は解放しないこと）。
     /// desktop.ini などの固有アイコンは番号が異なるため、別の画像になる。

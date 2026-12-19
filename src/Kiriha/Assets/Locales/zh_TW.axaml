@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">較少</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">標準</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">較多</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">文字文件</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown 文件</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} 檔案</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">新 Markdown 文件</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">新 {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">沒有可建立的檔案類型</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">「新增檔案」項目</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">這些項目會顯示在命令列和右鍵功能表的「新增檔案」清單中。這部電腦上註冊的檔案類型會自動排在它們之後。副檔名相同時，以此處的項目為優先，並建立空白檔案。</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">顯示名稱</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">副檔名</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">新增</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">還原初始項目</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">顯示名稱須為 1～64 個字元，且不能包含檔案名稱中不允許的字元。</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">副檔名須為 1～16 個字元（例如 md），且不能包含句點、空白或檔案名稱中不允許的字元。</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">已有副檔名 {0} 的項目。</x:String>
 </ResourceDictionary>

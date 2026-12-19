@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">적게</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">표준</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">많이</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">텍스트 문서</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown 문서</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} 파일</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">새 Markdown 문서</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">새 {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">만들 수 있는 파일 형식이 없습니다</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">새 파일 항목</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">명령 모음과 오른쪽 클릭 메뉴의 '새 파일' 목록에 표시되는 항목입니다. 이 PC에 등록된 파일 형식은 이 항목들 뒤에 자동으로 표시됩니다. 확장명이 같으면 여기의 항목이 우선하며 빈 파일이 만들어집니다.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">표시 이름</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">확장명</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">추가</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">초기 항목 복원</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">표시 이름은 1~64자여야 하며 파일 이름에 사용할 수 없는 문자는 넣을 수 없습니다.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">확장명은 1~16자여야 하며 '.', 공백, 파일 이름에 사용할 수 없는 문자는 넣을 수 없습니다. (예: md)</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">확장명 {0} 항목이 이미 있습니다.</x:String>
 </ResourceDictionary>

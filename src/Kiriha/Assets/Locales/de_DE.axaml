@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Gering</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Standard</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Hoch</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Textdokument</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown-Dokument</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0}-Datei</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">Neues Markdown-Dokument</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">Neu - {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">Keine Dateitypen verfügbar</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">Elemente für „Neue Datei“</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">Diese Elemente erscheinen in der Liste „Neue Datei“ der Befehlsleiste und des Kontextmenüs. Auf diesem PC registrierte Dateitypen werden automatisch dahinter eingereiht. Bei gleicher Erweiterung hat das Element hier Vorrang und erstellt eine leere Datei.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">Anzeigename</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">Erweiterung</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">Hinzufügen</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">Standardelemente wiederherstellen</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Der Anzeigename muss 1 bis 64 Zeichen lang sein und darf keine Zeichen enthalten, die in Dateinamen nicht erlaubt sind.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">Die Erweiterung muss 1 bis 16 Zeichen lang sein (z. B. md) und darf weder Punkte, Leerzeichen noch in Dateinamen unzulässige Zeichen enthalten.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Für die Erweiterung {0} gibt es bereits ein Element.</x:String>
 </ResourceDictionary>

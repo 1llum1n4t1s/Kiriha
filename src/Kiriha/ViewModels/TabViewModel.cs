@@ -4541,7 +4541,8 @@ public partial class TabViewModel : ObservableObject
         IEnumerable<FileSystemEntry> filteredQuery = _allEntries;
         if (query.Length > 0)
         {
-            filteredQuery = filteredQuery.Where(e => e.Name.Contains(query, StringComparison.OrdinalIgnoreCase));
+            var matcher = new SearchNameMatcher(query);
+            filteredQuery = filteredQuery.Where(e => matcher.IsMatch(e.Name));
         }
         var filtered = filteredQuery.ToList();
 
@@ -6111,18 +6112,23 @@ public partial class TabViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 新規テキスト ドキュメント（空の .txt）を作成し、選択して即リネーム入力へ。
-    /// エクスプローラーの「新規作成 → テキスト ドキュメント」と同じ名前・拡張子にする。
+    /// 一覧で選んだ種類の新規ファイルを作成し、選択して即リネーム入力へ。
+    /// 名前は組み込み項目なら言語ごとの完全名（例: 「新しいテキスト ドキュメント」）、
+    /// それ以外は「新しい {表示名}」で、エクスプローラーの「新規作成」と同じく拡張子の前に番号を付けて重複を避ける。
     /// </summary>
-    public void CreateNewTextFile()
+    public void CreateNewFile(NewFileChoice choice)
     {
+        ArgumentNullException.ThrowIfNull(choice);
         if (!CanCreateNew)
         {
             return;
         }
 
-        var stem = LocalizationService.Text("Text.New.TextDocumentName");
-        _ = CreateNewItemAsync(directory => CreateUniqueFile(directory, stem, ".txt"));
+        // 名前の組み立てはローカライズ辞書を読むので、UI スレッドのここで済ませてから背景へ渡す。
+        var stem = NewFileItemRules.BuildStem(choice);
+        var extension = choice.Extension;
+        var content = choice.Content;
+        _ = CreateNewItemAsync(directory => CreateUniqueFile(directory, stem, extension, content));
     }
 
     /// <summary>新規フォルダー・新規ファイルの共通処理。作成・Undo 登録・再読み込み・選択・名前入力を行う。</summary>
@@ -6204,32 +6210,87 @@ public partial class TabViewModel : ObservableObject
     }
 
     /// <summary>
-    /// 空ファイルを排他作成する（FileMode.CreateNew）。空き名の確認後に同名項目が現れたら、
+    /// 新規ファイルを排他作成する（FileMode.CreateNew）。空き名の確認後に同名項目が現れたら、
     /// 上書きせずに名前を取り直す。名前は「stem (2).ext」の形で番号を付ける（エクスプローラーと同じ）。
     /// </summary>
-    internal static string CreateUniqueFile(string directory, string stem, string extension)
+    /// <param name="content">中身。省略時は空ファイル。テンプレートは更新日時・属性・代替データストリームを引き継がないよう、
+    /// File.Copy ではなく内容だけを新しいファイルへ書く。</param>
+    /// <remarks>
+    /// 順序は「テンプレートを先に開く → 名前を決めて排他作成（競合時だけ再試行）→ 書き込み」。
+    /// 書き込みの失敗を名前の競合と取り違えないよう、作成と書き込みは別の try にする
+    /// （自分が作った直後のファイルは「同名項目が存在する」状態なので、同じ try だと書きかけを残して再試行してしまう）。
+    /// 書き込みに失敗したときは、自分が作ったファイルだけを消して例外を再送出する。
+    /// </remarks>
+    internal static string CreateUniqueFile(string directory, string stem, string extension, NewFileContent? content = null)
     {
         const int maxAttempts = 16;
-        for (var attempt = 1; ; attempt++)
+        FileStream? template = null;
+        try
         {
-            var path = GetUniquePath(directory, stem, extension);
-            try
+            if (content is { Kind: NewFileContentKind.Template })
             {
-                using (new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                // 無ければここで例外にして、何も作らない。コピー中に消されないよう Delete 共有を許す。
+                template = new FileStream(
+                    content.TemplatePath ?? throw new ArgumentException("テンプレートのパスがありません", nameof(content)),
+                    FileMode.Open,
+                    FileAccess.Read,
+                    FileShare.Read | FileShare.Delete);
+            }
+
+            for (var attempt = 1; ; attempt++)
+            {
+                var path = GetUniquePath(directory, stem, extension);
+                FileStream output;
+                try
                 {
+                    output = new FileStream(path, FileMode.CreateNew, FileAccess.Write, FileShare.None);
+                }
+                catch (IOException) when (File.Exists(path) || Directory.Exists(path))
+                {
+                    // 空き名を調べた直後に同名項目が現れた場合は、新しい候補へ進む。
+                    if (attempt >= maxAttempts)
+                    {
+                        throw new IOException("同名ファイルとの競合が続いたため作成できませんでした");
+                    }
+
+                    continue;
                 }
 
-                return path;
-            }
-            catch (IOException) when (File.Exists(path) || Directory.Exists(path))
-            {
-                // 空き名を調べた直後に同名項目が現れた場合は、新しい候補へ進む。
-            }
+                try
+                {
+                    using (output)
+                    {
+                        if (template is not null)
+                        {
+                            template.CopyTo(output);
+                        }
+                        else if (content is { Kind: NewFileContentKind.Bytes, Data: { Length: > 0 } data })
+                        {
+                            output.Write(data);
+                        }
+                    }
 
-            if (attempt >= maxAttempts)
-            {
-                throw new IOException("同名ファイルとの競合が続いたため作成できませんでした");
+                    return path;
+                }
+                catch
+                {
+                    // 書きかけのファイルを残さない。消すのは今作った自分のファイルだけ。
+                    try
+                    {
+                        File.Delete(path);
+                    }
+                    catch (Exception deleteError) when (deleteError is IOException or UnauthorizedAccessException)
+                    {
+                        Logger.Log($"書き込みに失敗した新規ファイルを削除できませんでした: {path} ({deleteError.Message})", LogLevel.Warning);
+                    }
+
+                    throw;
+                }
             }
+        }
+        finally
+        {
+            template?.Dispose();
         }
     }
 

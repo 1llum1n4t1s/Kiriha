@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Baixo</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Normal</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Alto</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Documento de Texto</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Documento Markdown</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">Arquivo {0}</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">Novo Documento Markdown</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">Novo {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">Nenhum tipo de arquivo disponível</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">Itens de "Novo arquivo"</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">Estes itens aparecem na lista "Novo arquivo" da barra de comandos e do menu de contexto. Os tipos de arquivo registrados neste PC são adicionados automaticamente depois deles. Se a extensão for a mesma, o item daqui tem prioridade e cria um arquivo vazio.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">Nome de exibição</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">Extensão</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">Adicionar</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">Restaurar itens iniciais</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">O nome de exibição deve ter de 1 a 64 caracteres e não pode conter caracteres inválidos em nomes de arquivo.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">A extensão deve ter de 1 a 16 caracteres (por exemplo, md) e não pode conter ponto, espaço nem caracteres inválidos em nomes de arquivo.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Já existe um item para a extensão {0}.</x:String>
 </ResourceDictionary>

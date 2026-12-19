@@ -6311,6 +6311,8 @@ public partial class MainWindow : Window
             extendedVerbs,
             verb => TryHandleKirihaFileOperationVerb(paths, verb),
             isBackground,
+            isBackground ? BuildNewFolderShellItem(tab) : null,
+            isBackground ? BuildNewFileShellItem(tab) : null,
             BuildOpenInTabsItem(directoryTargets),
             BuildPinInTabsItem(directoryTargets),
             BuildOpenInTerminalItem(tab, directoryTargets),
@@ -6553,11 +6555,21 @@ public partial class MainWindow : Window
         }
     }
 
-    private void NewFileButton_Click(object? sender, RoutedEventArgs e)
+    /// <summary>新規ファイルのボタン。作れる種類の一覧を開く（作成は項目を選んだときに始まる）。</summary>
+    private async void NewFileButton_Click(object? sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: TabViewModel tab })
+        if (sender is not Button { DataContext: TabViewModel tab } button)
         {
-            tab.CreateNewTextFile();
+            return;
+        }
+
+        try
+        {
+            await ShowNewFileMenuAsync(button, tab);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException("新規ファイルの一覧を開けませんでした", ex);
         }
     }
 

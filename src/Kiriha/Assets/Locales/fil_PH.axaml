@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Mababa</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Karaniwan</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Mataas</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Text document</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown document</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} file</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">Bagong Markdown document</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">Bagong {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">Walang available na uri ng file</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">Mga item ng "Bagong file"</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">Ito ang mga item na lumalabas sa listahan ng "Bagong file" sa command bar at sa right-click menu. Awtomatikong idinadagdag pagkatapos ng mga ito ang mga uri ng file na nakarehistro sa PC na ito. Kapag pareho ang extension, mauuna ang item dito at walang laman na file ang gagawin.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">Pangalang ipapakita</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">Extension</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">Idagdag</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">Ibalik ang mga paunang item</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Ang pangalan ay dapat 1 hanggang 64 na character at hindi maaaring maglaman ng mga character na hindi pinapayagan sa pangalan ng file.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">Ang extension ay dapat 1 hanggang 16 na character (halimbawa, md) at hindi maaaring maglaman ng tuldok, espasyo, o mga character na hindi pinapayagan sa pangalan ng file.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">May item na para sa extension na {0}.</x:String>
 </ResourceDictionary>

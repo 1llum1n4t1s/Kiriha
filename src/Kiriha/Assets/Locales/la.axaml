@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Minor</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Normalis</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Maior</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Documentum textuale</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Documentum Markdown</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">Plica {0}</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">Documentum Markdown novum</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">{0} novum</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">Nulla genera fasciculorum praesto sunt</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">Res «Fasciculus novus»</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">Hae res in indice «Fasciculus novus» in vecte imperiorum et in menu dextro apparent. Genera fasciculorum in hoc PC registrata post eas sponte adduntur. Si extensio eadem est, res hic posita praevalet et fasciculum vacuum creat.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">Nomen ostensum</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">Extensio</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">Addere</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">Res initiales restituere</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Nomen ostensum ex 1 ad 64 litteris constare debet nec notas in nominibus fasciculorum vetitas continere potest.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">Extensio ex 1 ad 16 litteris constare debet (exempli gratia, md) nec punctum, spatium, nec notas in nominibus fasciculorum vetitas continere potest.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Res pro extensione {0} iam exstat.</x:String>
 </ResourceDictionary>

@@ -1283,6 +1283,7 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.DefaultIconSize = 28;
         _settings.DefaultSortKey = "Name";
         _settings.DefaultSortAscending = true;
+        ResetNewFileItems();
         _folderViewSettings.Clear();
         _folderViewSettings.Flush();
         SettingsService.Save(_settings);
@@ -1548,6 +1549,7 @@ public partial class MainWindowViewModel : ObservableObject
         LocalizationService.SetLocale(_settings.Locale);
         LocalizationService.Changed += OnLocalizationChanged;
         _folderViewSettings = new FolderViewSettingsService();
+        InitializeNewFileItems();
         MigrateDetailColumnDefaults();
         Options = new ShellOptions
         {
@@ -2673,6 +2675,7 @@ public partial class MainWindowViewModel : ObservableObject
         StopMlPreparation();
         GalleryMlService.Enabled = false;
         LocalizationService.Changed -= OnLocalizationChanged;
+        ShutdownNewFileItems();
         try
         {
             _folderViewSettings.Dispose();
@@ -3015,6 +3018,7 @@ public partial class MainWindowViewModel : ObservableObject
     private void OnLocalizationChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(MlModelStatusText));
+        RefreshNewFileItemsLocale();
         // SidebarItem の見出し・名称・ツールチップは C# で生成済みの文字列なので、
         // DynamicResource と違って辞書交換だけでは変わらない。現在の言語で再構築する。
         RefreshSidebar();

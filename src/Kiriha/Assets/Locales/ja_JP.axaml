@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">少なめ</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">標準</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">多め</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">テキスト ドキュメント</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown ドキュメント</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} ファイル</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">新しい Markdown ドキュメント</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">新規 {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">作成できる種類がありません</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">新規ファイル作成の項目</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">コマンドバーと右クリックメニューの「新規ファイル作成」に出す項目です。この PC に登録されたファイルの種類は、ここの項目の後ろに自動で並びます。同じ拡張子はここの項目が優先され、空のファイルになります。</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">表示名</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">拡張子</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">追加</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">初期の項目を戻す</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">表示名は 1～64 文字で、ファイル名に使えない文字は入力できません。</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">拡張子は 1～16 文字で、「.」・空白・ファイル名に使えない文字は入力できません。（例: md）</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">拡張子 {0} の項目はすでにあります。</x:String>
 </ResourceDictionary>

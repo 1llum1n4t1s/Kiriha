@@ -502,4 +502,19 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">குறைவு</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">இயல்பு</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">அதிகம்</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">உரை ஆவணம்</x:String>
+  <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown ஆவணம்</x:String>
+  <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} கோப்பு</x:String>
+  <x:String x:Key="Text.New.MarkdownDocumentName" xml:space="preserve">புதிய Markdown ஆவணம்</x:String>
+  <x:String x:Key="Text.New.FileNameFormat" xml:space="preserve">புதிய {0}</x:String>
+  <x:String x:Key="Text.NewFile.Empty" xml:space="preserve">உருவாக்கக்கூடிய கோப்பு வகைகள் இல்லை</x:String>
+  <x:String x:Key="Text.Settings.NewFile" xml:space="preserve">"புதிய கோப்பு" உருப்படிகள்</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Note" xml:space="preserve">கட்டளைப் பட்டியிலும் வலது கிளிக் மெனுவிலும் உள்ள "புதிய கோப்பு" பட்டியலில் காட்டப்படும் உருப்படிகள் இவை. இந்த PC-யில் பதிவு செய்யப்பட்ட கோப்பு வகைகள் இவற்றுக்குப் பின்னால் தானாகச் சேர்க்கப்படும். நீட்சி ஒன்றாக இருந்தால் இங்குள்ள உருப்படிக்கே முன்னுரிமை; அது வெற்றுக் கோப்பை உருவாக்கும்.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameLabel" xml:space="preserve">காட்சிப் பெயர்</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionLabel" xml:space="preserve">நீட்சி</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Add" xml:space="preserve">சேர்</x:String>
+  <x:String x:Key="Text.Settings.NewFile.RestoreDefaults" xml:space="preserve">ஆரம்ப உருப்படிகளை மீட்டமை</x:String>
+  <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">காட்சிப் பெயர் 1 முதல் 64 எழுத்துகளுக்குள் இருக்க வேண்டும்; கோப்புப் பெயரில் பயன்படுத்த முடியாத எழுத்துகள் கூடாது.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">நீட்சி 1 முதல் 16 எழுத்துகளுக்குள் இருக்க வேண்டும் (எ.கா: md); புள்ளி, இடைவெளி, கோப்புப் பெயரில் பயன்படுத்த முடியாத எழுத்துகள் கூடாது.</x:String>
+  <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">{0} நீட்சிக்கான உருப்படி ஏற்கெனவே உள்ளது.</x:String>
 </ResourceDictionary>

@@ -469,7 +469,8 @@
                                     </StackPanel>
                                 </Button>
 
-                                <!-- 新規ファイル（エクスプローラーの「新規作成 → テキスト ドキュメント」と同じく空の .txt を作って名前入力へ）。
+                                <!-- 新規ファイル。押すと作れる種類の一覧を開き（設定の項目 + この PC の ShellNew 登録）、
+                                     選んだ種類のファイルを作って名前入力へ進む。
                                      E8A5 = Document。Segoe Fluent Icons と Segoe MDL2 Assets の両方にある。
                                      コマンドバーには折り返しが無いため、幅を取らないアイコンのみのボタンにする。 -->
                                 <Button Classes="cmd cmdicon" Content="&#xE8A5;" VerticalAlignment="Center"
