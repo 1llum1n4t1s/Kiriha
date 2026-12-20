@@ -3370,12 +3370,20 @@ public partial class MainWindow : Window
     /// ギャラリーで動画を大きく見ているときの ← / → 。再生中は早送り・巻き戻し、
     /// 一時停止中はコマ送りへ割り当てる。扱ったら true（呼び出し側は画像送りをしない）。
     ///
-    /// 大きく見ているとき（全画面表示、またはウィンドウが最大化）に限るのは、
+    /// 再生中の早送り・巻き戻しは、大きく見ているとき（全画面表示、またはウィンドウが最大化）に限る。
     /// 小さい窓では従来どおり ← / → で画像を送れるほうが扱いやすいため。
+    /// 一時停止中のコマ送りは、一時停止という明示的な操作の結果なので窓の大きさによらず有効にする
+    /// （動画は選択すると自動再生されるので、一時停止中に画像送りが塞がれることはない）。
     /// </summary>
     private bool TryHandleGalleryVideoArrow(TabViewModel tab, int direction)
     {
-        if (ViewModel is not { } vm || !vm.IsGalleryFullScreen && WindowState != WindowState.Maximized)
+        if (ViewModel is not { } vm)
+        {
+            return false;
+        }
+
+        var paused = tab is { IsVideoPreview: true, IsVideoPlaying: false };
+        if (!paused && !vm.IsGalleryFullScreen && WindowState != WindowState.Maximized)
         {
             return false;
         }

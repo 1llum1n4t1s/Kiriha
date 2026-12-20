@@ -49,7 +49,9 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     private CancellationTokenSource? _loadCts;
 
     // 「中心へ寄せる → 拡大 → 戻す＋パン」の順に組む（TabViewModel.ApplyGalleryTransform と同じ形）
+    // 動画の表示だけの回転は「中心へ寄せる」の直後に挟む（中心まわりに回してから拡大する）
     private readonly TranslateTransform _center = new();
+    private readonly RotateTransform _rotate = new();
     private readonly ScaleTransform _scale = new();
     private readonly TranslateTransform _pan = new();
     private Size _viewport;
@@ -64,7 +66,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     public MediaViewerViewModel(Action<Action<TimeSpan>> requestAnimationFrame)
     {
         _requestAnimationFrame = requestAnimationFrame;
-        ImageTransform = new TransformGroup { Children = { _center, _scale, _pan } };
+        ImageTransform = new TransformGroup { Children = { _center, _rotate, _scale, _pan } };
     }
 
     // ===== 表示対象と前後送り =====
@@ -217,7 +219,8 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         _loadCts = cts;
 
         var isVideo = TabViewModel.IsGalleryVideo(entry.FullPath);
-        CanRotate = !isVideo && ImageRotationService.CanRotate(Path.GetExtension(entry.FullPath), entry.Size);
+        // 静止画は無劣化回転（保存あり）、動画は表示だけの回転。どちらもボタンは同じ。
+        CanRotate = isVideo || ImageRotationService.CanRotate(Path.GetExtension(entry.FullPath), entry.Size);
 
         if (isVideo)
         {
@@ -366,7 +369,39 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     public string ZoomText => $"{Zoom * FitScale() * _scaling * 100:0}%";
 
     /// <summary>ウィンドウに収めた状態（<see cref="Zoom"/> = 1.0）から動いている（＝「収める」に意味がある）。</summary>
-    public bool CanResetZoom => Math.Abs(Zoom - 1.0) > 0.005 || _panX != 0 || _panY != 0;
+    public bool CanResetZoom => Math.Abs(Zoom - 1.0) > 0.005 || _panX != 0 || _panY != 0 || DisplayRotation != 0;
+
+    /// <summary>表示だけの回転角（0 / 90 / 180 / 270）。動画はファイルを書き換えず、ここだけを回す。</summary>
+    [ObservableProperty]
+    private double _displayRotation;
+
+    partial void OnDisplayRotationChanged(double value)
+    {
+        ApplyTransform();
+        OnPropertyChanged(nameof(ZoomText));
+        OnPropertyChanged(nameof(CanResetZoom));
+    }
+
+    /// <summary>回した結果、縦横が入れ替わっている（90 度・270 度）。</summary>
+    private bool IsQuarterTurned => DisplayRotation % 180 != 0;
+
+    /// <summary>
+    /// 90 度・270 度回転したときに、回った映像が表示領域へ収まるよう掛ける補正倍率（動画のみ）。
+    /// 回転は表示領域と同じ大きさのパネルごと回すため、補正しないと横長の映像を縦にしたときに
+    /// 左右がはみ出す。等倍時に実際に描かれている大きさ（Uniform で収めた結果）から算出する。
+    /// </summary>
+    private double RotationFitScale()
+    {
+        var content = ContentSize;
+        if (!IsVideoPreview || !IsQuarterTurned
+            || content.Width <= 0 || content.Height <= 0 || _viewport.Width <= 0 || _viewport.Height <= 0)
+        {
+            return 1.0;
+        }
+
+        var fit = Math.Min(_viewport.Width / content.Width, _viewport.Height / content.Height);
+        return Math.Min(_viewport.Width / (content.Height * fit), _viewport.Height / (content.Width * fit));
+    }
 
     /// <summary>収めた状態より拡大されている（ドラッグでの移動を受け付ける）。</summary>
     public bool IsZoomed => Zoom > 1.0;
@@ -453,6 +488,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     {
         _panX = 0;
         _panY = 0;
+        DisplayRotation = 0;
         Zoom = 1.0;
         ApplyTransform();
         OnPropertyChanged(nameof(CanResetZoom));
@@ -486,7 +522,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
 
         var fit = Math.Min(_viewport.Width / content.Width, _viewport.Height / content.Height);
-        return IsVideoPreview ? fit : Math.Min(fit, 1.0);
+        return IsVideoPreview ? fit * RotationFitScale() : Math.Min(fit, 1.0);
     }
 
     private void ApplyTransform()
@@ -499,16 +535,21 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         if (content.Width > 0 && content.Height > 0)
         {
             var fit = FitScale();
-            var maxX = Math.Max(0, (content.Width * fit * Zoom - _viewport.Width) / 2);
-            var maxY = Math.Max(0, (content.Height * fit * Zoom - _viewport.Height) / 2);
+            // 90 度・270 度回っているときは、画面上の縦横が入れ替わる
+            var shownWidth = IsQuarterTurned ? content.Height : content.Width;
+            var shownHeight = IsQuarterTurned ? content.Width : content.Height;
+            var maxX = Math.Max(0, (shownWidth * fit * Zoom - _viewport.Width) / 2);
+            var maxY = Math.Max(0, (shownHeight * fit * Zoom - _viewport.Height) / 2);
             _panX = Math.Clamp(_panX, -maxX, maxX);
             _panY = Math.Clamp(_panY, -maxY, maxY);
         }
 
+        var scale = Zoom * RotationFitScale();
         _center.X = -centerX;
         _center.Y = -centerY;
-        _scale.ScaleX = Zoom;
-        _scale.ScaleY = Zoom;
+        _rotate.Angle = DisplayRotation;
+        _scale.ScaleX = scale;
+        _scale.ScaleY = scale;
         _pan.X = centerX + _panX;
         _pan.Y = centerY + _panY;
     }
@@ -580,6 +621,13 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     {
         if (!CanRotate || _fileBusy || Current is not { } entry)
         {
+            return;
+        }
+
+        // 動画は無劣化での回転保存ができない（再エンコードになる）ので、見た目だけ回す。
+        if (TabViewModel.IsGalleryVideo(entry.FullPath))
+        {
+            DisplayRotation = (DisplayRotation + (clockwise ? 90 : 270)) % 360;
             return;
         }
 
@@ -1036,6 +1084,22 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         if (_video is null) return;
         _video.Seek(_video.Position + deltaSeconds);
         SyncVideoPosition();
+    }
+
+    /// <summary>
+    /// 一時停止中のコマ送り。<paramref name="direction"/> は -1 で戻る、+1 で進む。
+    /// 動画を一時停止していて、コマ送りを行ったときだけ true を返す
+    /// （呼び出し側は true のとき画像送りをしない）。
+    /// </summary>
+    public bool TryStepPausedVideoFrame(int direction)
+    {
+        if (!IsVideoPreview || _video is null || _video.IsPlaying)
+        {
+            return false;
+        }
+
+        SeekVideoBy(direction * TabViewModel.FrameStepSeconds);
+        return true;
     }
 
     [RelayCommand]

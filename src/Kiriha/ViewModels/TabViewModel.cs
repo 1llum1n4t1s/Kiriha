@@ -1705,7 +1705,7 @@ public partial class TabViewModel : ObservableObject
     /// 一般的な 30fps 相当の時間だけ動かす（＝実フレーム境界には合わせない）。
     /// 一時停止中のシークは EventSeeked で強制的に絵を取り直すので、止まったまま絵だけが変わる。
     /// </summary>
-    private const double FrameStepSeconds = 1.0 / 30.0;
+    public const double FrameStepSeconds = 1.0 / 30.0;
 
     /// <summary>コントロールバーの「巻き戻し」。設定の秒数だけ戻す。</summary>
     [RelayCommand]

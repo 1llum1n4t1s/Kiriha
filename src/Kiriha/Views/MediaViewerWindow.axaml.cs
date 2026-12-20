@@ -287,6 +287,10 @@ internal sealed partial class MediaViewerWindow : Window
                 if (!_viewModel.IsVideoPreview) return;
                 _viewModel.SeekVideoBy(TabViewModel.SeekStepSeconds);
                 break;
+            // 動画を一時停止しているときの ← / → はコマ送り（画像送りは PageUp / PageDown や Home / End、ナビボタンで行う）
+            case Key.Left when !ctrl && _viewModel.TryStepPausedVideoFrame(-1):
+            case Key.Right when !ctrl && _viewModel.TryStepPausedVideoFrame(1):
+                break;
             case Key.Left:
             case Key.PageUp:
                 _viewModel.Move(-1);
