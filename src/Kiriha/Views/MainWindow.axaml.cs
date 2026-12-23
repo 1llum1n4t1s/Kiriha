@@ -146,6 +146,13 @@ public partial class MainWindow : Window
         AddHandler(PointerPressedEvent, FileListOpen_PointerPressed,
             RoutingStrategies.Bubble, handledEventsToo: true);
 
+        // 一覧の項目を押し直して選択を外した場合の通知。ListBox の処理が終わった後に見る。
+        AddHandler(PointerPressedEvent, FileListDeselect_Input, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(PointerReleasedEvent, FileListDeselect_Input, RoutingStrategies.Bubble, handledEventsToo: true);
+        AddHandler(KeyDownEvent, FileListDeselect_Input, RoutingStrategies.Bubble, handledEventsToo: true);
+        // チェックボックスはスペースキーを離したときに切り替わる。
+        AddHandler(KeyUpEvent, FileListDeselect_Input, RoutingStrategies.Bubble, handledEventsToo: true);
+
         // 再読み込み・表示モード切替・タブ再選択後の複数選択復元
         TabViewModel.SelectionRestoreRequested += OnTabSelectionRestoreRequested;
 
@@ -1336,7 +1343,11 @@ public partial class MainWindow : Window
         // そのボタンを再実行してしまう（新しいダイアログが開く）ため、一覧へ返す。
         // 戻し先は選択行に任せる: 改名成功なら新しい名前の行、失敗なら元の行、
         // 新規作成のキャンセルなら作った行は消えているので残っている選択行が正解になる。
-        FocusFileList();
+        // 処理を待つ間に始めたアドレスバーの入力は、フォーカスを移すと消えるので残す。
+        if (!tab.IsEditingPath)
+        {
+            FocusFileList();
+        }
     }
 
     /// <summary>テキスト入力ダイアログ（名前の変更 / お気に入りフォルダー名など）。確定時のみ文字列を返す。</summary>
@@ -3437,6 +3448,7 @@ public partial class MainWindow : Window
                 else
                 {
                     listBox.UnselectAll();
+                    tab.NoteUserClearedSelection();
                 }
 
                 e.Handled = true;
@@ -3581,6 +3593,7 @@ public partial class MainWindow : Window
 
         if (listBox is not null && isFileList && item?.DataContext is FileSystemEntry pressedEntry)
         {
+            (listBox.DataContext as TabViewModel)?.NoteUserPicked(pressedEntry);
             _dragPressArgs = e;
             _dragListBox = listBox;
             _dragSidebarLink = null;
@@ -5826,6 +5839,35 @@ public partial class MainWindow : Window
         if (list.IsVisible && list.DataContext is TabViewModel tab)
         {
             tab.SetSelection(materialized);
+            // 空の集合を渡すのは利用者の操作だけで、復元は 2 件以上のときしか呼ばない。
+            if (materialized.Count == 0)
+            {
+                tab.NoteUserClearedSelection();
+            }
+        }
+    }
+
+    /// <summary>Ctrl + クリック・チェックボックス・スペースキーで最後の選択を外したことをタブへ知らせる。</summary>
+    private static void FileListDeselect_Input(object? sender, RoutedEventArgs e)
+    {
+        if (e.Source is not Visual source)
+        {
+            return;
+        }
+
+        var toggles = e switch
+        {
+            PointerEventArgs pointer => pointer.KeyModifiers.HasFlag(KeyModifiers.Control)
+                                        || source.FindAncestorOfType<CheckBox>(includeSelf: true) is not null,
+            KeyEventArgs key => key.Key == Key.Space,
+            _ => false,
+        };
+        if (toggles
+            && source.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { DataContext: FileSystemEntry } item
+            && item.FindAncestorOfType<ListBox>() is { DataContext: TabViewModel tab } list
+            && list.Selection.Count == 0)
+        {
+            tab.NoteUserClearedSelection();
         }
     }
 
@@ -6043,7 +6085,11 @@ public partial class MainWindow : Window
                     CenterListItem(listBox, request.Entry);
                 }
 
-                FocusListItem(listBox, request.Entry);
+                // アドレスバーの入力中にフォーカスを移すと、入力が消え、続きの文字が一覧へ流れる。
+                if (!tab.IsEditingPath)
+                {
+                    FocusListItem(listBox, request.Entry);
+                }
             },
             DispatcherPriority.Background);
     }
@@ -6510,7 +6556,13 @@ public partial class MainWindow : Window
         => FindActiveFileList()?.SelectAll();
 
     private void SelectNone_Click(object? sender, RoutedEventArgs e)
-        => FindActiveFileList()?.UnselectAll();
+    {
+        if (FindActiveFileList() is { DataContext: TabViewModel tab } listBox)
+        {
+            listBox.UnselectAll();
+            tab.NoteUserClearedSelection();
+        }
+    }
 
     private ListBox? FindActiveFileList()
         => this.GetVisualDescendants()

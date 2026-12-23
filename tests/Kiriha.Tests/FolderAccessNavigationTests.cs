@@ -4,6 +4,7 @@ using Kiriha.Models;
 using Kiriha.Services;
 using Kiriha.ViewModels;
 using Xunit;
+using static Kiriha.Tests.TestWait;
 
 namespace Kiriha.Tests;
 
@@ -200,6 +201,131 @@ public sealed class FolderAccessNavigationTests
         await Task.Delay(20);
         await s.Tab.NavigateToAsync(home, record: false);
         Assert.True(s.Tab.LastListLoadStartUtc > before);
+    }
+
+    /// <summary>確認を出したまま止まる移動を始める。</summary>
+    private static async Task<(Task Navigation, TaskCompletionSource<bool> Answer)> StartPromptingAsync(Scenario s)
+    {
+        var prompting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var answer = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+        s.Tab.FolderAccessConfirm = _ =>
+        {
+            prompting.SetResult();
+            return answer.Task;
+        };
+
+        var navigation = s.Tab.NavigateToAsync(s.Denied);
+        await prompting.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        return (navigation, answer);
+    }
+
+    [Fact]
+    public async Task 確認中に見送った変更は別の移動が失敗しても一覧へ出ること()
+    {
+        using var s = new Scenario();
+        await UiThread.Instance.Run(async () =>
+        {
+            var (navigation, answer) = await StartPromptingAsync(s);
+            File.WriteAllText(Path.Combine(s.Tab.CurrentPath, "b.txt"), "b");
+            s.Tab.ReloadForExternalChange();
+            await s.Tab.NavigateToAsync(s.Combine("bad|name"));
+            answer.SetResult(false);
+            await navigation.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal(2, s.Tab.Entries.Count);
+        });
+    }
+
+    [Fact]
+    public async Task 確認を残して移動した先の読み直しは見送られないこと()
+    {
+        using var s = new Scenario();
+        var other = s.Combine("other");
+        Directory.CreateDirectory(other);
+        await UiThread.Instance.Run(async () =>
+        {
+            var (navigation, answer) = await StartPromptingAsync(s);
+            await s.Tab.NavigateToAsync(other);
+            File.WriteAllText(Path.Combine(other, "x.txt"), "x");
+            await s.Tab.NavigateToAsync(other, record: false);
+            var count = s.Tab.Entries.Count;
+            answer.SetResult(false);
+            await navigation.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal(1, count);
+        });
+    }
+
+    /// <summary>移動の途中で読み直しを見送ったら、消えたはずの行や名前入力の途中でない項目を操作の対象にしない。</summary>
+    [Fact]
+    public async Task 移動中に終わった新規作成は名前入力の取消で消えないこと()
+    {
+        using var s = new Scenario();
+        var home = s.Tab.CurrentPath;
+        await UiThread.Instance.Run(async () =>
+        {
+            var (navigation, answer) = await StartPromptingAsync(s);
+            var requested = 0;
+            s.Tab.RenameRequested += (_, _) => requested++;
+            // 作成は 1 件ずつ進むので、2 件目ができた時点で 1 件目の処理は終わっている。
+            s.Tab.CreateNewFolder();
+            s.Tab.CreateNewFolder();
+            await WaitUntilAsync(() => Directory.GetDirectories(home).Length == 2, "2 件の新規フォルダー");
+            var first = Path.Combine(home, LocalizationService.Text("Text.New.FolderName"));
+            await s.Tab.CancelPendingNewItemAsync(new FileSystemEntry
+            {
+                Name = Path.GetFileName(first), DisplayName = Path.GetFileName(first), FullPath = first, IsDirectory = true,
+            });
+            answer.SetResult(false);
+            await navigation.WaitAsync(TimeSpan.FromSeconds(10));
+
+            Assert.Equal((true, 0), (Directory.Exists(first), requested));
+        });
+    }
+
+    [Fact]
+    public async Task 削除の途中で始めた移動は完了時の選択で妨げられないこと()
+    {
+        using var s = new Scenario();
+        var nul = @"\\?\" + Path.Combine(s.Tab.CurrentPath, "NUL");
+        File.WriteAllText(nul, "x");
+        await UiThread.Instance.Run(async () =>
+        {
+            await s.Tab.NavigateToAsync(s.Tab.CurrentPath, record: false);
+            (Task Navigation, TaskCompletionSource<bool> Answer)? pending = null;
+            async Task<bool> Confirm(string message)
+            {
+                pending = await StartPromptingAsync(s);
+                return true;
+            }
+
+            var revealed = 0;
+            void CountReveal(TabViewModel tab, TabViewModel.RevealRequest request)
+            {
+                if (ReferenceEquals(tab, s.Tab)) revealed++;
+            }
+
+            TabViewModel.RevealEntryRequested += CountReveal;
+            DeleteWorkflow.PermanentDeleteRequested += Confirm;
+            try
+            {
+                var target = s.Tab.Entries.Single(e => e.Name == "NUL");
+                s.Tab.SetSelection([target]);
+                s.Tab.SelectedEntry = target;
+                await s.Tab.DeleteCommand.ExecuteAsync(null);
+                var revealedDuringMove = revealed;
+                pending!.Value.Answer.SetResult(false);
+                await pending.Value.Navigation.WaitAsync(TimeSpan.FromSeconds(10));
+
+                Assert.Equal((false, 0, 1), (File.Exists(nul), revealedDuringMove, s.Tab.Entries.Count));
+            }
+            finally
+            {
+                DeleteWorkflow.PermanentDeleteRequested -= Confirm;
+                TabViewModel.RevealEntryRequested -= CountReveal;
+                if (File.Exists(nul)) File.Delete(nul);
+            }
+        });
     }
 
     /// <summary>取得中に別のパスへの <c>record: false</c> の移動（ドラッグ＆ドロップ後に移動先を開く等）が入ったら、
