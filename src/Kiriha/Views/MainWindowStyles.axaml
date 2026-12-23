@@ -277,6 +277,22 @@
             <Setter Property="Background" Value="{DynamicResource CrumbHoverBg}" />
         </Style>
 
+        <!-- ドロップダウンを開いている間は押し込んだ見た目にし、「›」を下向きにする（エクスプローラーと同じ） -->
+        <Style Selector="Button.crumb.open /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource CrumbHoverBg}" />
+        </Style>
+        <!-- 子孫セレクターにすると、論理上このボタンの下にぶら下がるメニューの文字まで回ってしまう -->
+        <Style Selector="Button.crumbchevron.open > TextBlock">
+            <Setter Property="RenderTransform" Value="rotate(90deg)" />
+        </Style>
+        <Style Selector="MenuFlyoutPresenter.crumbmenu">
+            <Setter Property="MaxHeight" Value="480" />
+        </Style>
+        <!-- ファイルのドロップ先になっている階層 -->
+        <Style Selector="Button.crumb.filedroptarget /template/ ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource AccentSelectionBrush}" />
+        </Style>
+
         <!-- ツリーのヘッダー操作ボタン（VSCode のエクスプローラーと同じ 16px アイコンの小型ボタン） -->
         <Style Selector="Button.treehdr">
             <Setter Property="Background" Value="Transparent" />

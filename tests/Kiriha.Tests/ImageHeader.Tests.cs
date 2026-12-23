@@ -86,22 +86,6 @@ public sealed class ImageHeaderSizeTests
     }
 
     [Fact]
-    public void JPEGのDHTはSOFと間違えない()
-    {
-        // SOI + DHT(0xC4, 長さ 6) + SOF0(幅 800)。DHT を SOF と誤認すると 800 にならない。
-        var bytes = new byte[]
-        {
-            0xFF, 0xD8,
-            0xFF, 0xC4, 0x00, 0x06, 0x00, 0x01, 0x02, 0x03,
-            0xFF, 0xC0, 0x00, 0x11, 0x08, 0x02, 0x58, 0x03, 0x20, 0x03,
-            0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01,
-        };
-
-        Assert.Equal(800, ImageDecodeService.TryReadPixelSize(bytes)?.Width);
-        Assert.Equal(600, ImageDecodeService.TryReadPixelSize(bytes)?.Height);
-    }
-
-    [Fact]
     public void 拡張WebPの幅を読む()
     {
         var bytes = new byte[30];
@@ -193,6 +177,7 @@ public sealed class ImageHeaderSizeTests
     }
 
     [Theory]
+    [InlineData(0xC4)] // DHT
     [InlineData(0xC8)] // JPG（予約）
     [InlineData(0xCC)] // DAC
     public void SOFではないC0台のマーカーは寸法として読まない(byte marker)

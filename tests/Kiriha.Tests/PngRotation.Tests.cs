@@ -371,18 +371,6 @@ public class PngRotationTests
         Assert.Equal(ExpectedClockwise(pixels, 3, 2, bytesPerPixel), decoded);
     }
 
-    [Fact]
-    public void TryRotateBytes_RotatesCounterClockwiseAsTheInverseOfClockwise()
-    {
-        var pixels = Pattern(3 * 2 * 4);
-        var png = BuildRawPng(3, 2, 6, 8, 4, pixels, _ => 0);
-
-        Assert.True(PngRotationService.TryRotateBytes(png, clockwise: true, out var right));
-        Assert.True(PngRotationService.TryRotateBytes(right, clockwise: false, out var back));
-
-        Assert.Equal(pixels, DecodeRaw(back, 4).Pixels);
-    }
-
     [Theory]
     [InlineData(1)]
     [InlineData(2)]

@@ -183,7 +183,7 @@ public sealed class MainWindowViewModelInstanceTests
     {
         using var host = new MainWindowViewModelHost();
 
-        TabViewModel.VideoPreferencesChanged!(0.5, true, 1.5);
+        VideoPlayerViewModel.VideoPreferencesChanged!(0.5, true, 1.5);
 
         var saved = host.LoadSaved();
         Assert.Equal((0.5, true, 1.5), (saved.VideoVolume, saved.VideoMuted, saved.VideoRate));
@@ -581,6 +581,103 @@ public sealed class MainWindowViewModelInstanceTests
         vm.ExecuteTabManagement("tab.close-unpinned", stray);
 
         Assert.Single(vm.Tabs);
+    }
+
+    // ---- 設定のリセット ----
+
+    [Fact]
+    public void 設定のリセットは変更した設定を既定へ戻し表示言語を保ち既定の表示と並びを通知する()
+    {
+        var locale = LocalizationService.CurrentLocale;
+        try
+        {
+            using var host = new MainWindowViewModelHost((settings, _) =>
+            {
+                settings.Locale = "en_US";
+                settings.VideoSeekSeconds = 5;
+                settings.OpenImagesInGallery = false;
+                settings.OpenVideosInGallery = false;
+                settings.SidebarTreeSyncActive = false;
+                settings.RunTerminalAsAdmin = true;
+                settings.ContextMenuStyle = nameof(ContextMenuStyle.System);
+                settings.GalleryMlStrengthPercent = 40;
+            });
+            var vm = host.ViewModel;
+            var notified = new List<string?>();
+            vm.PropertyChanged += (_, e) => notified.Add(e.PropertyName);
+
+            vm.ResetSettingsCommand.Execute(null);
+
+            var saved = host.LoadSaved();
+            Assert.Equal(
+                ("en_US", 1.0, true, true, true, false, nameof(ContextMenuStyle.Modern), 100),
+                (saved.Locale, saved.VideoSeekSeconds, saved.OpenImagesInGallery, saved.OpenVideosInGallery,
+                    saved.SidebarTreeSyncActive, saved.RunTerminalAsAdmin, saved.ContextMenuStyle,
+                    saved.GalleryMlStrengthPercent));
+            Assert.Contains(nameof(vm.OptDefaultViewMode), notified);
+            Assert.Contains(nameof(vm.OptDefaultSortKey), notified);
+            Assert.Contains(nameof(vm.OptDefaultSortOrder), notified);
+        }
+        finally
+        {
+            LocalizationService.SetLocale(locale);
+        }
+    }
+
+    [Fact]
+    public async Task フォルダー表示設定のリセットは開いているタブを既定の順へ並べ直しPCは並べて表示のままにする()
+    {
+        using var host = new MainWindowViewModelHost();
+        var vm = host.ViewModel;
+        var folder = host.Temp.CreateSubDirectory("sorted");
+        File.WriteAllBytes(Path.Combine(folder, "a.bin"), new byte[20]);
+        File.WriteAllBytes(Path.Combine(folder, "b.bin"), new byte[10]);
+        var (_, tab) = await AddNavigatedTabAsync(host, "sorted");
+        vm.OpenInNewTabBackground(FileSystemService.ComputerPath);
+        var computer = vm.Tabs[^1];
+        await computer.NavigateToAsync(FileSystemService.ComputerPath);
+        tab.SetSort(SortKeys.Size, ascending: true);
+
+        vm.ResetFolderViewSettingsCommand.Execute(null);
+
+        Assert.Equal(
+            (ViewMode.Tiles, "a.bin,b.bin"),
+            (computer.ViewMode, string.Join(",", tab.Entries.Select(e => e.Name))));
+    }
+
+    // ---- 移動先の既定表示 ----
+
+    [Fact]
+    public async Task 表示方法を覚えていないフォルダーへ移動すると設定した既定の表示方法になる()
+    {
+        using var host = new MainWindowViewModelHost((settings, _) => settings.DefaultViewMode = nameof(ViewMode.List));
+        var (_, tab) = await AddNavigatedTabAsync(host, "first");
+        var second = host.Temp.CreateSubDirectory("second");
+
+        await tab.NavigateToAsync(second);
+
+        Assert.Equal((second, ViewMode.List), (tab.CurrentPath, tab.ViewMode));
+    }
+
+    // ---- 改名への追従 ----
+
+    [Fact]
+    public async Task 大文字小文字だけの改名は配下を開いたタブとお気に入りの表記も変える()
+    {
+        using var host = new MainWindowViewModelHost((settings, temp) =>
+            settings.Bookmarks = [new BookmarkNode { Path = temp.CreateSubDirectory("docs") }]);
+        var vm = host.ViewModel;
+        var (_, tab) = await AddNavigatedTabAsync(host, @"docs\inner");
+        var oldPath = host.Temp.Combine("docs");
+        var newPath = host.Temp.Combine("DOCS");
+        Directory.Move(oldPath, host.Temp.Combine("moving"));
+        Directory.Move(host.Temp.Combine("moving"), newPath);
+
+        vm.FollowRename(oldPath, newPath);
+
+        var expected = Path.Combine(newPath, "inner");
+        await TestWait.WaitUntilAsync(() => tab.CurrentPath == expected, "タブが新しい表記へ移る");
+        Assert.Equal((newPath, expected), (vm.BookmarkItems.Single().Path, tab.CurrentPath));
     }
 
     /// <summary>名前ごとに一時フォルダーを作り、そのタブを背景で追加する。戻り値は追加順のタブと最後のタブ。</summary>

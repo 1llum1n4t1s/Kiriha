@@ -20,7 +20,8 @@ public partial class MainWindowViewModel
             if (OptGalleryMlStrengthPercent == normalized) return;
             _settings.GalleryMlStrengthPercent = normalized;
             GalleryMlService.StrengthPercent = normalized;
-            SettingsService.Save(_settings);
+            // スライダー操作中は値が続けて届くので、落ち着いてから 1 回だけ保存する。
+            ScheduleSettingsSave();
             OnPropertyChanged();
         }
     }
@@ -34,7 +35,7 @@ public partial class MainWindowViewModel
             if (OptGalleryMlMemoryMode == normalized) return;
             _settings.GalleryMlMemoryMode = normalized;
             GalleryMlService.MemoryMode = normalized;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -58,7 +59,7 @@ public partial class MainWindowViewModel
                 StopMlPreparation();
                 SetGalleryMlReady(false);
                 _settings.GalleryMlEnabled = false;
-                SettingsService.Save(_settings);
+                SaveSettings();
                 NotifyMlPreparationState();
             }
         }
@@ -114,7 +115,7 @@ public partial class MainWindowViewModel
         var model = OptGalleryMlModel;
         SetGalleryMlReady(false);
         _settings.GalleryMlEnabled = false;
-        SettingsService.Save(_settings);
+        SaveSettings();
         IsMlModelDownloading = true;
         MlModelDownloadFraction = 0;
         _mlDownloadReported = false;
@@ -131,7 +132,7 @@ public partial class MainWindowViewModel
             await PrepareMlModel(model, progress, cancellation.Token);
             if (generation != _mlPreparationGeneration || cancellation.IsCancellationRequested) return;
             _settings.GalleryMlEnabled = true;
-            SettingsService.Save(_settings);
+            SaveSettings();
             SetGalleryMlReady(true);
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
@@ -144,7 +145,7 @@ public partial class MainWindowViewModel
             _mlPreparationError = ex.Message;
             _mlEnableRequested = false;
             _settings.GalleryMlEnabled = false;
-            SettingsService.Save(_settings);
+            SaveSettings();
             SetGalleryMlReady(false);
             OnPropertyChanged(nameof(OptGalleryMlEnabled));
             Logger.LogException("MLモデルを準備できませんでした", ex);

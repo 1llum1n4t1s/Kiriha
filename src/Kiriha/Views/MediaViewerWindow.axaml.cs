@@ -67,7 +67,7 @@ internal sealed partial class MediaViewerWindow : Window
 
         _viewModel.Navigated += OnViewModelNavigated;
         _viewModel.VideoEnded += OnViewModelVideoEnded;
-        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
+        _viewModel.Video.PropertyChanged += OnVideoPropertyChanged;
         _viewModel.FilesChanged += OnViewModelFilesChanged;
         _viewModel.BecameEmpty += OnViewModelBecameEmpty;
 
@@ -231,7 +231,7 @@ internal sealed partial class MediaViewerWindow : Window
         _slideshowTimer.Tick -= OnSlideshowTick;
         _viewModel.Navigated -= OnViewModelNavigated;
         _viewModel.VideoEnded -= OnViewModelVideoEnded;
-        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
+        _viewModel.Video.PropertyChanged -= OnVideoPropertyChanged;
         _viewModel.FilesChanged -= OnViewModelFilesChanged;
         _viewModel.BecameEmpty -= OnViewModelBecameEmpty;
         _viewModel.Dispose();
@@ -276,16 +276,16 @@ internal sealed partial class MediaViewerWindow : Window
             case Key.F5:
                 ToggleSlideshow();
                 break;
-            case Key.Space when _viewModel.IsVideoPreview:
-                _viewModel.ToggleVideoPlayback();
+            case Key.Space when _viewModel.Video.IsVideoPreview:
+                _viewModel.Video.ToggleVideoPlayback();
                 break;
             case Key.Left when shift:
-                if (!_viewModel.IsVideoPreview) return;
-                _viewModel.SeekVideoBy(-TabViewModel.SeekStepSeconds);
+                if (!_viewModel.Video.IsVideoPreview) return;
+                _viewModel.Video.SeekVideoBy(-VideoPlayerViewModel.SeekStepSeconds);
                 break;
             case Key.Right when shift:
-                if (!_viewModel.IsVideoPreview) return;
-                _viewModel.SeekVideoBy(TabViewModel.SeekStepSeconds);
+                if (!_viewModel.Video.IsVideoPreview) return;
+                _viewModel.Video.SeekVideoBy(VideoPlayerViewModel.SeekStepSeconds);
                 break;
             // 動画を一時停止しているときの ← / → はコマ送り（画像送りは PageUp / PageDown や Home / End、ナビボタンで行う）
             case Key.Left when !ctrl && _viewModel.TryStepPausedVideoFrame(-1):
@@ -402,9 +402,9 @@ internal sealed partial class MediaViewerWindow : Window
         _viewModel.IsFilmstripVisible = false;
 
         // 末尾で止まっている・一時停止中の動画は、頭から再生し直さないと終了通知が来ず先へ進めない
-        if (_viewModel.IsVideoPreview && !_viewModel.IsVideoUnavailable && !_viewModel.IsVideoPlaying)
+        if (_viewModel.Video is { IsVideoPreview: true, IsVideoUnavailable: false, IsVideoPlaying: false })
         {
-            _viewModel.ToggleVideoPlayback();
+            _viewModel.Video.ToggleVideoPlayback();
         }
 
         _viewModel.IsOverlayVisible = false;
@@ -447,16 +447,16 @@ internal sealed partial class MediaViewerWindow : Window
         }
 
         // ループ再生の動画は終了通知が来ないので、画像と同じ時間で先へ進める
-        if (!_viewModel.IsVideoPreview || _viewModel.IsVideoUnavailable || _viewModel.IsVideoLooping)
+        if (!_viewModel.Video.IsVideoPreview || _viewModel.Video.IsVideoUnavailable || _viewModel.Video.IsVideoLooping)
         {
             _slideshowTimer.Start();
         }
     }
 
-    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    private void OnVideoPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
         // 開いたあとに再生できないと分かった動画でも、スライドショーが止まらないようにする
-        if (e.PropertyName is nameof(MediaViewerViewModel.IsVideoUnavailable) or nameof(MediaViewerViewModel.IsVideoLooping))
+        if (e.PropertyName is nameof(VideoPlayerViewModel.IsVideoUnavailable) or nameof(VideoPlayerViewModel.IsVideoLooping))
         {
             ArmSlideshow();
         }
@@ -485,7 +485,7 @@ internal sealed partial class MediaViewerWindow : Window
     private void OnViewModelVideoEnded(object? sender, EventArgs e)
     {
         // ループ再生中は終わらないので、ここへ来るのはループ OFF のときだけ
-        if (_viewModel.IsSlideshow && _viewModel.IsVideoPreview && !_viewModel.IsVideoLooping)
+        if (_viewModel.IsSlideshow && _viewModel.Video.IsVideoPreview && !_viewModel.Video.IsVideoLooping)
         {
             _viewModel.MoveWrapped();
         }
@@ -594,7 +594,7 @@ internal sealed partial class MediaViewerWindow : Window
         {
             _panOrigin = null;
             _videoClickOrigin = null;
-            if (_viewModel.IsVideoPreview)
+            if (_viewModel.Video.IsVideoPreview)
             {
                 ToggleFullScreen();
             }
@@ -609,8 +609,8 @@ internal sealed partial class MediaViewerWindow : Window
         }
 
         // 動画は「クリックで再生 / 一時停止」を優先する（手のひらドラッグは始めない）
-        _panOrigin = leftPressed && !_viewModel.IsVideoPreview && _viewModel.IsZoomed ? position : null;
-        _videoClickOrigin = leftPressed && _viewModel.IsVideoPreview ? position : null;
+        _panOrigin = leftPressed && !_viewModel.Video.IsVideoPreview && _viewModel.IsZoomed ? position : null;
+        _videoClickOrigin = leftPressed && _viewModel.Video.IsVideoPreview ? position : null;
         UpdateCursor();
     }
 
@@ -655,7 +655,7 @@ internal sealed partial class MediaViewerWindow : Window
             if (!IsOverlaySource(e.Source)
                 && Math.Abs(current.X - origin.X) <= ClickSlop && Math.Abs(current.Y - origin.Y) <= ClickSlop)
             {
-                _viewModel.ToggleVideoPlayback();
+                _viewModel.Video.ToggleVideoPlayback();
             }
         }
 
@@ -696,7 +696,7 @@ internal sealed partial class MediaViewerWindow : Window
 
     /// <summary>手のひらカーソル。ドラッグ中は握った手にする。動画はクリックで再生 / 一時停止なので矢印のまま。</summary>
     private void UpdateCursor()
-        => ImageArea.Cursor = _viewModel.IsVideoPreview
+        => ImageArea.Cursor = _viewModel.Video.IsVideoPreview
             ? Cursor.Default
             : _panOrigin is null ? HandCursors.Open : HandCursors.Grabbing;
 

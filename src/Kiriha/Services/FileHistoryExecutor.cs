@@ -1,0 +1,210 @@
+using Kiriha.Models;
+
+namespace Kiriha.Services;
+
+internal sealed record HistoryExecutionResult(
+    FileHistoryEntry? Remaining,
+    FileHistoryEntry? Counterpart,
+    FileOperationResult OperationResult,
+    int CompletedCount);
+
+/// <summary>
+/// 元に戻す・やり直しの履歴 1 件を実行し、残り（未完了分）と反対操作の履歴を返す。
+/// 履歴の取り出し・確定、直列化、再読み込み、状態表示は呼び出し側が持つ。
+/// </summary>
+internal static class FileHistoryExecutor
+{
+    public static async Task<HistoryExecutionResult> ExecuteAsync(FileHistoryEntry entry, bool undo)
+        => entry.Kind switch
+        {
+            FileHistoryOperationKind.Deleted => await RestoreHistoryEntryAsync(entry),
+            FileHistoryOperationKind.Created => await DeleteHistoryEntryAsync(entry),
+            FileHistoryOperationKind.Moved => await MoveHistoryEntryAsync(entry, undo),
+            _ => new HistoryExecutionResult(entry, null, new FileOperationResult(FileOperationOutcome.Failed, 0), 0),
+        };
+
+    private static async Task<HistoryExecutionResult> RestoreHistoryEntryAsync(FileHistoryEntry entry)
+    {
+        var restored = new List<FileOperationTransfer>();
+        var existingBeforeRestore = new HashSet<string>(WindowsPathIdentity.Instance);
+        var result = await Task.Run(() =>
+        {
+            foreach (var item in entry.RecycledItems)
+            {
+                if (File.Exists(item.OriginalPath) || Directory.Exists(item.OriginalPath))
+                {
+                    existingBeforeRestore.Add(item.OriginalPath);
+                }
+            }
+
+            return FileOperationService.RestoreFromRecycleBin(entry.RecycledItems, restored);
+        });
+        var restoredPaths = new List<string>();
+        var remaining = new List<RecycledItem>();
+        var restoredCount = 0;
+        var restoredBySource = new Dictionary<string, FileOperationTransfer>(WindowsPathIdentity.Instance);
+        foreach (var transfer in restored)
+        {
+            restoredBySource.TryAdd(transfer.SourcePath, transfer);
+        }
+
+        foreach (var item in entry.RecycledItems)
+        {
+            if (!restoredBySource.TryGetValue(item.RecycledParsingName, out var transfer))
+            {
+                remaining.Add(item);
+            }
+            else
+            {
+                restoredCount++;
+                // 復元先に別項目が既にあり、ユーザーが置換を選んだ場合は、その別項目の
+                // 内容をスナップショットしていない。Redo で復元済み項目を消すと置換前を戻せないため、
+                // 自動リネームされた別パスだけを安全に Redo へ残す。
+                if (IsSafeToRedoRestore(item, transfer, existingBeforeRestore))
+                {
+                    restoredPaths.Add(transfer.DestinationPath);
+                }
+            }
+        }
+
+        result = RequireTrackedCompletion(result, remaining.Count, entry.ItemCount);
+        return new HistoryExecutionResult(
+            remaining.Count > 0 ? FileHistoryEntry.Deleted(remaining) : null,
+            restoredPaths.Count > 0 ? FileHistoryEntry.Created(restoredPaths) : null,
+            result,
+            restoredCount);
+    }
+
+    internal static bool IsSafeToRedoRestore(
+        RecycledItem item,
+        FileOperationTransfer transfer,
+        IReadOnlySet<string> existingBeforeRestore)
+        => !existingBeforeRestore.Contains(item.OriginalPath)
+           || !WindowsPathIdentity.Instance.Equals(transfer.DestinationPath, item.OriginalPath);
+
+    private static async Task<HistoryExecutionResult> DeleteHistoryEntryAsync(FileHistoryEntry entry)
+    {
+        var targets = entry.CreatedPaths.ToList();
+        var recycled = new List<RecycledItem>();
+        var result = await Task.Run(() => FileOperationService.DeleteToRecycleBin(targets, permanent: false, recycled));
+        if (!result.IsSuccess)
+        {
+            result = await DeleteWorkflow.RetryAfterClosingLockingProcessesAsync(targets, permanent: false, recycled, result);
+            result = await DeleteWorkflow.ContinueDeleteWithShellUiAsync(targets, permanent: false, recycled, result);
+        }
+
+        var remaining = await Task.Run(() => ResolveUndoneCreationRemaining(
+            entry.CreatedPaths,
+            recycled,
+            IsConfirmedAbsent));
+        result = RequireTrackedCompletion(result, remaining.Length, entry.ItemCount);
+        return new HistoryExecutionResult(
+            remaining.Length > 0 ? FileHistoryEntry.Created(remaining) : null,
+            // やり直し（Ctrl+Y）でごみ箱から戻せるのは、実際にごみ箱へ入った項目だけ。
+            recycled.Count > 0 ? FileHistoryEntry.Deleted(recycled) : null,
+            result,
+            entry.CreatedPaths.Count - remaining.Length);
+    }
+
+    /// <summary>
+    /// 作成の取り消し（コピー・新規作成の Ctrl+Z）で、まだ取り消せていない作成パスを求める。
+    ///
+    /// ごみ箱へ入った項目は進捗シンクが元パスを報告するので完了とする。ごみ箱が使えないボリューム
+    /// （ごみ箱を使わない設定のドライブ等）では Windows が完全削除するため、シンクにごみ箱側の項目が
+    /// 届かず、従来はこれを未完了と見なして「元に戻せませんでした（エラー 0）」と誤って表示し、
+    /// 消えた項目を取り消し履歴に残していた。取り消しの目的は「作成した項目を無くすこと」なので、
+    /// 削除後にそのパスが確実に無いと確認できれば完了として扱う。再試行・シェル標準 UI での続行を経ても
+    /// 判定がずれないよう、通知の記録ではなく削除後の実在で判断する。
+    /// 「確認できない」（ネットワーク切断・メディア未挿入・アクセス拒否など）は完了にしない。
+    /// 実体が残っているのに履歴から消し、成功と表示してしまうのを防ぐため。
+    /// </summary>
+    internal static string[] ResolveUndoneCreationRemaining(
+        IReadOnlyList<string> createdPaths,
+        IReadOnlyList<RecycledItem> recycled,
+        Func<string, bool> isConfirmedAbsent)
+    {
+        var recycledPaths = new HashSet<string>(
+            recycled.Select(item => item.OriginalPath), WindowsPathIdentity.Instance);
+        return createdPaths
+            .Where(path => !recycledPaths.Contains(path) && !isConfirmedAbsent(path))
+            .ToArray();
+    }
+
+    /// <summary>
+    /// パスが「確実に存在しない」と言えるときだけ true。File.Exists / Directory.Exists は到達できない
+    /// パスでも false を返すため使わない。属性取得が「ファイル / パスが見つからない」で失敗し、かつ
+    /// ボリュームのルート自体には到達できる場合だけを不在とみなす（ドライブごと外れている、ネットワーク
+    /// 共有に届かない、準備ができていない、アクセス拒否などは「確認できない」として false）。
+    /// </summary>
+    internal static bool IsConfirmedAbsent(string path)
+    {
+        try
+        {
+            _ = File.GetAttributes(path);
+            return false; // 実在する（ファイルでもフォルダーでも）
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            // 親フォルダーが無い場合も DirectoryNotFoundException になる。ドライブ文字ごと外れた場合も
+            // 同じ例外になり得るので、ルートへ到達できることを確かめてから不在と判断する。
+            var root = Path.GetPathRoot(path);
+            return !string.IsNullOrEmpty(root) && Directory.Exists(root);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return false; // 確認できない
+        }
+    }
+
+    private static async Task<HistoryExecutionResult> MoveHistoryEntryAsync(FileHistoryEntry entry, bool undo)
+    {
+        var requested = entry.Transfers
+            .Select(transfer => undo
+                ? new FileOperationTransfer(transfer.DestinationPath, transfer.SourcePath)
+                : transfer)
+            .ToArray();
+        var completed = new List<FileOperationTransfer>();
+        var result = await Task.Run(() => FileOperationService.MoveToPaths(requested, completed));
+        var remaining = new List<FileOperationTransfer>();
+        var counterpart = new List<FileOperationTransfer>();
+        var completedBySource = new Dictionary<string, FileOperationTransfer>(WindowsPathIdentity.Instance);
+        foreach (var transfer in completed)
+        {
+            completedBySource.TryAdd(transfer.SourcePath, transfer);
+        }
+
+        foreach (var transfer in entry.Transfers)
+        {
+            var requestedSource = undo ? transfer.DestinationPath : transfer.SourcePath;
+            if (!completedBySource.TryGetValue(requestedSource, out var actual))
+            {
+                remaining.Add(transfer);
+                continue;
+            }
+
+            // 競合ダイアログでユーザーが選んだ実際の出力名を次の反対操作の入力にする。
+            counterpart.Add(undo
+                ? new FileOperationTransfer(actual.DestinationPath, transfer.DestinationPath)
+                : new FileOperationTransfer(transfer.SourcePath, actual.DestinationPath));
+        }
+
+        result = RequireTrackedCompletion(result, remaining.Count, entry.ItemCount);
+        return new HistoryExecutionResult(
+            remaining.Count > 0 ? FileHistoryEntry.Moved(remaining) : null,
+            counterpart.Count > 0 ? FileHistoryEntry.Moved(counterpart) : null,
+            result,
+            counterpart.Count);
+    }
+
+    private static FileOperationResult RequireTrackedCompletion(
+        FileOperationResult result,
+        int remainingCount,
+        int requestedCount)
+    {
+        // 成功結果なのに項目別完了通知が揃わない場合は、推測で履歴状態を進めない。
+        // 0 は「追跡すべき項目がない」ため成功のままにする。
+        return result.IsSuccess && requestedCount > 0 && remainingCount > 0
+            ? new FileOperationResult(FileOperationOutcome.Failed, 0)
+            : result;
+    }
+}

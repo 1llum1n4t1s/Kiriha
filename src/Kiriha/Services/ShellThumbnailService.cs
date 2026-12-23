@@ -138,6 +138,30 @@ internal static partial class ShellThumbnailService
     }
 
     /// <summary>
+    /// 一覧用の <see cref="TryGetIcon(string, int)"/>。システムイメージ一覧の番号が同じ項目には
+    /// <paramref name="sharedByIndex"/> の画像を共有して返す。<paramref name="isShared"/> が true の画像は
+    /// 呼び出し側で解放しないこと。項目固有のアイコンを持つ形式と一覧から取れない項目は、従来どおり
+    /// 呼び出し側が所有する画像を返す。
+    /// </summary>
+    public static Bitmap? TryGetIcon(
+        string path, int requestedSize, Dictionary<int, Bitmap> sharedByIndex, out bool isShared)
+    {
+        isShared = false;
+        if (UsesPerItemIcon(Path.GetExtension(path)))
+        {
+            return TryGetIcon(path, requestedSize);
+        }
+
+        if (TryGetSystemImageListIcon(path, requestedSize, sharedByIndex) is { } shared)
+        {
+            isShared = true;
+            return shared;
+        }
+
+        return TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount, out _);
+    }
+
+    /// <summary>
     /// 拡張子（".md" など）に登録された Windows のアイコンを取得する。ファイルの実在は要らない。
     /// 新規ファイルの一覧のように、まだファイルが無い種類の絵を出すために使う。
     /// 取得できなければ null（呼び出し側はグリフで代用する）。
@@ -207,28 +231,9 @@ internal static partial class ShellThumbnailService
             // 1 フォルダーあたり約 23ms かかり、番号だけなら約 2ms で済む（実測）。
             if (TryGetSystemIconIndex(path, 0, 0, out var index, out _, out var imageList))
             {
-                // 応答の遅い呼び出しで他の場所を待たせないよう、lock は表の参照と追加だけにする
-                lock (sharedByIndex)
+                if (GetOrAddSharedIcon(sharedByIndex, index, requestedSize, imageList) is { } shared)
                 {
-                    if (sharedByIndex.TryGetValue(index, out var shared))
-                    {
-                        return shared;
-                    }
-                }
-
-                if (TryCopySystemIcon(index, requestedSize, imageList) is { } created)
-                {
-                    lock (sharedByIndex)
-                    {
-                        if (sharedByIndex.TryAdd(index, created))
-                        {
-                            return created;
-                        }
-
-                        // 並行する呼び出しが先に追加した。作った画像は誰にも渡していないので解放する
-                        created.Dispose();
-                        return sharedByIndex[index];
-                    }
+                    return shared;
                 }
             }
         }
@@ -247,11 +252,44 @@ internal static partial class ShellThumbnailService
         return TryGetIcon(path, requestedSize);
     }
 
+    /// <summary>番号に対応する共有画像を返し、無ければ作って表へ加える。</summary>
+    private static Bitmap? GetOrAddSharedIcon(
+        Dictionary<int, Bitmap> sharedByIndex, int index, int requestedSize, nint imageList)
+    {
+        // 応答の遅い呼び出しで他の場所を待たせないよう、lock は表の参照と追加だけにする
+        lock (sharedByIndex)
+        {
+            if (sharedByIndex.TryGetValue(index, out var existing))
+            {
+                return existing;
+            }
+        }
+
+        if (TryCopySystemIcon(index, requestedSize, imageList) is not { } created)
+        {
+            return null;
+        }
+
+        lock (sharedByIndex)
+        {
+            if (sharedByIndex.TryAdd(index, created))
+            {
+                return created;
+            }
+
+            // 並行する呼び出しが先に追加した。作った画像は誰にも渡していないので解放する
+            created.Dispose();
+            return sharedByIndex[index];
+        }
+    }
+
     /// <summary>
     /// Explorer と同じシステムイメージ一覧からアイコンを取得する。クラウドプロバイダーが実パスに
     /// 汎用ファイルアイコンを返した場合だけ、拡張子に登録されたアイコンへ切り替える。
+    /// <paramref name="sharedByIndex"/> を渡すと、同じ番号の画像を共有して返す。
     /// </summary>
-    private static Bitmap? TryGetSystemImageListIcon(string path, int requestedSize)
+    private static Bitmap? TryGetSystemImageListIcon(
+        string path, int requestedSize, Dictionary<int, Bitmap>? sharedByIndex = null)
     {
         if (string.IsNullOrEmpty(path) || requestedSize <= 0)
         {
@@ -318,9 +356,14 @@ internal static partial class ShellThumbnailService
                 genericIndex,
                 isFolderOrDrive,
                 prefersActualItemIcon);
-            return selectedIndex is { } index
+            if (selectedIndex is not { } index)
+            {
+                return null;
+            }
+
+            return sharedByIndex is null
                 ? TryCopySystemIcon(index, requestedSize, actualImageList)
-                : null;
+                : GetOrAddSharedIcon(sharedByIndex, index, requestedSize, actualImageList);
         }
         catch (Exception ex)
         {

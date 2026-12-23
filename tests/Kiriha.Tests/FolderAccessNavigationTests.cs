@@ -97,30 +97,12 @@ public sealed class FolderAccessNavigationTests
         }
     }
 
-    /// <summary>ジャンクションを作る（管理者権限が要らない）。削除はリンクだけを消す非再帰の Delete。</summary>
-    private static void CreateJunction(string link, string target)
-    {
-        var info = new System.Diagnostics.ProcessStartInfo("cmd.exe")
-        {
-            UseShellExecute = false,
-            CreateNoWindow = true,
-        };
-        info.ArgumentList.Add("/c");
-        info.ArgumentList.Add("mklink");
-        info.ArgumentList.Add("/J");
-        info.ArgumentList.Add(link);
-        info.ArgumentList.Add(target);
-        using var process = System.Diagnostics.Process.Start(info)!;
-        process.WaitForExit();
-        Assert.Equal(0, process.ExitCode);
-    }
-
     [Fact]
     public async Task 再解析ポイントは対象外で確認を出さず失敗を表示すること()
     {
         using var s = new Scenario();
         var link = s.Combine("link");
-        CreateJunction(link, s.Denied);
+        TestJunction.Create(link, s.Denied);
         try
         {
             var home = s.Tab.CurrentPath;

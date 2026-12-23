@@ -389,10 +389,66 @@
                                             AutomationProperties.Name="{DynamicResource Text.Nav.DragFolderTip}" />
 
                                     <Panel Grid.Column="1">
-                                    <!-- 通常表示は Web ブラウザと同じプレーンテキスト（パンくずはステータスバー側）。
-                                         クリックで直接入力モードへ切り替わる。 -->
+                                    <!-- 通常表示はエクスプローラーと同じパンくず。各階層のクリックで移動し、
+                                         「›」でサブフォルダーのドロップダウンを開ける。余白のクリックで直接入力モードへ切り替わる。
+                                         幅が足りないときは BreadcrumbPanel が先頭側（浅い階層）から畳み、左端の「…」で開けるようにする。
+                                         右の余白 40 は、深いパスでも直接入力へ切り替えるクリック先を必ず残すため。 -->
                                     <Border Background="Transparent"
-                                            IsVisible="{Binding !IsEditingPath}"
+                                            IsVisible="{Binding IsBreadcrumbVisible}"
+                                            ToolTip.Tip="{DynamicResource Text.Nav.EditPathTip}">
+                                        <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center" Margin="0,0,40,0">
+                                            <Button Grid.Column="0" Classes="crumb" Padding="5,3"
+                                                    IsVisible="{Binding #BreadcrumbItems.(c:BreadcrumbPanel.HasOverflow)}"
+                                                    Click="CrumbMenu_Click"
+                                                    PointerEntered="CrumbMenu_PointerEntered"
+                                                    ToolTip.Tip="{DynamicResource Text.Nav.CrumbOverflow}"
+                                                    AutomationProperties.Name="{DynamicResource Text.Nav.CrumbOverflow}">
+                                                <TextBlock Classes="fico" Text="&#xE712;" FontSize="11"
+                                                           Foreground="{DynamicResource TextSecondary}"
+                                                           VerticalAlignment="Center" />
+                                            </Button>
+                                            <ItemsControl x:Name="BreadcrumbItems" Grid.Column="1"
+                                                          DragDrop.AllowDrop="True"
+                                                          ItemsSource="{Binding Breadcrumbs}">
+                                                <ItemsControl.ItemsPanel>
+                                                    <ItemsPanelTemplate>
+                                                        <c:BreadcrumbPanel />
+                                                    </ItemsPanelTemplate>
+                                                </ItemsControl.ItemsPanel>
+                                                <ItemsControl.ItemTemplate>
+                                                    <DataTemplate x:DataType="m:BreadcrumbSegment">
+                                                        <StackPanel Orientation="Horizontal">
+                                                            <!-- 1 つの名前が長すぎるフォルダーでも隣を押し出さないよう、
+                                                                 上限を決めて省略表示にする（全体はツールチップで読める）。 -->
+                                                            <Button Classes="crumb"
+                                                                    Command="{Binding $parent[ItemsControl].((vm:TabViewModel)DataContext).NavigateToPathCommand}"
+                                                                    CommandParameter="{Binding Path}"
+                                                                    ToolTip.Tip="{Binding Path}"
+                                                                    PointerReleased="Crumb_PointerReleased">
+                                                                <TextBlock Text="{Binding Name}" MaxWidth="220"
+                                                                           TextTrimming="CharacterEllipsis"
+                                                                           VerticalAlignment="Center" />
+                                                            </Button>
+                                                            <!-- シェブロンクリックでサブフォルダーのドロップダウン（エクスプローラーと同じ） -->
+                                                            <Button Classes="crumb crumbchevron" Padding="3,5"
+                                                                    IsVisible="{Binding HasSubfolders}"
+                                                                    Click="CrumbMenu_Click"
+                                                                    PointerEntered="CrumbMenu_PointerEntered"
+                                                                    AutomationProperties.Name="{DynamicResource Text.A11y.OpenSubfolders}">
+                                                                <TextBlock Classes="fico" Text="&#xE76C;" FontSize="9"
+                                                                           Foreground="{DynamicResource TextSecondary}"
+                                                                           VerticalAlignment="Center" />
+                                                            </Button>
+                                                        </StackPanel>
+                                                    </DataTemplate>
+                                                </ItemsControl.ItemTemplate>
+                                            </ItemsControl>
+                                        </Grid>
+                                    </Border>
+
+                                    <!-- 検索結果の表示中は検索語を、まだ一度もフォルダーを開けていないタブは開こうとしたパスを文字で出す。 -->
+                                    <Border Background="Transparent"
+                                            IsVisible="{Binding IsPathTextVisible}"
                                             ToolTip.Tip="{DynamicResource Text.Nav.EditPathTip}">
                                         <TextBlock Text="{Binding PathText}"
                                                    FontSize="13.5"
@@ -1066,16 +1122,9 @@
                                                             </DataTemplate>
                                                             <DataTemplate x:Key="Modified" x:DataType="vm:DetailColumnViewModel">
                                                                 <Panel Width="{Binding DisplayWidth}" IsVisible="{Binding IsVisible}">
-                                                                    <Grid IsHitTestVisible="False" ClipToBounds="True">
-                                                                        <TextBlock Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).ModifiedText}" FontSize="12.5" Padding="6,0,0,0"
-                                                                                   IsVisible="{Binding !$parent[ItemsControl].((m:FileSystemEntry)DataContext).IsDrive}"
-                                                                                   Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
-                                                                        <ProgressBar IsVisible="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).IsDrive}"
-                                                                                     Minimum="0" Maximum="100"
-                                                                                     Value="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).DriveUsedPercent}"
-                                                                                     MinWidth="0" HorizontalAlignment="Stretch"
-                                                                                     Height="10" Margin="6,0,12,0" VerticalAlignment="Center" />
-                                                                    </Grid>
+                                                                    <TextBlock IsHitTestVisible="False" ClipToBounds="True"
+                                                                               Text="{Binding $parent[ItemsControl].((m:FileSystemEntry)DataContext).ModifiedText}" FontSize="12.5" Padding="6,0,0,0"
+                                                                               Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
                                                                 </Panel>
                                                             </DataTemplate>
                                                             <DataTemplate x:Key="Created" x:DataType="vm:DetailColumnViewModel">
@@ -1346,17 +1395,17 @@
                                                      鮮鋭化とガンマ補正は描画時の SkSL シェーダーが掛けるので、
                                                      Image ではなく専用コントロールで描く（CPU 負荷を GPU へ逃がす）。
                                                      静止画と違い拡大も許すので、領域いっぱいまで引き伸ばす。 -->
-                                                <c:VideoFrameView Frame="{Binding VideoFrame}"
+                                                <c:VideoFrameView Frame="{Binding Video.VideoFrame}"
                                                                   Gamma="{Binding GalleryGamma}"
                                                                   Revision="{Binding VideoRenderRevision}"
-                                                                  IsVisible="{Binding IsVideoPreview}"
+                                                                  IsVisible="{Binding Video.IsVideoPreview}"
                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Panel>
                                             <!-- 画像プレビューも動画も無いファイルはアイコン + 名前で表示する -->
                                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
                                                 <StackPanel.IsVisible>
                                                     <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                                        <Binding Path="!IsVideoPreview" />
+                                                        <Binding Path="!Video.IsVideoPreview" />
                                                         <Binding Path="PreviewBitmap" Converter="{x:Static ObjectConverters.IsNull}" />
                                                     </MultiBinding>
                                                 </StackPanel.IsVisible>
@@ -1368,7 +1417,7 @@
                                                            TextTrimming="CharacterEllipsis" MaxWidth="520" />
                                             </StackPanel>
                                             <!-- 再生できなかった動画（コーデック未導入など）の案内 -->
-                                            <Border IsVisible="{Binding IsVideoUnavailable}"
+                                            <Border IsVisible="{Binding Video.IsVideoUnavailable}"
                                                     HorizontalAlignment="Center" VerticalAlignment="Center"
                                                     Background="#99000000" CornerRadius="8" Padding="18,12">
                                                 <TextBlock Text="{DynamicResource Text.Video.Unavailable}"
@@ -1491,82 +1540,14 @@
                                                             ToolTip.Tip="{DynamicResource Text.Gallery.MlTip}">
                                                         <Button.IsVisible>
                                                             <MultiBinding Converter="{x:Static BoolConverters.And}">
-                                                                <Binding Path="!IsVideoPreview" />
+                                                                <Binding Path="!Video.IsVideoPreview" />
                                                                 <Binding Path="$parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryMlReady" />
                                                             </MultiBinding>
                                                         </Button.IsVisible>
                                                     </Button>
                                                 </WrapPanel>
 
-                                                <Grid Margin="0,4,0,0"
-                                                      IsVisible="{Binding IsVideoPreview}"
-                                                      ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowDefinitions="Auto,Auto">
-                                                    <!-- 巻き戻し / 早送り。1 回あたりの秒数は設定 > 表示 で変えられる。 -->
-                                                    <Button Grid.Column="0" Classes="videobtn"
-                                                            Command="{Binding SeekVideoBackwardCommand}"
-                                                            AutomationProperties.Name="{DynamicResource Text.Video.SeekBack}"
-                                                            ToolTip.Tip="{DynamicResource Text.Video.SeekBack}">
-                                                        <TextBlock Classes="fico" FontSize="14" Text="&#xE892;" />
-                                                    </Button>
-                                                    <Button Grid.Column="1" Classes="videobtn"
-                                                            Command="{Binding ToggleVideoPlaybackCommand}"
-                                                            AutomationProperties.Name="{DynamicResource Text.Video.PlayPauseTip}"
-                                                            ToolTip.Tip="{DynamicResource Text.Video.PlayPauseTip}">
-                                                        <Panel>
-                                                            <TextBlock Classes="fico" FontSize="15" Text="&#xE768;"
-                                                                       IsVisible="{Binding !IsVideoPlaying}" />
-                                                            <TextBlock Classes="fico" FontSize="15" Text="&#xE769;"
-                                                                       IsVisible="{Binding IsVideoPlaying}" />
-                                                        </Panel>
-                                                    </Button>
-                                                    <Button Grid.Column="2" Classes="videobtn"
-                                                            Command="{Binding SeekVideoForwardCommand}"
-                                                            AutomationProperties.Name="{DynamicResource Text.Video.SeekForward}"
-                                                            ToolTip.Tip="{DynamicResource Text.Video.SeekForward}">
-                                                        <TextBlock Classes="fico" FontSize="14" Text="&#xE893;" />
-                                                    </Button>
-                                                    <TextBlock Grid.Column="3" Text="{Binding VideoPositionText}"
-                                                               Classes="videotime" Margin="6,0,8,0" />
-                                                    <Slider Grid.Column="4" Classes="videoseek" VerticalAlignment="Center"
-                                                            Minimum="0" Maximum="{Binding VideoDurationSeconds}"
-                                                            AutomationProperties.Name="{DynamicResource Text.Video.SeekTip}"
-                                                            Value="{Binding VideoPositionSeconds, Mode=TwoWay}" />
-                                                    <TextBlock Grid.Column="5" Text="{Binding VideoDurationText}"
-                                                               Classes="videotime" Margin="8,0,4,0" />
-                                                    <StackPanel Grid.Row="1" Grid.ColumnSpan="6" Orientation="Horizontal"
-                                                                HorizontalAlignment="Right" Margin="0,6,0,0" Spacing="2">
-                                                    <Button Classes="videobtn"
-                                                            Command="{Binding ToggleVideoMuteCommand}"
-                                                            AutomationProperties.Name="{DynamicResource Text.Video.MuteTip}"
-                                                            ToolTip.Tip="{DynamicResource Text.Video.MuteTip}">
-                                                        <Panel>
-                                                            <TextBlock Classes="fico" FontSize="14" Text="&#xE767;"
-                                                                       IsVisible="{Binding !IsVideoMuted}" />
-                                                            <TextBlock Classes="fico" FontSize="14" Text="&#xE74F;"
-                                                                       IsVisible="{Binding IsVideoMuted}" />
-                                                        </Panel>
-                                                    </Button>
-                                                    <Slider Classes="videovolume" VerticalAlignment="Center"
-                                                            Width="82" Minimum="0" Maximum="1"
-                                                            AutomationProperties.Name="{DynamicResource Text.Video.VolumeTip}"
-                                                            ToolTip.Tip="{DynamicResource Text.Video.VolumeTip}"
-                                                            Value="{Binding VideoVolume, Mode=TwoWay}" />
-                                                    <Button Classes="videobtn"
-                                                            Command="{Binding ToggleVideoLoopCommand}"
-                                                            Classes.active="{Binding IsVideoLooping}"
-                                                            AutomationProperties.Name="{DynamicResource Text.Video.LoopTip}"
-                                                            ToolTip.Tip="{DynamicResource Text.Video.LoopTip}">
-                                                        <TextBlock Classes="fico" FontSize="14" Text="&#xE8EE;" />
-                                                    </Button>
-                                                    <!-- 再生速度は候補から選ぶ（巡回ボタンだと目的の倍率まで押し続ける必要があった）。
-                                                         選んだ倍率は音量・ミュートと同じく settings.json へ保存する。 -->
-                                                    <ComboBox Classes="videorate" Margin="8,0,0,0"
-                                                              ItemsSource="{Binding VideoRateOptions}"
-                                                              SelectedIndex="{Binding VideoRateIndex, Mode=TwoWay}"
-                                                              AutomationProperties.Name="{DynamicResource Text.Video.RateTip}"
-                                                              ToolTip.Tip="{DynamicResource Text.Video.RateTip}" />
-                                                    </StackPanel>
-                                                </Grid>
+                                                <c:VideoTransportBar DataContext="{Binding Video}" />
 
                                             </StackPanel>
                                             </ScrollViewer>
@@ -1675,7 +1656,7 @@
                             </Border>
                         </Grid>
 
-                        <!-- ステータスバー（左: パンくず / 右: 項目数 | 選択情報 | 空き領域） -->
+                        <!-- ステータスバー（エクスプローラーと同じく 左: 項目数 | 選択情報 / 右: 表示の切り替え） -->
                         <Border Grid.Row="3" Height="28" Background="{DynamicResource StatusBg}"
                                 BorderBrush="{DynamicResource Divider}" BorderThickness="0,1,0,0">
                             <!-- ギャラリーの全画面表示中は畳む（画像だけを見せる） -->
@@ -1686,63 +1667,8 @@
                                 </MultiBinding>
                             </Border.IsVisible>
                             <Grid ColumnDefinitions="*,Auto" Margin="14,0">
-                                <!-- パンくずリスト（エクスプローラーのアドレスバー仕様）。
-                                     幅が足りないときは BreadcrumbPanel が先頭側（浅い階層）から畳み、
-                                     左端の「…」ボタンで畳んだぶんを開けるようにする。
-                                     現在フォルダー（末尾）は常に押せる位置に残り、
-                                     シェブロンでサブフォルダーのドロップダウンを開ける。 -->
-                                <Grid Grid.Column="0" ColumnDefinitions="Auto,*"
-                                      VerticalAlignment="Center" Margin="0,0,10,0">
-                                    <Grid.Styles>
-                                        <!-- 高さ 28 のバーに収めるため、アドレスバー時代より一回り小さく -->
-                                        <Style Selector="Button.crumb">
-                                            <Setter Property="FontSize" Value="12" />
-                                            <Setter Property="Padding" Value="5,1" />
-                                        </Style>
-                                    </Grid.Styles>
-                                    <Button Grid.Column="0" Classes="crumb" Padding="4,1"
-                                            IsVisible="{Binding #BreadcrumbItems.(c:BreadcrumbPanel.HasOverflow)}"
-                                            Click="BreadcrumbOverflow_Click"
-                                            ToolTip.Tip="{DynamicResource Text.Nav.CrumbOverflow}"
-                                            AutomationProperties.Name="{DynamicResource Text.Nav.CrumbOverflow}">
-                                        <TextBlock Classes="fico" Text="&#xE712;" FontSize="11"
-                                                   Foreground="{DynamicResource TextSecondary}"
-                                                   VerticalAlignment="Center" />
-                                    </Button>
-                                    <ItemsControl x:Name="BreadcrumbItems" Grid.Column="1"
-                                                  ItemsSource="{Binding Breadcrumbs}">
-                                        <ItemsControl.ItemsPanel>
-                                            <ItemsPanelTemplate>
-                                                <c:BreadcrumbPanel />
-                                            </ItemsPanelTemplate>
-                                        </ItemsControl.ItemsPanel>
-                                        <ItemsControl.ItemTemplate>
-                                            <DataTemplate x:DataType="m:BreadcrumbSegment">
-                                                <StackPanel Orientation="Horizontal">
-                                                    <!-- 1 つの名前が長すぎるフォルダーでも隣を押し出さないよう、
-                                                         上限を決めて省略表示にする（全体はツールチップで読める）。 -->
-                                                    <Button Classes="crumb"
-                                                            Command="{Binding $parent[ItemsControl].((vm:TabViewModel)DataContext).NavigateToPathCommand}"
-                                                            CommandParameter="{Binding Path}"
-                                                            ToolTip.Tip="{Binding Path}"
-                                                            PointerReleased="Crumb_PointerReleased">
-                                                        <TextBlock Text="{Binding Name}" MaxWidth="220"
-                                                                   TextTrimming="CharacterEllipsis"
-                                                                   VerticalAlignment="Center" />
-                                                    </Button>
-                                                    <!-- シェブロンクリックでサブフォルダーのドロップダウン（エクスプローラーと同じ） -->
-                                                    <Button Classes="crumb" Padding="2,1" Click="CrumbChevron_Click"
-                                                            AutomationProperties.Name="{DynamicResource Text.A11y.OpenSubfolders}">
-                                                        <TextBlock Classes="fico" Text="&#xE76C;" FontSize="9"
-                                                                   Foreground="{DynamicResource TextSecondary}"
-                                                                   VerticalAlignment="Center" />
-                                                    </Button>
-                                                </StackPanel>
-                                            </DataTemplate>
-                                        </ItemsControl.ItemTemplate>
-                                    </ItemsControl>
-                                </Grid>
-                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                                <StackPanel Grid.Column="0" Orientation="Horizontal" Spacing="8"
+                                            ClipToBounds="True" Margin="0,0,10,0">
                                     <TextBlock Text="{Binding StatusText}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}"
                                                VerticalAlignment="Center" />
                                     <Border Width="1" Height="14" Background="{DynamicResource StatusDivider}" VerticalAlignment="Center"
@@ -1754,6 +1680,8 @@
                                             IsVisible="{Binding SelectionModifiedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     <TextBlock Text="{Binding SelectionModifiedText}" FontSize="11.5"
                                                Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
                                     <!-- Finder 風のアイコンサイズスライダー（アイコン表示時のみ） -->
                                     <!-- Focusable=False: フォーカスが入ると左右キーが IconSize を動かしてしまい、
                                          一覧の選択移動を奪うため。

@@ -1,4 +1,3 @@
-using System.Diagnostics;
 using Kiriha.Models;
 using Kiriha.Services;
 using Xunit;
@@ -29,19 +28,6 @@ public sealed class RecursiveSearchWalkerTests
         }
 
         return (paths, await run.Completion);
-    }
-
-    private static void CreateJunction(string link, string target)
-    {
-        var info = new ProcessStartInfo("cmd.exe") { UseShellExecute = false, CreateNoWindow = true };
-        info.ArgumentList.Add("/c");
-        info.ArgumentList.Add("mklink");
-        info.ArgumentList.Add("/J");
-        info.ArgumentList.Add(link);
-        info.ArgumentList.Add(target);
-        using var process = Process.Start(info)!;
-        process.WaitForExit();
-        Assert.Equal(0, process.ExitCode);
     }
 
     [Fact]
@@ -134,7 +120,7 @@ public sealed class RecursiveSearchWalkerTests
         File.WriteAllText(Path.Combine(outside.Root, "needle-outside.txt"), "x");
         var local = temp.CreateFile("needle-local.txt");
         var link = Path.Combine(temp.Root, "link");
-        CreateJunction(link, outside.Root);
+        TestJunction.Create(link, outside.Root);
         try
         {
             var (paths, _) = await RunAsync(temp.Root, "needle");

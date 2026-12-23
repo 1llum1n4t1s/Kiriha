@@ -27,12 +27,10 @@ public partial class DetailColumnViewModel : ObservableObject
     [ObservableProperty] private bool _isDragging;
     [ObservableProperty] private bool _isDropTarget;
 
-    public bool IsName => Key == "Name";
-    public bool IsModified => Key == "Modified";
-    public bool IsCreated => Key == "Created";
-    public bool IsType => Key == "Type";
-    public bool IsSize => Key == "Size";
-    public bool IsLocation => Key == "Location";
+    public bool IsName => Key == SortKeys.Name;
+    public bool IsModified => Key == SortKeys.Modified;
+    public bool IsType => Key == SortKeys.Type;
+    public bool IsSize => Key == SortKeys.Size;
 
     /// <summary>ユーザー操作で縮められる最小幅。</summary>
     public double MinimumWidth => IsName ? 50 : 60;
@@ -44,12 +42,12 @@ public partial class DetailColumnViewModel : ObservableObject
     {
         get => Key switch
         {
-            "Name" => Owner.ColNameWidth,
-            "Modified" => Owner.ColModifiedWidth,
-            "Created" => Owner.ColCreatedWidth,
-            "Type" => Owner.ColTypeWidth,
-            "Size" => Owner.ColSizeWidth,
-            "Location" => Owner.ColLocationWidth,
+            SortKeys.Name => Owner.ColNameWidth,
+            SortKeys.Modified => Owner.ColModifiedWidth,
+            SortKeys.Created => Owner.ColCreatedWidth,
+            SortKeys.Type => Owner.ColTypeWidth,
+            SortKeys.Size => Owner.ColSizeWidth,
+            SortKeys.Location => Owner.ColLocationWidth,
             _ => 100,
         };
         set
@@ -62,12 +60,12 @@ public partial class DetailColumnViewModel : ObservableObject
             value = Math.Clamp(value, MinimumWidth, MaximumWidth);
             switch (Key)
             {
-                case "Name": Owner.ColNameWidth = value; break;
-                case "Modified": Owner.ColModifiedWidth = value; break;
-                case "Created": Owner.ColCreatedWidth = value; break;
-                case "Type": Owner.ColTypeWidth = value; break;
-                case "Size": Owner.ColSizeWidth = value; break;
-                case "Location": Owner.ColLocationWidth = value; break;
+                case SortKeys.Name: Owner.ColNameWidth = value; break;
+                case SortKeys.Modified: Owner.ColModifiedWidth = value; break;
+                case SortKeys.Created: Owner.ColCreatedWidth = value; break;
+                case SortKeys.Type: Owner.ColTypeWidth = value; break;
+                case SortKeys.Size: Owner.ColSizeWidth = value; break;
+                case SortKeys.Location: Owner.ColLocationWidth = value; break;
             }
         }
     }
@@ -107,23 +105,23 @@ public partial class DetailColumnViewModel : ObservableObject
     /// <summary>「場所」だけは常設 5 列と違い、再帰検索の結果を表示中だけ出す列。</summary>
     public bool IsVisible => Key switch
     {
-        "Name" => true,
-        "Modified" => Owner.ShowColModified,
-        "Created" => Owner.ShowColCreated,
-        "Type" => Owner.ShowColType,
-        "Size" => Owner.ShowColSize,
-        "Location" => Owner.IsSearchResults,
+        SortKeys.Name => true,
+        SortKeys.Modified => Owner.ShowColModified,
+        SortKeys.Created => Owner.ShowColCreated,
+        SortKeys.Type => Owner.ShowColType,
+        SortKeys.Size => Owner.ShowColSize,
+        SortKeys.Location => Owner.IsSearchResults,
         _ => false,
     };
 
     public string SortGlyph => Key switch
     {
-        "Name" => Owner.NameSortGlyph,
-        "Modified" => Owner.ModifiedSortGlyph,
-        "Created" => Owner.CreatedSortGlyph,
-        "Type" => Owner.TypeSortGlyph,
-        "Size" => Owner.SizeSortGlyph,
-        "Location" => Owner.LocationSortGlyph,
+        SortKeys.Name => Owner.NameSortGlyph,
+        SortKeys.Modified => Owner.ModifiedSortGlyph,
+        SortKeys.Created => Owner.CreatedSortGlyph,
+        SortKeys.Type => Owner.TypeSortGlyph,
+        SortKeys.Size => Owner.SizeSortGlyph,
+        SortKeys.Location => Owner.LocationSortGlyph,
         _ => "",
     };
 

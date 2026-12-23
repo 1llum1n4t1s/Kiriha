@@ -196,30 +196,33 @@ public partial class MainWindow
         }
 
         var newPath = Path.Combine(dir, newName);
-        if (Directory.Exists(newPath) || File.Exists(newPath))
+        // 大文字・小文字だけの変更は、移動先の存在確認が自分自身に一致する。
+        if (!RenameWorkflow.IsCaseOnly(path, newPath)
+            && await Task.Run(() => Directory.Exists(newPath) || File.Exists(newPath)))
         {
             SetPathStatus(vm, "Text.Rename.AlreadyExists", newName);
             return;
         }
 
-        // IFileOperation は同期ブロッキングなので、UI スレッドから呼ぶと固まる
-        var completedRename = new List<FileOperationTransfer>();
-        var result = await Task.Run(() => FileOperationService.Rename(path, newPath, completedRename));
-        if (!result.IsSuccess)
+        var outcome = await RenameWorkflow.RenameAsync(path, newPath);
+        switch (outcome.Status)
         {
-            if (!result.IsCancelled)
-            {
-                SetPathErrorStatus(vm, "Text.Op.RenameFailed", result.NativeErrorCode);
-            }
-
-            return;
+            case RenameStatus.Cancelled:
+                return;
+            case RenameStatus.Failed:
+                SetPathErrorStatus(vm, "Text.Op.RenameFailed", outcome.NativeErrorCode);
+                return;
+            case RenameStatus.RevertedToOriginal:
+                SetPathStatus(vm, "Text.Rename.RevertedToOriginal");
+                break;
+            case RenameStatus.StuckAsTemporary:
+                SetPathStatus(vm, "Text.Rename.StuckAsTemporary", outcome.TemporaryName);
+                break;
+            default:
+                vm.FollowRename(path, outcome.ActualPath);
+                break;
         }
 
-        FileUndoService.RecordMoved(completedRename);
-
-        // お気に入りは実体名を表示するので、パスが変わったら登録側も追従させる
-        var actualPath = completedRename.FirstOrDefault()?.DestinationPath ?? newPath;
-        vm.UpdateBookmarkPaths(path, actualPath);
         await AfterPathMutationAsync(vm);
     }
 

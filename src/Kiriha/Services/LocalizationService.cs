@@ -26,9 +26,6 @@ public static class LocalizationService
     /// <summary>現在適用中のロケールキー。</summary>
     public static string CurrentLocale { get; private set; } = s_detectedLocale;
 
-    /// <summary>OS の UI 言語から判定した既定ロケール（初回起動時の既定値）。</summary>
-    public static string DetectedLocale => s_detectedLocale;
-
     /// <summary>表示言語が切り替わったときに発火する。C# 側で組み立て済みの文字列を持つ
     /// ビューモデルは、これを購読して再計算する。</summary>
     public static event EventHandler? Changed;

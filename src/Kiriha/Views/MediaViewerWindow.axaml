@@ -42,8 +42,8 @@
                            Stretch="Uniform" StretchDirection="DownOnly"
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
-                    <c:VideoFrameView Frame="{Binding VideoFrame}"
-                                      IsVisible="{Binding IsVideoPreview}"
+                    <c:VideoFrameView Frame="{Binding Video.VideoFrame}"
+                                      IsVisible="{Binding Video.IsVideoPreview}"
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Panel>
 
@@ -56,7 +56,7 @@
                                TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
                 </Border>
                 <!-- 再生できなかった動画（コーデック未導入など）の案内 -->
-                <Border IsVisible="{Binding IsVideoUnavailable}"
+                <Border IsVisible="{Binding Video.IsVideoUnavailable}"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Background="#99000000" CornerRadius="8" Padding="18,12">
                     <TextBlock Text="{DynamicResource Text.Video.Unavailable}"
@@ -216,74 +216,10 @@
                 <Border Classes="gallerybar"
                         Classes.shown="{Binding IsOverlayVisible}"
                         IsHitTestVisible="{Binding IsOverlayVisible}"
-                        IsVisible="{Binding IsVideoPreview}"
+                        IsVisible="{Binding Video.IsVideoPreview}"
                         VerticalAlignment="Bottom">
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <Grid Margin="0,4,0,0"
-                              ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowDefinitions="Auto,Auto">
-                            <Button Grid.Column="0" Classes="videobtn"
-                                    Command="{Binding SeekVideoBackwardCommand}"
-                                    AutomationProperties.Name="{DynamicResource Text.Video.SeekBack}"
-                                    ToolTip.Tip="{DynamicResource Text.Video.SeekBack}">
-                                <TextBlock Classes="fico" FontSize="14" Text="&#xE892;" />
-                            </Button>
-                            <Button Grid.Column="1" Classes="videobtn"
-                                    Command="{Binding ToggleVideoPlaybackCommand}"
-                                    AutomationProperties.Name="{DynamicResource Text.Video.PlayPauseTip}"
-                                    ToolTip.Tip="{DynamicResource Text.Video.PlayPauseTip}">
-                                <Panel>
-                                    <TextBlock Classes="fico" FontSize="15" Text="&#xE768;"
-                                               IsVisible="{Binding !IsVideoPlaying}" />
-                                    <TextBlock Classes="fico" FontSize="15" Text="&#xE769;"
-                                               IsVisible="{Binding IsVideoPlaying}" />
-                                </Panel>
-                            </Button>
-                            <Button Grid.Column="2" Classes="videobtn"
-                                    Command="{Binding SeekVideoForwardCommand}"
-                                    AutomationProperties.Name="{DynamicResource Text.Video.SeekForward}"
-                                    ToolTip.Tip="{DynamicResource Text.Video.SeekForward}">
-                                <TextBlock Classes="fico" FontSize="14" Text="&#xE893;" />
-                            </Button>
-                            <TextBlock Grid.Column="3" Text="{Binding VideoPositionText}"
-                                       Classes="videotime" Margin="6,0,8,0" />
-                            <Slider Grid.Column="4" Classes="videoseek" VerticalAlignment="Center"
-                                    Minimum="0" Maximum="{Binding VideoDurationSeconds}"
-                                    AutomationProperties.Name="{DynamicResource Text.Video.SeekTip}"
-                                    Value="{Binding VideoPositionSeconds, Mode=TwoWay}" />
-                            <TextBlock Grid.Column="5" Text="{Binding VideoDurationText}"
-                                       Classes="videotime" Margin="8,0,4,0" />
-                            <StackPanel Grid.Row="1" Grid.ColumnSpan="6" Orientation="Horizontal"
-                                        HorizontalAlignment="Right" Margin="0,6,0,0" Spacing="2">
-                                <Button Classes="videobtn"
-                                        Command="{Binding ToggleVideoMuteCommand}"
-                                        AutomationProperties.Name="{DynamicResource Text.Video.MuteTip}"
-                                        ToolTip.Tip="{DynamicResource Text.Video.MuteTip}">
-                                    <Panel>
-                                        <TextBlock Classes="fico" FontSize="14" Text="&#xE767;"
-                                                   IsVisible="{Binding !IsVideoMuted}" />
-                                        <TextBlock Classes="fico" FontSize="14" Text="&#xE74F;"
-                                                   IsVisible="{Binding IsVideoMuted}" />
-                                    </Panel>
-                                </Button>
-                                <Slider Classes="videovolume" VerticalAlignment="Center"
-                                        Width="82" Minimum="0" Maximum="1"
-                                        AutomationProperties.Name="{DynamicResource Text.Video.VolumeTip}"
-                                        ToolTip.Tip="{DynamicResource Text.Video.VolumeTip}"
-                                        Value="{Binding VideoVolume, Mode=TwoWay}" />
-                                <Button Classes="videobtn"
-                                        Command="{Binding ToggleVideoLoopCommand}"
-                                        Classes.active="{Binding IsVideoLooping}"
-                                        AutomationProperties.Name="{DynamicResource Text.Video.LoopTip}"
-                                        ToolTip.Tip="{DynamicResource Text.Video.LoopTip}">
-                                    <TextBlock Classes="fico" FontSize="14" Text="&#xE8EE;" />
-                                </Button>
-                                <ComboBox Classes="videorate" Margin="8,0,0,0"
-                                          ItemsSource="{Binding VideoRateOptions}"
-                                          SelectedIndex="{Binding VideoRateIndex, Mode=TwoWay}"
-                                          AutomationProperties.Name="{DynamicResource Text.Video.RateTip}"
-                                          ToolTip.Tip="{DynamicResource Text.Video.RateTip}" />
-                            </StackPanel>
-                        </Grid>
+                        <c:VideoTransportBar DataContext="{Binding Video}" />
                     </ScrollViewer>
                 </Border>
             </Panel>

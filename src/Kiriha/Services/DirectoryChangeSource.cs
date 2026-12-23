@@ -195,6 +195,9 @@ internal static partial class DirectoryChangeSource
         public void Deliver(DirectoryChangeKind kind, string path)
         {
             if (Volatile.Read(ref _stopped) != 0) return;
+            // 対象の配下でも祖先でもない場所の通知は、文字列を作らずに除く。
+            if (!path.StartsWith(directory, StringComparison.OrdinalIgnoreCase)
+                && !directory.StartsWith(path, StringComparison.OrdinalIgnoreCase)) return;
             if (kind == DirectoryChangeKind.Deleted && IsSameOrAncestor(path, directory))
             {
                 // 対象自身と祖先の移動・削除は、従来の再試行と復旧後の再列挙へ接続する。

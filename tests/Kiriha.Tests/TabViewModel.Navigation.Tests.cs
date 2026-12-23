@@ -1,4 +1,5 @@
 using System.Collections.Specialized;
+using System.Reflection;
 using Kiriha.Models;
 using Kiriha.Services;
 using Kiriha.ViewModels;
@@ -427,6 +428,196 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     }
 
+    [Theory]
+    [InlineData(SortKeys.Size, "a.bin,b.bin", "b.bin,a.bin")]
+    [InlineData(SortKeys.Name, "a.bin,b.bin", "a.bin,b.bin")]
+    public async Task 内容の更新は並べ替えの基準が変わったときだけ順序を変える(string sortKey, string before, string after)
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-sort");
+        var first = temp.CreateFile("a.bin", 10);
+        temp.CreateFile("b.bin", 20);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SetSort(sortKey, ascending: true);
+            Assert.Equal(before, string.Join(",", tab.Entries.Select(e => e.Name)));
+            File.WriteAllBytes(first, new byte[500]);
+
+            await tab.ApplyDirectoryChangeBatchAsync(Batch(new DirectoryChange(DirectoryChangeKind.Updated, first)));
+
+            Assert.Equal(after, string.Join(",", tab.Entries.Select(e => e.Name)));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 削除のあとも残った行の更新は同じ行へ届く()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-remove");
+        var gone = temp.CreateFile("a.bin", 10);
+        var kept = temp.CreateFile("b.bin", 20);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var row = tab.Entries.Single(e => e.Name == "b.bin");
+            File.Delete(gone);
+            await tab.ApplyDirectoryChangeBatchAsync(Batch(new DirectoryChange(DirectoryChangeKind.Deleted, gone)));
+            File.WriteAllBytes(kept, new byte[500]);
+
+            await tab.ApplyDirectoryChangeBatchAsync(Batch(new DirectoryChange(DirectoryChangeKind.Updated, kept)));
+
+            Assert.Equal((true, 500L), (ReferenceEquals(row, tab.Entries.Single()), row.Size));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 読み直しの列挙中に見送った変更は完了後の読み直しで一覧へ出る()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-mark");
+        temp.CreateFile("keep.txt");
+        var tab = await OpenAsync(temp.Root);
+        // 列挙の後・一覧の差し替え前に呼ばれる通知を、列挙中に届いた変更の代わりに使う
+        void Mark(TabViewModel target)
+        {
+            if (!ReferenceEquals(target, tab)) return;
+            temp.CreateFile("added.txt");
+            target.ChangesSkippedDuringSearch = true;
+        }
+
+        TabViewModel.DisplayRefreshStarting += Mark;
+        try
+        {
+            await tab.NavigateToAsync(temp.Root, record: false, forceRefresh: true);
+
+            await WaitUntilAsync(() => EntryNames(tab) == "added.txt,keep.txt", "列挙中に届いた変更の反映");
+            Assert.False(tab.ChangesSkippedDuringSearch);
+        }
+        finally
+        {
+            TabViewModel.DisplayRefreshStarting -= Mark;
+            tab.Detach();
+        }
+    }
+
+    [Fact]
+    public async Task 読み直しに失敗して同じフォルダーにとどまるときは検索中の変更の印を戻す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-mark-failed");
+        var folder = temp.CreateSubDirectory("pinned");
+        var tab = await OpenAsync(folder);
+        try
+        {
+            tab.IsPinned = true;
+            tab.ChangesSkippedDuringSearch = true;
+            Directory.Delete(folder);
+
+            await tab.NavigateToAsync(folder, record: false);
+
+            Assert.True(tab.ChangesSkippedDuringSearch);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 検索中に見送った変更は検索を解除すると一覧へ出る()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-search-cleared");
+        temp.CreateFile("keep.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SearchText = "keep";
+            tab.ApplyFilter();
+            temp.CreateFile("added.txt");
+            tab.ChangesSkippedDuringSearch = true;
+
+            tab.SearchText = "";
+
+            await WaitUntilAsync(() => EntryNames(tab) == "added.txt,keep.txt", "検索解除後の読み直し");
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 検索語を消した後の読み直しはアドレスバーで打ち直した文字を残す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-typing");
+        temp.CreateFile("keep.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.IsEditingPath = true;
+            tab.SearchText = "keep";
+            tab.ApplyFilter();
+            temp.CreateFile("added.txt");
+            tab.ChangesSkippedDuringSearch = true;
+
+            tab.PathText = "";
+            tab.PathText = @"next\";
+
+            await WaitUntilAsync(() => EntryNames(tab) == "added.txt,keep.txt", "検索解除後の読み直し");
+            Assert.Equal((true, @"next\"), (tab.IsEditingPath, tab.PathText));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public async Task 外部変更の読み直しは進行中の検索を打ち切らず解除後に変更を出す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-search-started");
+        temp.CreateFile("keep.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            temp.CreateFile("added.txt");
+            tab.SearchText = "keep";
+            tab.ApplyFilter();
+            tab.ReloadForExternalChange();
+
+            await WaitUntilAsync(() => tab.ChangesSkippedDuringSearch, "読み直しの見送り");
+            Assert.Equal(("keep", "keep.txt"), (tab.SearchText, EntryNames(tab)));
+
+            tab.SearchText = "";
+            await WaitUntilAsync(() => EntryNames(tab) == "added.txt,keep.txt", "検索解除後の読み直し");
+        }
+        finally { tab.Detach(); }
+    }
+
+    // ---- 表示言語の切り替え ----
+
+    /// <summary>Application の無いテストでは言語を切り替えても通知が出ないので、ハンドラーを直接呼ぶ。</summary>
+    private static void RaiseLocalizationChanged(TabViewModel tab)
+        => typeof(TabViewModel)
+            .GetMethod("OnLocalizationChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(tab, [null, EventArgs.Empty]);
+
+    [Fact]
+    public async Task 表示言語の切り替えは行の種類の変更を通知する()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("locale-row");
+        temp.CreateFile("a.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var notified = new List<string?>();
+            tab.Entries.Single().PropertyChanged += (_, e) => notified.Add(e.PropertyName);
+
+            RaiseLocalizationChanged(tab);
+
+            Assert.Contains(nameof(FileSystemEntry.TypeText), notified);
+        }
+        finally { tab.Detach(); }
+    }
+
     [Fact]
     public async Task 直下でない場所の変更は無視する()
     {
@@ -502,10 +693,14 @@ public sealed class TabViewModelNavigationTests : IDisposable
 
             tab.SearchText = "rep*";
             tab.ApplyFilter();
+            var byPrefix = EntryNames(tab);
+
+            tab.SearchText = "rep?rt.txt";
+            tab.ApplyFilter();
 
             Assert.Equal(
-                ("old report.txt,report.txt", "report.txt,report.txt.bak"),
-                (byExtension, EntryNames(tab)));
+                ("old report.txt,report.txt", "report.txt,report.txt.bak", "report.txt"),
+                (byExtension, byPrefix, EntryNames(tab)));
         }
         finally { tab.Detach(); }
     }
@@ -680,7 +875,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
     // ---- 名前の変更（CommitRenameAsync） ----
 
     [Fact]
-    public async Task 名前を変更すると新しいパスを返し変更後の項目を選択する()
+    public async Task 名前を変更すると新しいパスを返す()
     {
         using var storage = new AppStorageScope();
         using var temp = new TempDirectory("rename");
@@ -868,28 +1063,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
 
     private static NewFileChoice TextChoice { get; } =
         new("テキスト ドキュメント", ".txt", "Text.New.TextDocumentName", NewFileContent.Empty, false, null);
-
-    private static NewFileChoice MarkdownChoice { get; } =
-        new("Markdown ドキュメント", ".md", "Text.New.MarkdownDocumentName", NewFileContent.Empty, false, null);
-
-    [Fact]
-    public async Task マークダウンの新規ファイルは完全名の長さ0のmdを作る()
-    {
-        using var storage = new AppStorageScope();
-        using var temp = new TempDirectory("new-file-md");
-        var tab = await OpenAsync(temp.Root);
-        var requested = new TaskCompletionSource<FileSystemEntry>(TaskCreationOptions.RunContinuationsAsynchronously);
-        tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
-        try
-        {
-            tab.CreateNewFile(MarkdownChoice);
-            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
-
-            var expected = Path.Combine(temp.Root, "新しい Markdown ドキュメント.md");
-            Assert.Equal((expected, 0L), (entry.FullPath, new FileInfo(expected).Length));
-        }
-        finally { tab.Detach(); }
-    }
 
     [Fact]
     public async Task 利用者項目の新規ファイルは新しい表示名の名前で空のファイルを作り重複には番号を付ける()

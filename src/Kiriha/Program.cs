@@ -144,6 +144,8 @@ internal static partial class Program
             return;
         }
         Logger.Initialize();
+        // 自動更新で複数の版の記録が同じファイルに並ぶため、どの版と環境の記録かを残す。
+        Logger.Log($"Kiriha {typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "?"} を起動しました（{RuntimeInformation.OSDescription}、{RuntimeInformation.ProcessArchitecture}、UI言語 {System.Globalization.CultureInfo.CurrentUICulture.Name}）");
 
         _ = Task.Run(ListenForActivationAsync);
 

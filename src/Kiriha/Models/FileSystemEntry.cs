@@ -106,10 +106,24 @@ public partial class FileSystemEntry : ObservableObject
     [ObservableProperty]
     private Avalonia.Media.Imaging.Bitmap? _windowsIcon;
 
+    /// <summary>WindowsIcon が他の行と共有する画像か。共有画像はこの行では解放しない。</summary>
+    private bool _windowsIconIsShared;
+
+    public void SetWindowsIcon(Avalonia.Media.Imaging.Bitmap bitmap, bool isShared)
+    {
+        _windowsIconIsShared = isShared;
+        WindowsIcon = bitmap;
+    }
+
     public void DisposeWindowsIcon()
     {
-        WindowsIcon?.Dispose();
+        if (!_windowsIconIsShared)
+        {
+            WindowsIcon?.Dispose();
+        }
+
         WindowsIcon = null;
+        _windowsIconIsShared = false;
     }
 
     /// <summary>読み直した項目が、この行と同じものとして扱えるか（パスは呼び出し側で突き合わせ済み）。
@@ -231,6 +245,13 @@ public partial class FileSystemEntry : ObservableObject
            // 検索結果の行だけ Location を持つので、これを目印にフルパスを併記する
            // （通常のフォルダー表示ではどのフォルダーを見ているか自明なので付けない）。
            + (Location.Length > 0 ? "\n" + LocalizationService.Text("Text.Tooltip.Location", FullPath) : "");
+
+    /// <summary>表示言語が切り替わったときに、文言を含む表示を読み直させる。</summary>
+    public void RefreshLocalizedText()
+    {
+        OnPropertyChanged(nameof(TypeText));
+        OnPropertyChanged(nameof(RowTooltip));
+    }
 
     /// <summary>ドライブのファイルシステム（NTFS 等）。</summary>
     [ObservableProperty]

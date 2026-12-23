@@ -12,6 +12,11 @@ public sealed class AppSettings
     internal const double DefaultColTypeWidth = 140;
     internal const double DefaultColSizeWidth = 60;
     internal const double DefaultColLocationWidth = 200;
+    internal const double DefaultSidebarWidth = 230;
+    internal const double DefaultVerticalTabWidth = 240;
+    internal const double DefaultVerticalTabHeight = 34;
+    internal const double DefaultPreviewWidth = 280;
+    internal const double DefaultGalleryStripHeight = 116;
 
     /// <summary>固定タブのパス（並び順どおり）。次回起動時に復元する。</summary>
     public List<string> PinnedPaths { get; set; } = new();
@@ -92,22 +97,22 @@ public sealed class AppSettings
     public bool SidebarTreeSyncActive { get; set; } = true;
 
     /// <summary>左ペインの幅。</summary>
-    public double SidebarWidth { get; set; } = 230;
+    public double SidebarWidth { get; set; } = DefaultSidebarWidth;
 
     /// <summary>垂直タブバーの幅。</summary>
-    public double VerticalTabWidth { get; set; } = 240;
+    public double VerticalTabWidth { get; set; } = DefaultVerticalTabWidth;
 
     /// <summary>タブ 1 行の高さ（厚み）。設定タブから変更する。</summary>
-    public double VerticalTabHeight { get; set; } = 34;
+    public double VerticalTabHeight { get; set; } = DefaultVerticalTabHeight;
 
     /// <summary>プレビューペインの表示状態（Alt+P）。</summary>
     public bool ShowPreviewPane { get; set; }
 
     /// <summary>プレビューペインの幅（境界の Thumb ドラッグで変更）。</summary>
-    public double PreviewWidth { get; set; } = 280;
+    public double PreviewWidth { get; set; } = DefaultPreviewWidth;
 
     /// <summary>ギャラリー表示の下部サムネイルストリップの高さ（Thumb ドラッグで変更、全タブ共通）。</summary>
-    public double GalleryStripHeight { get; set; } = 116;
+    public double GalleryStripHeight { get; set; } = DefaultGalleryStripHeight;
 
     /// <summary>ギャラリー動画の音量（0.0〜1.0、全タブ共通）。</summary>
     public double VideoVolume { get; set; } = 0.7;

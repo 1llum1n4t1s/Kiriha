@@ -181,7 +181,15 @@ public partial class TabViewModel : ObservableObject
 
     /// <summary>アドレスバーがパンくず表示ではなくテキスト編集中かどうか。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBreadcrumbVisible), nameof(IsPathTextVisible))]
     private bool _isEditingPath;
+
+    /// <summary>アドレスバーにパンくずを出すか。検索結果の表示中は検索語を見せるため出さない。
+    /// 固定タブの保存先が使えない場合など、まだ一度もフォルダーを開けていないタブも空欄になるので出さない。</summary>
+    public bool IsBreadcrumbVisible => !IsEditingPath && SearchText.Length == 0 && Breadcrumbs.Count > 0;
+
+    /// <summary>編集中でないアドレスバーに、パンくずの代わりに <see cref="PathText"/> を文字で出すか。</summary>
+    public bool IsPathTextVisible => !IsEditingPath && !IsBreadcrumbVisible;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(
@@ -278,6 +286,7 @@ public partial class TabViewModel : ObservableObject
 
     /// <summary>実行中・表示中の検索語。アドレスバーに検索語を入力して Enter で設定され、解除すると空に戻る。</summary>
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsBreadcrumbVisible), nameof(IsPathTextVisible))]
     private string _searchText = "";
 
     /// <summary>サブフォルダーを含む再帰検索の結果を表示中か(詳細表示の「場所」列の表示切替に使う)。
@@ -1062,7 +1071,7 @@ public partial class TabViewModel : ObservableObject
             return 1.0;
         }
 
-        var source = VideoFrame?.Size ?? PreviewBitmap?.PixelSize;
+        var source = Video.VideoFrame?.Size ?? PreviewBitmap?.PixelSize;
         if (source is not { Width: > 0, Height: > 0 } pixels)
         {
             return 1.0;
@@ -1146,7 +1155,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         // 動画は無劣化での回転保存ができない（再エンコードになる）ので、見た目だけ回す。
-        if (IsVideoPreview)
+        if (Video.IsVideoPreview)
         {
             GalleryDisplayRotation = (GalleryDisplayRotation + (clockwise ? 90 : 270)) % 360;
             return;
@@ -1225,7 +1234,7 @@ public partial class TabViewModel : ObservableObject
     {
         _previewCts?.Cancel();
         ClearPrefetched();
-        StopVideo();
+        Video.Stop();
         PreviewBitmap?.Dispose();
         PreviewBitmap = null;
         PreviewText = "";
@@ -1327,7 +1336,7 @@ public partial class TabViewModel : ObservableObject
         // 動画は作り直さない。UpdatePreview は同じファイルでも Open からやり直すので
         // 再生位置が頭へ戻ってしまう。鮮鋭化もガンマも描画時のシェーダーが持っているため、
         // 「もう一度描き直して」と伝えるだけでよい（一時停止中でも反映される）。
-        if (IsVideoPreview)
+        if (Video.IsVideoPreview)
         {
             VideoRenderRevision++;
             return;
@@ -1438,108 +1447,24 @@ public partial class TabViewModel : ObservableObject
 
     // ===== ギャラリーの動画再生 =====
     //
-    // Media Foundation の frame-server 再生（Services/VideoPlaybackSession）を、ここが所有する
-    // 描画フレーム同期のループで駆動する（StartVideoPump 参照）。フレームは 2 枚のビットマップを
-    // 交互に差し替えて Image へ流すので、描画のためにコードビハインドへ降りる必要がない。
-    //
-    // 音量・ミュート・速度は全タブ共通の設定として静的に持ち回り、settings.json へも保存する
-    // （起動のたびに音量や速度が既定へ戻ると使いづらいため）。ループだけはファイル単位の一時的な
-    // 指定として扱い、保存しない。
+    // 再生と操作部の状態は VideoPlayerViewModel が持つ。ここにはギャラリー固有の扱いだけを置く。
 
-    private static double s_videoVolume = 0.7;
-    private static bool s_videoMuted;
-    private static bool s_videoLooping;
-    private static double s_videoRate = 1.0;
+    /// <summary>このタブのギャラリーで使う動画再生。</summary>
+    public VideoPlayerViewModel Video { get; }
 
-    /// <summary>速度ドロップダウンに並べる倍率。</summary>
-    private static readonly double[] VideoRates = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 4.0];
-
-    /// <summary>音量・ミュート・速度が変わったときに呼ばれる。永続化は MainWindowViewModel が担う
-    /// （タブは AppSettings を持たないため、保存経路をコールバックで受け取る）。</summary>
-    internal static Action<double, bool, double>? VideoPreferencesChanged;
-
-    /// <summary>保存済みの音量・ミュート・速度を起動時に流し込む。</summary>
-    internal static void LoadVideoPreferences(double volume, bool muted, double rate)
+    /// <summary>ギャラリーはメインウィンドウの中に描くので、メインウィンドウを描画フレームの供給元にする。</summary>
+    private static bool RequestMainWindowFrame(Action<TimeSpan> callback)
     {
-        s_videoVolume = double.IsFinite(volume) ? Math.Clamp(volume, 0, 1) : 0.7;
-        s_videoMuted = muted;
-        s_videoRate = VideoRates.Contains(rate) ? rate : 1.0;
-    }
-
-    private static void SaveVideoPreferences()
-        => VideoPreferencesChanged?.Invoke(s_videoVolume, s_videoMuted, s_videoRate);
-
-    // ===== 別ウィンドウのビューアー（MediaViewerViewModel）との共有 =====
-    //
-    // 音量・ミュート・ループ・速度は全タブ共通の静的な値なので、ビューアーも同じ値を読み書きする。
-    // 保存は上の SaveVideoPreferences を通す（ビューアー側で別の保存経路を持たない）。
-
-    /// <summary>速度ドロップダウンに並べる倍率（ビューアーと共有）。</summary>
-    internal static IReadOnlyList<double> SharedVideoRates => VideoRates;
-
-    /// <summary>速度ドロップダウンの表示文字列（ビューアーと共有）。</summary>
-    internal static IReadOnlyList<string> SharedVideoRateOptions => s_videoRateOptions;
-
-    /// <summary>共通の音量（0〜1）。変更は保存対象。</summary>
-    internal static double SharedVideoVolume
-    {
-        get => s_videoVolume;
-        set
+        var topLevel = (Avalonia.Application.Current?.ApplicationLifetime
+            as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
+        if (topLevel is null)
         {
-            var clamped = Math.Clamp(value, 0, 1);
-            if (Math.Abs(clamped - s_videoVolume) < 0.0001) return;
-            s_videoVolume = clamped;
-            SaveVideoPreferences();
+            return false;
         }
+
+        topLevel.RequestAnimationFrame(callback);
+        return true;
     }
-
-    /// <summary>共通のミュート。変更は保存対象。</summary>
-    internal static bool SharedVideoMuted
-    {
-        get => s_videoMuted;
-        set
-        {
-            if (s_videoMuted == value) return;
-            s_videoMuted = value;
-            SaveVideoPreferences();
-        }
-    }
-
-    /// <summary>共通のループ指定（保存しない）。</summary>
-    internal static bool SharedVideoLooping
-    {
-        get => s_videoLooping;
-        set => s_videoLooping = value;
-    }
-
-    /// <summary>共通の再生速度。変更は保存対象。</summary>
-    internal static double SharedVideoRate
-    {
-        get => s_videoRate;
-        set
-        {
-            if (Math.Abs(s_videoRate - value) < 0.0001) return;
-            s_videoRate = value;
-            SaveVideoPreferences();
-        }
-    }
-
-    private VideoPlaybackSession? _video;
-
-    /// <summary>描画フレームごとの取り出しループが回っているか（StartVideoPump 参照）。</summary>
-    private bool _videoPumpActive;
-
-    /// <summary>取り出しループの世代。止めるたびに進め、予約済みの古いコールバックがループをつなぎ直さないようにする。</summary>
-    private int _videoPumpGeneration;
-
-    /// <summary>再生位置をスライダーへ書き戻した最後の時刻（Stopwatch のタイムスタンプ）。</summary>
-    private long _lastVideoUiSync;
-
-    private bool _suppressSeek;
-
-    /// <summary>ギャラリーで動画を表示中（コントロールバーの表示条件）。</summary>
-    [ObservableProperty]
-    private bool _isVideoPreview;
 
     /// <summary>メイン画像に重ねるオーバーレイ（＝ギャラリーを閉じるボタン）を今出しているか。
     /// 常時出しっぱなしだと鑑賞の邪魔になるので、プレビュー領域でマウスを動かしている間だけ
@@ -1547,14 +1472,6 @@ public partial class TabViewModel : ObservableObject
     /// （表示の起点と自動非表示のタイマーは MainWindow 側が持つ）。</summary>
     [ObservableProperty]
     private bool _isGalleryOverlayVisible;
-
-    /// <summary>コーデックが無い等で再生できなかった。</summary>
-    [ObservableProperty]
-    private bool _isVideoUnavailable;
-
-    /// <summary>いま画面に出すフレーム。</summary>
-    [ObservableProperty]
-    private VideoFrame? _videoFrame;
 
     /// <summary>
     /// 鮮鋭化設定のように、フレームが変わらなくても描き直したいときに増やす値。
@@ -1564,160 +1481,6 @@ public partial class TabViewModel : ObservableObject
     [ObservableProperty]
     private int _videoRenderRevision;
 
-    [ObservableProperty]
-    private bool _isVideoPlaying;
-
-    [ObservableProperty]
-    private double _videoDurationSeconds;
-
-    [ObservableProperty]
-    private double _videoPositionSeconds;
-
-    [ObservableProperty]
-    private string _videoPositionText = "0:00";
-
-    [ObservableProperty]
-    private string _videoDurationText = "0:00";
-
-    public double VideoVolume
-    {
-        get => s_videoVolume;
-        set
-        {
-            var clamped = Math.Clamp(value, 0, 1);
-            if (Math.Abs(clamped - s_videoVolume) < 0.0001) return;
-            s_videoVolume = clamped;
-            _video?.SetVolume(clamped);
-            OnPropertyChanged();
-            SaveVideoPreferences();
-        }
-    }
-
-    public bool IsVideoMuted
-    {
-        get => s_videoMuted;
-        set
-        {
-            if (s_videoMuted == value) return;
-            s_videoMuted = value;
-            _video?.SetMuted(value);
-            OnPropertyChanged();
-            SaveVideoPreferences();
-        }
-    }
-
-    public bool IsVideoLooping
-    {
-        get => s_videoLooping;
-        set
-        {
-            if (s_videoLooping == value) return;
-            s_videoLooping = value;
-            _video?.SetLoop(value);
-            OnPropertyChanged();
-        }
-    }
-
-    /// <summary>再生速度。ドロップダウン（<see cref="VideoRateOptions"/>）から選ぶ。</summary>
-    public double VideoRate
-    {
-        get => s_videoRate;
-        set
-        {
-            if (Math.Abs(s_videoRate - value) < 0.0001) return;
-            s_videoRate = value;
-            _video?.SetRate(value);
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(VideoRateIndex));
-            SaveVideoPreferences();
-        }
-    }
-
-    /// <summary>速度ドロップダウンの選択肢。ComboBox へ直接流せるよう表示文字列で持つ
-    /// （数値のまま流すとコンパイル済みバインディングで項目テンプレートの型指定が要るため）。</summary>
-    public IReadOnlyList<string> VideoRateOptions => s_videoRateOptions;
-
-    private static readonly string[] s_videoRateOptions = [.. VideoRates.Select(FormatRate)];
-
-    /// <summary>ドロップダウンで選択中の速度（<see cref="VideoRateOptions"/> の添字）。
-    /// ComboBox とは SelectedIndex でつなぐ。SelectedItem（object 型）へ string の
-    /// プロパティを双方向で結ぶと選択が書き戻らなかったため。</summary>
-    public int VideoRateIndex
-    {
-        get
-        {
-            var index = Array.FindIndex(VideoRates, r => Math.Abs(r - VideoRate) < 0.0001);
-            return index >= 0 ? index : Array.IndexOf(VideoRates, 1.0);
-        }
-        set
-        {
-            if (value >= 0 && value < VideoRates.Length)
-            {
-                VideoRate = VideoRates[value];
-            }
-        }
-    }
-
-    private static string FormatRate(double rate) => $"{rate:0.##}x";
-
-    /// <summary>再生 / 一時停止の切り替え（Space とボタンの両方から呼ぶ）。</summary>
-    [RelayCommand]
-    private void ToggleVideoPlayback()
-    {
-        if (_video is null) return;
-        if (_video.IsPlaying)
-        {
-            _video.Pause();
-        }
-        else
-        {
-            // 末尾で止まっているときは頭出ししてから再生する
-            if (VideoDurationSeconds > 0 && VideoPositionSeconds >= VideoDurationSeconds - 0.05)
-            {
-                _video.Seek(0);
-            }
-
-            _video.Play();
-        }
-
-        IsVideoPlaying = _video.IsPlaying;
-    }
-
-    [RelayCommand]
-    private void ToggleVideoMute() => IsVideoMuted = !IsVideoMuted;
-
-    [RelayCommand]
-    private void ToggleVideoLoop() => IsVideoLooping = !IsVideoLooping;
-
-    /// <summary>現在位置を相対移動する（Shift+← / →）。</summary>
-    public void SeekVideoBy(double deltaSeconds)
-    {
-        if (_video is null) return;
-        _video.Seek(_video.Position + deltaSeconds);
-        SyncVideoPosition();
-    }
-
-    /// <summary>早送り・巻き戻しの 1 回あたりの秒数（設定 &gt; 表示 で変更。全タブ共通）。</summary>
-    public static double SeekStepSeconds { get; set; } = 1.0;
-
-    /// <summary>
-    /// 一時停止中のコマ送り幅（秒）。Media Engine には「1 フレーム進める」API が無いので、
-    /// 一般的な 30fps 相当の時間だけ動かす（＝実フレーム境界には合わせない）。
-    /// 一時停止中のシークは EventSeeked で強制的に絵を取り直すので、止まったまま絵だけが変わる。
-    /// </summary>
-    public const double FrameStepSeconds = 1.0 / 30.0;
-
-    /// <summary>コントロールバーの「巻き戻し」。設定の秒数だけ戻す。</summary>
-    [RelayCommand]
-    private void SeekVideoBackward() => SeekVideoBy(-SeekStepSeconds);
-
-    /// <summary>コントロールバーの「早送り」。設定の秒数だけ進める。</summary>
-    [RelayCommand]
-    private void SeekVideoForward() => SeekVideoBy(SeekStepSeconds);
-
-    /// <summary>一時停止中のコマ送り。<paramref name="direction"/> は -1 で戻る、+1 で進む。</summary>
-    public void StepVideoFrame(int direction) => SeekVideoBy(direction * FrameStepSeconds);
-
     /// <summary>
     /// ギャラリーで動画を見ているときの ← / → 。再生中は早送り・巻き戻し、
     /// 一時停止中はコマ送りへ割り当てる（画像送りは filmstrip のクリックとナビボタンで行う）。
@@ -1725,18 +1488,18 @@ public partial class TabViewModel : ObservableObject
     /// </summary>
     public bool TryHandleVideoArrow(int direction)
     {
-        if (!IsGalleryView || !IsVideoPreview || _video is null)
+        if (!IsGalleryView || !Video.IsVideoPreview || !Video.HasSession)
         {
             return false;
         }
 
-        if (IsVideoPlaying)
+        if (Video.IsVideoPlaying)
         {
-            SeekVideoBy(direction * SeekStepSeconds);
+            Video.SeekVideoBy(direction * VideoPlayerViewModel.SeekStepSeconds);
         }
         else
         {
-            StepVideoFrame(direction);
+            Video.StepVideoFrame(direction);
         }
 
         return true;
@@ -1789,92 +1552,13 @@ public partial class TabViewModel : ObservableObject
         GalleryGamma += direction * GammaKeyStep;
     }
 
-    /// <summary>スライダー操作での明示シーク。タイマー由来の更新では走らせない。</summary>
-    partial void OnVideoPositionSecondsChanged(double value)
-    {
-        if (_suppressSeek || _video is null) return;
-        _video.Seek(value);
-        VideoPositionText = FormatDuration(value);
-    }
-
-    private void StartVideo(FileSystemEntry entry)
-    {
-        // セッション（＝Media Engine）は作り直さず、ソースだけ差し替える。
-        // 作り直すと前の engine の解放と競合して映像が出ないことがある（VideoPlaybackSession.Open 参照）。
-
-        var session = _video;
-        if (session is not null)
-        {
-            ResetVideoUiState();
-            IsVideoPreview = true;
-            if (session.Open(entry.FullPath))
-            {
-                return;
-            }
-
-            // 開き直しに失敗したセッションは畳んで作り直す
-            StopVideo();
-        }
-
-        session = VideoPlaybackSession.TryCreate(entry.FullPath);
-        IsVideoPreview = true;
-        if (session is null)
-        {
-            IsVideoUnavailable = true;
-            return;
-        }
-
-        _video = session;
-        IsVideoUnavailable = false;
-        session.Changed += OnVideoSessionChanged;
-        session.Ended += OnVideoSessionEnded;
-        session.SetVolume(s_videoVolume);
-        session.SetMuted(s_videoMuted);
-        session.SetLoop(s_videoLooping);
-
-        StartVideoPump();
-    }
-
-    private void StopVideo()
-    {
-        // 世代を進めて、予約済みのコールバックも無効にする（同じフレーム内で StartVideo が再開しても並走させない）
-        _videoPumpActive = false;
-        _videoPumpGeneration++;
-
-        if (_video is not null)
-        {
-            _video.Changed -= OnVideoSessionChanged;
-            _video.Ended -= OnVideoSessionEnded;
-            _video.Dispose();
-            _video = null;
-        }
-
-        ResetVideoUiState();
-        IsVideoPreview = false;
-    }
-
-    /// <summary>コントロールバーの表示値を初期状態へ戻す（セッション自体は畳まない）。</summary>
-    private void ResetVideoUiState()
-    {
-        VideoFrame = null;
-        IsVideoPlaying = false;
-        IsVideoUnavailable = false;
-        _videoStarted = false;
-        VideoDurationSeconds = 0;
-        VideoDurationText = FormatDuration(0);
-        _suppressSeek = true;
-        VideoPositionSeconds = 0;
-        _suppressSeek = false;
-        VideoPositionText = FormatDuration(0);
-    }
-
     /// <summary>別のタブへ切り替わるときに呼ぶ。見えていないタブで音が鳴り続けないよう再生を畳む。</summary>
-    public void SuspendGalleryVideo() => StopVideo();
+    public void SuspendGalleryVideo() => Video.Stop();
 
     /// <summary>このタブへ戻ってきたときに呼ぶ。ギャラリーで動画を選んだままなら再生し直す。</summary>
     public void ResumeGalleryVideo()
     {
-        if (_video is not null || !IsGalleryView || SelectedEntry is not { IsDirectory: false } entry)
+        if (Video.HasSession || !IsGalleryView || SelectedEntry is not { IsDirectory: false } entry)
         {
             return;
         }
@@ -1883,132 +1567,6 @@ public partial class TabViewModel : ObservableObject
         {
             UpdatePreview();
         }
-    }
-
-    /// <summary>
-    /// フレームの取り出しをコンポジターの描画フレーム（＝垂直同期）に合わせて回す。
-    ///
-    /// 以前は 16ms 間隔の <see cref="DispatcherTimer"/> で回していたが、Win32 のディスパッチャーは
-    /// タイマーを WM_TIMER で実装しているためシステムのタイマー分解能（約 15.6ms）へ丸められ、
-    /// 実測で毎秒 35 回前後（約 28ms 間隔）しか回らなかった。30fps の動画を 28ms 間隔で取りに行くと、
-    /// 1 枚を 1 回分だけ出したり 2 回分続けて出したりする（＝28ms と 57ms が混ざる）ため、
-    /// 毎秒 30 枚を取れていても表示間隔がばらついてカクついて見える。
-    /// 描画フレームへ同期させると毎秒 60 回まで上がり、30fps なら常に 2 フレーム保持で揃う。
-    ///
-    /// なお <see cref="VideoPlaybackSession.TryRenderNextFrame"/> は色変換と転送で 1 枚あたり
-    /// 3ms 前後かかるため、描画パスの都合で毎秒 数フレームは 1 描画分ずれる。ここを詰めるには
-    /// 転送を UI スレッド外へ出す必要があり、engine の生成スレッドと apartment の問題を伴う。
-    /// </summary>
-    private void StartVideoPump()
-    {
-        if (_videoPumpActive) return;
-        _videoPumpActive = true;
-        RequestVideoFrame();
-    }
-
-    private void RequestVideoFrame()
-    {
-        // ギャラリーはメインウィンドウの中に描くので、メインウィンドウを描画フレームの供給元にする
-        var topLevel = (Avalonia.Application.Current?.ApplicationLifetime
-            as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.MainWindow;
-        if (topLevel is null)
-        {
-            _videoPumpActive = false;
-            return;
-        }
-
-        var generation = _videoPumpGeneration;
-        topLevel.RequestAnimationFrame(_ => OnVideoAnimationFrame(generation));
-    }
-
-    private void OnVideoAnimationFrame(int generation)
-    {
-        // 古い世代のコールバックは何もせず捨てる（新しいループの状態は触らない）
-        if (generation != _videoPumpGeneration)
-        {
-            return;
-        }
-
-        if (!_videoPumpActive || _video is null)
-        {
-            _videoPumpActive = false;
-            return;
-        }
-
-        if (_video.TryRenderNextFrame())
-        {
-            VideoFrame = _video.CurrentFrame;
-        }
-
-        // 再生位置は毎フレーム書き戻すとスライダーの再レイアウトが描画と競合するので間引く
-        var now = Stopwatch.GetTimestamp();
-        if (now - _lastVideoUiSync >= Stopwatch.Frequency / 10)
-        {
-            _lastVideoUiSync = now;
-            SyncVideoPosition();
-            IsVideoPlaying = _video.IsPlaying;
-        }
-
-        RequestVideoFrame();
-    }
-
-    private void SyncVideoPosition()
-    {
-        if (_video is null) return;
-
-        // スライダーへ書き戻すだけなので、シーク扱いにしない
-        _suppressSeek = true;
-        VideoPositionSeconds = _video.Position;
-        _suppressSeek = false;
-        VideoPositionText = FormatDuration(_video.Position);
-    }
-
-    private void OnVideoSessionChanged(object? sender, EventArgs e)
-    {
-        if (_video is null || !ReferenceEquals(sender, _video)) return;
-
-        if (_video.State == VideoPlaybackState.Failed)
-        {
-            IsVideoUnavailable = true;
-            return;
-        }
-
-        if (Math.Abs(VideoDurationSeconds - _video.Duration) > 0.001)
-        {
-            VideoDurationSeconds = _video.Duration;
-            VideoDurationText = FormatDuration(_video.Duration);
-        }
-
-        if (_video.State == VideoPlaybackState.Ready && !_videoStarted)
-        {
-            _videoStarted = true;
-            _video.SetRate(s_videoRate);
-            _video.Play();
-        }
-
-        IsVideoPlaying = _video.IsPlaying;
-    }
-
-    private bool _videoStarted;
-
-    private void OnVideoSessionEnded(object? sender, EventArgs e)
-    {
-        if (_video is null || !ReferenceEquals(sender, _video)) return;
-        IsVideoPlaying = _video.IsPlaying;
-    }
-
-    /// <summary>秒数を m:ss / h:mm:ss へ整形する。</summary>
-    internal static string FormatDuration(double seconds)
-    {
-        if (!double.IsFinite(seconds) || seconds < 0)
-        {
-            seconds = 0;
-        }
-
-        var span = TimeSpan.FromSeconds(seconds);
-        return span.TotalHours >= 1
-            ? $"{(int)span.TotalHours}:{span.Minutes:00}:{span.Seconds:00}"
-            : $"{span.Minutes}:{span.Seconds:00}";
     }
 
     private async void UpdatePreview()
@@ -2025,7 +1583,7 @@ public partial class TabViewModel : ObservableObject
             && VideoPlaybackSession.IsPlayable(Path.GetExtension(entry.Name).ToLowerInvariant());
         if (!nextIsVideo)
         {
-            StopVideo();
+            Video.Stop();
         }
 
         if (entry is null || entry.IsDirectory)
@@ -2059,7 +1617,7 @@ public partial class TabViewModel : ObservableObject
             PreviewBitmap?.Dispose();
             PreviewBitmap = null;
             PreviewText = "";
-            StartVideo(entry);
+            Video.Start(entry.FullPath);
             // 動画の隣に静止画が並んでいることは珍しくないので、ここでも先読みは仕込む。
             PrefetchGalleryNeighbors();
             return;
@@ -2254,8 +1812,15 @@ public partial class TabViewModel : ObservableObject
     {
         Dispatcher.UIThread.Post(() =>
         {
-            if (_isDetached || SearchText.Length > 0)
+            if (_isDetached)
             {
+                return;
+            }
+
+            // 検索中は結果を差し替えず、解除したときに読み直せるよう印だけ残す。
+            if (SearchText.Length > 0)
+            {
+                ChangesSkippedDuringSearch = true;
                 return;
             }
 
@@ -2310,6 +1875,12 @@ public partial class TabViewModel : ObservableObject
     private readonly Queue<DirectoryChangeBatch> _pendingChangeBatches = new();
 
     private bool _isApplyingChangeBatches;
+
+    /// <summary>検索中に届いて反映を見送ったフォルダー変更があるか。一覧を読み直したら下ろす。</summary>
+    internal bool ChangesSkippedDuringSearch { get; set; }
+
+    /// <summary>読み込みを始めるときに下ろした印の控え。一覧を差し替えずに終わったら戻す。</summary>
+    private bool _changesSkippedBeforeLoad;
 
     /// <summary>1 バッチぶんの変更を適用する。呼び出しは
     /// <see cref="ApplyDirectoryChangesAsync"/> が到着順に直列化する。</summary>
@@ -2368,6 +1939,7 @@ public partial class TabViewModel : ObservableObject
         var replacements = new Dictionary<FileSystemEntry, FileSystemEntry>();
         var additions = new List<FileSystemEntry>();
         var changed = false;
+        var orderChanged = false;
 
         foreach (var (change, fresh) in resolved)
         {
@@ -2403,7 +1975,19 @@ public partial class TabViewModel : ObservableObject
                 continue;
             }
 
-            if (!existing.UpdateFrom(fresh))
+            var (size, modified, created) = (existing.Size, existing.Modified, existing.Created);
+            var contentChanged = existing.UpdateFrom(fresh);
+            // 並べ替えに使っている値が変わったときだけ並べ直す。作成日時は中身が変わらなくても並びを変える。
+            var keyChanged = SortKey switch
+            {
+                SortKeys.Size => size != existing.Size,
+                SortKeys.Modified => modified != existing.Modified,
+                SortKeys.Created => created != existing.Created,
+                _ => false,
+            };
+            orderChanged |= keyChanged;
+            changed |= keyChanged;
+            if (!contentChanged)
             {
                 continue;
             }
@@ -2423,21 +2007,28 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        // 各変更ごとの List.Remove / IndexOf を避け、母集合は一度だけ走査して再構築する。
-        // FileSystemWatcher の1バッチ（最大512件）でも O(n*k) にならない。
-        var all = new List<FileSystemEntry>(_allEntries.Count - removed.Count + additions.Count);
-        foreach (var existing in _allEntries)
+        // 並びに影響しない内容更新だけなら、母集合はそのままでよい。
+        var needsSort = additions.Count > 0 || replacements.Count > 0 || orderChanged;
+        if (needsSort || removed.Count > 0)
         {
-            if (removed.Contains(existing))
+            // 各変更ごとの List.Remove / IndexOf を避け、母集合は一度だけ走査して再構築する。
+            // FileSystemWatcher の1バッチ（最大512件）でも O(n*k) にならない。
+            var all = new List<FileSystemEntry>(_allEntries.Count - removed.Count + additions.Count);
+            foreach (var existing in _allEntries)
             {
-                continue;
+                if (removed.Contains(existing))
+                {
+                    continue;
+                }
+
+                all.Add(replacements.GetValueOrDefault(existing) ?? existing);
             }
+            all.AddRange(additions);
 
-            all.Add(replacements.GetValueOrDefault(existing) ?? existing);
+            // 削除だけなら順序は変わらないので並べ直さない。
+            SetAllEntries(needsSort ? ApplySort(all).ToList() : all);
         }
-        all.AddRange(additions);
 
-        SetAllEntries(ApplySort(all).ToList());
         ApplyFilter(keepOperationError: true);
         ReconcileSelectionWithEntries();
     }
@@ -2819,6 +2410,10 @@ public partial class TabViewModel : ObservableObject
 
         public ConcurrentDictionary<string, byte> Loading { get; } = new(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Windows アイコンの世代で、システムイメージ一覧の番号ごとに共有する画像。
+        /// 行が参照している間は使うので解放せず、参照が無くなったら GC に任せる。</summary>
+        public Dictionary<int, Bitmap> SharedIcons { get; } = [];
+
         /// <summary>この世代を打ち切る。linked CTS は _lifetimeCts へコールバック登録が残るため必ず破棄し、
         /// Gate は実行中のタスクが Release するので破棄せず GC に任せる。</summary>
         public void Cancel()
@@ -3164,6 +2759,16 @@ public partial class TabViewModel : ObservableObject
             map[entry.FullPath] = entry;
         }
         _entryByPath = map;
+        UpdateLastBreadcrumbSubfolders();
+    }
+
+    /// <summary>現在フォルダーの「›」の有無を、いまの一覧にフォルダーがあるかに合わせる。</summary>
+    private void UpdateLastBreadcrumbSubfolders()
+    {
+        if (Breadcrumbs.Count > 0)
+        {
+            Breadcrumbs[^1].HasSubfolders = _allEntries.Exists(entry => entry.IsDirectory);
+        }
     }
 
     private bool _isLoadingEntries = true;
@@ -3403,13 +3008,15 @@ public partial class TabViewModel : ObservableObject
         try
         {
             // 同時実行枠の確保・解放はサムネイルと同じ規約（LoadThumbnailAsync）に任せる。
+            var isShared = false;
             var bitmap = await LoadThumbnailAsync(
                 scope,
                 token,
-                () => ShellThumbnailService.TryGetIcon(entry.FullPath, WindowsIconPixelSize)).ConfigureAwait(false);
+                () => ShellThumbnailService.TryGetIcon(
+                    entry.FullPath, WindowsIconPixelSize, scope.SharedIcons, out isShared)).ConfigureAwait(false);
             // 反映だけを UI スレッドへ、入力より低い優先度で流す（サムネイルと同じ理由）。
             Dispatcher.UIThread.Post(
-                () => PublishWindowsIcon(entry, bitmap, token),
+                () => PublishWindowsIcon(entry, bitmap, isShared, token),
                 DispatcherPriority.Background);
         }
         catch (OperationCanceledException) { }
@@ -3427,16 +3034,16 @@ public partial class TabViewModel : ObservableObject
     /// 一覧のリフレッシュで entry インスタンスが置き換わっていた場合、旧 entry ごと捨てると
     /// 新 entry 側の読み込みは重複ガードで弾かれた後なので誰もアイコンを持てなくなる。
     /// 同一世代の現行 entry へ引き渡す。手動更新で取り消した世代の結果は破棄する。</summary>
-    private void PublishWindowsIcon(FileSystemEntry entry, Bitmap? bitmap, CancellationToken token)
+    private void PublishWindowsIcon(FileSystemEntry entry, Bitmap? bitmap, bool isShared, CancellationToken token)
     {
         var target = bitmap is null || token.IsCancellationRequested || _isDetached || _options.IconSet != FileIconSet.Windows
             ? null
             : GetImageEntry(entry.FullPath);
         if (bitmap is not null && target is { WindowsIcon: null })
         {
-            target.WindowsIcon = bitmap;
+            target.SetWindowsIcon(bitmap, isShared);
         }
-        else
+        else if (!isShared)
         {
             bitmap?.Dispose();
         }
@@ -3582,6 +3189,9 @@ public partial class TabViewModel : ObservableObject
         {
             Children = { _galleryCenter, _galleryRotate, _galleryScale, _galleryPan },
         };
+        Video = new VideoPlayerViewModel(RequestMainWindowFrame);
+        // 回転中の収め倍率は映像の大きさで決まるので、最初の 1 枚が届いたら掛け直す
+        Video.FrameSizeChanged += (_, _) => ApplyGalleryTransform();
         DetailHeaderTransform = _detailHeaderTranslate;
         DetailColumns =
         [
@@ -3686,6 +3296,12 @@ public partial class TabViewModel : ObservableObject
         if (e.Kind == ShellOptionKind.IconSet)
         {
             RefreshTabIcon();
+            if (_options.IconSet != FileIconSet.Windows)
+            {
+                _windowsIconScope?.Cancel();
+                _windowsIconScope = null;
+            }
+
             var enabled = _options.IconSet == FileIconSet.Material;
             var preferLight = enabled && MaterialIconService.IsLightTheme();
             foreach (var entry in _allEntries.Concat(Entries).Distinct())
@@ -3731,6 +3347,33 @@ public partial class TabViewModel : ObservableObject
 
         OnPropertyChanged(nameof(OpenTerminalText));
         RefreshStatusText();
+
+        // 行の種類とツールチップは読むたびに組み立てるので、知らせるだけでよい（並びは変えない）。
+        // 検索結果の行は別インスタンスなので OnCutStateChanged と同じく両方へ知らせる。
+        foreach (var entry in _allEntries.Concat(_searchEntryByPath.Values))
+        {
+            entry.RefreshLocalizedText();
+        }
+
+        if (!IsSettingsTab && CurrentPath == FileSystemService.ComputerPath)
+        {
+            RebuildDriveTexts();
+        }
+    }
+
+    /// <summary>「PC」の空き容量の文言は一覧を作るときに組み立てるので、読み直して作り直す。</summary>
+    private void RebuildDriveTexts()
+    {
+        if (SearchText.Length > 0)
+        {
+            // 検索結果は差し替えず、解除したときに読み直す。
+            ChangesSkippedDuringSearch = true;
+        }
+        else if (!_isLoadingEntries)
+        {
+            // 移動の読み込み中に読み直すと移動を打ち消すため、読み込みが済んだ一覧だけを対象にする。
+            ReloadForExternalChange();
+        }
     }
 
     /// <summary>切り取り状態の変化を全エントリの半透明表示へ反映する（エクスプローラーと同じ見た目）。
@@ -3955,6 +3598,9 @@ public partial class TabViewModel : ObservableObject
         }
         ResetThumbnailViewports();
         SetListLoadState(loading: true, failed: false);
+        // 列挙の後・一覧の差し替え前に届いた変更は列挙結果に含まれないので、印は列挙を始める前に下ろす。
+        _changesSkippedBeforeLoad |= ChangesSkippedDuringSearch;
+        ChangesSkippedDuringSearch = false;
         // 同一パスの再読み込み（更新）ではスクロール / 選択を維持する。
         // 選択の保持・復元自体は ReplaceEntries が全経路共通で行うため、ここでは
         // SelectedEntry（アンカー）だけを追加で復元する。
@@ -4097,7 +3743,14 @@ public partial class TabViewModel : ObservableObject
         {
             // アクセス拒否は OS の英文メッセージでなく、ロケールの「アクセスが拒否されました」で示す。
             SetStatus("Text.Nav.OpenFailed", OpenFailedMessage(ex));
-            PathText = CurrentPath;
+            if (!externalChange || !IsEditingPath)
+            {
+                PathText = CurrentPath;
+            }
+
+            // 同じフォルダーにとどまるので、読み込み前に見送っていた変更の印を戻す
+            ChangesSkippedDuringSearch |= _changesSkippedBeforeLoad;
+            _changesSkippedBeforeLoad = false;
             if (generation == _navigationGeneration)
             {
                 SetListLoadState(loading: false, failed: true);
@@ -4113,6 +3766,18 @@ public partial class TabViewModel : ObservableObject
         // 同一フォルダーの読み直しかどうか。明示更新だけは表示資産も作り直す。
         // 移動と違って表示は基本そのままなので、一覧・パンくず・選択・サムネイルを作り直さない。
         var isReload = WindowsPathIdentity.Instance.Equals(path, CurrentPath);
+        // 利用者が頼んでいない読み直しは、進行中の検索やアドレスバーの入力を打ち切らない。
+        var isBackgroundReload = externalChange && isReload && !forceRefresh;
+        if (isBackgroundReload && SearchText.Length > 0)
+        {
+            // 列挙中に検索が始まっていたら結果を差し替えず、解除したときに読み直す。
+            DisposeEntryImages(entries);
+            _changesSkippedBeforeLoad = false;
+            ChangesSkippedDuringSearch = true;
+            SetListLoadState(loading: false, failed: false);
+            return;
+        }
+
         if (forceRefresh)
         {
             DisplayRefreshStarting?.Invoke(this);
@@ -4135,8 +3800,12 @@ public partial class TabViewModel : ObservableObject
         onNavigationCommitted?.Invoke();
         CurrentPath = path;
         ApplySavedFolderViewSettings(path);
-        IsEditingPath = false;
-        PathText = ToPathText(path);
+        if (!isBackgroundReload || !IsEditingPath)
+        {
+            IsEditingPath = false;
+            PathText = ToPathText(path);
+        }
+
         Title = folderDisplayName;
         RefreshTabIcon();
 
@@ -4146,10 +3815,21 @@ public partial class TabViewModel : ObservableObject
         }
         else
         {
+            // 前の一覧の Windows アイコンの要求を打ち切り、新しい項目を待たせない。
+            _windowsIconScope?.Cancel();
+            _windowsIconScope = null;
             DisposeEntryImages(_allEntries);
         }
 
         SetAllEntries(ApplySort(entries).ToList());
+        // 別フォルダーへ移ったら、移動前のフォルダーの通知で立った印は捨てる。
+        // 読み直しで列挙中に立った印は残し、完了後にもう一度読み直す。
+        if (!isReload)
+        {
+            ChangesSkippedDuringSearch = false;
+        }
+
+        _changesSkippedBeforeLoad = false;
         // 移動で検索をリセット（エクスプローラーと同じ）。プロパティ経由だと OnSearchTextChanged
         // → ApplyFilter が二重に走るだけで害はないため素直にプロパティへ代入する。
         _suppressSearchFilter = true;
@@ -4165,6 +3845,7 @@ public partial class TabViewModel : ObservableObject
         if (!isReload || forceRefresh || Breadcrumbs.Count == 0)
         {
             BuildBreadcrumbs(path);
+            UpdateLastBreadcrumbSubfolders();
         }
 
         if (!isReload)
@@ -4225,6 +3906,13 @@ public partial class TabViewModel : ObservableObject
         // 誰が拾うかは View 側の判断（ボタンやサイドバーで操作を続けている場合は奪わない）。
         NavigationCompleted?.Invoke(this);
         if (forceRefresh) DisplayRefreshCompleted?.Invoke(this);
+
+        // 検索中の読み直しは検索を解除して終わる。列挙中に届いて見送った変更は、ここで拾い直す。
+        // 検索していない間は印が立たないので、読み直しは繰り返さない。
+        if (ChangesSkippedDuringSearch && SearchText.Length == 0 && !_isDetached && generation == _navigationGeneration)
+        {
+            ReloadForExternalChange();
+        }
     }
 
     /// <summary>直近でフォルダー別設定を適用したパス。初回ナビゲーション判定に使う。</summary>
@@ -4457,6 +4145,12 @@ public partial class TabViewModel : ObservableObject
             if (SearchText.Trim().Length > 0)
             {
                 await SearchRecursiveAsync();
+            }
+            else if (SearchText.Length == 0 && ChangesSkippedDuringSearch && !_isLoadingEntries)
+            {
+                // 移動の読み込み中はここで読み直さない（移動を打ち消すため）。移動が一覧を差し替える。
+                // 印は読み直しが列挙の前に下ろし、失敗したときは戻す。
+                ReloadForExternalChange();
             }
         }
         catch (OperationCanceledException)
@@ -4756,6 +4450,8 @@ public partial class TabViewModel : ObservableObject
     {
         Breadcrumbs.Clear();
         Breadcrumbs.Add(new BreadcrumbSegment { Name = "PC", Path = FileSystemService.ComputerPath });
+        OnPropertyChanged(nameof(IsBreadcrumbVisible));
+        OnPropertyChanged(nameof(IsPathTextVisible));
 
         if (path == FileSystemService.ComputerPath)
         {
@@ -4816,7 +4512,12 @@ public partial class TabViewModel : ObservableObject
                 if (!_isDetached && generation == _navigationGeneration
                     && Breadcrumbs.Count > 1 && Breadcrumbs[1].Path == root && Breadcrumbs[1].Name != label)
                 {
-                    Breadcrumbs[1] = new BreadcrumbSegment { Name = label, Path = root };
+                    Breadcrumbs[1] = new BreadcrumbSegment
+                    {
+                        Name = label,
+                        Path = root,
+                        HasSubfolders = Breadcrumbs[1].HasSubfolders,
+                    };
                 }
             });
         });
@@ -5043,7 +4744,7 @@ public partial class TabViewModel : ObservableObject
 
     /// <summary>
     /// アドレス入力を確定せずに終える（Esc / フォーカス喪失）。
-    /// 通常表示は PathText をそのまま出すため、入力途中のテキストを現在地の表記へ戻す。
+    /// 次に編集を始めたときや検索結果の表示では PathText をそのまま出すため、入力途中のテキストを現在地の表記へ戻す。
     /// </summary>
     public void CancelPathEditing()
     {
@@ -5551,12 +5252,6 @@ public partial class TabViewModel : ObservableObject
     /// <summary>Ctrl+Y。Ctrl+Z で戻した直近のファイル操作を、実際の出力パスへやり直す。</summary>
     public Task RedoLastOperationAsync() => ExecuteHistoryAsync(undo: false);
 
-    private sealed record HistoryExecutionResult(
-        FileHistoryEntry? Remaining,
-        FileHistoryEntry? Counterpart,
-        FileOperationResult OperationResult,
-        int CompletedCount);
-
     private async Task ExecuteHistoryAsync(bool undo)
     {
         await FileHistoryGate.WaitAsync();
@@ -5568,7 +5263,7 @@ public partial class TabViewModel : ObservableObject
                 return;
             }
 
-            var execution = await ExecuteHistoryEntryAsync(entry.Entry, undo);
+            var execution = await FileHistoryExecutor.ExecuteAsync(entry.Entry, undo);
             if (undo)
             {
                 FileUndoService.CompleteUndo(entry, execution.Remaining, execution.Counterpart);
@@ -5597,200 +5292,6 @@ public partial class TabViewModel : ObservableObject
         {
             FileHistoryGate.Release();
         }
-    }
-
-    private async Task<HistoryExecutionResult> ExecuteHistoryEntryAsync(FileHistoryEntry entry, bool undo)
-        => entry.Kind switch
-        {
-            FileHistoryOperationKind.Deleted => await RestoreHistoryEntryAsync(entry),
-            FileHistoryOperationKind.Created => await DeleteHistoryEntryAsync(entry),
-            FileHistoryOperationKind.Moved => await MoveHistoryEntryAsync(entry, undo),
-            _ => new HistoryExecutionResult(entry, null, new FileOperationResult(FileOperationOutcome.Failed, 0), 0),
-        };
-
-    private async Task<HistoryExecutionResult> RestoreHistoryEntryAsync(FileHistoryEntry entry)
-    {
-        var restored = new List<FileOperationTransfer>();
-        var existingBeforeRestore = new HashSet<string>(WindowsPathIdentity.Instance);
-        var result = await Task.Run(() =>
-        {
-            foreach (var item in entry.RecycledItems)
-            {
-                if (File.Exists(item.OriginalPath) || Directory.Exists(item.OriginalPath))
-                {
-                    existingBeforeRestore.Add(item.OriginalPath);
-                }
-            }
-
-            return FileOperationService.RestoreFromRecycleBin(entry.RecycledItems, restored);
-        });
-        var restoredPaths = new List<string>();
-        var remaining = new List<RecycledItem>();
-        var restoredCount = 0;
-        var restoredBySource = new Dictionary<string, FileOperationTransfer>(WindowsPathIdentity.Instance);
-        foreach (var transfer in restored)
-        {
-            restoredBySource.TryAdd(transfer.SourcePath, transfer);
-        }
-
-        foreach (var item in entry.RecycledItems)
-        {
-            if (!restoredBySource.TryGetValue(item.RecycledParsingName, out var transfer))
-            {
-                remaining.Add(item);
-            }
-            else
-            {
-                restoredCount++;
-                // 復元先に別項目が既にあり、ユーザーが置換を選んだ場合は、その別項目の
-                // 内容をスナップショットしていない。Redo で復元済み項目を消すと置換前を戻せないため、
-                // 自動リネームされた別パスだけを安全に Redo へ残す。
-                if (IsSafeToRedoRestore(item, transfer, existingBeforeRestore))
-                {
-                    restoredPaths.Add(transfer.DestinationPath);
-                }
-            }
-        }
-
-        result = RequireTrackedCompletion(result, remaining.Count, entry.ItemCount);
-        return new HistoryExecutionResult(
-            remaining.Count > 0 ? FileHistoryEntry.Deleted(remaining) : null,
-            restoredPaths.Count > 0 ? FileHistoryEntry.Created(restoredPaths) : null,
-            result,
-            restoredCount);
-    }
-
-    internal static bool IsSafeToRedoRestore(
-        RecycledItem item,
-        FileOperationTransfer transfer,
-        IReadOnlySet<string> existingBeforeRestore)
-        => !existingBeforeRestore.Contains(item.OriginalPath)
-           || !WindowsPathIdentity.Instance.Equals(transfer.DestinationPath, item.OriginalPath);
-
-    private async Task<HistoryExecutionResult> DeleteHistoryEntryAsync(FileHistoryEntry entry)
-    {
-        var targets = entry.CreatedPaths.ToList();
-        var recycled = new List<RecycledItem>();
-        var result = await Task.Run(() => FileOperationService.DeleteToRecycleBin(targets, permanent: false, recycled));
-        if (!result.IsSuccess)
-        {
-            result = await DeleteWorkflow.RetryAfterClosingLockingProcessesAsync(targets, permanent: false, recycled, result);
-            result = await DeleteWorkflow.ContinueDeleteWithShellUiAsync(targets, permanent: false, recycled, result);
-        }
-
-        var remaining = await Task.Run(() => ResolveUndoneCreationRemaining(
-            entry.CreatedPaths,
-            recycled,
-            IsConfirmedAbsent));
-        result = RequireTrackedCompletion(result, remaining.Length, entry.ItemCount);
-        return new HistoryExecutionResult(
-            remaining.Length > 0 ? FileHistoryEntry.Created(remaining) : null,
-            // やり直し（Ctrl+Y）でごみ箱から戻せるのは、実際にごみ箱へ入った項目だけ。
-            recycled.Count > 0 ? FileHistoryEntry.Deleted(recycled) : null,
-            result,
-            entry.CreatedPaths.Count - remaining.Length);
-    }
-
-    /// <summary>
-    /// 作成の取り消し（コピー・新規作成の Ctrl+Z）で、まだ取り消せていない作成パスを求める。
-    ///
-    /// ごみ箱へ入った項目は進捗シンクが元パスを報告するので完了とする。ごみ箱が使えないボリューム
-    /// （ごみ箱を使わない設定のドライブ等）では Windows が完全削除するため、シンクにごみ箱側の項目が
-    /// 届かず、従来はこれを未完了と見なして「元に戻せませんでした（エラー 0）」と誤って表示し、
-    /// 消えた項目を取り消し履歴に残していた。取り消しの目的は「作成した項目を無くすこと」なので、
-    /// 削除後にそのパスが確実に無いと確認できれば完了として扱う。再試行・シェル標準 UI での続行を経ても
-    /// 判定がずれないよう、通知の記録ではなく削除後の実在で判断する。
-    /// 「確認できない」（ネットワーク切断・メディア未挿入・アクセス拒否など）は完了にしない。
-    /// 実体が残っているのに履歴から消し、成功と表示してしまうのを防ぐため。
-    /// </summary>
-    internal static string[] ResolveUndoneCreationRemaining(
-        IReadOnlyList<string> createdPaths,
-        IReadOnlyList<RecycledItem> recycled,
-        Func<string, bool> isConfirmedAbsent)
-    {
-        var recycledPaths = new HashSet<string>(
-            recycled.Select(item => item.OriginalPath), WindowsPathIdentity.Instance);
-        return createdPaths
-            .Where(path => !recycledPaths.Contains(path) && !isConfirmedAbsent(path))
-            .ToArray();
-    }
-
-    /// <summary>
-    /// パスが「確実に存在しない」と言えるときだけ true。File.Exists / Directory.Exists は到達できない
-    /// パスでも false を返すため使わない。属性取得が「ファイル / パスが見つからない」で失敗し、かつ
-    /// ボリュームのルート自体には到達できる場合だけを不在とみなす（ドライブごと外れている、ネットワーク
-    /// 共有に届かない、準備ができていない、アクセス拒否などは「確認できない」として false）。
-    /// </summary>
-    internal static bool IsConfirmedAbsent(string path)
-    {
-        try
-        {
-            _ = File.GetAttributes(path);
-            return false; // 実在する（ファイルでもフォルダーでも）
-        }
-        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
-        {
-            // 親フォルダーが無い場合も DirectoryNotFoundException になる。ドライブ文字ごと外れた場合も
-            // 同じ例外になり得るので、ルートへ到達できることを確かめてから不在と判断する。
-            var root = Path.GetPathRoot(path);
-            return !string.IsNullOrEmpty(root) && Directory.Exists(root);
-        }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
-        {
-            return false; // 確認できない
-        }
-    }
-
-    private async Task<HistoryExecutionResult> MoveHistoryEntryAsync(FileHistoryEntry entry, bool undo)
-    {
-        var requested = entry.Transfers
-            .Select(transfer => undo
-                ? new FileOperationTransfer(transfer.DestinationPath, transfer.SourcePath)
-                : transfer)
-            .ToArray();
-        var completed = new List<FileOperationTransfer>();
-        var result = await Task.Run(() => FileOperationService.MoveToPaths(requested, completed));
-        var remaining = new List<FileOperationTransfer>();
-        var counterpart = new List<FileOperationTransfer>();
-        var completedBySource = new Dictionary<string, FileOperationTransfer>(WindowsPathIdentity.Instance);
-        foreach (var transfer in completed)
-        {
-            completedBySource.TryAdd(transfer.SourcePath, transfer);
-        }
-
-        foreach (var transfer in entry.Transfers)
-        {
-            var requestedSource = undo ? transfer.DestinationPath : transfer.SourcePath;
-            if (!completedBySource.TryGetValue(requestedSource, out var actual))
-            {
-                remaining.Add(transfer);
-                continue;
-            }
-
-            // 競合ダイアログでユーザーが選んだ実際の出力名を次の反対操作の入力にする。
-            counterpart.Add(undo
-                ? new FileOperationTransfer(actual.DestinationPath, transfer.DestinationPath)
-                : new FileOperationTransfer(transfer.SourcePath, actual.DestinationPath));
-        }
-
-        result = RequireTrackedCompletion(result, remaining.Count, entry.ItemCount);
-        return new HistoryExecutionResult(
-            remaining.Count > 0 ? FileHistoryEntry.Moved(remaining) : null,
-            counterpart.Count > 0 ? FileHistoryEntry.Moved(counterpart) : null,
-            result,
-            counterpart.Count);
-    }
-
-    private static FileOperationResult RequireTrackedCompletion(
-        FileOperationResult result,
-        int remainingCount,
-        int requestedCount)
-    {
-        // 成功結果なのに項目別完了通知が揃わない場合は、推測で履歴状態を進めない。
-        // 0 は「追跡すべき項目がない」ため成功のままにする。
-        return result.IsSuccess && requestedCount > 0 && remainingCount > 0
-            ? new FileOperationResult(FileOperationOutcome.Failed, 0)
-            : result;
     }
 
     [RelayCommand(CanExecute = nameof(HasSingleSelection))]
@@ -5833,8 +5334,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         var newPath = Path.Combine(dir, newName);
-        var isCaseOnlyRename = string.Equals(entry.FullPath, newPath, StringComparison.OrdinalIgnoreCase);
-        if (!isCaseOnlyRename)
+        if (!RenameWorkflow.IsCaseOnly(entry.FullPath, newPath))
         {
             var originalPath = entry.FullPath;
             var navigation = _navigationGeneration;
@@ -5853,57 +5353,24 @@ public partial class TabViewModel : ObservableObject
             }
         }
 
-        if (isCaseOnlyRename)
+        var outcome = await RenameWorkflow.RenameAsync(entry.FullPath, newPath);
+        switch (outcome.Status)
         {
-            // Windows の大文字・小文字だけの変更は同一パス扱いになるため、一時名を経由する。
-            var temporary = Path.Combine(dir, $".kiriha-rename-{Guid.NewGuid():N}");
-            // コピー・削除と同じ理由で背景スレッドへ出す。IFileOperation は同期ブロッキングで、
-            // FileOperationService.Execute は専用 STA スレッドを Join するため、UI スレッドから
-            // 直接呼ぶと確認ダイアログや低速パスの間ウィンドウ全体が固まる。
-            var first = await Task.Run(() => FileOperationService.Rename(entry.FullPath, temporary));
-            if (!first.IsSuccess)
-            {
-                if (!first.IsCancelled) SetStatusError("Text.Op.RenameFailed", first.NativeErrorCode);
+            case RenameStatus.Cancelled:
                 return null;
-            }
-
-            // 一時名への改名は既に成功しているため、ここで失敗したら一時名のまま残ってしまう。必ず元へ戻す。
-            var completedRename = new List<FileOperationTransfer>();
-            var second = await Task.Run(() => FileOperationService.Rename(temporary, newPath, completedRename));
-            if (!second.IsSuccess)
-            {
-                var rollback = await Task.Run(() => FileOperationService.Rename(temporary, entry.FullPath));
-                if (rollback.IsSuccess)
-                {
-                    SetStatus("Text.Rename.RevertedToOriginal");
-                }
-                else
-                {
-                    SetStatus("Text.Rename.StuckAsTemporary", Path.GetFileName(temporary));
-                }
+            case RenameStatus.Failed:
+                SetStatusError("Text.Op.RenameFailed", outcome.NativeErrorCode);
+                return null;
+            case RenameStatus.RevertedToOriginal:
+                SetStatus("Text.Rename.RevertedToOriginal");
                 await NavigateToAsync(CurrentPath, record: false);
                 return null;
-            }
-
-            // 一時名への中間操作は利用者の 1 回の改名に含めず、元名から最終的な実パスへの
-            // 1 履歴としてまとめる。
-            if (completedRename.FirstOrDefault() is { } completed)
-            {
-                FileUndoService.RecordMoved([new FileOperationTransfer(entry.FullPath, completed.DestinationPath)]);
-            }
-        }
-        else
-        {
-            var completedRename = new List<FileOperationTransfer>();
-            var result = await Task.Run(() => FileOperationService.Rename(entry.FullPath, newPath, completedRename));
-            if (!result.IsSuccess)
-            {
-                if (!result.IsCancelled) SetStatusError("Text.Op.RenameFailed", result.NativeErrorCode);
+            case RenameStatus.StuckAsTemporary:
+                SetStatus("Text.Rename.StuckAsTemporary", outcome.TemporaryName);
+                await NavigateToAsync(CurrentPath, record: false);
                 return null;
-            }
-
-            FileUndoService.RecordMoved(completedRename);
         }
+
         await NavigateToAsync(CurrentPath, record: false);
 
         // 変更後の項目を選択し直し、その行へフォーカスも戻す。
@@ -6599,11 +6066,23 @@ public partial class TabViewModel : ObservableObject
 
     private void ReloadAfterOperation() => NavigateTo(CurrentPath, record: false);
 
-    /// <summary>パンくずのセグメントクリックで移動する。</summary>
+    /// <summary>
+    /// パンくずのセグメントクリックで移動する。上の階層へ移ったときは「上へ」と同じく、
+    /// 通ってきたフォルダーを選択して一覧の中央へ出す（エクスプローラーと同じ）。
+    /// </summary>
     [RelayCommand]
     private void NavigateToPath(string path)
+        => _ = NavigateToBreadcrumbAsync(path);
+
+    internal async Task NavigateToBreadcrumbAsync(string path)
     {
-        NavigateTo(path);
+        // 移動するとパンくずが作り直されるので、通ってきた子は先に控える。
+        var child = Breadcrumbs.SkipWhile(segment => segment.Path != path).Skip(1).FirstOrDefault()?.Path;
+        await NavigateToAsync(path);
+        if (child is not null && WindowsPathIdentity.Instance.Equals(CurrentPath, path))
+        {
+            RevealEntry(child, center: true);
+        }
     }
 
     [RelayCommand]

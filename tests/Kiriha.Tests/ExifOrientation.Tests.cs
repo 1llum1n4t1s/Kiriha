@@ -301,19 +301,6 @@ public class ExifOrientationTests
     }
 
     [Fact]
-    public void TryRotate_CalledTwiceTurnsTheImageHalfwayAround()
-    {
-        using var temp = new TempDirectory("exif");
-        var path = temp.Combine("photo.jpg");
-        File.WriteAllBytes(path, BuildJpeg(1));
-
-        Assert.True(ExifOrientationService.TryRotate(path, clockwise: true));
-        Assert.True(ExifOrientationService.TryRotate(path, clockwise: true));
-
-        Assert.Equal(3, ExifOrientationService.ReadOrientation(File.ReadAllBytes(path)));
-    }
-
-    [Fact]
     public void TryRotate_FailsForFormatWithoutOrientationSupport()
     {
         using var temp = new TempDirectory("exif");

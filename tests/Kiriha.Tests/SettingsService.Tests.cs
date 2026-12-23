@@ -115,7 +115,7 @@ public class SettingsServiceTests
     // ---- 新規ファイルの項目 ----
 
     [Fact]
-    public void 新規ファイルの項目が無い旧い設定は既定の2件になる()
+    public void 新規ファイルの項目が無い旧い設定は既定の7件になる()
     {
         using var scope = new AppStorageScope();
         File.WriteAllText(scope.SettingsPath, """{"SidebarWidth":321}""");
@@ -135,7 +135,7 @@ public class SettingsServiceTests
     }
 
     [Fact]
-    public void nullの新規ファイルの項目は既定の2件になる()
+    public void nullの新規ファイルの項目は既定の7件になる()
     {
         using var scope = new AppStorageScope();
         File.WriteAllText(scope.SettingsPath, """{"NewFileItems":null}""");

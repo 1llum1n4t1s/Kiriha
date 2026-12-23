@@ -85,25 +85,9 @@ internal static partial class LocaleResourceFiles
 }
 
 /// <summary>
-/// ロケール定義と自動判定のテスト。表示文字列の解決自体は Avalonia の Application が必要なので、
-/// ここでは純ロジック（対応言語一覧・カルチャ判定）と、リソースファイルのキー網羅を確認する。
+/// 自動判定のテスト。表示文字列の解決自体は Avalonia の Application が必要なので、
+/// ここでは純ロジック（カルチャ判定）を確認する。
 /// </summary>
-public sealed class LocaleDefinitionTests
-{
-    [Fact]
-    public void 対応言語はKomorebiと同じ17言語ある()
-    {
-        Assert.Equal(17, Locale.Supported.Count);
-    }
-
-    [Fact]
-    public void ロケールキーは重複しない()
-    {
-        var keys = Locale.Supported.Select(l => l.Key).ToArray();
-        Assert.Equal(keys.Length, keys.Distinct(StringComparer.Ordinal).Count());
-    }
-}
-
 public sealed class LocaleDetectionTests
 {
     [Theory]
@@ -186,9 +170,9 @@ public sealed class LocaleResourceTests
         Assert.NotNull(directory);
 
         var files = LoadAllKeys(directory!);
-        Assert.All(Locale.Supported, locale => Assert.True(
-            files.ContainsKey(locale.Key), $"{locale.Key}.axaml がありません"));
-        Assert.Equal(Locale.Supported.Count, files.Count);
+        Assert.Equal(
+            Locale.Supported.Select(l => l.Key).Order(StringComparer.Ordinal),
+            files.Keys.Order(StringComparer.Ordinal));
     }
 
     [Fact]

@@ -18,7 +18,10 @@ public partial class MainWindowViewModel : ObservableObject
 
     private readonly AppSettings _settings;
     private readonly FolderViewSettingsService _folderViewSettings;
-    private DispatcherTimer? _videoVolumeSaveTimer;
+    private DispatcherTimer? _settingsSaveTimer;
+
+    /// <summary>設定の一括リセット中は個々の保存を止め、最後に 1 回だけ書く。</summary>
+    private bool _isResettingSettings;
 
     /// <summary>コンパクトビューの全タブ伝播中に PropertyChanged の再入で多重処理しないためのフラグ。</summary>
     private bool _isPropagatingCompactView;
@@ -87,12 +90,12 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>プレビューペインの幅（Thumb ドラッグで変更）。</summary>
     [ObservableProperty]
-    private double _previewWidth = 280;
+    private double _previewWidth = AppSettings.DefaultPreviewWidth;
 
     /// <summary>ギャラリー表示の下部サムネイルストリップの高さ（Thumb ドラッグで変更、全タブ共通で永続化）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(GalleryThumbSize))]
-    private double _galleryStripHeight = 116;
+    private double _galleryStripHeight = AppSettings.DefaultGalleryStripHeight;
 
     /// <summary>ストリップ高さに追従するサムネイル一辺のサイズ（枠・余白・スクロールバー分を差し引く）。</summary>
     public double GalleryThumbSize => Math.Clamp(GalleryStripHeight - 36, 18, 424);
@@ -156,11 +159,11 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>左ペインの幅（Thumb ドラッグで変更、永続化）。</summary>
     [ObservableProperty]
-    private double _sidebarWidth = 230;
+    private double _sidebarWidth = AppSettings.DefaultSidebarWidth;
 
     /// <summary>垂直タブバーの幅（Thumb ドラッグで変更、永続化）。</summary>
     [ObservableProperty]
-    private double _verticalTabWidth = 240;
+    private double _verticalTabWidth = AppSettings.DefaultVerticalTabWidth;
 
     /// <summary>プレビューペインの表示状態（Alt+P）。</summary>
     [ObservableProperty]
@@ -169,13 +172,13 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnShowSidebarChanged(bool value)
     {
         _settings.ShowSidebar = value;
-        SettingsService.Save(_settings);
+        SaveSettings();
     }
 
     partial void OnShowStatusBarChanged(bool value)
     {
         _settings.ShowStatusBar = value;
-        SettingsService.Save(_settings);
+        SaveSettings();
     }
 
     /// <summary>左ペインの表示内容（クイックアクセス / ツリー / お気に入りの 3 択、永続化）。
@@ -261,7 +264,7 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSidebarModeChanged(Models.SidebarMode value)
     {
         _settings.SidebarMode = value.ToString();
-        SettingsService.Save(_settings);
+        SaveSettings();
         if (value == Models.SidebarMode.Tree)
         {
             EnsureSidebarTree();
@@ -280,7 +283,7 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnSidebarTreeSyncActiveChanged(bool value)
     {
         _settings.SidebarTreeSyncActive = value;
-        SettingsService.Save(_settings);
+        SaveSettings();
         if (value)
         {
             _ = SyncSidebarTreeToCurrentPathAsync();
@@ -846,14 +849,14 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             var clamped = Math.Round(Math.Clamp(
-                double.IsFinite(value) ? value : 34, MinVerticalTabHeight, MaxVerticalTabHeight));
+                double.IsFinite(value) ? value : AppSettings.DefaultVerticalTabHeight, MinVerticalTabHeight, MaxVerticalTabHeight));
             if (Math.Abs(_settings.VerticalTabHeight - clamped) < 0.01)
             {
                 return;
             }
 
             _settings.VerticalTabHeight = clamped;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -861,7 +864,7 @@ public partial class MainWindowViewModel : ObservableObject
     partial void OnShowPreviewPaneChanged(bool value)
     {
         _settings.ShowPreviewPane = value;
-        SettingsService.Save(_settings);
+        SaveSettings();
         foreach (var tab in Tabs)
         {
             tab.SetPreviewEnabled(value);
@@ -881,7 +884,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.ThemePreference = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             ApplyTheme(value);
             OnPropertyChanged();
         }
@@ -912,7 +915,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.UseAcrylicBackground = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             if (Avalonia.Application.Current is { } app)
             {
                 Services.ThemeService.SetAcrylicEnabled(app, value);
@@ -932,7 +935,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.RunTerminalAsAdmin = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             Services.TerminalLauncher.RunAsAdmin = value;
             // コマンドバーのボタンと「…」メニューの表示名が「管理者として〜」に変わるので取り直させる。
             foreach (var tab in Tabs)
@@ -951,7 +954,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.SharpenGallery = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             Services.ContrastAdaptiveSharpenService.Enabled = value;
             // 動画は次のフレームから変わるが、静止画は表示済みのビットマップが残るので読み直す。
             foreach (var tab in Tabs)
@@ -970,7 +973,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.SharpenStrength = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             Services.ContrastAdaptiveSharpenService.Strength = ParseSharpenStrength(value);
             foreach (var tab in Tabs)
             {
@@ -990,7 +993,7 @@ public partial class MainWindowViewModel : ObservableObject
             var normalized = Services.GalleryMlService.NormalizeModel(value);
             if (OptGalleryMlModel == normalized) return;
             _settings.GalleryMlModel = normalized;
-            SettingsService.Save(_settings);
+            SaveSettings();
             Services.GalleryMlService.Model = _settings.GalleryMlModel;
             OnPropertyChanged();
             OnGalleryMlModelChanged();
@@ -1005,8 +1008,8 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var clamped = Math.Clamp(double.IsFinite(value) ? value : 1.0, 0.1, 60.0);
             _settings.VideoSeekSeconds = clamped;
-            SettingsService.Save(_settings);
-            TabViewModel.SeekStepSeconds = clamped;
+            SaveSettings();
+            VideoPlayerViewModel.SeekStepSeconds = clamped;
             OnPropertyChanged();
         }
     }
@@ -1018,7 +1021,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.OpenImagesInGallery = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1030,7 +1033,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.OpenVideosInGallery = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1048,7 +1051,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.TabDoubleClickAction = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1060,7 +1063,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.TabMiddleClickAction = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1072,7 +1075,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.AvoidDuplicateTabs = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1084,7 +1087,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.BackgroundDoubleClickAction = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1096,7 +1099,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.BackgroundMiddleClickAction = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1108,7 +1111,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.SidebarTreeDragDisabled = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1120,7 +1123,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.SidebarTreeDropDisabled = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1132,7 +1135,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.StartupPath = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1144,7 +1147,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.RestoreAllTabs = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1156,7 +1159,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.RememberWindowBounds = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1168,7 +1171,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.MinimizeToTray = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1180,7 +1183,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.StartMinimizedToTray = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1223,10 +1226,44 @@ public partial class MainWindowViewModel : ObservableObject
         ? LocalizationService.Text("Text.Settings.DefaultFolderApp.On")
         : LocalizationService.Text("Text.Settings.DefaultFolderApp.Off");
 
-    /// <summary>設定タブ: 設定を既定値に戻す（固定タブとお気に入りは保持）。</summary>
+    /// <summary>設定タブ: 設定を既定値に戻す（固定タブとお気に入りは保持）。
+    /// 表示言語も保持する。戻すと画面の言語が切り替わり、利用者が読めなくなることがあるため。</summary>
     [RelayCommand]
     private void ResetSettings()
     {
+        _isResettingSettings = true;
+        try
+        {
+            ApplyDefaultSettings();
+        }
+        finally
+        {
+            _isResettingSettings = false;
+            SaveSettings();
+        }
+    }
+
+    private void ApplyDefaultSettings()
+    {
+        var defaults = new AppSettings();
+
+        // 超解像は先に無効化する。有効なままモデルを戻すと、ダウンロードが始まる。
+        OptGalleryMlEnabled = false;
+        OptGalleryMlModel = defaults.GalleryMlModel;
+        OptGalleryMlStrengthPercent = defaults.GalleryMlStrengthPercent;
+        OptGalleryMlMemoryMode = defaults.GalleryMlMemoryMode;
+
+        // 鮮鋭化は切り替えるたびに全タブのプレビューを読み直すので、違うときだけ戻す。
+        if (OptSharpenGallery != defaults.SharpenGallery) OptSharpenGallery = defaults.SharpenGallery;
+        if (OptSharpenStrength != defaults.SharpenStrength) OptSharpenStrength = defaults.SharpenStrength;
+
+        OptContextMenuStyle = nameof(Models.ContextMenuStyle.Modern);
+        OptRunTerminalAsAdmin = defaults.RunTerminalAsAdmin;
+        OptVideoSeekSeconds = defaults.VideoSeekSeconds;
+        OptOpenImagesInGallery = defaults.OpenImagesInGallery;
+        OptOpenVideosInGallery = defaults.OpenVideosInGallery;
+        SidebarTreeSyncActive = defaults.SidebarTreeSyncActive;
+
         OptShowHidden = false;
         OptShowExtensions = false;
         OptShowCheckBoxes = false;
@@ -1251,12 +1288,12 @@ public partial class MainWindowViewModel : ObservableObject
         OptTabMiddleClickAction = "Close";
         OptBackgroundDoubleClickAction = "None";
         OptBackgroundMiddleClickAction = "None";
-        SidebarWidth = 230;
-        VerticalTabWidth = 240;
-        VerticalTabHeight = 34;
+        SidebarWidth = AppSettings.DefaultSidebarWidth;
+        VerticalTabWidth = AppSettings.DefaultVerticalTabWidth;
+        VerticalTabHeight = AppSettings.DefaultVerticalTabHeight;
         ShowPreviewPane = false;
-        PreviewWidth = 280;
-        GalleryStripHeight = 116;
+        PreviewWidth = AppSettings.DefaultPreviewWidth;
+        GalleryStripHeight = AppSettings.DefaultGalleryStripHeight;
         ShowStatusBar = true;
 
         // コンパクトビューは開いているタブへも反映する（タブ側の変更通知が _settings.CompactView も既定へ戻す）
@@ -1268,7 +1305,7 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.CompactView = false;
 
         // 詳細表示の列幅・列の表示/非表示・既定の表示モード/アイコンサイズ/並べ替えも既定へ戻す
-        // （AppSettings の初期値と一致させる。新規タブに反映され、Save は末尾でまとめて行う）。
+        // （AppSettings の初期値と一致させる。新規タブに反映される）。
         _settings.ColNameWidth = AppSettings.DefaultColNameWidth;
         _settings.ColModifiedWidth = AppSettings.DefaultColModifiedWidth;
         _settings.ColCreatedWidth = AppSettings.DefaultColCreatedWidth;
@@ -1281,12 +1318,15 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.ShowColSize = true;
         _settings.DefaultViewMode = "Details";
         _settings.DefaultIconSize = 28;
-        _settings.DefaultSortKey = "Name";
+        _settings.DefaultSortKey = SortKeys.Name;
         _settings.DefaultSortAscending = true;
+        // setter を通さず書いたので、設定画面のドロップダウンへは通知する。
+        OnPropertyChanged(nameof(OptDefaultViewMode));
+        OnPropertyChanged(nameof(OptDefaultSortKey));
+        OnPropertyChanged(nameof(OptDefaultSortOrder));
         ResetNewFileItems();
         _folderViewSettings.Clear();
         _folderViewSettings.Flush();
-        SettingsService.Save(_settings);
     }
 
     /// <summary>設定タブ: ログフォルダーを開く。</summary>
@@ -1299,9 +1339,10 @@ public partial class MainWindowViewModel : ObservableObject
             Directory.CreateDirectory(dir);
             TrustedProcessLauncher.Start("explorer.exe", [dir], Environment.GetFolderPath(Environment.SpecialFolder.UserProfile));
         }
-        catch
+        catch (Exception ex)
         {
-            // 開けなくても致命的ではない
+            // 開けなくても致命的ではないが、ボタンが無反応になる理由は記録に残す。
+            Logger.LogException("ログフォルダーを開けませんでした", ex);
         }
     }
 
@@ -1356,7 +1397,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (ContextMenuStyle == style) return;
             ContextMenuStyle = style;
             _settings.ContextMenuStyle = style.ToString();
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1388,7 +1429,7 @@ public partial class MainWindowViewModel : ObservableObject
                 ViewMode.MediumIcons => 32,
                 _ => _settings.DefaultIconSize,
             };
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1401,7 +1442,7 @@ public partial class MainWindowViewModel : ObservableObject
             if (value is not (SortKeys.Name or SortKeys.Modified or SortKeys.Created or SortKeys.Type or SortKeys.Size)) return;
             if (_settings.DefaultSortKey == value) return;
             _settings.DefaultSortKey = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1416,7 +1457,7 @@ public partial class MainWindowViewModel : ObservableObject
             var ascending = value == "Ascending";
             if (_settings.DefaultSortAscending == ascending) return;
             _settings.DefaultSortAscending = ascending;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1436,7 +1477,16 @@ public partial class MainWindowViewModel : ObservableObject
         // ここで消したばかりの記憶が書き戻されることはない。
         foreach (var tab in Tabs.Where(tab => !tab.IsSettingsTab))
         {
-            tab.ApplyFolderViewSettings(CreateDefaultFolderViewSettings(tab.CurrentPath));
+            var defaults = CreateDefaultFolderViewSettings(tab.CurrentPath);
+            if (tab.CurrentPath == FileSystemService.ComputerPath)
+            {
+                // 「PC」はドライブの容量バーを読める並べて表示に固定する。
+                defaults.ViewMode = nameof(ViewMode.Tiles);
+            }
+
+            tab.ApplyFolderViewSettings(defaults);
+            // 並べ替えキーを替えただけでは一覧の順序は変わらないので、並べ直す。
+            tab.ResortEntries();
         }
 
         FolderViewResetMessage = LocalizationService.Text("Text.Settings.DefaultView.ResetDone");
@@ -1454,7 +1504,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             if (value is null || value.Key == LocalizationService.CurrentLocale) return;
             _settings.Locale = value.Key;
-            SettingsService.Save(_settings);
+            SaveSettings();
             LocalizationService.SetLocale(value.Key);
             OnPropertyChanged();
         }
@@ -1466,7 +1516,7 @@ public partial class MainWindowViewModel : ObservableObject
         set
         {
             _settings.CheckUpdatesOnStartup = value;
-            SettingsService.Save(_settings);
+            SaveSettings();
             OnPropertyChanged();
         }
     }
@@ -1539,7 +1589,7 @@ public partial class MainWindowViewModel : ObservableObject
         _folderViewSettings.Flush();
 
         _settings.DetailColumnDefaultsVersion = CurrentDetailColumnDefaultsVersion;
-        SettingsService.Save(_settings);
+        SaveSettings();
     }
 
     public MainWindowViewModel()
@@ -1574,7 +1624,7 @@ public partial class MainWindowViewModel : ObservableObject
             _settings.ShowCheckBoxes = Options.ShowCheckBoxes;
             _settings.IconSet = Options.IconSet.ToString();
             _settings.UseMaterialIcons = false;
-            SettingsService.Save(_settings);
+            SaveSettings();
             // サイドバー（クイックアクセス・ツリー）とお気に入りのアイコンもセット設定に追従させる
             if (e.Kind == ShellOptionKind.IconSet)
             {
@@ -1585,10 +1635,10 @@ public partial class MainWindowViewModel : ObservableObject
         };
 
         _showSidebar = _settings.ShowSidebar;
-        _sidebarWidth = _settings.SidebarWidth is > 120 and < 600 ? Math.Round(_settings.SidebarWidth) : 230;
+        _sidebarWidth = _settings.SidebarWidth is > 120 and < 600 ? Math.Round(_settings.SidebarWidth) : AppSettings.DefaultSidebarWidth;
         _verticalTabWidth = _settings.VerticalTabWidth is >= MinVerticalTabWidth and <= MaxVerticalTabWidth
             ? Math.Round(_settings.VerticalTabWidth)
-            : 240;
+            : AppSettings.DefaultVerticalTabWidth;
         // 旧バージョンが保存した小数幅はレイアウト丸めで線がぼやけない整数値へ移行する。
         _settings.SidebarWidth = _sidebarWidth;
         _settings.VerticalTabWidth = _verticalTabWidth;
@@ -1596,10 +1646,10 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.VerticalTabHeight =
             _settings.VerticalTabHeight is >= MinVerticalTabHeight and <= MaxVerticalTabHeight
                 ? Math.Round(_settings.VerticalTabHeight)
-                : 34;
+                : AppSettings.DefaultVerticalTabHeight;
         _showPreviewPane = _settings.ShowPreviewPane;
-        _previewWidth = _settings.PreviewWidth is >= 180 and <= 600 ? _settings.PreviewWidth : 280;
-        _galleryStripHeight = _settings.GalleryStripHeight is >= 54 and <= 460 ? _settings.GalleryStripHeight : 116;
+        _previewWidth = _settings.PreviewWidth is >= 180 and <= 600 ? _settings.PreviewWidth : AppSettings.DefaultPreviewWidth;
+        _galleryStripHeight = _settings.GalleryStripHeight is >= 54 and <= 460 ? _settings.GalleryStripHeight : AppSettings.DefaultGalleryStripHeight;
 
         // ターミナルの昇格も全タブ共通なので、鮮鋭化と同じくサービス側へ反映しておく。
         Services.TerminalLauncher.RunAsAdmin = _settings.RunTerminalAsAdmin;
@@ -1608,12 +1658,12 @@ public partial class MainWindowViewModel : ObservableObject
         Services.ContrastAdaptiveSharpenService.Enabled = _settings.SharpenGallery;
         Services.ContrastAdaptiveSharpenService.Strength = ParseSharpenStrength(_settings.SharpenStrength);
         InitializeGalleryMl();
-        TabViewModel.SeekStepSeconds = _settings.VideoSeekSeconds is >= 0.1 and <= 60 ? _settings.VideoSeekSeconds : 1.0;
+        VideoPlayerViewModel.SeekStepSeconds = _settings.VideoSeekSeconds is >= 0.1 and <= 60 ? _settings.VideoSeekSeconds : 1.0;
 
         // ギャラリー動画の音量・ミュート・速度は全タブ共通かつ次回起動へ持ち越す。
         // タブ側は AppSettings を持たないので、読み込みと保存の経路をここから渡す。
-        TabViewModel.LoadVideoPreferences(_settings.VideoVolume, _settings.VideoMuted, _settings.VideoRate);
-        TabViewModel.VideoPreferencesChanged = (volume, muted, rate) =>
+        VideoPlayerViewModel.LoadVideoPreferences(_settings.VideoVolume, _settings.VideoMuted, _settings.VideoRate);
+        VideoPlayerViewModel.VideoPreferencesChanged = (volume, muted, rate) =>
         {
             var onlyVolume = muted == _settings.VideoMuted && rate.Equals(_settings.VideoRate);
             _settings.VideoVolume = volume;
@@ -1622,14 +1672,11 @@ public partial class MainWindowViewModel : ObservableObject
             if (onlyVolume)
             {
                 // 音量はスライダー操作中に連続して届くので、落ち着いてから 1 回だけ保存する。
-                _videoVolumeSaveTimer ??= CreateVideoVolumeSaveTimer();
-                _videoVolumeSaveTimer.Stop();
-                _videoVolumeSaveTimer.Start();
+                ScheduleSettingsSave();
                 return;
             }
 
-            _videoVolumeSaveTimer?.Stop();
-            SettingsService.Save(_settings);
+            SaveSettings();
         };
         _showStatusBar = _settings.ShowStatusBar;
         // 左ペインの表示内容。旧バージョンは bool の SidebarShowTree だけを持っていたので、
@@ -1908,7 +1955,7 @@ public partial class MainWindowViewModel : ObservableObject
                 }
 
                 _settings.CompactView = tab.IsCompactView;
-                SettingsService.Save(_settings);
+                SaveSettings();
             }
         }
         else if (e.PropertyName is nameof(TabViewModel.ShowColModified) or nameof(TabViewModel.ShowColCreated)
@@ -1918,7 +1965,7 @@ public partial class MainWindowViewModel : ObservableObject
             _settings.ShowColCreated = tab.ShowColCreated;
             _settings.ShowColType = tab.ShowColType;
             _settings.ShowColSize = tab.ShowColSize;
-            SettingsService.Save(_settings);
+            SaveSettings();
         }
     }
 
@@ -1976,7 +2023,7 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _settings.PinnedPaths = Tabs.Where(t => t.IsPinned && !t.IsSettingsTab).Select(t => t.CurrentPath).ToList();
         _settings.PinnedSettingsTab = Tabs.Any(t => t.IsSettingsTab && t.IsPinned);
-        SettingsService.Save(_settings);
+        SaveSettings();
     }
 
     /// <summary>移動完了した通常タブと同じ場所の固定タブがあれば、通常タブを閉じて固定タブへ統合する。</summary>
@@ -2217,7 +2264,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     public void SaveBookmarks()
     {
-        SettingsService.Save(_settings);
+        SaveSettings();
         RefreshBookmarks();
     }
 
@@ -2534,8 +2581,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// <remarks>
     /// お気に入りは名前を持たず実体名を表示する（<see cref="BookmarkNode.DisplayName"/>）ので、
     /// パスを放置すると表示名が古いまま、しかもリンク切れになる。呼び出し元は
-    /// ファイル一覧のインライン編集（<c>TabViewModel.CommitRenameAsync</c>）と、
-    /// それ以外の場所のダイアログ変更（<c>MainWindow.RenamePathAsync</c>）の 2 か所。
+    /// ファイル一覧とそれ以外の場所の改名が共通で通る <see cref="FollowRename"/>。
     /// </remarks>
     public void UpdateBookmarkPaths(string oldPath, string newPath)
     {
@@ -2567,23 +2613,70 @@ public partial class MainWindowViewModel : ObservableObject
                 continue;
             }
 
-            var trimmed = path.TrimEnd(Path.DirectorySeparatorChar);
-            if (WindowsPathIdentity.Instance.Equals(trimmed, oldPath))
+            if (RebasePath(path.TrimEnd(Path.DirectorySeparatorChar), oldPath, newPath) is { } rebased)
             {
-                node.Path = newPath;
-                changed = true;
-            }
-            else if (trimmed.Length > oldPath.Length
-                     && trimmed[oldPath.Length] == Path.DirectorySeparatorChar
-                     && WindowsPathIdentity.Instance.Equals(trimmed[..oldPath.Length], oldPath))
-            {
-                // 親フォルダーのリネーム。配下を指す登録も同じだけ付け替える
-                node.Path = newPath + trimmed[oldPath.Length..];
+                node.Path = rebased;
                 changed = true;
             }
         }
 
         return changed;
+    }
+
+    /// <summary><paramref name="path"/> が改名した項目かその配下なら、新しい表記へ付け替えたパスを返す。</summary>
+    private static string? RebasePath(string path, string oldPath, string newPath)
+    {
+        if (WindowsPathIdentity.Instance.Equals(path, oldPath))
+        {
+            return newPath;
+        }
+
+        // 親フォルダーのリネーム。配下を指すパスも同じだけ付け替える
+        return path.Length > oldPath.Length
+               && path[oldPath.Length] == Path.DirectorySeparatorChar
+               && WindowsPathIdentity.Instance.Equals(path[..oldPath.Length], oldPath)
+            ? newPath + path[oldPath.Length..]
+            : null;
+    }
+
+    /// <summary>アプリ内の改名のあと、元のパスを持つ表示を新しいパスへ追従させる。</summary>
+    public void FollowRename(string oldPath, string newPath)
+    {
+        UpdateBookmarkPaths(oldPath, newPath);
+
+        // 大文字・小文字だけの変更は同じ場所とみなされ、監視や読み直しでは表記が変わらないので、ここで付け替える。
+        if (!RenameWorkflow.IsCaseOnly(oldPath, newPath))
+        {
+            return;
+        }
+
+        foreach (var tab in Tabs.Where(tab => !tab.IsSettingsTab).ToList())
+        {
+            if (RebasePath(tab.CurrentPath, oldPath, newPath) is { } path)
+            {
+                // 同じ場所の読み直しはパンくずを作り直さないので、明示更新で読み直す。
+                _ = tab.NavigateToAsync(path, record: false, allowPinnedPathUpdate: true, forceRefresh: true);
+            }
+        }
+
+        for (var i = 0; i < SidebarItems.Count; i++)
+        {
+            if (SidebarItems[i] is SidebarLink { IsQuickAccess: true } link
+                && RebasePath(link.Path, oldPath, newPath) is { } path)
+            {
+                // 画像は新しい項目へ引き継ぐので、古い項目は解放しない。
+                SidebarItems[i] = new SidebarLink
+                {
+                    Name = QuickAccessDisplayName(path),
+                    Path = path,
+                    Icon = link.Icon,
+                    IconImage = link.IconImage,
+                    OwnsIconImage = link.OwnsIconImage,
+                    IsQuickAccess = true,
+                    Tooltip = path,
+                };
+            }
+        }
     }
 
     /// <summary>Chrome の「名前順で並べ替え / パス名順で並べ替え」（フォルダー優先、ネスト内も再帰的に）。
@@ -2672,6 +2765,8 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>プロセス終了時に呼ぶ。保留中の記憶を書き切って遅延保存タイマーを止める。</summary>
     public void Shutdown()
     {
+        // 遅延保存の途中で終了しても、直前の操作を失わないようにする。
+        if (_settingsSaveTimer is { IsEnabled: true }) SaveSettings();
         StopMlPreparation();
         GalleryMlService.Enabled = false;
         LocalizationService.Changed -= OnLocalizationChanged;
@@ -2686,22 +2781,30 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    private DispatcherTimer CreateVideoVolumeSaveTimer()
+    /// <summary>設定を今すぐ保存する。全設定をまとめて書くので、保留中の遅延保存は取り消す。</summary>
+    private void SaveSettings()
     {
-        var timer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
-        timer.Tick += (_, _) =>
+        if (_isResettingSettings) return;
+        _settingsSaveTimer?.Stop();
+        SettingsService.Save(_settings);
+    }
+
+    /// <summary>連続して届く変更を、落ち着いてから 1 回だけ保存する。</summary>
+    private void ScheduleSettingsSave()
+    {
+        if (_isResettingSettings) return;
+        if (_settingsSaveTimer is null)
         {
-            timer.Stop();
-            SettingsService.Save(_settings);
-        };
-        return timer;
+            _settingsSaveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(500) };
+            _settingsSaveTimer.Tick += (_, _) => SaveSettings();
+        }
+
+        _settingsSaveTimer.Stop();
+        _settingsSaveTimer.Start();
     }
 
     private void SaveOpenTabsAndSettings()
     {
-        // この後の全体保存に音量も含まれるので、保留中の遅延保存は取り消す。
-        _videoVolumeSaveTimer?.Stop();
-
         _settings.OpenTabPaths = Tabs
             .Where(t => !t.IsSettingsTab && !t.IsPinned)
             .Select(t => t.CurrentPath)
@@ -2712,7 +2815,7 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.LastSelectedTabPath = SelectedTab is { IsSettingsTab: false } selected ? selected.CurrentPath : "";
 
         _folderViewSettings.Flush();
-        SettingsService.Save(_settings);
+        SaveSettings();
     }
 
     /// <summary>前回のウィンドウサイズ（未保存なら null）。</summary>
@@ -2769,7 +2872,7 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.ViewerWindowX = x;
         _settings.ViewerWindowY = y;
         _settings.ViewerWindowMaximized = maximized;
-        SettingsService.Save(_settings);
+        SaveSettings();
     }
 
     /// <summary>
@@ -3018,6 +3121,7 @@ public partial class MainWindowViewModel : ObservableObject
     private void OnLocalizationChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(MlModelStatusText));
+        OnPropertyChanged(nameof(OptDefaultFolderAppStatus));
         RefreshNewFileItemsLocale();
         // SidebarItem の見出し・名称・ツールチップは C# で生成済みの文字列なので、
         // DynamicResource と違って辞書交換だけでは変わらない。現在の言語で再構築する。
@@ -3150,7 +3254,7 @@ public partial class MainWindowViewModel : ObservableObject
             .ToList();
         var ordered = ReorderQuickAccessPaths(currentPaths, path, insertionIndex);
         _settings.QuickAccessOrder = ordered;
-        SettingsService.Save(_settings);
+        SaveSettings();
 
         var link = SidebarItems.OfType<SidebarLink>()
             .FirstOrDefault(item => item.IsQuickAccess && WindowsPathIdentity.Instance.Equals(item.Path, path));
@@ -3184,7 +3288,7 @@ public partial class MainWindowViewModel : ObservableObject
     public void RemoveQuickAccessPath(string path)
     {
         _settings.QuickAccessOrder.RemoveAll(item => WindowsPathIdentity.Instance.Equals(item, path));
-        SettingsService.Save(_settings);
+        SaveSettings();
 
         var link = SidebarItems.OfType<SidebarLink>()
             .FirstOrDefault(item => item.IsQuickAccess && WindowsPathIdentity.Instance.Equals(item.Path, path));

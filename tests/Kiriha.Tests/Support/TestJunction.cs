@@ -9,27 +9,25 @@ namespace Kiriha.Tests;
 /// </summary>
 internal static class TestJunction
 {
-    /// <summary>pwsh が応答しない場合にテスト全体（CI）を止めないための上限。</summary>
+    /// <summary>cmd が応答しない場合にテスト全体（CI）を止めないための上限。</summary>
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(60);
 
     public static void Create(string link, string target)
     {
-        var start = new System.Diagnostics.ProcessStartInfo("pwsh.exe") { UseShellExecute = false };
-        foreach (var argument in new[]
-                 {
-                     "-NoProfile", "-NonInteractive", "-Command",
-                     "$ErrorActionPreference='Stop'; New-Item -ItemType Junction -Path $env:KIRIHA_TEST_LINK -Target $env:KIRIHA_TEST_TARGET | Out-Null",
-                 })
+        // ArgumentList は引用符を付け直して mklink の解釈が変わるので、コマンド行をそのまま渡す。
+        // 遅延展開は切り、パス中の「!」を変数として読ませない。
+        var start = new System.Diagnostics.ProcessStartInfo("cmd.exe")
         {
-            start.ArgumentList.Add(argument);
-        }
-
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            Arguments = "/d /v:off /c mklink /J \"%KIRIHA_TEST_LINK%\" \"%KIRIHA_TEST_TARGET%\" >nul",
+        };
         start.Environment["KIRIHA_TEST_LINK"] = link;
         start.Environment["KIRIHA_TEST_TARGET"] = target;
         using var process = System.Diagnostics.Process.Start(start)!;
         if (!process.WaitForExit(Timeout))
         {
-            // 以前は無期限待ちで、pwsh が固まると CI がジョブ上限まで停止していた。失敗として返す。
+            // 無期限に待つと、固まったプロセスが CI をジョブ上限まで止めるので、失敗として返す。
             process.Kill(entireProcessTree: true);
             Assert.Fail($"ジャンクションの作成が {Timeout.TotalSeconds} 秒以内に終わりませんでした: {link}");
         }

@@ -260,8 +260,8 @@ public partial class MainWindow : Window
         // 動画・スライドショーの再生中とギャラリー超解像の処理中は見送る（述語は UI スレッドで評価される）。
         var memoryTrimmer = new Services.BackgroundMemoryTrimmer(() =>
             Services.GalleryMlService.IsProcessing
-            || (_mediaViewer?.ViewModel is { } viewer && (viewer.IsSlideshow || viewer.IsVideoPlaying))
-            || (ViewModel?.Tabs.Any(t => t.IsVideoPlaying) ?? false));
+            || (_mediaViewer?.ViewModel is { } viewer && (viewer.IsSlideshow || viewer.Video.IsVideoPlaying))
+            || (ViewModel?.Tabs.Any(t => t.Video.IsVideoPlaying) ?? false));
         Deactivated += (_, _) => memoryTrimmer.OnDeactivated();
         Closed += (_, _) => memoryTrimmer.Dispose();
 
@@ -574,7 +574,7 @@ public partial class MainWindow : Window
                 break;
             case Key.D0 when ctrl:
                 // Ctrl+0 で表示ズームをリセット（詳細表示）
-                if (tab is { IsSettingsTab: false })
+                if (tab is { CanChangeViewMode: true })
                 {
                     tab.ViewMode = ViewMode.Details;
                 }
@@ -1069,7 +1069,8 @@ public partial class MainWindow : Window
     /// （エクスプローラーの「列の幅を自動調整」相当）。大量ファイル時はサンプリングで近似する。</summary>
     private static void AutoFitColumn(TabViewModel tab, DetailColumnViewModel column)
     {
-        var typeface = new Typeface("Segoe UI");
+        // 画面と同じフォントで測らないと、字幅の違う言語環境で列が狭すぎ・広すぎになる
+        var typeface = new Typeface(SystemUiFontService.FamilyName);
 
         double Measure(string text, double fontSize) => string.IsNullOrEmpty(text)
             ? 0
@@ -1081,16 +1082,16 @@ public partial class MainWindow : Window
         double contentWidth = 0;
         if (entries.Count > 0)
         {
-            var isName = column.Key == "Name";
+            var isName = column.Key == SortKeys.Name;
             var fontSize = isName ? 13.0 : 12.5;
             var padding = isName ? 46.0 : 16.0; // Name: アイコン+余白+チェックボックス分 / その他: 左右パディング
             Func<FileSystemEntry, string> selector = column.Key switch
             {
-                "Name" => entry => entry.DisplayName,
-                "Modified" => entry => entry.ModifiedText,
-                "Created" => entry => entry.CreatedText,
-                "Type" => entry => entry.TypeText,
-                "Size" => entry => entry.SizeText,
+                SortKeys.Name => entry => entry.DisplayName,
+                SortKeys.Modified => entry => entry.ModifiedText,
+                SortKeys.Created => entry => entry.CreatedText,
+                SortKeys.Type => entry => entry.TypeText,
+                SortKeys.Size => entry => entry.SizeText,
                 _ => _ => "",
             };
 
@@ -1315,10 +1316,12 @@ public partial class MainWindow : Window
         var newName = await PromptTextAsync(LocalizationService.Text("Text.Command.Rename"), entry.Name, selectionLength);
         if (newName is not null)
         {
-            // お気に入りは実体名を表示するので、改名できたら登録側のパスも付け替える
+            // 改名できたら、お気に入りなど元のパスを持つ表示も付け替える
             if (await tab.CommitRenameAsync(entry, newName) is { } newPath && ViewModel is { } vm)
             {
-                vm.UpdateBookmarkPaths(entry.FullPath, newPath);
+                vm.FollowRename(entry.FullPath, newPath);
+                // 大文字・小文字だけの変更は、ツリーが古い表記のまま残るので読み直す。
+                if (RenameWorkflow.IsCaseOnly(entry.FullPath, newPath)) await vm.RefreshSidebarTreeAsync();
             }
         }
         else
@@ -1772,111 +1775,6 @@ public partial class MainWindow : Window
         flyout.ShowAt(button);
     }
 
-    // ===== パンくずのオーバーフロー（幅が足りず畳まれた上位フォルダー） =====
-
-    /// <summary>
-    /// 幅に収まらず畳まれた上位フォルダーを一覧で出す。
-    ///
-    /// 畳んだ個数は <see cref="BreadcrumbPanel"/> が兄弟の ItemsControl へ添付プロパティで
-    /// 載せている。ここはステータスバー（＝タブごとの DataTemplate の中）なので、コードから
-    /// x:Name で ItemsControl を引けない。同じ Grid の子から型で拾う。
-    /// </summary>
-    private void BreadcrumbOverflow_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { DataContext: TabViewModel tab } button
-            || button.Parent is not Grid grid
-            || grid.Children.OfType<ItemsControl>().FirstOrDefault() is not { } items)
-        {
-            return;
-        }
-
-        var count = Math.Min(BreadcrumbPanel.GetOverflowCount(items), tab.Breadcrumbs.Count);
-        if (count <= 0)
-        {
-            return;
-        }
-
-        // ステータスバーは画面下端にあるため、ドロップダウンは上へ開く
-        var flyout = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedLeft };
-        foreach (var segment in tab.Breadcrumbs.Take(count))
-        {
-            flyout.Items.Add(CreateFolderNavigationItem(tab, segment.Name, segment.Path));
-        }
-
-        flyout.ShowAt(button);
-    }
-
-    /// <summary>フォルダーアイコン付きで、クリックするとそのタブで <paramref name="path"/> へ移動するメニュー項目を作る。
-    /// よく使うフォルダー・パンくずのあふれ・シェブロン・アドレスバーの祖先メニューで共用する。</summary>
-    private static MenuItem CreateFolderNavigationItem(TabViewModel tab, string header, string path)
-    {
-        var item = new MenuItem { Header = header, Icon = new TextBlock { Text = "📁" } };
-        item.Click += (_, _) => tab.NavigateTo(path);
-        return item;
-    }
-
-    // ===== パンくずのシェブロン（サブフォルダーのドロップダウン） =====
-
-    private void CrumbChevron_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button { DataContext: BreadcrumbSegment segment } button
-            || button.FindAncestorOfType<ItemsControl>()?.DataContext is not TabViewModel tab)
-        {
-            return;
-        }
-
-        // ステータスバーは画面下端にあるため、ドロップダウンは上へ開く
-        var flyout = new MenuFlyout { Placement = PlacementMode.TopEdgeAlignedLeft };
-        try
-        {
-            IEnumerable<(string Name, string Path)> children;
-            if (segment.Path == FileSystemService.ComputerPath)
-            {
-                var drives = new List<(string Name, string Path)>();
-                foreach (var drive in FileSystemService.GetReadyDrives())
-                {
-                    try
-                    {
-                        drives.Add((FileSystemService.GetDriveLabel(drive), drive.RootDirectory.FullName));
-                    }
-                    catch (Exception ex)
-                    {
-                        Logger.LogException($"パンくずのドライブ情報を取得できませんでした: {drive.Name}", ex);
-                    }
-                }
-
-                children = drives;
-            }
-            else
-            {
-                children = Directory.EnumerateDirectories(segment.Path)
-                    .OrderBy(p => p, StringComparer.OrdinalIgnoreCase)
-                    .Take(40)
-                    .Select(p => (Path.GetFileName(p), p));
-            }
-
-            var any = false;
-            foreach (var (name, path) in children)
-            {
-                any = true;
-                flyout.Items.Add(CreateFolderNavigationItem(tab, name, path));
-            }
-
-            if (!any)
-            {
-                flyout.Items.Add(new MenuItem { Header = LocalizationService.Text("Text.Menu.NoSubfolders"), IsEnabled = false });
-            }
-        }
-        catch (Exception ex)
-        {
-            // 表示は従来どおり「アクセス拒否」に集約するが、原因の切り分けのため例外は記録する。
-            Logger.LogException($"パンくずのサブフォルダーを列挙できませんでした: {segment.Path}", ex);
-            flyout.Items.Add(new MenuItem { Header = LocalizationService.Text("Text.Menu.AccessDenied"), IsEnabled = false });
-        }
-
-        flyout.ShowAt(button);
-    }
-
     /// <summary>パンくずセグメントの中クリックでバックグラウンドの新しいタブに開く。</summary>
     private void Crumb_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
@@ -1971,7 +1869,8 @@ public partial class MainWindow : Window
         // 現在地を除く祖先（近い順）
         foreach (var segment in tab.Breadcrumbs.Reverse().Skip(1))
         {
-            flyout.Items.Add(CreateFolderNavigationItem(tab, segment.Name, segment.Path));
+            flyout.Items.Add(CreateFolderNavigationItem(
+                segment.Name, () => _ = tab.NavigateToBreadcrumbAsync(segment.Path)));
         }
 
         flyout.ShowAt(button);
@@ -2047,7 +1946,7 @@ public partial class MainWindow : Window
     // ===== アドレスバー（パンくず / 直接入力） =====
 
     /// <summary>
-    /// アドレスバーのクリックで直接入力モードへ切り替える。
+    /// アドレスバーの余白のクリックで直接入力モードへ切り替える（パンくずのボタンは移動・ドロップダウンに使う）。
     /// クリップボードへは触れない（<see cref="FocusPathBox"/> と同じ理由）。
     /// </summary>
     private void BreadcrumbBar_PointerPressed(object? sender, PointerPressedEventArgs e)
@@ -2095,7 +1994,7 @@ public partial class MainWindow : Window
         }
         else if (e.Key is Key.Escape)
         {
-            // 入力途中のテキストは通常表示にそのまま出てしまうため、現在地の表記へ戻す
+            // 入力途中のテキストが次の編集や検索結果の表示に残らないよう、現在地の表記へ戻す
             tab.CancelPathEditing();
             e.Handled = true;
             FocusFileList();
@@ -3207,7 +3106,7 @@ public partial class MainWindow : Window
         // フォーカスさえこのパネルに乗れば、ファイル一覧の外でも Del / F2 などが確実に効く。
         (sender as Control)?.Focus();
 
-        var isVideo = ViewModel?.SelectedTab is { IsSettingsTab: false, IsVideoPreview: true };
+        var isVideo = ViewModel?.SelectedTab is { IsSettingsTab: false, Video.IsVideoPreview: true };
 
         // 動画は「画面をクリックで再生 / 一時停止」を優先する。手のひらドラッグは始めない。
         // 実際の切り替えは PointerReleased 側（押しっぱなしの誤爆を避けるため）。
@@ -3322,7 +3221,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        if (ViewModel?.SelectedTab is { IsSettingsTab: false, IsVideoPreview: true })
+        if (ViewModel?.SelectedTab is { IsSettingsTab: false, Video.IsVideoPreview: true })
         {
             area.Cursor = Cursor.Default;
             return;
@@ -3382,7 +3281,7 @@ public partial class MainWindow : Window
             return false;
         }
 
-        var paused = tab is { IsVideoPreview: true, IsVideoPlaying: false };
+        var paused = tab.Video is { IsVideoPreview: true, IsVideoPlaying: false };
         if (!paused && !vm.IsGalleryFullScreen && WindowState != WindowState.Maximized)
         {
             return false;
@@ -3414,14 +3313,14 @@ public partial class MainWindow : Window
             // Alt+← / Alt+→ は履歴の戻る / 進むなので、ここでは消費せず Window.OnKeyDown へ通す。
             // 動画再生中は Space で再生 / 一時停止、Shift+← / → で 5 秒シーク。
             // 素の ← / → はファイル送りのままにしたいので、シークには Shift を要求する。
-            case Key.Space when tab.IsVideoPreview:
-                if (tab.ToggleVideoPlaybackCommand.CanExecute(null)) tab.ToggleVideoPlaybackCommand.Execute(null);
+            case Key.Space when tab.Video.IsVideoPreview:
+                if (tab.Video.ToggleVideoPlaybackCommand.CanExecute(null)) tab.Video.ToggleVideoPlaybackCommand.Execute(null);
                 break;
-            case Key.Left when tab.IsVideoPreview && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
-                tab.SeekVideoBy(-5);
+            case Key.Left when tab.Video.IsVideoPreview && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                tab.Video.SeekVideoBy(-5);
                 break;
-            case Key.Right when tab.IsVideoPreview && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
-                tab.SeekVideoBy(5);
+            case Key.Right when tab.Video.IsVideoPreview && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
+                tab.Video.SeekVideoBy(5);
                 break;
             // ギャラリー中の通常の矢印キーと Ctrl+← / Ctrl+→（ファイル送り）は
             // GalleryArrows_KeyDown がトンネル段階で確定させるので、ここには置かない。
@@ -3465,13 +3364,13 @@ public partial class MainWindow : Window
         if (clickOrigin is { } origin
             && e.InitialPressMouseButton == MouseButton.Left
             && !IsGalleryOverlaySource(e.Source)
-            && ViewModel?.SelectedTab is { IsSettingsTab: false, IsVideoPreview: true } videoTab)
+            && ViewModel?.SelectedTab is { IsSettingsTab: false, Video.IsVideoPreview: true } videoTab)
         {
             var moved = e.GetPosition(this) - origin;
             if (Math.Abs(moved.X) <= 4 && Math.Abs(moved.Y) <= 4
-                && videoTab.ToggleVideoPlaybackCommand.CanExecute(null))
+                && videoTab.Video.ToggleVideoPlaybackCommand.CanExecute(null))
             {
-                videoTab.ToggleVideoPlaybackCommand.Execute(null);
+                videoTab.Video.ToggleVideoPlaybackCommand.Execute(null);
             }
         }
 
@@ -4756,6 +4655,18 @@ public partial class MainWindow : Window
 
         var listBox = source?.FindAncestorOfType<ListBox>();
 
+        // アドレスバーのパンくずへのドロップ = その階層のフォルダーへ（エクスプローラーと同じ）
+        if (FindBreadcrumbButton(source) is { DataContext: BreadcrumbSegment crumb } crumbButton)
+        {
+            if (crumb.Path == FileSystemService.ComputerPath)
+            {
+                return null;
+            }
+
+            refreshTab = crumbButton.FindAncestorOfType<ItemsControl>()?.DataContext as TabViewModel;
+            return crumb.Path;
+        }
+
         // タブバーへのドロップ = そのタブのフォルダーへ
         // サイドバーのフォルダー項目へのドロップ。
         // ここで Directory.Exists を呼ばない: DragOver はポインタ移動のたびに発火するため、切断中の
@@ -5440,6 +5351,11 @@ public partial class MainWindow : Window
                 ? sourceBorder
                 : source?.GetVisualAncestors().OfType<Border>()
                     .FirstOrDefault(border => border.Classes.Contains("bookmarkpane"));
+        }
+
+        if (FindBreadcrumbButton(source) is { } crumbButton)
+        {
+            return crumbButton;
         }
 
         var item = source as ListBoxItem ?? source?.FindAncestorOfType<ListBoxItem>();

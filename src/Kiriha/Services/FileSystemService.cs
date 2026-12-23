@@ -202,6 +202,34 @@ public static partial class FileSystemService
     }
 
     /// <summary>
+    /// <see cref="GetEntries"/> のうちフォルダーの行だけを返す（パンくずのサブフォルダー一覧用）。
+    /// 表示しないファイルの行とアイコン解決を作らないために分けている。表示条件と例外の出方は同じ。
+    /// </summary>
+    public static List<FileSystemEntry> GetFolders(string path, ShellOptions options)
+    {
+        // PC はドライブだけなので、そのまま返せる
+        if (path == ComputerPath)
+        {
+            return GetEntries(path, options);
+        }
+
+        var useMaterialIcons = options.IconSet == FileIconSet.Material;
+        var preferLight = useMaterialIcons && MaterialIconService.IsLightTheme();
+        var folders = new List<FileSystemEntry>();
+
+        // 列挙の指定は GetEntries と同じく既定のままにする（理由は GetEntries を参照）
+        foreach (var dir in new DirectoryInfo(path).EnumerateDirectories())
+        {
+            if (CreateEntry(dir, options, useMaterialIcons, preferLight) is { } entry)
+            {
+                folders.Add(entry);
+            }
+        }
+
+        return folders;
+    }
+
+    /// <summary>
     /// 変更通知で届いた 1 パスぶんの行を作る（フォルダー監視からのピンポイント更新用）。
     /// 実体が無い・アクセスできない・表示対象外（隠し / 保護された OS 項目）なら null を返す。
     /// 返す内容は <see cref="GetEntries"/> の 1 行と同じでなければならないため、生成は共通化してある。

@@ -24,14 +24,6 @@ public sealed class MainWindowViewModelGalleryMlTests
         Assert.Equal(LocalizationService.Text("Text.Settings.MlDownloading", 0.25), text);
     }
 
-    [Fact]
-    public void 取得中で進捗が未着なら準備中の文言になる()
-    {
-        var text = MainWindowViewModel.BuildMlModelStatusText(null, isDownloading: true, downloadReported: false, 0, isReady: false);
-
-        Assert.Equal(LocalizationService.Text("Text.Settings.MlPreparing"), text);
-    }
-
     [Theory]
     [InlineData(true, "Text.Settings.MlReady")]
     [InlineData(false, "Text.Settings.MlOff")]

@@ -2,7 +2,6 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Kiriha.ViewModels"
              xmlns:m="using:Kiriha.Models"
-             xmlns:c="using:Kiriha.Controls"
              x:Class="Kiriha.Views.SettingsView"
              x:DataType="vm:TabViewModel">
     <!-- 設定タブの中身。DataContext は TabViewModel、ウィンドウ設定へは $parent[Window] 経由。

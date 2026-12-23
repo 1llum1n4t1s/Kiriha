@@ -18,9 +18,6 @@ internal readonly struct SearchNameMatcher
         _isWildcard = query.AsSpan().IndexOfAny('*', '?') >= 0;
     }
 
-    /// <summary>検索語がワイルドカードを含むか。</summary>
-    public bool IsWildcard => _isWildcard;
-
     /// <summary><paramref name="name"/> が検索語に一致するか。</summary>
     public bool IsMatch(ReadOnlySpan<char> name) => _isWildcard
         ? FileSystemName.MatchesSimpleExpression(_query, name, ignoreCase: true)

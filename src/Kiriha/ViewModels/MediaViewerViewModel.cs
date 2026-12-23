@@ -39,7 +39,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     /// <summary>シェルのコーデックへ頼む現像サイズ（ギャラリーと同じ外接矩形）。</summary>
     private const int ShellDecodeSize = 2560;
 
-    private readonly Action<Action<TimeSpan>> _requestAnimationFrame;
 
     private List<FileSystemEntry> _items = [];
     private int _index = -1;
@@ -65,7 +64,13 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     /// </param>
     public MediaViewerViewModel(Action<Action<TimeSpan>> requestAnimationFrame)
     {
-        _requestAnimationFrame = requestAnimationFrame;
+        Video = new VideoPlayerViewModel(callback =>
+        {
+            requestAnimationFrame(callback);
+            return true;
+        });
+        Video.Ended += OnVideoEnded;
+        Video.FrameSizeChanged += OnVideoFrameSizeChanged;
         ImageTransform = new TransformGroup { Children = { _center, _rotate, _scale, _pan } };
     }
 
@@ -225,11 +230,11 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         if (isVideo)
         {
             ClearImage();
-            StartVideo(entry);
+            Video.Start(entry.FullPath);
         }
         else
         {
-            StopVideo();
+            Video.Stop();
             _ = LoadImageAsync(entry, cts);
         }
 
@@ -393,7 +398,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     private double RotationFitScale()
     {
         var content = ContentSize;
-        if (!IsVideoPreview || !IsQuarterTurned
+        if (!Video.IsVideoPreview || !IsQuarterTurned
             || content.Width <= 0 || content.Height <= 0 || _viewport.Width <= 0 || _viewport.Height <= 0)
         {
             return 1.0;
@@ -405,9 +410,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
     /// <summary>収めた状態より拡大されている（ドラッグでの移動を受け付ける）。</summary>
     public bool IsZoomed => Zoom > 1.0;
-
-    /// <summary>ホイールやスライダーからの相対ズーム（表示領域の中心を基点にする）。</summary>
-    public void ZoomBy(double delta) => Zoom = Math.Clamp(Zoom + delta, ZoomMinimum, ZoomMaximum);
 
     /// <summary>
     /// <paramref name="anchor"/>（表示領域内の座標）の下にある画素を動かさずに、倍率を <paramref name="newZoom"/> にする。
@@ -505,7 +507,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
     /// <summary>表示している画像・映像の画素数（未表示なら 0）。</summary>
     private Size ContentSize
-        => VideoFrame is { } frame && IsVideoPreview
+        => Video.VideoFrame is { } frame && Video.IsVideoPreview
             ? new Size(frame.Size.Width, frame.Size.Height)
             : PreviewBitmap is { } bitmap ? new Size(bitmap.PixelSize.Width, bitmap.PixelSize.Height) : default;
 
@@ -522,7 +524,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
 
         var fit = Math.Min(_viewport.Width / content.Width, _viewport.Height / content.Height);
-        return IsVideoPreview ? fit * RotationFitScale() : Math.Min(fit, 1.0);
+        return Video.IsVideoPreview ? fit * RotationFitScale() : Math.Min(fit, 1.0);
     }
 
     private void ApplyTransform()
@@ -692,10 +694,10 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         try
         {
             var path = entry.FullPath;
-            var wasVideo = IsVideoPreview;
+            var wasVideo = Video.IsVideoPreview;
             if (wasVideo)
             {
-                StopVideo();
+                Video.Stop();
             }
 
             var recycled = new List<RecycledItem>();
@@ -732,12 +734,12 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     /// <summary>シェルのメニューなど、外部の操作の前に動画を止めてファイルの掴みを解く（止めたら true）。</summary>
     public bool ReleaseVideoForExternalOperation()
     {
-        if (!IsVideoPreview)
+        if (!Video.IsVideoPreview)
         {
             return false;
         }
 
-        StopVideo();
+        Video.Stop();
         return true;
     }
 
@@ -780,7 +782,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         if (_items.Count == 0)
         {
             _index = -1;
-            StopVideo();
+            Video.Stop();
             ClearImage();
             BecameEmpty?.Invoke(this, EventArgs.Empty);
             return;
@@ -921,170 +923,10 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
     // ===== 動画 =====
     //
-    // 操作一式と作り方は TabViewModel の動画再生（StartVideo / OnVideoSessionChanged /
-    // OnVideoAnimationFrame）と同じ。音量・ミュート・ループ・速度は全タブ共通の静的な値を共有する。
+    // 再生と操作部の状態は VideoPlayerViewModel が持つ。ここにはビューアー固有の扱いだけを置く。
 
-    private VideoPlaybackSession? _video;
-    private bool _videoStarted;
-    private bool _suppressSeek;
-    private long _lastVideoUiSync;
-
-    /// <summary>フレーム取り出しループの世代。止めて再開するときに古いループが残らないようにする。</summary>
-    private int _pumpGeneration;
-
-    private bool _pumpActive;
-
-    [ObservableProperty]
-    private bool _isVideoPreview;
-
-    [ObservableProperty]
-    private bool _isVideoUnavailable;
-
-    [ObservableProperty]
-    private VideoFrame? _videoFrame;
-
-    partial void OnVideoFrameChanged(VideoFrame? oldValue, VideoFrame? newValue)
-    {
-        // 毎フレーム呼ばれるので、映像の大きさが変わった（最初の 1 枚を含む）ときだけ倍率の文字を更新する
-        if ((oldValue?.Size ?? default) != (newValue?.Size ?? default))
-        {
-            ApplyTransform();
-            OnPropertyChanged(nameof(ZoomText));
-        }
-    }
-
-    [ObservableProperty]
-    private bool _isVideoPlaying;
-
-    [ObservableProperty]
-    private double _videoDurationSeconds;
-
-    [ObservableProperty]
-    private double _videoPositionSeconds;
-
-    [ObservableProperty]
-    private string _videoPositionText = "0:00";
-
-    [ObservableProperty]
-    private string _videoDurationText = "0:00";
-
-    public double VideoVolume
-    {
-        get => TabViewModel.SharedVideoVolume;
-        set
-        {
-            var clamped = Math.Clamp(value, 0, 1);
-            if (Math.Abs(clamped - TabViewModel.SharedVideoVolume) < 0.0001) return;
-            TabViewModel.SharedVideoVolume = clamped;
-            _video?.SetVolume(clamped);
-            OnPropertyChanged();
-        }
-    }
-
-    public bool IsVideoMuted
-    {
-        get => TabViewModel.SharedVideoMuted;
-        set
-        {
-            if (TabViewModel.SharedVideoMuted == value) return;
-            TabViewModel.SharedVideoMuted = value;
-            _video?.SetMuted(value);
-            OnPropertyChanged();
-        }
-    }
-
-    public bool IsVideoLooping
-    {
-        get => TabViewModel.SharedVideoLooping;
-        set
-        {
-            if (TabViewModel.SharedVideoLooping == value) return;
-            TabViewModel.SharedVideoLooping = value;
-            _video?.SetLoop(value);
-            OnPropertyChanged();
-        }
-    }
-
-    public double VideoRate
-    {
-        get => TabViewModel.SharedVideoRate;
-        set
-        {
-            if (Math.Abs(TabViewModel.SharedVideoRate - value) < 0.0001) return;
-            TabViewModel.SharedVideoRate = value;
-            _video?.SetRate(value);
-            OnPropertyChanged();
-            OnPropertyChanged(nameof(VideoRateIndex));
-        }
-    }
-
-    /// <summary>速度ドロップダウンの選択肢（表示文字列）。</summary>
-    public IReadOnlyList<string> VideoRateOptions => TabViewModel.SharedVideoRateOptions;
-
-    /// <summary>ドロップダウンで選択中の速度（<see cref="VideoRateOptions"/> の添字）。</summary>
-    public int VideoRateIndex
-    {
-        get
-        {
-            var rates = TabViewModel.SharedVideoRates;
-            for (var i = 0; i < rates.Count; i++)
-            {
-                if (Math.Abs(rates[i] - VideoRate) < 0.0001) return i;
-            }
-
-            for (var i = 0; i < rates.Count; i++)
-            {
-                if (Math.Abs(rates[i] - 1.0) < 0.0001) return i;
-            }
-
-            return 0;
-        }
-        set
-        {
-            var rates = TabViewModel.SharedVideoRates;
-            if (value >= 0 && value < rates.Count)
-            {
-                VideoRate = rates[value];
-            }
-        }
-    }
-
-    /// <summary>再生 / 一時停止の切り替え（Space とボタンの両方から呼ぶ）。</summary>
-    [RelayCommand]
-    public void ToggleVideoPlayback()
-    {
-        if (_video is null) return;
-        if (_video.IsPlaying)
-        {
-            _video.Pause();
-        }
-        else
-        {
-            // 末尾で止まっているときは頭出ししてから再生する
-            if (VideoDurationSeconds > 0 && VideoPositionSeconds >= VideoDurationSeconds - 0.05)
-            {
-                _video.Seek(0);
-            }
-
-            _video.Play();
-        }
-
-        IsVideoPlaying = _video.IsPlaying;
-    }
-
-    [RelayCommand]
-    private void ToggleVideoMute() => IsVideoMuted = !IsVideoMuted;
-
-    [RelayCommand]
-    private void ToggleVideoLoop() => IsVideoLooping = !IsVideoLooping;
-
-    /// <summary>現在位置を相対移動する（Shift+← / →）。</summary>
-    public void SeekVideoBy(double deltaSeconds)
-    {
-        if (_video is null) return;
-        _video.Seek(_video.Position + deltaSeconds);
-        SyncVideoPosition();
-    }
+    /// <summary>ビューアーで使う動画再生。</summary>
+    public VideoPlayerViewModel Video { get; }
 
     /// <summary>
     /// 一時停止中のコマ送り。<paramref name="direction"/> は -1 で戻る、+1 で進む。
@@ -1093,177 +935,22 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     /// </summary>
     public bool TryStepPausedVideoFrame(int direction)
     {
-        if (!IsVideoPreview || _video is null || _video.IsPlaying)
+        if (!Video.IsVideoPreview || !Video.IsSessionPaused)
         {
             return false;
         }
 
-        SeekVideoBy(direction * TabViewModel.FrameStepSeconds);
+        Video.StepVideoFrame(direction);
         return true;
     }
 
-    [RelayCommand]
-    private void SeekVideoBackward() => SeekVideoBy(-TabViewModel.SeekStepSeconds);
+    private void OnVideoEnded(object? sender, EventArgs e) => VideoEnded?.Invoke(this, EventArgs.Empty);
 
-    [RelayCommand]
-    private void SeekVideoForward() => SeekVideoBy(TabViewModel.SeekStepSeconds);
-
-    /// <summary>スライダー操作での明示シーク。タイマー由来の書き戻しでは走らせない。</summary>
-    partial void OnVideoPositionSecondsChanged(double value)
+    private void OnVideoFrameSizeChanged(object? sender, EventArgs e)
     {
-        if (_suppressSeek || _video is null) return;
-        _video.Seek(value);
-        VideoPositionText = TabViewModel.FormatDuration(value);
-    }
-
-    private void StartVideo(FileSystemEntry entry)
-    {
-        // セッション（＝Media Engine）は作り直さず、ソースだけ差し替える
-        // （作り直すと前の engine の解放と競合して映像が出ないことがある。VideoPlaybackSession.Open 参照）。
-        var session = _video;
-        if (session is not null)
-        {
-            ResetVideoUiState();
-            IsVideoPreview = true;
-            if (session.Open(entry.FullPath))
-            {
-                return;
-            }
-
-            // 開き直しに失敗したセッションは畳んで作り直す
-            StopVideo();
-        }
-
-        session = VideoPlaybackSession.TryCreate(entry.FullPath);
-        IsVideoPreview = true;
-        if (session is null)
-        {
-            IsVideoUnavailable = true;
-            return;
-        }
-
-        _video = session;
-        IsVideoUnavailable = false;
-        session.Changed += OnVideoSessionChanged;
-        session.Ended += OnVideoSessionEnded;
-        session.SetVolume(TabViewModel.SharedVideoVolume);
-        session.SetMuted(TabViewModel.SharedVideoMuted);
-        session.SetLoop(TabViewModel.SharedVideoLooping);
-
-        StartVideoPump();
-    }
-
-    private void StopVideo()
-    {
-        // 先にフレーム取得ループを止める（世代を進めて、予約済みのコールバックも無効にする）
-        _pumpActive = false;
-        _pumpGeneration++;
-
-        if (_video is not null)
-        {
-            _video.Changed -= OnVideoSessionChanged;
-            _video.Ended -= OnVideoSessionEnded;
-            _video.Dispose();
-            _video = null;
-        }
-
-        ResetVideoUiState();
-        IsVideoPreview = false;
-    }
-
-    private void ResetVideoUiState()
-    {
-        VideoFrame = null;
-        IsVideoPlaying = false;
-        IsVideoUnavailable = false;
-        _videoStarted = false;
-        VideoDurationSeconds = 0;
-        VideoDurationText = TabViewModel.FormatDuration(0);
-        _suppressSeek = true;
-        VideoPositionSeconds = 0;
-        _suppressSeek = false;
-        VideoPositionText = TabViewModel.FormatDuration(0);
-    }
-
-    private void StartVideoPump()
-    {
-        if (_pumpActive) return;
-        _pumpActive = true;
-        RequestVideoFrame();
-    }
-
-    private void RequestVideoFrame()
-    {
-        var generation = _pumpGeneration;
-        _requestAnimationFrame(_ => OnVideoAnimationFrame(generation));
-    }
-
-    private void OnVideoAnimationFrame(int generation)
-    {
-        if (generation != _pumpGeneration || !_pumpActive || _video is null)
-        {
-            return;
-        }
-
-        if (_video.TryRenderNextFrame())
-        {
-            VideoFrame = _video.CurrentFrame;
-        }
-
-        // 再生位置は毎フレーム書き戻すとスライダーの再レイアウトが描画と競合するので 10Hz に間引く
-        var now = Stopwatch.GetTimestamp();
-        if (now - _lastVideoUiSync >= Stopwatch.Frequency / 10)
-        {
-            _lastVideoUiSync = now;
-            SyncVideoPosition();
-            IsVideoPlaying = _video.IsPlaying;
-        }
-
-        RequestVideoFrame();
-    }
-
-    private void SyncVideoPosition()
-    {
-        if (_video is null) return;
-
-        // スライダーへ書き戻すだけなので、シーク扱いにしない
-        _suppressSeek = true;
-        VideoPositionSeconds = _video.Position;
-        _suppressSeek = false;
-        VideoPositionText = TabViewModel.FormatDuration(_video.Position);
-    }
-
-    private void OnVideoSessionChanged(object? sender, EventArgs e)
-    {
-        if (_video is null || !ReferenceEquals(sender, _video)) return;
-
-        if (_video.State == VideoPlaybackState.Failed)
-        {
-            IsVideoUnavailable = true;
-            return;
-        }
-
-        if (Math.Abs(VideoDurationSeconds - _video.Duration) > 0.001)
-        {
-            VideoDurationSeconds = _video.Duration;
-            VideoDurationText = TabViewModel.FormatDuration(_video.Duration);
-        }
-
-        if (_video.State == VideoPlaybackState.Ready && !_videoStarted)
-        {
-            _videoStarted = true;
-            _video.SetRate(TabViewModel.SharedVideoRate);
-            _video.Play();
-        }
-
-        IsVideoPlaying = _video.IsPlaying;
-    }
-
-    private void OnVideoSessionEnded(object? sender, EventArgs e)
-    {
-        if (_video is null || !ReferenceEquals(sender, _video)) return;
-        IsVideoPlaying = _video.IsPlaying;
-        VideoEnded?.Invoke(this, EventArgs.Empty);
+        // 倍率の文字と収め倍率は映像の大きさで決まる
+        ApplyTransform();
+        OnPropertyChanged(nameof(ZoomText));
     }
 
     // ===== 後始末 =====
@@ -1281,16 +968,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
         _disposed = true;
 
-        _pumpActive = false;
-        _pumpGeneration++;
-
-        if (_video is not null)
-        {
-            _video.Changed -= OnVideoSessionChanged;
-            _video.Ended -= OnVideoSessionEnded;
-            _video.Dispose();
-            _video = null;
-        }
+        Video.Dispose();
 
         _loadCts?.Cancel();
         _loadCts = null;

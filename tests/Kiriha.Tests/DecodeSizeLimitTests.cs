@@ -6,39 +6,6 @@ namespace Kiriha.Tests;
 
 public sealed class DecodeSizeLimitTests
 {
-    [Theory]
-    [InlineData(3840, 2160)]
-    [InlineData(6000, 4000)]
-    [InlineData(20000, 1000)]
-    [InlineData(1, 20000000)]
-    public void ギャラリーは元の解像度を画素数上限まで保つこと(int width, int height)
-    {
-        var source = new PixelSize(width, height);
-        var success = ImageDecodeService.TryGetDecodeTargetSize(source, int.MaxValue, out var target,
-            fitToPixelLimit: true);
-
-        if (!success)
-        {
-            // 幅 1px でも上限を超える縦長画像は安全に拒否する。
-            Assert.True(height > ImageDecodeService.MaxDecodedPixels && width == 1);
-            return;
-        }
-
-        Assert.InRange(target.Width, 1, width);
-        Assert.InRange(target.Height, 1, height);
-        Assert.InRange((long)target.Width * target.Height, 1, ImageDecodeService.MaxDecodedPixels);
-        if ((long)width * height <= ImageDecodeService.MaxDecodedPixels)
-        {
-            Assert.Equal(source, target);
-        }
-        else
-        {
-            var nextWidth = target.Width + 1;
-            var nextHeight = ((long)height * nextWidth + width - 1) / width;
-            Assert.True(nextWidth * nextHeight > ImageDecodeService.MaxDecodedPixels);
-        }
-    }
-
     [Fact]
     public void 上限を超える画像は全体をメモリへ読み込まないこと()
     {
@@ -94,6 +61,8 @@ public sealed class DecodeSizeLimitTests
     [InlineData(10000, 10000, int.MaxValue, 4096, 4096)] // 上限ちょうどの正方形
     [InlineData(6000, 4000, int.MaxValue, 5016, 3344)]   // 5017 だと高さの切り上げで上限を超える
     [InlineData(6000, 4000, 1000, 1000, 667)]            // 上限より小さい要求はそのまま通す
+    [InlineData(3840, 2160, int.MaxValue, 3840, 2160)]   // 上限以下の画像は元の解像度を保つ
+    [InlineData(20000, 1000, int.MaxValue, 18315, 916)]  // 横長も上限まで保つ
     public void 画素数上限へ収める要求は縦横比を保つ最大の寸法を返す(int sourceWidth, int sourceHeight,
         int requestedWidth, int expectedWidth, int expectedHeight)
     {
@@ -178,5 +147,7 @@ public sealed class DecodeSizeLimitTests
 
         Assert.True(ImageDecodeService.IsSourceSizeAllowed(source));
         Assert.False(ImageDecodeService.TryGetDecodeTargetSize(source, requestedWidth: 1, out _));
+        Assert.False(ImageDecodeService.TryGetDecodeTargetSize(source, requestedWidth: int.MaxValue, out _,
+            fitToPixelLimit: true));
     }
 }

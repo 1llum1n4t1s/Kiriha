@@ -156,7 +156,7 @@ public partial class MainWindowViewModel
         items.AddRange(_settings.NewFileItems.Where(
             setting => !string.IsNullOrEmpty(setting.Preset) && NewFileItemRules.FindPreset(setting.Preset) is null));
         _settings.NewFileItems = items;
-        SettingsService.Save(_settings);
+        SaveSettings();
         RestoreNewFileItemDefaultsCommand.NotifyCanExecuteChanged();
     }
 

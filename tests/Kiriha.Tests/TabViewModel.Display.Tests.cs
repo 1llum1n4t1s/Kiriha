@@ -14,8 +14,7 @@ namespace Kiriha.Tests;
 /// <summary>
 /// タブの ViewModel（<see cref="TabViewModel"/>）の表示系。並べ替え・表示設定（アイコンサイズ・列幅）の適用・
 /// プレビュー・ギャラリーのメタ情報・ギャラリーの回転。
-/// 列幅のドラッグ調整は DetailColumnLayout.Tests.cs、サムネイルの可視登録は ThumbnailViewportOwnershipTests.cs、
-/// 領域サイズの反映は ViewportMetrics.Tests.cs が担当する。
+/// 列幅のドラッグ調整は DetailColumnLayout.Tests.cs、サムネイルの可視登録は ThumbnailViewportOwnershipTests.cs が担当する。
 /// </summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class TabViewModelDisplayTests
@@ -535,6 +534,30 @@ public sealed class TabViewModelDisplayTests
     }
 
     // ---- ギャラリーの回転 ----
+
+    [Fact]
+    public Task GalleryDisplayRotation_回転した後に最初のフレームが届いたら領域へ収め直すこと() => OnUiThread(回転後の収め直し);
+
+    private static void 回転後の収め直し()
+    {
+        var tab = NewSettingsTab();
+        try
+        {
+            tab.SetGalleryViewport(new Size(800, 450), 1.0);
+            tab.GalleryDisplayRotation = 90;
+
+            tab.Video.VideoFrame = new VideoFrame(new PixelSize(1920, 1080));
+
+            // 横長の映像を縦にすると、右端の中央は表示領域の下端の中央へ来る
+            var bottom = tab.GalleryImageTransform.Value.Transform(new Point(800, 225));
+            Assert.Equal(400, bottom.X, 3);
+            Assert.Equal(450, bottom.Y, 3);
+        }
+        finally
+        {
+            tab.Detach();
+        }
+    }
 
     private static (int Width, int Height) PngSize(string path)
     {

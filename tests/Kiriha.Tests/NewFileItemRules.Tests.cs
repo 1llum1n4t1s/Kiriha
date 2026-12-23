@@ -81,12 +81,6 @@ public sealed class NewFileItemRulesTests
     // ---- 既定値と正規化 ----
 
     [Fact]
-    public void 既定の一覧は組み込みの7件()
-    {
-        Assert.Equal(AllPresetIds, NewFileItemRules.CreateDefaults().Select(item => item.Preset));
-    }
-
-    [Fact]
     public void Normalizeはnullの一覧を既定の7件にし空の一覧は空のまま残す()
     {
         Assert.Equal(AllPresetIds, NewFileItemRules.Normalize(null).Select(item => item.Preset));
