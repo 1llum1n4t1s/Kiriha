@@ -2230,7 +2230,8 @@ public partial class TabViewModel : ObservableObject
     /// サブフォルダーを含む検索を実行する（最大 1000 件）。走査は複数のワーカーで並列に行い、
     /// 結果は全件が揃うのを待たず、見つかった順に少しずつ一覧へ出す。
     /// </summary>
-    public async Task SearchRecursiveAsync()
+    /// <param name="keepOperationStatus">ファイル操作の後の探し直しで、操作の結果の表示を検索の件数で消さないとき true。</param>
+    public async Task SearchRecursiveAsync(bool keepOperationStatus = false)
     {
         var query = SearchText.Trim();
         if (_isDetached || query.Length == 0 || CurrentPath == FileSystemService.ComputerPath)
@@ -2247,7 +2248,8 @@ public partial class TabViewModel : ObservableObject
         _searchCts = cts;
         var token = cts.Token;
         var generation = Interlocked.Increment(ref _searchGeneration);
-        SetStatus("Text.Search.Searching");
+        if (!keepOperationStatus) SetStatus("Text.Search.Searching");
+        var statusBefore = (_statusKey, _statusArguments);
 
         var root = CurrentPath;
         var showExt = _options.ShowExtensions;
@@ -2396,6 +2398,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         Flush();
+        if (keepOperationStatus && statusBefore != (_statusKey, _statusArguments)) return;
         SetStatus(truncated ? "Text.Search.Truncated" : "Text.Search.Found", shown.Count);
     }
 
@@ -3726,7 +3729,8 @@ public partial class TabViewModel : ObservableObject
         object? historyNavigationOwner = null,
         bool externalChange = false,
         bool userInitiated = false,
-        bool afterOperation = false)
+        bool afterOperation = false,
+        bool keepTypedSearch = false)
     {
         if (_isDetached) return;
 
@@ -3999,13 +4003,17 @@ public partial class TabViewModel : ObservableObject
         var preservesAutoSelection = isReload && IsAutoSelected(SelectedEntry);
         // 移動先が消えて PC へ切り替わることがあるので、開始時の判定を使い回さず差し替える場所で見直す。
         var isBackgroundReload = externalChange && isReload && !forceRefresh;
-        if (isBackgroundReload && SearchText.Length > 0)
+        // アドレスバーへ打っている語の検索は、操作後の読み直しで解除しない（入力欄に語だけが残るため）。
+        var keepsTypedSearch = keepTypedSearch && isReload && IsEditingPath;
+        if ((isBackgroundReload || keepsTypedSearch) && SearchText.Length > 0)
         {
             // 列挙中に検索が始まっていたら結果を差し替えず、解除したときに読み直す。
             DisposeEntryImages(entries);
             _changesSkippedBeforeLoad = false;
             HasSkippedChanges = true;
             SetListLoadState(loading: false, failed: false);
+            // 操作で消えた項目や変わった名前を結果に残さないよう、同じ語で探し直す。
+            if (keepsTypedSearch) _ = SearchRecursiveAsync(keepOperationStatus: true);
             return;
         }
 
@@ -5544,6 +5552,7 @@ public partial class TabViewModel : ObservableObject
         await ReloadAfterOperationAsync();
         // 移動に譲ったときは消した行がまだ残っているので、隣の項目を選ばない。
         userMoved |= HasSelectionOutside(knownPaths)
+                     || SearchText.Length > 0
                      || IsLoadingAnotherFolder
                      || !WindowsPathIdentity.Instance.Equals(CurrentPath, folder);
 
@@ -5723,9 +5732,9 @@ public partial class TabViewModel : ObservableObject
 
         var userMoved = HasSelectionOutside(knownPaths);
         await ReloadAfterOperationAsync();
-        if (userMoved || IsLoadingAnotherFolder || HasSelectionOutside(knownPaths))
+        if (userMoved || SearchText.Length > 0 || IsLoadingAnotherFolder || HasSelectionOutside(knownPaths))
         {
-            // 処理中に選び直した項目や、始まった移動を残す。
+            // 処理中に選び直した項目や、始まった移動・検索を残す。
             return newPath;
         }
 
@@ -5968,13 +5977,14 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
+        // 続けて作るときは順番を待つので、待つ間に始まった入力と区別できるよう、頼まれた時点で控える。
+        var hadAddressInput = HasAddressInput;
         var entered = false;
         try
         {
             await _newItemGate.WaitAsync(_lifetimeCts.Token);
             entered = true;
             var currentPath = CurrentPath;
-            var hadAddressInput = HasAddressInput;
             var path = await Task.Run(() => create(currentPath), _lifetimeCts.Token);
             FileUndoService.RecordCreated([path]);
             if (_isDetached || !WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
@@ -5982,8 +5992,9 @@ public partial class TabViewModel : ObservableObject
                 return;
             }
 
-            await ReloadAfterOperationAsync();
-            if (_isDetached || IsLoadingAnotherFolder || !WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
+            await ReloadAfterOperationAsync(keepTypedSearch: !hadAddressInput);
+            if (_isDetached || SearchText.Length > 0 || IsLoadingAnotherFolder
+                || !WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
             {
                 return;
             }
@@ -6133,6 +6144,9 @@ public partial class TabViewModel : ObservableObject
             template?.Dispose();
         }
     }
+
+    /// <summary>作った項目の名前入力を始めずに終える。保留を残すと、後の通常の名前変更の取消で消してしまう。</summary>
+    public void KeepPendingNewItem(FileSystemEntry entry) => _pendingNewItemPaths.Remove(entry.FullPath);
 
     /// <summary>
     /// 新規フォルダー・新規ファイルの名前入力をキャンセルした場合だけ、作成済みの空の項目を取り消す。
@@ -6474,9 +6488,11 @@ public partial class TabViewModel : ObservableObject
     /// ファイル操作の結果を一覧へ出す。場所は変えないので、利用者が始めた移動やアドレスバーの入力は打ち消さず、
     /// 別のフォルダーの読み込み中は譲る（移動に失敗したときに読み直す）。戻った時点で一覧が新しいとは限らない。
     /// </summary>
-    internal Task ReloadAfterOperationAsync()
+    /// <param name="keepTypedSearch">アドレスバーへ打っている語の検索を続けるか。続けたときは <see cref="SearchText"/> が
+    /// 空にならず、一覧は検索結果のままなので、呼び出し側は項目を選ばない。</param>
+    internal Task ReloadAfterOperationAsync(bool keepTypedSearch = true)
         => NavigateToCoreAsync(CurrentPath, record: false, allowPinnedPathUpdate: false, forceRefresh: false,
-            afterOperation: true);
+            afterOperation: true, keepTypedSearch: keepTypedSearch);
 
     private void ReloadAfterOperation() => _ = ReloadAfterOperationAsync();
 

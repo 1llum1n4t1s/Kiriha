@@ -1319,6 +1319,13 @@ public partial class MainWindow : Window
             return;
         }
 
+        if (!ReferenceEquals(ViewModel?.SelectedTab, tab) && IsTypingAddress())
+        {
+            // 作成を待つ間に移った別のタブの入力を、名前入力で遮らない。作った項目は既定の名前で残す。
+            tab.KeepPendingNewItem(entry);
+            return;
+        }
+
         var stem = Path.GetFileNameWithoutExtension(entry.Name);
         var selectionLength = entry.IsDirectory ? entry.Name.Length : stem.Length;
         var newName = await PromptTextAsync(LocalizationService.Text("Text.Command.Rename"), entry.Name, selectionLength);
@@ -1343,11 +1350,8 @@ public partial class MainWindow : Window
         // そのボタンを再実行してしまう（新しいダイアログが開く）ため、一覧へ返す。
         // 戻し先は選択行に任せる: 改名成功なら新しい名前の行、失敗なら元の行、
         // 新規作成のキャンセルなら作った行は消えているので残っている選択行が正解になる。
-        // 処理を待つ間に始めたアドレスバーの入力は、フォーカスを移すと消えるので残す。
-        if (!tab.IsEditingPath)
-        {
-            FocusFileList();
-        }
+        // 処理を待つ間に始めたアドレスバーの入力は FocusFileList が残す。
+        FocusFileList();
     }
 
     /// <summary>テキスト入力ダイアログ（名前の変更 / お気に入りフォルダー名など）。確定時のみ文字列を返す。</summary>
@@ -6086,7 +6090,7 @@ public partial class MainWindow : Window
                 }
 
                 // アドレスバーの入力中にフォーカスを移すと、入力が消え、続きの文字が一覧へ流れる。
-                if (!tab.IsEditingPath)
+                if (!IsTypingAddress())
                 {
                     FocusListItem(listBox, request.Entry);
                 }
@@ -6138,6 +6142,12 @@ public partial class MainWindow : Window
                     return;
                 }
 
+                // 待つ間に始まったものも含め、アドレスバーの入力はフォーカスを移すと消えるので残す。
+                if (IsTypingAddress())
+                {
+                    return;
+                }
+
                 var target = entry
                              ?? (listBox.DataContext as TabViewModel)?.SelectedEntry;
                 if (target is not null && listBox.Items.Contains(target))
@@ -6150,6 +6160,11 @@ public partial class MainWindow : Window
                 }
             },
             DispatcherPriority.Background);
+
+    /// <summary>アドレスバーへ入力している最中か。キーボードでタブを切り替えると、フォーカスを失っても
+    /// 編集中の印だけが残るので、印ではなく入力欄のフォーカスも見る。</summary>
+    private bool IsTypingAddress()
+        => FocusManager?.GetFocusedElement() is TextBox { DataContext: TabViewModel { IsEditingPath: true } };
 
     /// <summary>
     /// キーボードフォーカスが宙に浮いているか（行コンテナが破棄されて行き場を失った状態）。

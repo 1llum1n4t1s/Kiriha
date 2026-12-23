@@ -1098,8 +1098,75 @@ public sealed class TabViewModelNavigationTests : IDisposable
         var tab = await OpenAsync(temp.Root);
         try
         {
-            await ConfirmSlowlyAsync(tab, destination, tab.ReloadAfterOperationAsync);
+            await ConfirmSlowlyAsync(tab, destination, () => tab.ReloadAfterOperationAsync());
             await WaitUntilAsync(() => tab.CurrentPath == destination, "確定したアドレスへの移動");
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task 削除の途中でアドレスバーへ打った語の検索は完了後も続き消えた項目を残さない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("delete-typed-search");
+        temp.CreateFile("nukeep.txt");
+        temp.CreateFile("other.txt");
+        var nul = @"\\?\" + Path.Combine(temp.Root, "NUL");
+        File.WriteAllText(nul, "x");
+        var tab = await OpenAsync(temp.Root);
+        async Task<bool> Confirm(string message)
+        {
+            tab.IsEditingPath = true;
+            tab.PathText = "nu";
+            await WaitUntilAsync(() => tab.IsSearchResults && EntryNames(tab) == "NUL,nukeep.txt", "削除中の検索");
+            return true;
+        }
+
+        DeleteWorkflow.PermanentDeleteRequested += Confirm;
+        try
+        {
+            SelectOnly(tab, tab.Entries.Single(e => e.Name == "NUL"));
+            await tab.DeleteCommand.ExecuteAsync(null);
+            await WaitUntilAsync(() => EntryNames(tab) == "nukeep.txt", "消えた項目を除いた検索結果");
+            await Task.Delay(200);
+
+            var statusKey = typeof(TabViewModel).GetField("_statusKey", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(tab);
+            Assert.Equal(
+                (true, true, "nu", "nu", null, "Text.Op.PermanentDeleted"),
+                (tab.IsSearchResults, tab.IsEditingPath, tab.SearchText, tab.PathText, tab.SelectedEntry?.Name, statusKey));
+
+            tab.PathText = "";
+            await WaitUntilAsync(() => EntryNames(tab) == "nukeep.txt,other.txt", "検索解除後の読み直し");
+        }
+        finally
+        {
+            DeleteWorkflow.PermanentDeleteRequested -= Confirm;
+            if (File.Exists(nul)) File.Delete(nul);
+            tab.Detach();
+        }
+    });
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 2)]
+    public Task 続けて新規作成しても途中で始めたアドレスの入力を名前入力で遮らない(bool typingFromStart, int expected)
+        => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("create-twice-typing");
+        var tab = await OpenAsync(temp.Root);
+        var requested = 0;
+        tab.RenameRequested += (_, _) => requested++;
+        try
+        {
+            tab.IsEditingPath = typingFromStart;
+            tab.CreateNewFolder();
+            tab.CreateNewFolder();
+            tab.IsEditingPath = true;
+            await WaitUntilAsync(() => tab.Entries.Count == 2, "2 件の作成");
+            await Task.Delay(200);
+
+            Assert.Equal(expected, requested);
         }
         finally { tab.Detach(); }
     });
