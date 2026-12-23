@@ -736,6 +736,74 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
+    // 読み直しの完了時に開始時の選択へ戻すと、続く削除などが利用者の選んでいない項目へ向く。
+    [Theory]
+    [InlineData(false, "b.txt")]
+    [InlineData(false, null)]
+    [InlineData(true, "b.txt")]
+    [InlineData(true, null)]
+    public Task 読み直しの間に変えた選択は完了しても元へ戻らない(bool forceRefresh, string? choice) => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("reload-selection");
+        temp.CreateFile("a.txt");
+        temp.CreateFile("b.txt");
+        var tab = await OpenAsync(temp.Root);
+        void Select(string? name)
+        {
+            var entry = tab.Entries.FirstOrDefault(e => e.Name == name);
+            tab.SetSelection(entry is null ? [] : [entry]);
+            tab.SelectedEntry = entry;
+        }
+
+        try
+        {
+            Select("a.txt");
+            var reload = tab.NavigateToAsync(temp.Root, record: false, forceRefresh: forceRefresh);
+            Select(choice);
+            await reload;
+
+            Assert.Equal((choice, choice), (tab.SelectedEntry?.Name, tab.Selection.SingleOrDefault()?.Name));
+        }
+        finally { tab.Detach(); }
+    });
+
+    // ListBox はアンカーの行が消えると 1 件だけを選び直すので、残りは View へ渡し直す必要がある。
+    [Fact]
+    public Task 複数選択のアンカーが消えた読み直しは残りの選択の復元を依頼する() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("reload-anchor");
+        var anchorPath = temp.CreateFile("a.txt");
+        temp.CreateFile("b.txt");
+        temp.CreateFile("c.txt");
+        temp.CreateFile("d.txt");
+        var tab = await OpenAsync(temp.Root);
+        var requests = new List<string>();
+        void Record(TabViewModel source, IReadOnlyList<FileSystemEntry> entries)
+        {
+            if (ReferenceEquals(source, tab)) requests.Add(string.Join(",", entries.Select(e => e.Name)));
+        }
+
+        TabViewModel.SelectionRestoreRequested += Record;
+        try
+        {
+            tab.SetSelection([.. tab.Entries.Where(e => e.Name != "d.txt")]);
+            tab.SelectedEntry = tab.Entries.Single(e => e.Name == "a.txt");
+            File.Delete(anchorPath);
+
+            await tab.NavigateToAsync(temp.Root, record: false);
+
+            Assert.Contains("b.txt,c.txt", requests);
+            Assert.Equal("b.txt,c.txt", string.Join(",", tab.Selection.Select(e => e.Name)));
+        }
+        finally
+        {
+            TabViewModel.SelectionRestoreRequested -= Record;
+            tab.Detach();
+        }
+    });
+
     private static Task WatcherReadyAsync(TabViewModel tab)
         => WaitUntilAsync(() => !tab.NeedsShellRefreshBackup, "監視の開始");
 
@@ -1216,6 +1284,151 @@ public sealed class TabViewModelNavigationTests : IDisposable
                 (renamed, Listing(temp.Root), File.Exists(temp.Combine("old.txt"))));
         }
         finally { tab.Detach(); }
+    }
+
+    // 完了時に選択を動かすと、続く削除などが利用者の選び直した項目以外へ向く。
+    [Theory]
+    [InlineData(null, "new.txt")]
+    [InlineData("b.txt", "b.txt")]
+    public Task 名前の変更中に選び直した項目は完了しても選ばれたままになる(string? choice, string expected) => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("rename-selection");
+        temp.CreateFile("a.txt");
+        temp.CreateFile("b.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var entry = tab.Entries.Single(e => e.Name == "a.txt");
+            SelectOnly(tab, entry);
+            var rename = tab.CommitRenameAsync(entry, "new.txt");
+            if (choice is not null) SelectOnly(tab, tab.Entries.Single(e => e.Name == choice));
+            await rename;
+
+            Assert.Equal(expected, tab.SelectedEntry?.Name);
+        }
+        finally { tab.Detach(); }
+    });
+
+    // NUL の完全削除は Shell の UI を出さず、確認を待つ間に選び直せる。
+    [Theory]
+    [InlineData(null, "b.txt")]
+    [InlineData("a.txt", "a.txt")]
+    public Task 削除中に選び直した項目は完了しても選ばれたままになる(string? choice, string expected) => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("delete-selection");
+        temp.CreateFile("a.txt");
+        temp.CreateFile("b.txt");
+        var nul = Path.Combine(temp.Root, "NUL");
+        File.WriteAllText(@"\\?\" + nul, "x");
+        var tab = await OpenAsync(temp.Root);
+        Task<bool> Confirm(string message)
+        {
+            if (choice is not null) SelectOnly(tab, tab.Entries.Single(e => e.Name == choice));
+            return Task.FromResult(true);
+        }
+
+        DeleteWorkflow.PermanentDeleteRequested += Confirm;
+        try
+        {
+            SelectOnly(tab, tab.Entries.Single(e => e.Name == "NUL"));
+            await tab.DeleteCommand.ExecuteAsync(null);
+
+            Assert.Equal((false, expected), (File.Exists(@"\\?\" + nul), tab.SelectedEntry?.Name));
+        }
+        finally
+        {
+            DeleteWorkflow.PermanentDeleteRequested -= Confirm;
+            tab.Detach();
+        }
+    });
+
+    public enum GalleryInterruption { None, PickFirstDuringReload, ExternalReload, ExternalReloadTwice, ExternalReloadAndSort, EnterGalleryMidway, MoveFolder }
+
+    // ギャラリーの読み直しは先頭を自動で選ぶので、利用者が選んだ先頭と取り違えない。
+    [Theory]
+    [InlineData(GalleryInterruption.None, "z.png")]
+    [InlineData(GalleryInterruption.PickFirstDuringReload, "a.png")]
+    [InlineData(GalleryInterruption.ExternalReload, "z.png")]
+    [InlineData(GalleryInterruption.ExternalReloadTwice, "z.png")]
+    [InlineData(GalleryInterruption.ExternalReloadAndSort, "z.png")]
+    [InlineData(GalleryInterruption.EnterGalleryMidway, "z.png")]
+    [InlineData(GalleryInterruption.MoveFolder, "other.png")]
+    public Task ギャラリーの削除は利用者の選択だけを残し自動で選ばれた先頭には留まらない(GalleryInterruption interruption, string expected)
+        => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("gallery-delete-selection");
+        var folder = temp.CreateSubDirectory("main");
+        var other = temp.CreateSubDirectory("other");
+        foreach (var name in new[] { "a.png", "b.png", "z.png" }) File.WriteAllText(Path.Combine(folder, name), "x");
+        File.WriteAllText(Path.Combine(other, "other.png"), "x");
+        var nul = @"\\?\" + Path.Combine(folder, "NUL");
+        File.WriteAllText(nul, "x");
+        var tab = await OpenAsync(folder);
+        var picked = false;
+        async Task<bool> Confirm(string message)
+        {
+            if (interruption == GalleryInterruption.MoveFolder)
+            {
+                await tab.NavigateToAsync(other, record: false);
+                tab.EnterGallery();
+                SelectOnly(tab, tab.Entries.Single());
+            }
+            else if (interruption is not (GalleryInterruption.None or GalleryInterruption.PickFirstDuringReload))
+            {
+                File.Delete(nul);
+                await tab.NavigateToAsync(folder, record: false);
+                if (interruption == GalleryInterruption.EnterGalleryMidway) tab.EnterGallery();
+                Assert.Equal("a.png", tab.SelectedEntry?.Name);
+                if (interruption == GalleryInterruption.ExternalReloadTwice)
+                {
+                    await tab.NavigateToAsync(folder, record: false, forceRefresh: true);
+                }
+                else if (interruption == GalleryInterruption.ExternalReloadAndSort)
+                {
+                    // 実際の画面では ListBox が選択を反映する。
+                    tab.SetSelection([tab.SelectedEntry!]);
+                    tab.SetSort(SortKeys.Name, ascending: false);
+                    tab.SetSort(SortKeys.Name, ascending: true);
+                }
+            }
+
+            return true;
+        }
+
+        void PickDuringReload(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
+        {
+            // CanCreateNew は読み込みの開始時に通知される。
+            if (interruption != GalleryInterruption.PickFirstDuringReload || picked
+                || e.PropertyName != nameof(TabViewModel.CanCreateNew) || File.Exists(nul)) return;
+            picked = true;
+            SelectOnly(tab, tab.Entries.Single(entry => entry.Name == "a.png"));
+        }
+
+        DeleteWorkflow.PermanentDeleteRequested += Confirm;
+        tab.PropertyChanged += PickDuringReload;
+        try
+        {
+            if (interruption != GalleryInterruption.EnterGalleryMidway) tab.EnterGallery();
+            SelectOnly(tab, tab.Entries.Single(e => e.Name == "NUL"));
+            await tab.DeleteCommand.ExecuteAsync(null);
+
+            Assert.Equal(expected, tab.SelectedEntry?.Name);
+        }
+        finally
+        {
+            DeleteWorkflow.PermanentDeleteRequested -= Confirm;
+            if (File.Exists(nul)) File.Delete(nul);
+            tab.Detach();
+        }
+    });
+
+    private static void SelectOnly(TabViewModel tab, FileSystemEntry entry)
+    {
+        tab.SetSelection([entry]);
+        tab.SelectedEntry = entry;
     }
 
     [Fact]

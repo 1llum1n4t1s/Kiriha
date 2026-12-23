@@ -685,8 +685,12 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
+    /// <summary>ギャラリーの読み直しが自動で選んだ項目。別の項目を選ぶと消え、利用者の選択と区別する。</summary>
+    private FileSystemEntry? _autoSelectedEntry;
+
     partial void OnSelectedEntryChanged(FileSystemEntry? value)
     {
+        _autoSelectedEntry = null;
         RunGalleryMlCommand.NotifyCanExecuteChanged();
         TrimRetainedThumbnails();
         var extension = value is { IsDirectory: false }
@@ -2552,7 +2556,7 @@ public partial class TabViewModel : ObservableObject
         if (IsGalleryView)
         {
             // 選択がなければ先頭から閲覧を始め、ギャラリー解像度で読み直す
-            SelectedEntry ??= Entries.FirstOrDefault();
+            SelectFirstForGallery();
             UpdatePreview();
             UpdateGalleryMetadata();
         }
@@ -3694,10 +3698,6 @@ public partial class TabViewModel : ObservableObject
         // 列挙の後・一覧の差し替え前に届いた変更は列挙結果に含まれないので、印は列挙を始める前に下ろす。
         _changesSkippedBeforeLoad |= HasSkippedChanges;
         HasSkippedChanges = false;
-        // 同一パスの再読み込み（更新）ではスクロール / 選択を維持する。
-        // 選択の保持・復元自体は ReplaceEntries が全経路共通で行うため、ここでは
-        // SelectedEntry（アンカー）だけを追加で復元する。
-        var preserveSelection = WindowsPathIdentity.Instance.Equals(path, CurrentPath) ? SelectedEntry?.FullPath : null;
 
         List<FileSystemEntry> entries;
         string folderDisplayName;
@@ -3771,7 +3771,6 @@ public partial class TabViewModel : ObservableObject
                 // 残すと実害のある失敗と見分けが付かなくなるため、種別とメッセージだけを警告で残す。
                 Logger.Log($"フォルダーが存在しないため PC に移動します: {path}: {ex.GetType().Name}", LogLevel.Warning);
                 path = FileSystemService.ComputerPath;
-                preserveSelection = null;
                 requestedSelectionPath = null;
             }
             catch (UnauthorizedAccessException ex)
@@ -3880,6 +3879,10 @@ public partial class TabViewModel : ObservableObject
         // 同一フォルダーの読み直しかどうか。明示更新だけは表示資産も作り直す。
         // 移動と違って表示は基本そのままなので、一覧・パンくず・選択・サムネイルを作り直さない。
         var isReload = WindowsPathIdentity.Instance.Equals(path, CurrentPath);
+        // 選択の保持・復元自体は ReplaceEntries が全経路共通で行うため、ここでは SelectedEntry（アンカー）だけを
+        // 追加で復元する。列挙を待つ間に利用者が選び直せるので、読み込みの開始時ではなく差し替える直前の選択を控える。
+        var preserveSelection = isReload ? SelectedEntry?.FullPath : null;
+        var preservesAutoSelection = isReload && IsAutoSelected(SelectedEntry);
         // 移動先が消えて PC へ切り替わることがあるので、開始時の判定を使い回さず差し替える場所で見直す。
         var isBackgroundReload = externalChange && isReload && !forceRefresh;
         if (isBackgroundReload && SearchText.Length > 0)
@@ -4001,8 +4004,15 @@ public partial class TabViewModel : ObservableObject
         }
         else if (preserveSelection is not null)
         {
+            // アンカーが消えた複数選択では、残った項目へ移っているアンカーを保つ。代入し直すと ListBox が残りの選択を外す。
             SelectedEntry = Entries.FirstOrDefault(e =>
-                string.Equals(e.FullPath, preserveSelection, StringComparison.OrdinalIgnoreCase));
+                                string.Equals(e.FullPath, preserveSelection, StringComparison.OrdinalIgnoreCase))
+                            ?? (SelectedEntry is { } anchor && Entries.Contains(anchor) ? anchor : null);
+            if (preservesAutoSelection && SelectedEntry is { } kept
+                && WindowsPathIdentity.Instance.Equals(kept.FullPath, preserveSelection))
+            {
+                _autoSelectedEntry = kept;
+            }
         }
 
         // 移動したら前フォルダーのサムネイル読み込みはその場で打ち切る。クラウド同期フォルダー
@@ -4023,9 +4033,9 @@ public partial class TabViewModel : ObservableObject
         }
 
         // ギャラリー表示（フォルダー別ビュー記憶で復元された場合を含む）は常に 1 枚を表示する
-        if (IsGalleryView && SelectedEntry is null)
+        if (IsGalleryView)
         {
-            SelectedEntry = Entries.FirstOrDefault();
+            SelectFirstForGallery();
         }
 
         // 移動で一覧を作り直すと、フォーカスを持っていた行コンテナごと消えてフォーカスが宙に浮く。
@@ -4419,9 +4429,12 @@ public partial class TabViewModel : ObservableObject
 
         // 増減だけで済むなら、その行だけを Add / Remove で通知する。ListBox は残りの行の
         // コンテナを作り直さないので、スクロール位置・選択・進行中のクリックが保たれる。
+        var selectionBeforePatch = _selection;
+        var anchorBeforePatch = SelectedEntry;
         if (!forceReset && TryPatchEntries(next))
         {
             OnPropertyChanged(nameof(HasNoEntries));
+            KeepSelectionAfterPatch(next, selectionBeforePatch, anchorBeforePatch);
             return;
         }
 
@@ -4429,6 +4442,7 @@ public partial class TabViewModel : ObservableObject
             ? new HashSet<string>(_selection.Select(e => e.FullPath), WindowsPathIdentity.Instance)
             : null;
 
+        var autoSelectedPath = _autoSelectedEntry?.FullPath;
         SelectedEntry = null;
         if (_selection.Count > 0)
         {
@@ -4449,6 +4463,10 @@ public partial class TabViewModel : ObservableObject
         {
             SetSelection(restored);
             SelectedEntry = restored[0];
+            if (WindowsPathIdentity.Instance.Equals(restored[0].FullPath, autoSelectedPath))
+            {
+                _autoSelectedEntry = restored[0];
+            }
         }
 
         if (restored.Count > 1)
@@ -4464,6 +4482,37 @@ public partial class TabViewModel : ObservableObject
                     SelectionRestoreRequested?.Invoke(this, restored);
                 }
             });
+        }
+    }
+
+    /// <summary>差分適用で消えた行だけを選択から外す。ListBox は行が消えるたびに選択を選び直し、
+    /// アンカーの行では残りの複数選択も失う。裏のタブには ListBox が無く、消えた行が選択に残る。</summary>
+    private void KeepSelectionAfterPatch(
+        List<FileSystemEntry> next, IReadOnlyList<FileSystemEntry> selection, FileSystemEntry? anchor)
+    {
+        if (selection.Count == 0 && anchor is null)
+        {
+            return;
+        }
+
+        var present = new HashSet<FileSystemEntry>(next);
+        var remaining = selection.Where(present.Contains).ToList();
+        var anchorRemoved = anchor is not null && !present.Contains(anchor);
+        if (remaining.Count == selection.Count && !anchorRemoved)
+        {
+            return;
+        }
+
+        SetSelection(remaining);
+        if (!anchorRemoved)
+        {
+            return;
+        }
+
+        SelectedEntry = remaining.FirstOrDefault();
+        if (remaining.Count > 1)
+        {
+            SelectionRestoreRequested?.Invoke(this, remaining);
         }
     }
 
@@ -5351,6 +5400,8 @@ public partial class TabViewModel : ObservableObject
         var targets = deletable.Select(e => e.FullPath).ToList();
         // 削除後はエクスプローラーと同じく隣接項目を選択する
         var anchorIndex = _entries.IndexOf(deletable[0]);
+        var folder = CurrentPath;
+        var knownPaths = CaptureSelectionPaths(targets);
 
         var recycled = new List<RecycledItem>();
         // NUL の事前の列挙 → NUL があれば Kiriha の確認と完全削除 → 残りを従来の流れ（Shell の通常削除・ロック元の確認・
@@ -5364,7 +5415,10 @@ public partial class TabViewModel : ObservableObject
 
         // 成否にかかわらず一覧を読み直す（失敗・取消でも一部が消えている可能性がある。
         // 完全削除はごみ箱の実績を持たないため、読み直さないと消えた行が残る）。
+        var userMoved = HasSelectionOutside(knownPaths);
         await NavigateToAsync(CurrentPath, record: false);
+        userMoved |= HasSelectionOutside(knownPaths)
+                     || !WindowsPathIdentity.Instance.Equals(CurrentPath, folder);
 
         if (!result.IsSuccess)
         {
@@ -5399,7 +5453,8 @@ public partial class TabViewModel : ObservableObject
             SetStatus("Text.Op.PermanentDeleted", permanentlyDeleted);
         }
 
-        if (anchorIndex >= 0 && Entries.Count > 0)
+        // 処理中に別の項目を選んだりフォルダーを移ったりしていたら、続く操作が違う項目へ向かないよう選択を動かさない。
+        if (!userMoved && anchorIndex >= 0 && Entries.Count > 0)
         {
             // 削除された行コンテナがフォーカスを持っていた場合、その破棄時にフォーカスが
             // ウィンドウ先頭のボタンへ落ちる。隣接項目の選択だけでなく、実体化後の行へ戻す。
@@ -5496,6 +5551,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         var newPath = Path.Combine(dir, newName);
+        var knownPaths = CaptureSelectionPaths([entry.FullPath, newPath]);
         if (!RenameWorkflow.IsCaseOnly(entry.FullPath, newPath))
         {
             var originalPath = entry.FullPath;
@@ -5533,7 +5589,13 @@ public partial class TabViewModel : ObservableObject
                 return null;
         }
 
+        var userMoved = HasSelectionOutside(knownPaths);
         await NavigateToAsync(CurrentPath, record: false);
+        if (userMoved || HasSelectionOutside(knownPaths))
+        {
+            // 処理中に選び直した項目を残す。
+            return newPath;
+        }
 
         // 変更後の項目を選択し直し、その行へフォーカスも戻す。
         // 選択の代入だけでは足りない: 改名はダイアログ経由なので、閉じた時点のフォーカスは
@@ -6127,6 +6189,37 @@ public partial class TabViewModel : ObservableObject
         await NavigateToAsync(parent?.FullName ?? FileSystemService.ComputerPath);
         RevealEntry(from, center: true);
     }
+
+    /// <summary>操作を始めた時点の選択と操作対象のパス。処理中に利用者が別の項目を選んだかの判定に使う。</summary>
+    private HashSet<string> CaptureSelectionPaths(IEnumerable<string> targets)
+    {
+        var paths = new HashSet<string>(targets, WindowsPathIdentity.Instance);
+        paths.UnionWith(_selection.Select(e => e.FullPath));
+        if (SelectedEntry is { } anchor)
+        {
+            paths.Add(anchor.FullPath);
+        }
+
+        return paths;
+    }
+
+    /// <summary>利用者が、控えたパス以外の項目を選んでいるか。ギャラリーの読み直しが自動で選んだ項目は数えない。</summary>
+    private bool HasSelectionOutside(HashSet<string> paths)
+        => _selection.Exists(e => !paths.Contains(e.FullPath) && !IsAutoSelected(e))
+           || (SelectedEntry is { } anchor && !paths.Contains(anchor.FullPath) && !IsAutoSelected(anchor));
+
+    /// <summary>ギャラリーは常に 1 枚を表示するので、選択が無ければ先頭を選び、自動で選んだことを記録する。</summary>
+    private void SelectFirstForGallery()
+    {
+        if (SelectedEntry is null)
+        {
+            SelectedEntry = Entries.FirstOrDefault();
+            _autoSelectedEntry = SelectedEntry;
+        }
+    }
+
+    private bool IsAutoSelected(FileSystemEntry? entry)
+        => entry is not null && ReferenceEquals(entry, _autoSelectedEntry);
 
     /// <summary>指定パスの行を選択し、View へスクロール（表示）を依頼する。
     /// 固定タブが移動を別タブへ委譲した場合など、一覧に無いパスは何もしない。</summary>

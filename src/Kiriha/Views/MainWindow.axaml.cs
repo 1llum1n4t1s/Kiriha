@@ -5847,15 +5847,23 @@ public partial class MainWindow : Window
         }
 
         var snapshot = entries.ToList();
+        // 入力より低い優先度へ遅らせると、先に処理された利用者の選び直しを元の複数選択で上書きし、
+        // 続く削除などが選んでいない項目へ向く。
         Dispatcher.UIThread.Post(() =>
         {
             if (ReferenceEquals(ViewModel?.SelectedTab, tab)
-                && FindActiveFileList() is { DataContext: TabViewModel activeTab } listBox
-                && ReferenceEquals(activeTab, tab))
+                && tab.Selection.Count > 0
+                && (tab.SelectedEntry is not { } anchor || snapshot.Contains(anchor)))
             {
-                ApplyBulkSelection(listBox, snapshot);
+                // タブや表示モードを切り替えた直後は、新しい一覧がまだ組み上がっていない。
+                UpdateLayout();
+                if (FindActiveFileList() is { DataContext: TabViewModel activeTab } listBox
+                    && ReferenceEquals(activeTab, tab))
+                {
+                    ApplyBulkSelection(listBox, snapshot);
+                }
             }
-        }, DispatcherPriority.Background);
+        });
     }
 
     /// <summary>切り取り / コピーの結果トースト（表示中のタブの操作だけ出す）。</summary>
