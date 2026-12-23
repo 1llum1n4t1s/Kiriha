@@ -485,7 +485,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         {
             if (!ReferenceEquals(target, tab)) return;
             temp.CreateFile("added.txt");
-            target.ChangesSkippedDuringSearch = true;
+            target.HasSkippedChanges = true;
         }
 
         TabViewModel.DisplayRefreshStarting += Mark;
@@ -494,7 +494,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
             await tab.NavigateToAsync(temp.Root, record: false, forceRefresh: true);
 
             await WaitUntilAsync(() => EntryNames(tab) == "added.txt,keep.txt", "列挙中に届いた変更の反映");
-            Assert.False(tab.ChangesSkippedDuringSearch);
+            Assert.False(tab.HasSkippedChanges);
         }
         finally
         {
@@ -513,12 +513,12 @@ public sealed class TabViewModelNavigationTests : IDisposable
         try
         {
             tab.IsPinned = true;
-            tab.ChangesSkippedDuringSearch = true;
+            tab.HasSkippedChanges = true;
             Directory.Delete(folder);
 
             await tab.NavigateToAsync(folder, record: false);
 
-            Assert.True(tab.ChangesSkippedDuringSearch);
+            Assert.True(tab.HasSkippedChanges);
         }
         finally { tab.Detach(); }
     }
@@ -535,7 +535,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
             tab.SearchText = "keep";
             tab.ApplyFilter();
             temp.CreateFile("added.txt");
-            tab.ChangesSkippedDuringSearch = true;
+            tab.HasSkippedChanges = true;
 
             tab.SearchText = "";
 
@@ -557,7 +557,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
             tab.SearchText = "keep";
             tab.ApplyFilter();
             temp.CreateFile("added.txt");
-            tab.ChangesSkippedDuringSearch = true;
+            tab.HasSkippedChanges = true;
 
             tab.PathText = "";
             tab.PathText = @"next\";
@@ -582,7 +582,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
             tab.ApplyFilter();
             tab.ReloadForExternalChange();
 
-            await WaitUntilAsync(() => tab.ChangesSkippedDuringSearch, "読み直しの見送り");
+            await WaitUntilAsync(() => tab.HasSkippedChanges, "読み直しの見送り");
             Assert.Equal(("keep", "keep.txt"), (tab.SearchText, EntryNames(tab)));
 
             tab.SearchText = "";
@@ -590,6 +590,332 @@ public sealed class TabViewModelNavigationTests : IDisposable
         }
         finally { tab.Detach(); }
     }
+
+    [Fact]
+    public Task 移動の読み込み中に検索を解除しても移動に失敗したら見送った変更が一覧へ出る() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-failed-move");
+        temp.CreateFile("keep.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SearchText = "keep";
+            tab.ApplyFilter();
+            temp.CreateFile("added.txt");
+            tab.HasSkippedChanges = true;
+
+            // 名前に使えない文字を含む場所は、PC への切り替えではなく移動の失敗になる
+            var move = tab.NavigateToAsync(temp.Combine("bad|name"));
+            tab.SearchText = "";
+            await move;
+
+            await WaitUntilAsync(() => EntryNames(tab) == "added.txt,keep.txt", "移動の失敗後の読み直し");
+            Assert.Equal((temp.Root, false), (tab.CurrentPath, tab.HasSkippedChanges));
+            Assert.StartsWith(LocalizationService.Text("Text.Nav.OpenFailed").Split('{')[0], tab.StatusText);
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task 変更の反映中に始まった移動が失敗しても変更は失われない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-batch-move");
+        temp.CreateFile("keep.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var added = temp.CreateFile("added.txt");
+
+            var apply = tab.ApplyDirectoryChangesAsync(Batch(new DirectoryChange(DirectoryChangeKind.Created, added)));
+            var move = tab.NavigateToAsync(temp.Combine("bad|name"));
+            await Task.WhenAll(apply, move);
+
+            Assert.Equal("added.txt,keep.txt", EntryNames(tab));
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task 読み直しの列挙後に届いた差分は古い列挙結果で上書きされない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-stale-list");
+        temp.CreateFile("keep.txt");
+        var tab = await OpenAsync(temp.Root);
+        // 列挙の後・一覧の差し替え前に差分が届き、差し替えより先に反映し終えた状況を作る
+        void Arrive(TabViewModel target)
+        {
+            if (!ReferenceEquals(target, tab)) return;
+            var added = temp.CreateFile("added.txt");
+            var context = SynchronizationContext.Current;
+            SynchronizationContext.SetSynchronizationContext(null);
+            try
+            {
+                tab.ApplyDirectoryChangesAsync(Batch(new DirectoryChange(DirectoryChangeKind.Created, added)))
+                    .GetAwaiter().GetResult();
+            }
+            finally { SynchronizationContext.SetSynchronizationContext(context); }
+            Assert.Equal("added.txt,keep.txt", EntryNames(tab));
+        }
+
+        TabViewModel.DisplayRefreshStarting += Arrive;
+        try
+        {
+            await tab.NavigateToAsync(temp.Root, record: false, forceRefresh: true);
+
+            await WaitUntilAsync(() => EntryNames(tab) == "added.txt,keep.txt", "差し替え後の差分の反映");
+        }
+        finally
+        {
+            TabViewModel.DisplayRefreshStarting -= Arrive;
+            tab.Detach();
+        }
+    });
+
+    [Fact]
+    public Task 背景の読み直しは読み込み中の移動を打ち消さない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-during-move");
+        var destination = temp.CreateSubDirectory("destination");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var move = tab.NavigateToAsync(destination);
+            tab.ReloadForExternalChange();
+            await move;
+
+            Assert.Equal((destination, false), (tab.CurrentPath, tab.HasSkippedChanges));
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task 読み直しを打ち切った移動が失敗したら読み直しをやり直す() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-aborted-reload");
+        temp.CreateFile("keep.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            temp.CreateFile("added.txt");
+            tab.ReloadForExternalChange();
+            await tab.NavigateToAsync(temp.Combine("bad|name"));
+
+            await WaitUntilAsync(() => EntryNames(tab) == "added.txt,keep.txt", "打ち切った読み直しのやり直し");
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task 履歴移動を固定で打ち切ったら見送った変更が一覧へ出る(bool skippedBeforeMove) => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-pin");
+        var first = temp.CreateSubDirectory("first");
+        var second = temp.CreateSubDirectory("second");
+        var tab = await OpenAsync(first);
+        try
+        {
+            await tab.NavigateToAsync(second);
+            File.WriteAllText(Path.Combine(second, "added.txt"), "x");
+            tab.HasSkippedChanges = skippedBeforeMove;
+
+            tab.GoBackCommand.Execute(null);
+            if (!skippedBeforeMove) tab.ReloadForExternalChange();
+            tab.IsPinned = true;
+
+            await WaitUntilAsync(() => EntryNames(tab) == "added.txt", "固定で移動を打ち切った後の読み直し");
+            Assert.Equal(second, tab.CurrentPath);
+        }
+        finally { tab.Detach(); }
+    });
+
+    private static Task WatcherReadyAsync(TabViewModel tab)
+        => WaitUntilAsync(() => !tab.NeedsShellRefreshBackup, "監視の開始");
+
+    // 監視を作り直すと、その監視の配信待ちの変更は捨てられる。同じ監視のままなら失われない。
+    [Fact]
+    public Task 読み直しは同じフォルダーの監視を張り替えない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-keep");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await WatcherReadyAsync(tab);
+            var before = ObservationProbe.Find(temp.Root);
+
+            await tab.NavigateToAsync(temp.Root, record: false);
+
+            Assert.NotNull(before);
+            Assert.Same(before, ObservationProbe.Find(temp.Root));
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task フォルダーが消えている間の更新は復帰を待つ監視を捨てない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-missing");
+        var folder = temp.CreateSubDirectory("pinned");
+        var tab = await OpenAsync(folder);
+        try
+        {
+            await WatcherReadyAsync(tab);
+            tab.IsPinned = true;
+            var before = ObservationProbe.Find(folder);
+            Directory.Delete(folder);
+
+            await tab.NavigateToAsync(folder, record: false, forceRefresh: true);
+
+            Assert.NotNull(before);
+            Assert.Same(before, ObservationProbe.Find(folder));
+            Assert.False(tab.NeedsShellRefreshBackup);
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task ジャンクションの参照先が変わったら更新で新しい参照先を監視する() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-junction");
+        var oldTarget = temp.CreateSubDirectory("old");
+        var newTarget = temp.CreateSubDirectory("new");
+        var link = temp.Combine("link");
+        TestJunction.Create(link, oldTarget);
+        var tab = await OpenAsync(link);
+        var delivered = new System.Collections.Concurrent.ConcurrentQueue<string>();
+        try
+        {
+            await WatcherReadyAsync(tab);
+            Directory.Delete(link);
+            TestJunction.Create(link, newTarget);
+
+            await tab.NavigateToAsync(link, record: false, forceRefresh: true);
+            await WatcherReadyAsync(tab);
+
+            // 同じパスの購読はタブの監視に相乗りするので、タブが何を見ているかが分かる
+            using var probe = DirectoryObservationService.Subscribe(link, batch =>
+            {
+                foreach (var change in batch.Changes) delivered.Enqueue(Path.GetFileName(change.FullPath));
+            });
+            File.WriteAllText(Path.Combine(newTarget, "added.txt"), "x");
+            await WaitUntilAsync(() => delivered.Contains("added.txt"), "新しい参照先の変更の配信");
+        }
+        finally
+        {
+            tab.Detach();
+            if (Directory.Exists(link)) Directory.Delete(link);
+        }
+    });
+
+    [Fact]
+    public Task 監視の開始を待つ間の移動が失敗しても元のフォルダーの監視は始まる() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("watch-late");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.NavigateToAsync(temp.Combine("bad|name"));
+
+            await WatcherReadyAsync(tab);
+            Assert.Equal(temp.Root, tab.CurrentPath);
+        }
+        finally { tab.Detach(); }
+    });
+
+    /// <summary>アドレスバーの実在確認を、<paramref name="whileWaiting"/> が終わるまで返さない（応答の遅い場所の代わり）。</summary>
+    private static async Task ConfirmSlowlyAsync(TabViewModel tab, string input, Func<Task> whileWaiting)
+    {
+        using var release = new ManualResetEventSlim();
+        tab.AddressFileExists = path =>
+        {
+            release.Wait(TimeSpan.FromSeconds(30));
+            return File.Exists(path);
+        };
+        tab.IsEditingPath = true;
+        tab.PathText = input;
+        var confirm = tab.NavigateToPathTextAsync();
+        // 入力欄は Enter で編集を終える
+        tab.IsEditingPath = false;
+        try { await whileWaiting(); }
+        finally { release.Set(); }
+        await confirm;
+    }
+
+    [Fact]
+    public Task アドレスバーの確定は待つ間に背景の読み直しが終わっても捨てられない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("address-reload");
+        var destination = temp.CreateSubDirectory("destination");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await ConfirmSlowlyAsync(tab, destination, async () =>
+            {
+                temp.CreateFile("added.txt");
+                tab.ReloadForExternalChange();
+                await WaitUntilAsync(() => EntryNames(tab) == "added.txt,destination", "待つ間の読み直し");
+                Assert.Equal(destination, tab.PathText);
+            });
+
+            await WaitUntilAsync(() => tab.CurrentPath == destination, "確定した場所への移動");
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task 検索語の確定は待つ間にフォルダーが消えて別の場所へ移ったら検索しない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("address-gone");
+        var folder = temp.CreateSubDirectory("gone");
+        var tab = await OpenAsync(folder);
+        try
+        {
+            await ConfirmSlowlyAsync(tab, "needle", async () =>
+            {
+                Directory.Delete(folder);
+                tab.ReloadForExternalChange();
+                await WaitUntilAsync(() => tab.CurrentPath != folder, "消えたフォルダーからの切り替え");
+            });
+
+            Assert.Equal((false, ""), (tab.IsSearchResults, tab.SearchText));
+            Assert.NotEqual("needle", tab.PathText);
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task 別の移動で無効になった確定は後の背景の読み直しでパスの表記を古いままにしない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("address-superseded");
+        var folder = temp.CreateSubDirectory("gone");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await ConfirmSlowlyAsync(tab, temp.Combine("slow"), async () =>
+            {
+                await tab.NavigateToAsync(folder);
+                Directory.Delete(folder);
+                tab.ReloadForExternalChange();
+                await WaitUntilAsync(() => tab.CurrentPath != folder, "消えたフォルダーからの切り替え");
+                Assert.NotEqual(folder, tab.PathText);
+            });
+        }
+        finally { tab.Detach(); }
+    });
 
     // ---- 表示言語の切り替え ----
 

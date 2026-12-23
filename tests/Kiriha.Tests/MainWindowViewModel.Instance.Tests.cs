@@ -603,8 +603,9 @@ public sealed class MainWindowViewModelInstanceTests
                 settings.GalleryMlStrengthPercent = 40;
             });
             var vm = host.ViewModel;
-            var notified = new List<string?>();
-            vm.PropertyChanged += (_, e) => notified.Add(e.PropertyName);
+            // 開いているタブの読み込みの通知は、UI スレッドの無いテストでは別スレッドから届く
+            var notified = new System.Collections.Concurrent.ConcurrentQueue<string?>();
+            vm.PropertyChanged += (_, e) => notified.Enqueue(e.PropertyName);
 
             vm.ResetSettingsCommand.Execute(null);
 

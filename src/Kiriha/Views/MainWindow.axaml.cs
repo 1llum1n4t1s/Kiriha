@@ -276,7 +276,8 @@ public partial class MainWindow : Window
             if (ViewModel?.SelectedTab is { IsSettingsTab: false } tab
                 && tab.CurrentPath == FileSystemService.ComputerPath)
             {
-                tab.NavigateTo(tab.CurrentPath, record: false);
+                // 利用者が頼んだ読み直しではないので、確定したばかりの移動を打ち消さない。
+                tab.ReloadForExternalChange();
             }
         };
     }

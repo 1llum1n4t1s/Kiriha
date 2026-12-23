@@ -51,7 +51,20 @@ public partial class TabViewModel : ObservableObject
     private bool _suppressSearchFilter;
     private long _searchGeneration;
     private long _navigationGeneration;
+
+    /// <summary>表示する場所を変え得る操作の世代。いまのフォルダーの背景の読み直しでは進めない。</summary>
+    private long _destinationGeneration;
+
+    /// <summary>読み込み中の移動先。読み込んでいないときの値は意味を持たない（<see cref="_isLoadingEntries"/> と組で見る）。</summary>
+    private string? _loadingPath;
     private long _addressRequestGeneration;
+
+    /// <summary>アドレスバーの確定で実在を確かめている要求の番号。無ければ 0。
+    /// 確定すると編集は終わるが、入力はまだ使うので、背景の読み直しで書き戻さない。</summary>
+    private long _resolvingAddressRequest;
+
+    /// <summary>アドレスバーの確定でファイルの実在を確かめる処理。テストでは応答の遅い場所の代わりに差し替える。</summary>
+    internal Func<string, bool> AddressFileExists { get; set; } = File.Exists;
     /// <summary>起動引数のファイルを親フォルダーへ解決し終えるまで、「上へ」が一時的なファイルパスを
     /// 現在地と誤認しないよう待ち合わせる初回ナビゲーション。</summary>
     private readonly Task _initialNavigationTask = Task.CompletedTask;
@@ -1757,8 +1770,18 @@ public partial class TabViewModel : ObservableObject
 
     private IDisposable? _watcherSubscription;
 
+    /// <summary><see cref="_watcherSubscription"/> が見ているフォルダー。</summary>
+    private string? _watcherPath;
+
     private void SetupWatcher(string path)
     {
+        // 同じフォルダーの読み直しでは購読を続ける。張り直すと、配信待ちの変更と張り直す間の変更が失われ、
+        // 列挙に間に合わなかった変更が F5 まで一覧に出ない。
+        if (_watcherSubscription is not null && WindowsPathIdentity.Instance.Equals(_watcherPath, path))
+        {
+            return;
+        }
+
         _watcherSubscription?.Dispose();
         _watcherSubscription = null;
         if (_isDetached || path == FileSystemService.ComputerPath)
@@ -1772,28 +1795,45 @@ public partial class TabViewModel : ObservableObject
         // 出来上がった購読を UI スレッドへ戻して受け取る。
         // 受け取るまでの間は NeedsShellRefreshBackup が「監視なし」と見なすが、
         // 余分な保険リフレッシュが 1 回走るだけなので安全側に倒れる。
-        var generation = _navigationGeneration;
-        _ = Task.Run(() =>
+        _ = SubscribeWatcherAsync(path, previous: null);
+    }
+
+    /// <summary><paramref name="previous"/> を閉じて購読を確立し、呼び出し元のスレッド（UI スレッド）で受け取る。</summary>
+    private async Task SubscribeWatcherAsync(string path, IDisposable? previous)
+    {
+        var subscription = await Task.Run(() =>
         {
-            var subscription = DirectoryObservationService.Subscribe(path, OnObservedDirectoryChanged);
-            if (subscription is null)
-            {
-                return;
-            }
-
-            Dispatcher.UIThread.Post(() =>
-            {
-                // 待っている間に別フォルダーへ移動した／タブが閉じたなら、この購読はもう要らない。
-                if (_isDetached || generation != _navigationGeneration)
-                {
-                    subscription.Dispose();
-                    return;
-                }
-
-                _watcherSubscription?.Dispose();
-                _watcherSubscription = subscription;
-            });
+            previous?.Dispose();
+            return DirectoryObservationService.Subscribe(path, OnObservedDirectoryChanged);
         });
+        if (subscription is null)
+        {
+            return;
+        }
+
+        // 待っている間に別フォルダーへ移った／タブが閉じた／先の購読が届いたなら、この購読はもう要らない。
+        // 移動の読み込み中はまだ元のフォルダーにいるので受け取る（移動が失敗すると監視が無いまま残るため）。
+        if (_isDetached || _watcherSubscription is not null || !WindowsPathIdentity.Instance.Equals(path, CurrentPath))
+        {
+            subscription.Dispose();
+            return;
+        }
+
+        _watcherSubscription = subscription;
+        _watcherPath = path;
+    }
+
+    /// <summary>
+    /// 利用者の「最新の情報に更新」で一覧を取り直せた後に、監視も作り直す。購読先は最初に解決した実体を
+    /// 見続けるため、ジャンクションの参照先が変わっても気付かず、止まった後の再試行も間隔が空くため。
+    /// 取り直せなかったときは呼ばない（フォルダーの復帰を待っている購読を捨てると、自動で戻らなくなる）。
+    /// 張り直しと重なった変更は拾えない。追加で読み直すと、直後の選択や次の更新を打ち消すので行わない。
+    /// </summary>
+    private void RestartWatcher(string path)
+    {
+        var previous = _watcherSubscription;
+        _watcherSubscription = null;
+        _ = SubscribeWatcherAsync(path, previous);
     }
 
     /// <summary>現在パスの一覧列挙を最後に開始した UTC 時刻。多重リフレッシュ抑止の判定に使う。</summary>
@@ -1820,7 +1860,7 @@ public partial class TabViewModel : ObservableObject
             // 検索中は結果を差し替えず、解除したときに読み直せるよう印だけ残す。
             if (SearchText.Length > 0)
             {
-                ChangesSkippedDuringSearch = true;
+                HasSkippedChanges = true;
                 return;
             }
 
@@ -1847,8 +1887,15 @@ public partial class TabViewModel : ObservableObject
     /// 巻き添えで落ちていた。ここでは変化した項目の情報だけを取り直し、増減した行だけを
     /// 一覧へ足し引きするので、他の行のコンテナには一切触れない。
     /// </summary>
-    private async Task ApplyDirectoryChangesAsync(DirectoryChangeBatch batch)
+    internal async Task ApplyDirectoryChangesAsync(DirectoryChangeBatch batch)
     {
+        // 列挙と前後した変更は列挙結果に含まれないことがあり、読み直しが古い内容で上書きする。
+        // いまの一覧へすぐ反映したうえで、差し替えた後の一覧へも反映し直す。
+        if (_isLoadingEntries)
+        {
+            _batchesDuringLoad.Add(batch);
+        }
+
         _pendingChangeBatches.Enqueue(batch);
         if (_isApplyingChangeBatches)
         {
@@ -1876,8 +1923,11 @@ public partial class TabViewModel : ObservableObject
 
     private bool _isApplyingChangeBatches;
 
-    /// <summary>検索中に届いて反映を見送ったフォルダー変更があるか。一覧を読み直したら下ろす。</summary>
-    internal bool ChangesSkippedDuringSearch { get; set; }
+    /// <summary>一覧の読み込み中に届いた監視バッチ。同じフォルダーの読み直しなら、差し替えた後に反映し直す。</summary>
+    private readonly List<DirectoryChangeBatch> _batchesDuringLoad = [];
+
+    /// <summary>検索中・別フォルダーの読み込み中に反映を見送ったフォルダー変更があるか。一覧を読み直したら下ろす。</summary>
+    internal bool HasSkippedChanges { get; set; }
 
     /// <summary>読み込みを始めるときに下ろした印の控え。一覧を差し替えずに終わったら戻す。</summary>
     private bool _changesSkippedBeforeLoad;
@@ -1890,7 +1940,7 @@ public partial class TabViewModel : ObservableObject
         if (path == FileSystemService.ComputerPath)
         {
             // ドライブ一覧はファイル単位の変更と対応しないため、従来どおり読み直す
-            NavigateTo(path, record: false);
+            ReloadForExternalChange();
             return;
         }
 
@@ -1924,8 +1974,17 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        if (_isDetached || generation != _navigationGeneration || !WindowsPathIdentity.Instance.Equals(path, CurrentPath))
+        if (_isDetached || !WindowsPathIdentity.Instance.Equals(path, CurrentPath))
         {
+            DisposeEntryImages(resolved.Select(item => item.Fresh).OfType<FileSystemEntry>());
+            return;
+        }
+
+        if (generation != _navigationGeneration)
+        {
+            // 取得中に読み込みが始まった。その読み込みが失敗して一覧が残ることもあるので、捨てずに取り直す。
+            DisposeEntryImages(resolved.Select(item => item.Fresh).OfType<FileSystemEntry>());
+            await ApplyDirectoryChangeBatchAsync(batch);
             return;
         }
 
@@ -3367,11 +3426,15 @@ public partial class TabViewModel : ObservableObject
         if (SearchText.Length > 0)
         {
             // 検索結果は差し替えず、解除したときに読み直す。
-            ChangesSkippedDuringSearch = true;
+            HasSkippedChanges = true;
         }
-        else if (!_isLoadingEntries)
+        else if (_isLoadingEntries)
         {
-            // 移動の読み込み中に読み直すと移動を打ち消すため、読み込みが済んだ一覧だけを対象にする。
+            // 読み込みを打ち消さず、同じ場所の読み込みの完了後か、別の場所への移動の失敗後に読み直す。
+            HasSkippedChanges = true;
+        }
+        else
+        {
             ReloadForExternalChange();
         }
     }
@@ -3407,7 +3470,10 @@ public partial class TabViewModel : ObservableObject
     /// <summary>フォルダー監視の全体読み直し・監視が無いときの保険の再読込など、外部変更による現在フォルダーの読み直し。
     /// 操作エラーの表示を件数で上書きしない（<see cref="ApplyFilter"/> の keepOperationError 参照）。</summary>
     internal void ReloadForExternalChange()
-        => _ = NavigateToCoreAsync(CurrentPath, record: false, allowPinnedPathUpdate: false, forceRefresh: false,
+        => _ = ReloadForExternalChangeAsync();
+
+    private Task ReloadForExternalChangeAsync()
+        => NavigateToCoreAsync(CurrentPath, record: false, allowPinnedPathUpdate: false, forceRefresh: false,
             externalChange: true);
 
     /// <summary>「開けませんでした」のステータスに入れる理由。アクセス拒否は OS の英文でなくロケールの文言にする。</summary>
@@ -3461,7 +3527,7 @@ public partial class TabViewModel : ObservableObject
             {
                 // Exists はアクセス不能時にも false になるため実際の列挙で確定する。前回失敗後に
                 // 再接続されて true へ戻った場合も、タブ選択時に一覧を復旧する。
-                await NavigateToAsync(path, record: false);
+                await ReloadForExternalChangeAsync();
             }
         }
         catch (OperationCanceledException)
@@ -3590,7 +3656,34 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
+        // 利用者が頼んでいない読み直しは、進行中の移動・検索・アドレスバーの入力を打ち切らない。
+        var isUnrequestedReload = externalChange && !forceRefresh && WindowsPathIdentity.Instance.Equals(path, CurrentPath);
+        if (isUnrequestedReload && _isLoadingEntries && _loadingPath is not null
+            && !WindowsPathIdentity.Instance.Equals(_loadingPath, CurrentPath))
+        {
+            // 別のフォルダーへ移動している最中。移動が成功すれば要らず、失敗したらそのときに読み直す。
+            HasSkippedChanges = true;
+            return;
+        }
+
+        if (_isLoadingEntries && _loadingPath is not null
+            && WindowsPathIdentity.Instance.Equals(_loadingPath, CurrentPath)
+            && !WindowsPathIdentity.Instance.Equals(path, CurrentPath))
+        {
+            // 読み直しの途中で別のフォルダーへ移る。移動に失敗してとどまったら、やめた読み直しをやり直す。
+            HasSkippedChanges = true;
+        }
+
         var generation = Interlocked.Increment(ref _navigationGeneration);
+        if (!isUnrequestedReload)
+        {
+            _destinationGeneration++;
+            // 確定の確認待ちは無効になったので、その入力はもう守らない。
+            _resolvingAddressRequest = 0;
+        }
+
+        _loadingPath = path;
+        _batchesDuringLoad.Clear();
         // 通常移動が履歴移動を置き換えたら、古い列挙の完了を待たず履歴操作を戻す。
         if (!ReferenceEquals(_historyNavigationOwner, historyNavigationOwner))
         {
@@ -3599,8 +3692,8 @@ public partial class TabViewModel : ObservableObject
         ResetThumbnailViewports();
         SetListLoadState(loading: true, failed: false);
         // 列挙の後・一覧の差し替え前に届いた変更は列挙結果に含まれないので、印は列挙を始める前に下ろす。
-        _changesSkippedBeforeLoad |= ChangesSkippedDuringSearch;
-        ChangesSkippedDuringSearch = false;
+        _changesSkippedBeforeLoad |= HasSkippedChanges;
+        HasSkippedChanges = false;
         // 同一パスの再読み込み（更新）ではスクロール / 選択を維持する。
         // 選択の保持・復元自体は ReplaceEntries が全経路共通で行うため、ここでは
         // SelectedEntry（アンカー）だけを追加で復元する。
@@ -3659,6 +3752,7 @@ public partial class TabViewModel : ObservableObject
                 {
                     Logger.LogException($"フォルダーを開けませんでした: {path}", ex);
                     FailNavigation(ex);
+                    await ReloadSkippedChangesAfterFailureAsync(ex);
                     return;
                 }
 
@@ -3711,13 +3805,33 @@ public partial class TabViewModel : ObservableObject
                 {
                     await ReplaySkippedNavigationAsync(skipped, origin, ex);
                 }
+                else
+                {
+                    await ReloadSkippedChangesAfterFailureAsync(ex);
+                }
                 return;
             }
             catch (Exception ex)
             {
                 if (_isDetached || generation != _navigationGeneration) return;
                 FailOpenFolder(ex);
+                await ReloadSkippedChangesAfterFailureAsync(ex);
                 return;
+            }
+        }
+
+        // 別のフォルダーを開けず元のフォルダーにとどまったとき、見送っていた変更をここで一覧へ出す。
+        // 検索の解除は読み込み中だと読み直しを移動に任せるため、ここで拾わないと F5 まで出ない。
+        // 読み直しそのものの失敗では繰り返さない。固定タブは失敗時に一覧を消すので対象にしない。
+        async Task ReloadSkippedChangesAfterFailureAsync(Exception ex)
+        {
+            if (HasSkippedChanges && SearchText.Length == 0 && !IsPinned && !_isDetached
+                && generation == _navigationGeneration
+                && !WindowsPathIdentity.Instance.Equals(path, CurrentPath))
+            {
+                await ReplaySkippedNavigationAsync(
+                    new SkippedNavigation(CurrentPath, AllowPinnedPathUpdate: false, ForceRefresh: false, ExternalChange: true),
+                    CurrentPath, ex);
             }
         }
 
@@ -3743,13 +3857,13 @@ public partial class TabViewModel : ObservableObject
         {
             // アクセス拒否は OS の英文メッセージでなく、ロケールの「アクセスが拒否されました」で示す。
             SetStatus("Text.Nav.OpenFailed", OpenFailedMessage(ex));
-            if (!externalChange || !IsEditingPath)
+            if (!externalChange || !HasAddressInput)
             {
                 PathText = CurrentPath;
             }
 
             // 同じフォルダーにとどまるので、読み込み前に見送っていた変更の印を戻す
-            ChangesSkippedDuringSearch |= _changesSkippedBeforeLoad;
+            HasSkippedChanges |= _changesSkippedBeforeLoad;
             _changesSkippedBeforeLoad = false;
             if (generation == _navigationGeneration)
             {
@@ -3766,14 +3880,14 @@ public partial class TabViewModel : ObservableObject
         // 同一フォルダーの読み直しかどうか。明示更新だけは表示資産も作り直す。
         // 移動と違って表示は基本そのままなので、一覧・パンくず・選択・サムネイルを作り直さない。
         var isReload = WindowsPathIdentity.Instance.Equals(path, CurrentPath);
-        // 利用者が頼んでいない読み直しは、進行中の検索やアドレスバーの入力を打ち切らない。
+        // 移動先が消えて PC へ切り替わることがあるので、開始時の判定を使い回さず差し替える場所で見直す。
         var isBackgroundReload = externalChange && isReload && !forceRefresh;
         if (isBackgroundReload && SearchText.Length > 0)
         {
             // 列挙中に検索が始まっていたら結果を差し替えず、解除したときに読み直す。
             DisposeEntryImages(entries);
             _changesSkippedBeforeLoad = false;
-            ChangesSkippedDuringSearch = true;
+            HasSkippedChanges = true;
             SetListLoadState(loading: false, failed: false);
             return;
         }
@@ -3803,7 +3917,11 @@ public partial class TabViewModel : ObservableObject
         if (!isBackgroundReload || !IsEditingPath)
         {
             IsEditingPath = false;
-            PathText = ToPathText(path);
+            // 確定した入力の実在を確かめている間は、背景の読み直しで書き戻さない（書き戻すと移動が捨てられる）。
+            if (!externalChange || !HasAddressInput)
+            {
+                PathText = ToPathText(path);
+            }
         }
 
         Title = folderDisplayName;
@@ -3826,7 +3944,7 @@ public partial class TabViewModel : ObservableObject
         // 読み直しで列挙中に立った印は残し、完了後にもう一度読み直す。
         if (!isReload)
         {
-            ChangesSkippedDuringSearch = false;
+            HasSkippedChanges = false;
         }
 
         _changesSkippedBeforeLoad = false;
@@ -3856,7 +3974,15 @@ public partial class TabViewModel : ObservableObject
             SelectionModifiedText = "";
         }
 
-        SetupWatcher(path);
+        if (isReload && forceRefresh && _watcherSubscription is not null)
+        {
+            RestartWatcher(path);
+        }
+        else
+        {
+            SetupWatcher(path);
+        }
+
         _searchCts?.Cancel();
         GoBackCommand.NotifyCanExecuteChanged();
         GoForwardCommand.NotifyCanExecuteChanged();
@@ -3908,12 +4034,29 @@ public partial class TabViewModel : ObservableObject
         if (forceRefresh) DisplayRefreshCompleted?.Invoke(this);
 
         // 検索中の読み直しは検索を解除して終わる。列挙中に届いて見送った変更は、ここで拾い直す。
-        // 検索していない間は印が立たないので、読み直しは繰り返さない。
-        if (ChangesSkippedDuringSearch && SearchText.Length == 0 && !_isDetached && generation == _navigationGeneration)
+        // 印は新しく見送りが起きたときだけ立つので、読み直しは繰り返さない。
+        if (_isDetached || generation != _navigationGeneration)
         {
+            return;
+        }
+
+        DirectoryChangeBatch[] lateBatches = isReload ? [.. _batchesDuringLoad] : [];
+        _batchesDuringLoad.Clear();
+        if (HasSkippedChanges && SearchText.Length == 0)
+        {
+            // 全体を読み直すので、読み込み中に届いた差分も含まれる。
             ReloadForExternalChange();
+            return;
+        }
+
+        foreach (var batch in lateBatches)
+        {
+            _ = ApplyDirectoryChangesAsync(batch);
         }
     }
+
+    /// <summary>アドレスバーに、まだ使う利用者の入力があるか（編集中、または確定して実在を確かめている間）。</summary>
+    private bool HasAddressInput => IsEditingPath || _resolvingAddressRequest != 0;
 
     /// <summary>直近でフォルダー別設定を適用したパス。初回ナビゲーション判定に使う。</summary>
     private string? _lastViewSettingsPath;
@@ -4146,7 +4289,7 @@ public partial class TabViewModel : ObservableObject
             {
                 await SearchRecursiveAsync();
             }
-            else if (SearchText.Length == 0 && ChangesSkippedDuringSearch && !_isLoadingEntries)
+            else if (SearchText.Length == 0 && HasSkippedChanges && !_isLoadingEntries)
             {
                 // 移動の読み込み中はここで読み直さない（移動を打ち消すため）。移動が一覧を差し替える。
                 // 印は読み直しが列挙の前に下ろし、失敗したときは戻す。
@@ -4608,7 +4751,9 @@ public partial class TabViewModel : ObservableObject
     {
         if (_isDetached) return;
         var request = ++_addressRequestGeneration;
-        var navigation = _navigationGeneration;
+        // 背景の読み直しは移動先を変えないので、待っている間に走っても要求を捨てない。
+        var destination = _destinationGeneration;
+        var origin = CurrentPath;
         var typedText = PathText;
         var input = PathText.Trim();
         if (input.Length == 0 || string.Equals(input, "PC", StringComparison.OrdinalIgnoreCase))
@@ -4638,18 +4783,34 @@ public partial class TabViewModel : ObservableObject
 
         bool isFile;
         bool existsAsFolder;
+        _resolvingAddressRequest = request;
         try
         {
             // UNC や切断ドライブの存在確認は、入力を処理する UI スレッドで待たない。
             (isFile, existsAsFolder) = await Task.Run(
-                () => (File.Exists(input), searchQuery is not null && Directory.Exists(input)),
+                () => (AddressFileExists(input), searchQuery is not null && Directory.Exists(input)),
                 _lifetimeCts.Token);
         }
         catch (OperationCanceledException) { return; }
+        finally
+        {
+            // 後から確定した要求の番号は消さない。
+            if (_resolvingAddressRequest == request)
+            {
+                _resolvingAddressRequest = 0;
+            }
+        }
 
         // 待っている間の再確定・移動・編集・タブ破棄を、古い要求で上書きしない。
-        if (_isDetached || request != _addressRequestGeneration || navigation != _navigationGeneration
+        if (_isDetached || request != _addressRequestGeneration || destination != _destinationGeneration
             || !string.Equals(typedText, PathText, StringComparison.Ordinal)) return;
+
+        if (searchQuery is not null && !WindowsPathIdentity.Instance.Equals(origin, CurrentPath))
+        {
+            // フォルダーが消えて背景の読み直しが PC へ切り替えた。元の場所での検索語は使えない。
+            PathText = ToPathText(CurrentPath);
+            return;
+        }
 
         if (searchQuery is not null && !isFile && !existsAsFolder)
         {
@@ -4748,6 +4909,7 @@ public partial class TabViewModel : ObservableObject
     /// </summary>
     public void CancelPathEditing()
     {
+        _resolvingAddressRequest = 0;
         IsEditingPath = false;
         // 検索結果の表示中は、検索語を出し続けて「いま何を探した結果か」を示す。
         PathText = SearchText.Length > 0 ? SearchText : ToPathText(CurrentPath);
@@ -6126,8 +6288,16 @@ public partial class TabViewModel : ObservableObject
         if (_historyNavigationOwner is not null)
         {
             Interlocked.Increment(ref _navigationGeneration);
+            _destinationGeneration++;
             SetHistoryNavigationOwner(null);
             SetListLoadState(loading: false, failed: false);
+            // 打ち切った移動は失敗の処理を通らないので、見送っていた変更をここで一覧へ出す。
+            HasSkippedChanges |= _changesSkippedBeforeLoad;
+            _changesSkippedBeforeLoad = false;
+            if (HasSkippedChanges && SearchText.Length == 0)
+            {
+                ReloadForExternalChange();
+            }
         }
         _back.Clear();
         _forward.Clear();
