@@ -712,6 +712,84 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task 検索結果からの移動が失敗したら途中で終わった操作の結果を探し直す(bool pinDuringMove) => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-failed-search");
+        temp.CreateFile("nukeep.txt");
+        temp.CreateFile("other.txt");
+        var gone = temp.CreateFile("nugone.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SearchText = "nu";
+            await WaitUntilAsync(() => tab.IsSearchResults && EntryNames(tab) == "nugone.txt,nukeep.txt", "移動前の検索");
+            var move = tab.NavigateToAsync(temp.Combine("bad|name"));
+            File.Delete(gone);
+            await tab.ReloadAfterOperationAsync();
+            if (pinDuringMove) tab.IsPinned = true;
+            await move;
+
+            await WaitUntilAsync(() => EntryNames(tab) == "nukeep.txt", "消えた項目を除いた検索結果");
+            await Task.Delay(100);
+            var statusKey = typeof(TabViewModel).GetField("_statusKey", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(tab);
+            Assert.Equal((true, "nu", "Text.Nav.OpenFailed"), (tab.IsSearchResults, tab.SearchText, statusKey));
+
+            tab.SearchText = "";
+            await WaitUntilAsync(() => EntryNames(tab) == "nukeep.txt,other.txt", "検索解除後の読み直し");
+        }
+        finally { tab.Detach(); }
+    });
+
+    // 移動が操作後の読み直しを打ち切る順序でも、固定が履歴の移動を打ち切る場合でも、消えた項目を残さない。
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task 検索中の操作の読み直しが打ち切られても結果を探し直し選択を保つ(bool pinDuringHistoryMove) => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("aborted-reload-search");
+        var origin = Directory.CreateDirectory(temp.Combine("origin")).FullName;
+        var before = Directory.CreateDirectory(temp.Combine("before")).FullName;
+        for (var i = 0; i < 300; i++) File.WriteAllText(Path.Combine(origin, $"nu{i:D3}.txt"), "");
+        var gone = Path.Combine(origin, "nugone.txt");
+        File.WriteAllText(gone, "");
+        var tab = await OpenAsync(before);
+        try
+        {
+            await tab.NavigateToAsync(origin);
+            tab.SearchText = "nu";
+            await WaitUntilAsync(() => tab.IsSearchResults && tab.Entries.Count == 301, "打ち切り前の検索");
+            var selected = tab.Entries.Single(e => e.Name == "nu299.txt");
+            SelectOnly(tab, selected);
+
+            File.Delete(gone);
+            Task reload;
+            Task move;
+            if (pinDuringHistoryMove)
+            {
+                tab.GoBackCommand.Execute(null);
+                move = Task.CompletedTask;
+                reload = tab.ReloadAfterOperationAsync();
+                tab.IsPinned = true;
+            }
+            else
+            {
+                reload = tab.ReloadAfterOperationAsync();
+                move = tab.NavigateToAsync(temp.Combine("bad|name"));
+            }
+
+            await Task.WhenAll(reload, move);
+            await WaitUntilAsync(() => tab.Entries.Count == 300, "消えた項目を除いた検索結果");
+
+            Assert.Equal((origin, true, "nu299.txt"), (tab.CurrentPath, tab.IsSearchResults, tab.SelectedEntry?.Name));
+        }
+        finally { tab.Detach(); }
+    });
+
     // 読み込み中のタブを固定しても、開けなかったのは別のフォルダーなので、いまの一覧は正しい。
     [Theory]
     [InlineData(false)]

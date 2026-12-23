@@ -2019,6 +2019,9 @@ public partial class TabViewModel : ObservableObject
     /// <summary>検索中・別フォルダーの読み込み中に反映を見送ったフォルダー変更があるか。一覧を読み直したら下ろす。</summary>
     internal bool HasSkippedChanges { get; set; }
 
+    /// <summary>操作の結果をまだ一覧へ反映していないか。移動に譲った後でその移動に失敗したときなどに、検索結果を探し直すのに使う。</summary>
+    private bool _operationReloadPending;
+
     /// <summary>読み込みを始めるときに下ろした印の控え。一覧を差し替えずに終わったら戻す。</summary>
     private bool _changesSkippedBeforeLoad;
 
@@ -2230,14 +2233,18 @@ public partial class TabViewModel : ObservableObject
     /// サブフォルダーを含む検索を実行する（最大 1000 件）。走査は複数のワーカーで並列に行い、
     /// 結果は全件が揃うのを待たず、見つかった順に少しずつ一覧へ出す。
     /// </summary>
-    /// <param name="keepOperationStatus">ファイル操作の後の探し直しで、操作の結果の表示を検索の件数で消さないとき true。</param>
-    public async Task SearchRecursiveAsync(bool keepOperationStatus = false)
+    /// <param name="redoAfterOperation">ファイル操作の後の探し直しなら true。操作の結果や移動の失敗の表示を
+    /// 検索の件数で消さず、項目を選んでいるときは選択が外れないよう、全件が揃ってから 1 回で差し替える。</param>
+    public async Task SearchRecursiveAsync(bool redoAfterOperation = false)
     {
         var query = SearchText.Trim();
         if (_isDetached || query.Length == 0 || CurrentPath == FileSystemService.ComputerPath)
         {
             return;
         }
+
+        // 操作が終わった後に始める検索は、操作の結果を含む。
+        _operationReloadPending = false;
 
         // Enter からの即時実行時、保留中の絞り込みデバウンスが後から発火して
         // 検索結果を上書きしないようにキャンセルしておく（デバウンス経由の呼び出しでは無害）。
@@ -2248,7 +2255,7 @@ public partial class TabViewModel : ObservableObject
         _searchCts = cts;
         var token = cts.Token;
         var generation = Interlocked.Increment(ref _searchGeneration);
-        if (!keepOperationStatus) SetStatus("Text.Search.Searching");
+        if (!redoAfterOperation) SetStatus("Text.Search.Searching");
         var statusBefore = (_statusKey, _statusArguments);
 
         var root = CurrentPath;
@@ -2300,6 +2307,9 @@ public partial class TabViewModel : ObservableObject
                && string.Equals(root, CurrentPath, StringComparison.OrdinalIgnoreCase)
                && string.Equals(query, SearchText.Trim(), StringComparison.Ordinal);
 
+        // 操作後の探し直しで項目を選んでいるときは、途中の結果で差し替えると、まだ届いていない項目の選択が外れる。
+        bool HoldsPartialResults() => redoAfterOperation && !started && HasSelection;
+
         // 溜めた結果を一覧へ足す。最初の 1 回で「検索結果を表示している」区間が始まる
         // （詳細表示の「場所」列はこのフラグで出す）。0 件でも最後に 1 回は呼び、空の結果を表示する。
         void Flush()
@@ -2333,7 +2343,7 @@ public partial class TabViewModel : ObservableObject
             while (true)
             {
                 var canRead = reader.WaitToReadAsync(token).AsTask();
-                if (pending.Count > 0 && !canRead.IsCompleted
+                if (!HoldsPartialResults() && pending.Count > 0 && !canRead.IsCompleted
                     && await Task.WhenAny(canRead, Task.Delay(SearchFlushIntervalMs, token)) != canRead)
                 {
                     // 新しい結果が来ない間も、溜めた分を取りこぼさず出す。
@@ -2343,8 +2353,11 @@ public partial class TabViewModel : ObservableObject
                         return;
                     }
 
-                    Flush();
-                    lastFlush = Stopwatch.GetTimestamp();
+                    if (!HoldsPartialResults())
+                    {
+                        Flush();
+                        lastFlush = Stopwatch.GetTimestamp();
+                    }
                 }
 
                 if (!await canRead)
@@ -2352,7 +2365,8 @@ public partial class TabViewModel : ObservableObject
                     break;
                 }
 
-                while (pending.Count < SearchBatchSize && reader.TryRead(out var item))
+                var holdsPartialResults = HoldsPartialResults();
+                while ((holdsPartialResults || pending.Count < SearchBatchSize) && reader.TryRead(out var item))
                 {
                     pending.Add(item);
                 }
@@ -2362,6 +2376,8 @@ public partial class TabViewModel : ObservableObject
                     cts.Cancel();
                     return;
                 }
+
+                if (holdsPartialResults) continue;
 
                 // 最初の結果はすぐ出す。以降は件数か時間でまとめる（1 回の増分は一覧の差分更新に収まる件数にする）。
                 if (!started
@@ -2398,7 +2414,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         Flush();
-        if (keepOperationStatus && statusBefore != (_statusKey, _statusArguments)) return;
+        if (redoAfterOperation && (_statusKey == "Text.Nav.OpenFailed" || statusBefore != (_statusKey, _statusArguments))) return;
         SetStatus(truncated ? "Text.Search.Truncated" : "Text.Search.Found", shown.Count);
     }
 
@@ -3760,6 +3776,8 @@ public partial class TabViewModel : ObservableObject
         // 利用者が移動先として頼んでいない読み直しは、進行中の移動・アドレスバーの入力を打ち切らない。
         var isUnrequestedReload = (externalChange || afterOperation) && !forceRefresh
             && WindowsPathIdentity.Instance.Equals(path, CurrentPath);
+        // 見送りでも、後の移動による打ち切りでも残るよう、始める前に立てる。一覧を差し替えたら下ろす。
+        _operationReloadPending |= afterOperation;
         if (isUnrequestedReload && IsLoadingAnotherFolder)
         {
             // 別のフォルダーへ移動している最中。移動が成功すれば要らず、失敗したらそのときに読み直す。
@@ -3935,9 +3953,17 @@ public partial class TabViewModel : ObservableObject
         // 読み直しそのものの失敗では繰り返さない。固定先を開けずに一覧を消したときは対象にしない。
         async Task ReloadSkippedChangesAfterFailureAsync(Exception ex)
         {
-            if (HasSkippedChanges && SearchText.Length == 0 && !LosesPinnedList() && !_isDetached
-                && generation == _navigationGeneration
-                && !WindowsPathIdentity.Instance.Equals(path, CurrentPath))
+            if (_isDetached || generation != _navigationGeneration || LosesPinnedList()
+                || WindowsPathIdentity.Instance.Equals(path, CurrentPath))
+            {
+                return;
+            }
+
+            if (SearchText.Length > 0)
+            {
+                SearchAgainAfterOperation();
+            }
+            else if (HasSkippedChanges)
             {
                 await ReplaySkippedNavigationAsync(
                     new SkippedNavigation(CurrentPath, AllowPinnedPathUpdate: false, ForceRefresh: false, ExternalChange: true),
@@ -4013,7 +4039,7 @@ public partial class TabViewModel : ObservableObject
             HasSkippedChanges = true;
             SetListLoadState(loading: false, failed: false);
             // 操作で消えた項目や変わった名前を結果に残さないよう、同じ語で探し直す。
-            if (keepsTypedSearch) _ = SearchRecursiveAsync(keepOperationStatus: true);
+            SearchAgainAfterOperation();
             return;
         }
 
@@ -4073,6 +4099,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         _changesSkippedBeforeLoad = false;
+        _operationReloadPending = false;
         // 移動で検索をリセット（エクスプローラーと同じ）。プロパティ経由だと OnSearchTextChanged
         // → ApplyFilter が二重に走るだけで害はないため素直にプロパティへ代入する。
         _suppressSearchFilter = true;
@@ -6496,6 +6523,13 @@ public partial class TabViewModel : ObservableObject
 
     private void ReloadAfterOperation() => _ = ReloadAfterOperationAsync();
 
+    /// <summary>操作の結果をまだ反映していなければ、消えた項目や変わる前の名前を検索結果に残さないよう、同じ語で探し直す。</summary>
+    private void SearchAgainAfterOperation()
+    {
+        if (!_operationReloadPending) return;
+        _ = SearchRecursiveAsync(redoAfterOperation: true);
+    }
+
     /// <summary>操作の後の読み直しを待ったあと、成功の表示を出してよいか。読み直しの失敗や、
     /// 待つ間に移った先のフォルダーの表示は消さない。</summary>
     private bool CanShowResultOver(string folder)
@@ -6567,7 +6601,11 @@ public partial class TabViewModel : ObservableObject
             // 打ち切った移動は失敗の処理を通らないので、見送っていた変更をここで一覧へ出す。
             HasSkippedChanges |= _changesSkippedBeforeLoad;
             _changesSkippedBeforeLoad = false;
-            if (HasSkippedChanges && SearchText.Length == 0)
+            if (SearchText.Length > 0)
+            {
+                SearchAgainAfterOperation();
+            }
+            else if (HasSkippedChanges)
             {
                 ReloadForExternalChange();
             }
