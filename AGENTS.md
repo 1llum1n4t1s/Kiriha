@@ -8,6 +8,7 @@ Kiriha は Windows 向けのファイルマネージャー（Avalonia UI、.NET 
 - テストと検証は、実ユーザーデータ（`%LocalAppData%` 配下の Kiriha 関連フォルダー、`HKCU\Software\Kiriha`）に触れず、隔離した保存先で行う。
 - コードコメント・XML ドキュメント・ログ・コミットメッセージは日本語で書く。利用者に見える文字列は `Text.*` キーを全ロケールへ足して参照し、リテラルにしない。
 - 補助コマンド（ターミナル、PowerShell、cmd、Explorer、エディター）は、文字列連結せず `TrustedProcessLauncher` と引数リストで起動する。
+- 共有パスを繰り返し読む処理は、認証の拒否（`NetworkAuthenticationError`）を「存在しない」や項目単位の失敗として握りつぶさず、最初の拒否で残りを止める。自動の再試行で AD のアカウントがロックされるため。
 - DI コンテナーは使わない。`MainWindowViewModel` から直接配線する。
 - `packages.lock.json` と `packages.project.lock.json` は手で編集・削除せず、restore で再生成して csproj と一緒にコミットする。
 - `IL3053` の抑制と `UseOptimizedPublish=false` は維持する。
