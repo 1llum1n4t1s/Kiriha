@@ -85,6 +85,7 @@ internal static class TerminalLauncher
         }
         catch (Exception ex)
         {
+            Logger.LogException($"ターミナルを開けませんでした: {folderPath}", ex);
             return ex.Message;
         }
     }

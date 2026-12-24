@@ -2057,10 +2057,15 @@ public partial class TabViewModel : ObservableObject
             // 無条件に「消えた」とすると、ディスク上に在る行を一覧から落としてしまう。
             // 存在しなければ TryCreateEntry が null を返すので、結果は従来と同じ。
             resolved = await Task.Run(
-                () => targets
-                    .Select(change => (change, FileSystemService.TryCreateEntry(change.FullPath, options)))
-                    .ToList(),
+                () => ResolveChanges(path, targets, options),
                 _lifetimeCts.Token);
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is { } code)
+        {
+            // 項目ごとに試すと認証を繰り返す。拒否は「消えた」ではないので、一覧は残して後の読み直しに任せる。
+            Logger.Log($"共有への認証が拒否されたため、フォルダーの変更を反映しませんでした: {path}: code={code}", LogLevel.Warning);
+            HasSkippedChanges = true;
+            return;
         }
         catch (OperationCanceledException)
         {
@@ -2082,6 +2087,32 @@ public partial class TabViewModel : ObservableObject
         }
 
         ApplyResolvedChanges(resolved);
+    }
+
+    /// <summary>変更のあった項目の現在の内容を取り直す。途中で認証が拒否されたら、残りを試さず例外にする。</summary>
+    internal static List<(DirectoryChange Change, FileSystemEntry? Fresh)> ResolveChanges(
+        string folder, List<DirectoryChange> targets, ShellOptions options)
+    {
+        var resolved = new List<(DirectoryChange Change, FileSystemEntry? Fresh)>(targets.Count);
+        try
+        {
+            _ = NetworkAuthenticationError.DirectoryExists(folder);
+            foreach (var change in targets)
+            {
+                var fresh = FileSystemService.TryCreateEntry(change.FullPath, options);
+                // TryCreateEntry は認証の拒否も「無い」にするため、無かったときだけ理由を確かめる。
+                if (fresh is null) _ = NetworkAuthenticationError.DirectoryExists(change.FullPath);
+                resolved.Add((change, fresh));
+            }
+
+            return resolved;
+        }
+        catch
+        {
+            // 取り直したばかりの行はサムネイルを持たない。
+            foreach (var (_, fresh) in resolved) fresh?.DisposeWindowsIcon();
+            throw;
+        }
     }
 
     /// <summary>取得し直した内容を母集合へ反映し、変化があれば並べ替え・絞り込みを通して一覧へ出す。</summary>
@@ -3640,6 +3671,7 @@ public partial class TabViewModel : ObservableObject
         try
         {
             var exists = await Task.Run(() => Directory.Exists(path), _lifetimeCts.Token);
+            if (exists) DirectoryObservationService.ResumeAfterAuthentication(path);
             if ((!exists || _lastListLoadFailed)
                 && !_isDetached
                 && generation == _navigationGeneration
@@ -3843,6 +3875,7 @@ public partial class TabViewModel : ObservableObject
                     // フォルダー列挙と同じバックグラウンド処理の中で行う。
                     var navigationPath = path;
                     string? selectionPath = null;
+                    NetworkAuthenticationError.ThrowIfDenied(navigationPath, automatic: !explicitOpen && !forceRefresh && !afterOperation);
                     if (File.Exists(navigationPath))
                     {
                         selectionPath = navigationPath;
@@ -4127,6 +4160,9 @@ public partial class TabViewModel : ObservableObject
             SelectionModifiedText = "";
         }
 
+        // 一覧を読めたので認証は通っている。認証の拒否で止めた監視があれば、ここで再開する。
+        // 監視による自動の読み直しでは再開しない（利用者の操作なしで認証を繰り返さないため）。
+        if (!externalChange && path != FileSystemService.ComputerPath) DirectoryObservationService.ResumeAfterAuthentication(path);
         if (isReload && forceRefresh && _watcherSubscription is not null)
         {
             _ = RestartWatcherAsync(path);
@@ -4945,6 +4981,7 @@ public partial class TabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            Logger.LogException($"ファイルを開けませんでした: {entry.FullPath}", ex);
             SetStatus("Text.Launch.Failed", ex.Message);
         }
     }
@@ -5041,6 +5078,7 @@ public partial class TabViewModel : ObservableObject
             }
             catch (Exception ex)
             {
+                Logger.LogException($"アドレスバーのファイルを開けませんでした: {input}", ex);
                 SetStatus("Text.Launch.Failed", ex.Message);
             }
 
@@ -5450,6 +5488,7 @@ public partial class TabViewModel : ObservableObject
         }
         else
         {
+            Logger.Log($"クリップボードへファイルを設定できませんでした: {targets.Count}件, 切り取り={cut}", LogLevel.Warning);
             SetStatus("Text.Clipboard.WriteFailed");
         }
     }
@@ -6014,6 +6053,7 @@ public partial class TabViewModel : ObservableObject
             var currentPath = CurrentPath;
             var path = await Task.Run(() => create(currentPath), _lifetimeCts.Token);
             FileUndoService.RecordCreated([path]);
+            Logger.Log($"新規作成しました: {path}");
             if (_isDetached || !WindowsPathIdentity.Instance.Equals(CurrentPath, currentPath))
             {
                 return;
@@ -6047,6 +6087,7 @@ public partial class TabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            Logger.LogException($"新規作成に失敗しました: {CurrentPath}", ex);
             SetStatus("Text.New.CreateFailed", ex.Message);
         }
         finally
@@ -6218,6 +6259,7 @@ public partial class TabViewModel : ObservableObject
             }
 
             FileUndoService.ForgetCreatedPath(entry.FullPath);
+            Logger.Log($"名前の入力が取り消されたため、新規作成した項目を削除しました: {entry.FullPath}");
             await ReloadAfterOperationAsync();
         }
         catch (OperationCanceledException)
@@ -6226,6 +6268,7 @@ public partial class TabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            Logger.LogException($"新規作成を取り消せませんでした: {entry.FullPath}", ex);
             SetStatus(isDirectory ? "Text.New.UndoFailed" : "Text.New.FileUndoFailed", ex.Message);
         }
     }
@@ -6275,6 +6318,7 @@ public partial class TabViewModel : ObservableObject
         }
         catch (Exception ex)
         {
+            Logger.LogException($"エクスプローラーを開けませんでした: {path ?? "PC"}", ex);
             SetStatus("Text.Launch.ExplorerFailed", ex.Message);
         }
     }

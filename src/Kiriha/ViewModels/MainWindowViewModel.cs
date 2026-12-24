@@ -577,6 +577,7 @@ public partial class MainWindowViewModel : ObservableObject
                 if (undoRoot is not null)
                 {
                     FileUndoService.RecordCreated([undoRoot]);
+                    Logger.Log($"ツリーから新規作成しました: {undoRoot}");
                 }
             }
             catch (Exception ex)

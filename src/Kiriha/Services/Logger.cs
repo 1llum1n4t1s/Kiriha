@@ -16,7 +16,9 @@ public static class Logger
     private static ILog? _logger;
     private static readonly Lock InitLock = new();
 
-    public static void Initialize()
+    /// <param name="filePrefix">ログファイル名の先頭。起動中の本体はログを開いたまま書き続けるため、
+    /// 本体と同時に動く別プロセスは同じファイルへ書けない。別の名前を渡して分ける。</param>
+    public static void Initialize(string filePrefix = "Kiriha")
     {
         lock (InitLock)
         {
@@ -34,10 +36,10 @@ public static class Logger
                 {
                     builder.AddSuperLightFile(opt =>
                     {
-                        opt.FileName = Path.Combine(dir, "Kiriha_${date:format=yyyyMMdd}.log");
+                        opt.FileName = Path.Combine(dir, filePrefix + "_${date:format=yyyyMMdd}.log");
                         opt.Layout = "${longdate} [${level:uppercase=true}] ${message}${onexception:inner=${newline}${exception:format=tostring}}";
                         opt.ArchiveAboveSize = 10L * 1024 * 1024;
-                        opt.ArchiveFileName = Path.Combine(dir, "Kiriha_${date:format=yyyyMMdd}_{#}.log");
+                        opt.ArchiveFileName = Path.Combine(dir, filePrefix + "_${date:format=yyyyMMdd}_{#}.log");
                         opt.ArchiveNumbering = ArchiveNumbering.Sequence;
                         opt.MaxArchiveFiles = 10;
                         opt.Encoding = System.Text.Encoding.UTF8;

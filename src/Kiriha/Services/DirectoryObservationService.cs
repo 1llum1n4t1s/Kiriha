@@ -18,6 +18,63 @@ internal static class DirectoryObservationService
     /// テストが短縮するためだけに差し替え可能にしており、製品の既定値は変えない。</summary>
     internal static int[] RestartDelaysMilliseconds = [2000, 4000, 8000, 16000, 30000];
 
+    /// <summary>同じルートへの再試行を 1 件ずつにする。認証が拒否されたら、待っている残りを試さずに止める。</summary>
+    private static readonly Dictionary<string, SemaphoreSlim> RestartTurns = new(WindowsPathIdentity.Instance);
+
+    /// <summary>まとめて止める範囲。共有ならそのルート、ローカルなら他のフォルダーを巻き込まないよう自分自身。</summary>
+    private static string GetRoot(string path) => NetworkAuthenticationError.GetShareRoot(path) ?? path;
+
+    private static SemaphoreSlim GetRestartTurn(string root)
+    {
+        // ローカルは範囲が自分自身だけなので、控えを残さない。
+        if (NetworkAuthenticationError.GetShareRoot(root) is null) return new SemaphoreSlim(1, 1);
+        lock (Gate)
+        {
+            if (!RestartTurns.TryGetValue(root, out var turn))
+            {
+                turn = new SemaphoreSlim(1, 1);
+                RestartTurns.Add(root, turn);
+            }
+
+            return turn;
+        }
+    }
+
+    /// <summary>
+    /// 認証の拒否で止めた監視を、同じルートの分だけ再開する。利用者の操作で一覧を読めた（認証が通った）後に呼ぶ。
+    /// 止めた監視が無ければ何もしない。
+    /// </summary>
+    public static void ResumeAfterAuthentication(string path)
+    {
+        NetworkAuthenticationError.ClearDenial(path);
+        var root = GetRoot(path);
+        lock (Gate)
+        {
+            foreach (var observation in Observations.Values.ToArray())
+            {
+                if (WindowsPathIdentity.Instance.Equals(observation.Root, root)) observation.Resume();
+            }
+        }
+    }
+
+    /// <summary>認証が拒否されたルートで、再試行中の監視をすべて止める。</summary>
+    private static void SuspendRoot(string root, Observation origin, Exception error)
+    {
+        lock (Gate)
+        {
+            origin.Suspend();
+            foreach (var observation in Observations.Values.ToArray())
+            {
+                if (observation.IsRestarting && WindowsPathIdentity.Instance.Equals(observation.Root, root))
+                    observation.Suspend();
+            }
+        }
+
+        Logger.Log(
+            $"共有への認証が拒否されたため、フォルダー監視の自動再試行を止めました（手動の更新で再開します）: {root}: code={NetworkAuthenticationError.GetCode(error)}",
+            LogLevel.Warning);
+    }
+
     /// <summary>
     /// 変更通知を購読する。callback には「そのフォルダーで実際に何が起きたか」を渡す。
     /// 購読側は該当項目だけを更新でき、<see cref="DirectoryChangeBatch.NeedsFullReload"/> の
@@ -113,12 +170,43 @@ internal static class DirectoryObservationService
         private bool _pendingFullReload;
         private long _lastEventTicksUtc;
         private bool _disposed;
+
+        /// <summary>認証の拒否で再試行を止めているか。Gate ロック下で読み書きする。</summary>
+        private bool _suspended;
+
+        public string Root { get; }
+
+        /// <summary>再試行中か。Gate ロック下で読むこと。</summary>
+        public bool IsRestarting => _restartCts is not null;
+
         public List<Action<DirectoryChangeBatch>> Callbacks { get; } = [];
 
         public Observation(string path)
         {
             _path = path;
+            Root = GetRoot(path);
             _watcher = CreateWatcher();
+        }
+
+        /// <summary>再試行を止める。Gate ロック下で呼ぶこと。</summary>
+        public void Suspend()
+        {
+            if (_disposed) return;
+            _suspended = true;
+            var restartCts = _restartCts;
+            _restartCts = null;
+            restartCts?.Cancel();
+        }
+
+        /// <summary>止めた再試行を始め直す。Gate ロック下で呼ぶこと。</summary>
+        public void Resume()
+        {
+            if (_disposed || !_suspended) return;
+            _suspended = false;
+            var restartCts = new CancellationTokenSource();
+            _restartCts = restartCts;
+            // 呼び出し元は UI スレッド。そのまま始めると、待った後の同期 I/O も UI スレッドへ戻って画面が固まる。
+            _ = Task.Run(() => RestartWatcherAsync(restartCts));
         }
 
         private IDisposable CreateWatcher()
@@ -137,26 +225,43 @@ internal static class DirectoryObservationService
 
                 // 再開中のエラーも世代へ残す。停止済みの新しい購読を採用しないために使う。
                 _watcherErrorGeneration++;
-                if (_restartCts is not null) return;
+                if (_restartCts is not null || _suspended) return;
+                // 同じ共有が既に認証を拒否しているなら、遅れて届いたこのエラーでも試さず、一緒に再開を待つ。
+                if (Observations.Values.Any(other => other._suspended && WindowsPathIdentity.Instance.Equals(other.Root, Root)))
+                {
+                    _suspended = true;
+                    return;
+                }
 
                 restartCts = new CancellationTokenSource();
                 _restartCts = restartCts;
             }
 
             Logger.LogException($"フォルダー監視でエラーが発生しました: {_path}", e.GetException());
+            if (NetworkAuthenticationError.GetCode(e.GetException()) is not null)
+            {
+                SuspendRoot(Root, this, e.GetException());
+                restartCts.Dispose();
+                return;
+            }
+
             _ = RestartWatcherAsync(restartCts);
         }
 
         private async Task RestartWatcherAsync(CancellationTokenSource restartCts)
         {
             var delays = RestartDelaysMilliseconds;
+            var token = restartCts.Token;
+            var turn = GetRestartTurn(Root);
             (Type Type, int HResult)? lastFailure = null;
             try
             {
                 for (var attempt = 0; ; attempt++)
                 {
                     var delay = delays[Math.Min(attempt, delays.Length - 1)];
-                    await Task.Delay(delay, restartCts.Token);
+                    await Task.Delay(delay, token);
+                    await turn.WaitAsync(token);
+                    using var turnHolder = new RestartTurn(turn);
                     // 破棄も生成も同期 I/O になるため、Gate を握ったままでは行わない
                     // （握ると、無関係なフォルダーを見ている他タブの通知まで巻き添えで止まる）。
                     // ロックの外で作り直し、差し替えだけロック内で確定する。
@@ -175,8 +280,14 @@ internal static class DirectoryObservationService
                         previous.Dispose();
                         // 削除・移動・切断中は復帰を待つ。存在しないパスで毎回 watcher を
                         // 生成すると ArgumentException を記録し続ける。I/O は Gate の外で行う。
-                        if (!Directory.Exists(_path)) continue;
+                        if (!NetworkAuthenticationError.DirectoryExists(_path)) continue;
                         fresh = CreateWatcher();
+                    }
+                    catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
+                    {
+                        // 無効な資格情報で繰り返すとアカウントがロックされるため、利用者の操作まで試さない。
+                        SuspendRoot(Root, this, ex);
+                        return;
                     }
                     catch (Exception ex) when (
                         (ex is ArgumentException or IOException or UnauthorizedAccessException)
@@ -200,7 +311,8 @@ internal static class DirectoryObservationService
                     {
                         lock (Gate)
                         {
-                            disposed = _disposed;
+                            // 作り直している間に認証の拒否で止められた（または別の再開に替わった）なら採用しない。
+                            disposed = _disposed || !ReferenceEquals(_restartCts, restartCts);
                             if (!disposed && errorGeneration == _watcherErrorGeneration)
                             {
                                 _watcher = fresh;
@@ -223,6 +335,7 @@ internal static class DirectoryObservationService
                     if (restarted)
                     {
                         Logger.Log($"フォルダー監視を再開しました: {_path}");
+                        NetworkAuthenticationError.ClearDenial(_path);
                         // 停止中に見逃した変更は差分では埋められないため、全体の読み直しを依頼する
                         RequestFullReload();
                         return;
@@ -244,6 +357,12 @@ internal static class DirectoryObservationService
                 }
                 restartCts.Dispose();
             }
+        }
+
+        /// <summary>再試行の順番を、どの経路で抜けても返す。</summary>
+        private readonly struct RestartTurn(SemaphoreSlim turn) : IDisposable
+        {
+            public void Dispose() => turn.Release();
         }
 
         /// <summary>差分では追随できないことが分かったので、次の配信で全体の読み直しを依頼する。</summary>

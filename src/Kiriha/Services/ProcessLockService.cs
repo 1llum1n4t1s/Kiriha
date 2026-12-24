@@ -176,6 +176,7 @@ internal static partial class ProcessLockService
                     // そのプロセスが起動した別用途のヘルパーまで巻き込みうる。子プロセス自身もロック元なら
                     // Restart Manager が別項目として返すため、このループで個別に扱える。
                     proc.Kill();
+                    Logger.Log($"ロック元のプロセスへ終了を要求しました: {process.ProcessName} (PID {process.ProcessId})");
                     terminatedProcesses.Add(proc);
                     proc = null;
                 }
@@ -183,9 +184,12 @@ internal static partial class ProcessLockService
                 {
                     // 対象プロセスが既に終了している。他のプロセスの終了は続行する。
                 }
-                catch (Win32Exception)
+                catch (Win32Exception ex)
                 {
                     // 権限不足などで終了できなかった。他のプロセスの終了は続行する。
+                    Logger.Log(
+                        $"ロック元のプロセスを終了できませんでした: {process.ProcessName} (PID {process.ProcessId}), win32={ex.NativeErrorCode}",
+                        LogLevel.Warning);
                 }
                 catch (InvalidOperationException)
                 {
@@ -210,6 +214,7 @@ internal static partial class ProcessLockService
                 catch (OperationCanceledException)
                 {
                     // 終了しないプロセスがあっても無限待機せず、従来どおり削除の再試行へ進む。
+                    Logger.Log("ロック元のプロセスが期限内に終了しませんでした", LogLevel.Warning);
                 }
                 catch (InvalidOperationException)
                 {

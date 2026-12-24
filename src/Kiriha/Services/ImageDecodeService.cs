@@ -526,7 +526,7 @@ internal static class ImageDecodeService
         {
             return ReadAllBytes(path, maxBytesExclusive);
         }
-        catch (IOException ex)
+        catch (IOException ex) when (NetworkAuthenticationError.GetCode(ex) is null)
         {
             // 仮想ドライブの実体取得失敗は一時的なことがあるため、少し待って 1 回だけ読み直す
             Logger.Log($"画像ファイルを読み込めませんでした（再試行します）: {path} ({ex.Message})", LogLevel.Debug);

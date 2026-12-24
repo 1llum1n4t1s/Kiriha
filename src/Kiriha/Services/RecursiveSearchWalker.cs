@@ -231,6 +231,12 @@ internal static class RecursiveSearchWalker
         {
             throw;
         }
+        catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
+        {
+            // 残りのフォルダーでも認証を繰り返すとアカウントがロックされ得るため、検索ごと止める。
+            stop.Cancel();
+            throw;
+        }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             // 走査の途中で消えた・読めなくなったフォルダーは、その配下だけ飛ばして続ける。

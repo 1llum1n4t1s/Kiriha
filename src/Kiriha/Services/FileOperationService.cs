@@ -81,6 +81,18 @@ internal static partial class FileOperationService
         bool renameOnCollision = false,
         List<FileOperationTransfer>? completed = null)
     {
+        // 認証が拒否される宛先へ項目ごとの存在確認を続けると、アカウントがロックされ得るため、最初の 1 回で止める。
+        try
+        {
+            _ = NetworkAuthenticationError.DirectoryExists(destDir);
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is { } code)
+        {
+            Interlocked.Increment(ref _operationSequence);
+            Logger.Log($"宛先への認証が拒否されたため、ファイル操作を始めませんでした: code={code}, to={destDir}", LogLevel.Warning);
+            return new FileOperationResult(FileOperationOutcome.Failed, code);
+        }
+
         var sink = new FileOperationTrackingSink();
         var sourceSet = sources.ToHashSet(WindowsPathIdentity.Instance);
         // 既存項目を上書き・結合した場合に履歴の Undo がその項目を消してしまわないよう、
@@ -110,7 +122,9 @@ internal static partial class FileOperationService
                 return 0;
             },
             destDir,
-            sink);
+            sink,
+            sources.Count,
+            sources.FirstOrDefault());
 
         if (completed is not null)
         {
@@ -170,7 +184,9 @@ internal static partial class FileOperationService
                 return 0;
             },
             destination: null,
-            sink);
+            sink,
+            sources.Count,
+            sources.FirstOrDefault());
 
         // 成否に関わらず回収する。FOFX_EARLYFAILURE は「最初の失敗で中断」なので、
         // 複数選択のうち先に処理された項目は既にごみ箱へ入っている。成功時だけ受け取っていたときは、
@@ -219,7 +235,9 @@ internal static partial class FileOperationService
                 return 0;
             },
             destination: null,
-            sink);
+            sink,
+            items.Count,
+            items.Count > 0 ? items[0].OriginalPath : null);
 
         restored?.AddRange(sink.Moved);
         return result;
@@ -227,7 +245,11 @@ internal static partial class FileOperationService
 
     /// <summary>ごみ箱を空にする（システム確認ダイアログあり）。</summary>
     public static void EmptyRecycleBin(nint hwnd)
-        => SHEmptyRecycleBinW(hwnd, 0, 0);
+    {
+        // 確認の取消や、すでに空の場合も失敗の HRESULT が返るため、成否を決めつけず値だけを残す。
+        var hr = SHEmptyRecycleBinW(hwnd, 0, 0);
+        Logger.Log($"ごみ箱を空にする操作が終わりました: hr=0x{hr:X8}");
+    }
 
     [LibraryImport("shell32.dll")]
     private static partial int SHEmptyRecycleBinW(nint hwnd, nint pszRootPath, uint flags);
@@ -244,7 +266,9 @@ internal static partial class FileOperationService
             "名前の変更",
             (operation, _) => operation.RenameItem(CreateShellItem(source), Path.GetFileName(newPath), 0),
             destination: null,
-            sink);
+            sink,
+            itemCount: 1,
+            $"{source} -> {Path.GetFileName(newPath)}");
 
         renamed?.AddRange(sink.Renamed);
         return result;
@@ -317,7 +341,9 @@ internal static partial class FileOperationService
                 return 0;
             },
             destination: null,
-            sink);
+            sink,
+            transfers.Count,
+            transfers.Count > 0 ? $"{transfers[0].SourcePath} -> {transfers[0].DestinationPath}" : null);
 
         if (completed is not null)
         {
@@ -396,9 +422,12 @@ internal static partial class FileOperationService
         string operationName,
         Func<IFileOperation, IShellItem?, int> queue,
         string? destination,
-        IFileOperationProgressSink? sink = null)
+        IFileOperationProgressSink? sink,
+        int itemCount,
+        string? firstItem)
     {
         Interlocked.Increment(ref _operationSequence);
+        var timer = Stopwatch.StartNew();
         var result = new FileOperationResult(FileOperationOutcome.Failed, 0);
         Exception? error = null;
 
@@ -433,6 +462,10 @@ internal static partial class FileOperationService
             return new FileOperationResult(FileOperationOutcome.Failed, ToErrorCode(Marshal.GetHRForException(error)));
         }
 
+        // 失敗の詳細は ExecuteCore が WARN で残す。ここでは成否を問わず、いつ何をしたかを 1 操作 1 行で残す。
+        // 所要時間には、シェルの確認や競合のダイアログで待った時間も含まれる。
+        Logger.Log(
+            $"ファイル操作が終わりました: 操作={operationName}, 結果={result.Outcome}, 件数={itemCount}, 所要={timer.ElapsedMilliseconds}ms, 先頭={firstItem}, to={destination}");
         return result;
     }
 

@@ -155,7 +155,9 @@ internal static partial class Program
 
         try
         {
-            BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            var exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
+            // この行が無いまま次の起動が記録されていれば、強制終了かクラッシュと分かる。
+            Logger.Log($"Kiriha を終了しました（終了コード {exitCode}）");
         }
         catch (Exception ex)
         {
@@ -500,6 +502,9 @@ internal static partial class Program
         }
         catch (Exception ex)
         {
+            // 転送だけの起動はログの初期化より前に終わる。成功は受信側が記録するので、失敗のときだけ用意する。
+            // 旧版からのデータ移行を妨げないよう、保存先がまだ無ければ作らない。
+            if (Directory.Exists(AppStoragePaths.LogsDirectory)) Logger.Initialize("KirihaForward");
             Logger.LogException("既存のKirihaへ起動通知を送信できませんでした", ex);
         }
     }
