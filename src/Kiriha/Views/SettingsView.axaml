@@ -61,6 +61,8 @@
                                            Text="{DynamicResource Text.Settings.Startup.PathCaption}" />
                                 <TextBox Classes="settingsfield"
                                          Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptStartupPath}"
+                                         LostFocus="StartupPath_LostFocus"
+                                         KeyDown="StartupPath_KeyDown"
                                          MinWidth="400" HorizontalAlignment="Left" />
                                 <CheckBox Content="{DynamicResource Text.Settings.Startup.RestoreTabs}" Margin="0,8,0,0"
                                           IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptRestoreAllTabs}" />

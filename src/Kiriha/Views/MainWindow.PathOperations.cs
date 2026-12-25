@@ -177,7 +177,8 @@ public partial class MainWindow
         }
 
         var newName = await PromptTextAsync(LocalizationService.Text("Text.Command.Rename"), oldName);
-        if (newName is null)
+        // 前後に空白を持つ実在の名前を、未編集の確定で改名しない。
+        if (newName is null || newName == oldName)
         {
             return;
         }

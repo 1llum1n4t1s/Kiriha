@@ -1,6 +1,8 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Interactivity;
 using Avalonia.LogicalTree;
+using Avalonia.Threading;
 using Kiriha.Services;
 using Kiriha.ViewModels;
 
@@ -12,6 +14,38 @@ public partial class SettingsView : UserControl
     public SettingsView()
     {
         InitializeComponent();
+    }
+
+    private void StartupPath_LostFocus(object? sender, RoutedEventArgs e)
+    {
+        if (sender is not TextBox box) return;
+        if (box.ContextFlyout is { IsOpen: true } menu)
+        {
+            // メニューは全欄で共有される。別の欄で開いたときに書き換えると閉じてしまうので、閉じてから整える。
+            if (menu.Target != box) menu.Closed += OnClosed;
+            return;
+
+            void OnClosed(object? s, EventArgs args)
+            {
+                menu.Closed -= OnClosed;
+                if (!box.IsFocused && TopLevel.GetTopLevel(box) is not Window { IsActive: false }) TrimText(box);
+            }
+        }
+        // 別ウィンドウへ移っただけでも LostFocus が来る。書きかけの欄は整えない。
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (TopLevel.GetTopLevel(box) is not Window { IsActive: false }) TrimText(box);
+        });
+    }
+
+    private void StartupPath_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Enter && sender is TextBox box) TrimText(box);
+    }
+
+    private static void TrimText(TextBox box)
+    {
+        if (box.Text is { } text) box.Text = text.Trim();
     }
 
     private void CheckUpdate_Click(object? sender, RoutedEventArgs e)

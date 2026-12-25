@@ -5734,6 +5734,8 @@ public partial class TabViewModel : ObservableObject
         // 入力不備で改名できなかった場合も、後の通常リネームのキャンセルで削除されないようにする。
         _pendingNewItemPaths.Remove(entry.FullPath);
 
+        // 前後に空白を持つ実在の名前を、未編集の確定で改名しない。
+        if (newName == entry.Name) return null;
         newName = newName.Trim();
         if (newName.Length == 0 || newName == entry.Name)
         {

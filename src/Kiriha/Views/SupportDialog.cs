@@ -38,7 +38,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
         MinHeight = 72,
         MaxLength = 10_000,
     };
-    private readonly TextBox _codeBox = new() { MaxLength = 6, Width = 160 };
+    private readonly TextBox _codeBox = new() { MaxLength = 32, Width = 160 };
     private readonly StackPanel _codePanel = new()
     {
         IsVisible = false,

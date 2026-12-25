@@ -1550,6 +1550,22 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     }
 
+    [Fact]
+    public async Task 先頭に空白を持つ名前を未編集で確定しても改名しない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("rename-space");
+        temp.CreateFile(" old.txt", 3);
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            var renamed = await tab.CommitRenameAsync(tab.Entries.Single(), " old.txt");
+
+            Assert.Equal((null, " old.txt"), (renamed, Listing(temp.Root)));
+        }
+        finally { tab.Detach(); }
+    }
+
     // 完了時に選択を動かすと、続く削除などが利用者の選び直した項目以外へ向く。
     [Theory]
     [InlineData(null, "new.txt")]

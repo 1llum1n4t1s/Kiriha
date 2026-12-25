@@ -1129,13 +1129,17 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private string? _startupPathInput;
+
     /// <summary>設定タブ: 起動フォルダー。</summary>
     public string OptStartupPath
     {
-        get => _settings.StartupPath;
+        // 整えた値を入力中の欄へ返すとカーソルがずれるので、入力したままを返す。欄は確定時に View がそろえる。
+        get => _startupPathInput is { } input && input.Trim() == _settings.StartupPath ? input : _settings.StartupPath;
         set
         {
-            _settings.StartupPath = value;
+            _startupPathInput = value ?? "";
+            _settings.StartupPath = _startupPathInput.Trim();
             SaveSettings();
             OnPropertyChanged();
         }
