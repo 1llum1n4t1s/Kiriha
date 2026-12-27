@@ -223,6 +223,15 @@ public partial class MainWindow : Window
                         // プロパティ側へ一本化する。
                         ApplyGalleryFullScreen(vm.IsGalleryFullScreen);
                     }
+                    else if (args.PropertyName is nameof(MainWindowViewModel.OptSharpenGallery)
+                             or nameof(MainWindowViewModel.OptSharpenStrength))
+                    {
+                        _mediaViewer?.ViewModel.RefreshRendering();
+                    }
+                    else if (args.PropertyName == nameof(MainWindowViewModel.IsGalleryMlReady))
+                    {
+                        _mediaViewer?.ViewModel.NotifyMlState();
+                    }
                     else if (args.PropertyName == nameof(MainWindowViewModel.SelectedTab))
                     {
                         UpdateGallerySidebarWidth();
@@ -277,6 +286,7 @@ public partial class MainWindow : Window
         // 実際のクリップボード状態に追従する（古い「切り取り中」表示が残らない）。
         Activated += (_, _) =>
         {
+            UseAsFileOperationOwner(this);
             memoryTrimmer.OnActivated();
             Services.ClipboardFileService.SyncFromClipboard();
             ViewModel?.NotifyClipboardChanged();
@@ -455,7 +465,7 @@ public partial class MainWindow : Window
 
         // ビューアーが残るとプロセスが終わらない（ShutdownMode が既定のため）ので、
         // 終了が確定したここで閉じる。ビューアー自身の保存は Closing で走る。
-        _mediaViewer?.Close();
+        _mediaViewer?.CloseNow();
 
         var monitor = Screens.ScreenFromWindow(this)?.WorkingArea;
         var monitorWorkingArea = monitor is { } wa
@@ -2381,7 +2391,8 @@ public partial class MainWindow : Window
     {
         var parts = ConfirmDialog.Build(
             title, message, ViewModel?.OptUseAcrylicBackground ?? false, confirmText, cancelByDefault, showCancel);
-        await parts.Dialog.ShowDialog(this);
+        // ビューアーから始めた操作の確認は、そちらへ出す（こちらが最小化・トレイ格納中だと見えない・出せない）
+        await parts.Dialog.ShowDialog(_mediaViewer is { IsActive: true } viewer ? viewer : this);
         return parts.Confirmed;
     }
 
@@ -2876,9 +2887,19 @@ public partial class MainWindow : Window
         // 回転・削除のあとは、開いた元のタブの一覧を読み直してもらう（フォルダー監視が使えないタブの保険）
         void AfterFileChange() => RefreshAfterShellOperation(tab);
 
+        async void FollowRename(string oldPath, string newPath)
+        {
+            vm.FollowRename(oldPath, newPath);
+            // 大文字・小文字だけの変更は、ツリーが古い表記のまま残るので読み直す
+            if (RenameWorkflow.IsCaseOnly(oldPath, newPath))
+            {
+                await vm.RefreshSidebarTreeAsync();
+            }
+        }
+
         if (_mediaViewer is { } viewer)
         {
-            viewer.Open(items, index, AfterFileChange);
+            viewer.Open(items, index, AfterFileChange, FollowRename);
             return true;
         }
 
@@ -2890,7 +2911,12 @@ public partial class MainWindow : Window
             {
                 _mediaViewer = null;
             }
+
+            UseAsFileOperationOwner(this);
         };
+        // シェルの確認（完全な削除など）は、操作を始めたウィンドウの上へ出す。メインのままだと、
+        // 最小化・トレイ格納中に確認が見えず、操作が止まったままになる
+        viewer.Activated += (_, _) => UseAsFileOperationOwner(viewer);
 
         // 表示前にサイズ・位置・最大化を復元する（メインウィンドウのある画面の作業領域を基準にする）
         var workArea = Screens.ScreenFromWindow(this)?.WorkingArea;
@@ -2900,9 +2926,17 @@ public partial class MainWindow : Window
             RenderScaling,
             WindowPlacementService.IsPositionOnAnyMonitor);
         viewer.ApplyFrame(frame);
-        viewer.Open(items, index, AfterFileChange);
+        viewer.Open(items, index, AfterFileChange, FollowRename);
         viewer.Show();
         return true;
+    }
+
+    private static void UseAsFileOperationOwner(Window window)
+    {
+        if (window.TryGetPlatformHandle() is { } handle)
+        {
+            FileOperationService.SetOwnerWindow(handle.Handle);
+        }
     }
 
     /// <summary>
@@ -5117,6 +5151,8 @@ public partial class MainWindow : Window
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
+        // 他のアプリからのドロップではこのウィンドウがアクティブにならず、所有者がビューアーのまま残っている
+        UseAsFileOperationOwner(this);
         var rightDrop = _rightButtonDragObserved;
         _rightButtonDragObserved = false;
         UpdateTabHoverSwitch(null);

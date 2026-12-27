@@ -262,6 +262,9 @@ internal static class DirectoryObservationService
                     await Task.Delay(delay, token);
                     await turn.WaitAsync(token);
                     using var turnHolder = new RestartTurn(turn);
+                    // 取り消しと順番の返却が続けて起きると、WaitAsync は取り消し済みでも順番を渡すことがある。
+                    // 認証の拒否で止められた後にもう一度試さないよう、ここで確かめ直す。
+                    token.ThrowIfCancellationRequested();
                     // 破棄も生成も同期 I/O になるため、Gate を握ったままでは行わない
                     // （握ると、無関係なフォルダーを見ている他タブの通知まで巻き添えで止まる）。
                     // ロックの外で作り直し、差し替えだけロック内で確定する。

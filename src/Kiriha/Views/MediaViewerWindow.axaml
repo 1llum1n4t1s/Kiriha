@@ -20,7 +20,7 @@
     </Window.Styles>
 
     <Grid ColumnDefinitions="*,Auto">
-        <Grid Grid.Column="0" RowDefinitions="*,Auto">
+        <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto">
             <!-- Background を敷かないと画像の外（レターボックス）がヒットテスト対象外になり、
                  背景上ではホイール・クリックが効かなくなる -->
             <Panel x:Name="ImageArea"
@@ -43,6 +43,8 @@
                            HorizontalAlignment="Center" VerticalAlignment="Center"
                            RenderOptions.BitmapInterpolationMode="HighQuality" />
                     <c:VideoFrameView Frame="{Binding Video.VideoFrame}"
+                                      Gamma="{Binding Gamma}"
+                                      Revision="{Binding VideoRenderRevision}"
                                       IsVisible="{Binding Video.IsVideoPreview}"
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Panel>
@@ -100,7 +102,8 @@
                                    Text="{Binding PositionText}" Margin="4,0,12,0" />
 
                         <!-- 拡大縮小。倍率の表示は実寸に対する割合で、押すとウィンドウに収めた状態へ戻る -->
-                        <Grid Grid.Column="1" HorizontalAlignment="Left"
+                        <WrapPanel Grid.Column="1" VerticalAlignment="Center">
+                        <Grid Margin="0,0,16,0"
                               ColumnDefinitions="Auto,Auto,Auto,Auto">
                             <Button Grid.Column="0" Classes="videobtn"
                                     Command="{Binding ZoomOutCommand}"
@@ -127,6 +130,32 @@
                                 <TextBlock Text="{Binding ZoomText}" FontSize="12" />
                             </Button>
                         </Grid>
+                        <!-- ガンマ補正（↑ / ↓）。ギャラリーとは別の値で、静止画と動画のどちらにも効く。
+                             幅が足りないときは倍率の下へ折り返す -->
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Classes="fico videotime" Text="&#xE706;" FontSize="13" Margin="4,0,6,0" />
+                            <Slider Classes="galleryzoom" VerticalAlignment="Center" Width="100" MinWidth="0"
+                                    Minimum="0.4" Maximum="2.5" SmallChange="0.05" LargeChange="0.2"
+                                    AutomationProperties.Name="{DynamicResource Text.Gallery.Gamma}"
+                                    ToolTip.Tip="{DynamicResource Text.Gallery.GammaTip}"
+                                    Value="{Binding Gamma, Mode=TwoWay}" />
+                            <!-- 現在値を押すと 1.00 に戻る -->
+                            <Button Classes="videobtn" Width="62" Margin="4,0,0,0"
+                                    Command="{Binding ResetGammaCommand}"
+                                    IsEnabled="{Binding CanResetGamma}"
+                                    AutomationProperties.Name="{DynamicResource Text.Gallery.GammaReset}"
+                                    ToolTip.Tip="{DynamicResource Text.Gallery.GammaReset}">
+                                <TextBlock Text="{Binding GammaText}" FontSize="12" />
+                            </Button>
+                        </StackPanel>
+                        <!-- ML 超解像（設定で有効にし、モデルの準備が済んだときだけ出す） -->
+                        <Button Classes="videobtn" Margin="8,0,0,0"
+                                IsVisible="{Binding IsMlVisible}"
+                                Command="{Binding RunMlCommand}"
+                                Content="{DynamicResource Text.Gallery.Ml}"
+                                AutomationProperties.Name="{DynamicResource Text.Gallery.MlTip}"
+                                ToolTip.Tip="{DynamicResource Text.Gallery.MlTip}" />
+                        </WrapPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="12,0,0,0">
                             <!-- スライドショー（F5）。全画面で一定間隔に次へ進む -->
@@ -225,11 +254,16 @@
             </Panel>
 
             <!-- フィルムストリップ。選ぶとそのファイルへ移る。コマは画面に出たときにサムネイルを取る -->
-            <ListBox x:Name="Filmstrip" Grid.Row="1"
+            <Thumb Grid.Row="1" Classes="rowsplit"
+                   IsVisible="{Binding IsFilmstripVisible}"
+                   DragDelta="FilmstripThumb_DragDelta" />
+            <ListBox x:Name="Filmstrip" Grid.Row="2"
+                     PointerWheelChanged="Filmstrip_PointerWheelChanged"
+                     PointerReleased="Filmstrip_PointerReleased"
                      IsVisible="{Binding IsFilmstripVisible}"
                      ItemsSource="{Binding Thumbs}"
                      SelectedIndex="{Binding Index, Mode=TwoWay}"
-                     Height="88" Background="#FF181818" Padding="4,4"
+                     Height="{Binding FilmstripHeight}" Background="#FF181818" Padding="4,4"
                      ScrollViewer.VerticalScrollBarVisibility="Disabled"
                      ScrollViewer.HorizontalScrollBarVisibility="Auto">
                 <ListBox.ItemsPanel>
@@ -239,7 +273,9 @@
                 </ListBox.ItemsPanel>
                 <ListBox.ItemTemplate>
                     <DataTemplate x:DataType="vm:ViewerThumb">
-                        <Panel Width="76" Height="76" Background="#FF262626"
+                        <Panel Width="{Binding $parent[ListBox].((vm:MediaViewerViewModel)DataContext).FilmstripThumbSize}"
+                               Height="{Binding $parent[ListBox].((vm:MediaViewerViewModel)DataContext).FilmstripThumbSize}"
+                               Background="#FF262626"
                                DataContextChanged="FilmstripItem_DataContextChanged"
                                ToolTip.Tip="{Binding Entry.Name}">
                             <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"

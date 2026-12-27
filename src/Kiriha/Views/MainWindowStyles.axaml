@@ -900,7 +900,12 @@
             <Setter Property="TextElement.Foreground" Value="#FFFFFF" />
         </Style>
         <Style Selector="Border.gallerybar Button.videobtn:disabled">
-            <Setter Property="Opacity" Value="0.35" />
+            <Setter Property="Opacity" Value="0.45" />
+        </Style>
+        <!-- 既定の無効時の色はライトテーマで黒になり、暗いバーの上の倍率・ガンマの数値が読めなくなる -->
+        <Style Selector="Border.gallerybar Button.videobtn:disabled /template/ ContentPresenter">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="TextElement.Foreground" Value="#DDDDDD" />
         </Style>
         <!-- 再生速度のドロップダウン。暗い背景に合わせる。 -->
         <Style Selector="ComboBox.videorate">

@@ -278,7 +278,7 @@ public partial class TabViewModel : ObservableObject
     private readonly HashSet<string> _pendingNewItemPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _newItemGate = new(1, 1);
     /// <summary>アプリ全体の Ctrl+Z / Ctrl+Y を直列化し、キー連打で履歴を飛ばさない。</summary>
-    private static readonly SemaphoreSlim FileHistoryGate = new(1, 1);
+    internal static readonly SemaphoreSlim FileHistoryGate = new(1, 1);
 
     public ObservableCollection<DetailColumnViewModel> DetailColumns { get; }
 
@@ -1577,7 +1577,7 @@ public partial class TabViewModel : ObservableObject
     private void ResetGalleryGamma() => GalleryGamma = GammaAdjustService.Neutral;
 
     /// <summary>キー操作 1 回ぶんのガンマ変化量。スライダーの範囲（0.4〜2.5）を約 40 段で動かす。</summary>
-    private const double GammaKeyStep = 0.05;
+    internal const double GammaKeyStep = 0.05;
 
     /// <summary>ギャラリーの ↑ / ↓ からガンマを 1 段動かす。</summary>
     public void AdjustGalleryGamma(int direction)
@@ -5676,20 +5676,9 @@ public partial class TabViewModel : ObservableObject
         await FileHistoryGate.WaitAsync();
         try
         {
-            var entry = undo ? FileUndoService.TakeUndo() : FileUndoService.TakeRedo();
-            if (entry is null)
+            if (await FileHistoryExecutor.RunLatestAsync(undo) is not { Execution: var execution })
             {
                 return;
-            }
-
-            var execution = await FileHistoryExecutor.ExecuteAsync(entry.Entry, undo);
-            if (undo)
-            {
-                FileUndoService.CompleteUndo(entry, execution.Remaining, execution.Counterpart);
-            }
-            else
-            {
-                FileUndoService.CompleteRedo(entry, execution.Remaining, execution.Counterpart);
             }
 
             if (execution.CompletedCount > 0)

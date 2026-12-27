@@ -57,9 +57,10 @@ internal static class ImageDecodeService
     {
         // 一覧時の事前サイズ確認後にファイルが伸びた場合や、サイズ確認を通らない
         // ギャラリー / プレビュー経路でも、巨大な managed 配列を作らない。
-        if (TryReadAllBytes(path, MaxFileBytes + 1, token) is not { } bytes)
+        if (TryReadAllBytesCore(path, MaxFileBytes + 1, token, out var denied) is not { } bytes)
         {
-            return TryDecodeLargePng(path, width, token, sharpen, fitToPixelLimit);
+            // 共有の認証が拒否されたときは、同じファイルを開き直して試行を重ねない
+            return denied ? null : TryDecodeLargePng(path, width, token, sharpen, fitToPixelLimit);
         }
 
         try
@@ -509,7 +510,7 @@ internal static class ImageDecodeService
 
     /// <summary>ファイル全体をメモリへ読み込む。失敗したら（1 回だけ再試行したうえで）null を返す。</summary>
     public static byte[]? TryReadAllBytes(string path, CancellationToken token = default)
-        => TryReadAllBytesCore(path, maxBytesExclusive: null, token);
+        => TryReadAllBytesCore(path, maxBytesExclusive: null, token, out _);
 
     /// <summary>
     /// 指定上限未満のファイルだけを全読み込みする。長さ確認後にファイルが増えた場合も、
@@ -517,11 +518,12 @@ internal static class ImageDecodeService
     /// </summary>
     public static byte[]? TryReadAllBytes(string path, long maxBytesExclusive, CancellationToken token = default)
         => maxBytesExclusive > 0
-            ? TryReadAllBytesCore(path, maxBytesExclusive, token)
+            ? TryReadAllBytesCore(path, maxBytesExclusive, token, out _)
             : null;
 
-    private static byte[]? TryReadAllBytesCore(string path, long? maxBytesExclusive, CancellationToken token)
+    private static byte[]? TryReadAllBytesCore(string path, long? maxBytesExclusive, CancellationToken token, out bool denied)
     {
+        denied = false;
         try
         {
             return ReadAllBytes(path, maxBytesExclusive);
@@ -533,6 +535,7 @@ internal static class ImageDecodeService
         }
         catch (Exception ex)
         {
+            denied = NetworkAuthenticationError.GetCode(ex) is not null;
             Logger.Log($"画像ファイルを読み込めませんでした: {path} ({ex.Message})", LogLevel.Debug);
             return null;
         }
@@ -554,6 +557,7 @@ internal static class ImageDecodeService
         }
         catch (Exception ex)
         {
+            denied = NetworkAuthenticationError.GetCode(ex) is not null;
             Logger.Log($"画像ファイルを読み込めませんでした（再試行後）: {path} ({ex.Message})", LogLevel.Debug);
             return null;
         }

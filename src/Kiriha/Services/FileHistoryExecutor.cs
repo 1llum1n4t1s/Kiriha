@@ -10,10 +10,39 @@ internal sealed record HistoryExecutionResult(
 
 /// <summary>
 /// 元に戻す・やり直しの履歴 1 件を実行し、残り（未完了分）と反対操作の履歴を返す。
-/// 履歴の取り出し・確定、直列化、再読み込み、状態表示は呼び出し側が持つ。
+/// 直列化、再読み込み、状態表示は呼び出し側が持つ。
 /// </summary>
 internal static class FileHistoryExecutor
 {
+    /// <summary>
+    /// 直近の履歴 1 件を取り出して実行し、残りと反対操作を履歴へ確定する。履歴が無ければ null。
+    /// 一覧とビューアーの両方から呼ぶ。同時に走らせないよう、呼び出し側が
+    /// <see cref="ViewModels.TabViewModel.FileHistoryGate"/> を取ってから呼ぶ。
+    /// </summary>
+    /// <param name="before">対象が決まってから実行するまでに呼ぶ処理（動画の掴みを解くなど）。</param>
+    public static async Task<(FileHistoryEntry Entry, HistoryExecutionResult Execution)?> RunLatestAsync(
+        bool undo, Action<FileHistoryEntry>? before = null)
+    {
+        var transaction = undo ? FileUndoService.TakeUndo() : FileUndoService.TakeRedo();
+        if (transaction is null)
+        {
+            return null;
+        }
+
+        before?.Invoke(transaction.Entry);
+        var execution = await ExecuteAsync(transaction.Entry, undo);
+        if (undo)
+        {
+            FileUndoService.CompleteUndo(transaction, execution.Remaining, execution.Counterpart);
+        }
+        else
+        {
+            FileUndoService.CompleteRedo(transaction, execution.Remaining, execution.Counterpart);
+        }
+
+        return (transaction.Entry, execution);
+    }
+
     public static async Task<HistoryExecutionResult> ExecuteAsync(FileHistoryEntry entry, bool undo)
         => entry.Kind switch
         {

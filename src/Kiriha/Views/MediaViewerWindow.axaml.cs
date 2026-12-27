@@ -2,6 +2,7 @@ using System.ComponentModel;
 using Avalonia;
 using Avalonia.Controls;
 using Avalonia.Input;
+using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
@@ -32,6 +33,11 @@ internal sealed partial class MediaViewerWindow : Window
 
     /// <summary>ファイルを回転・削除したときに、メイン側の一覧を読み直してもらう処理（開くたびに差し替える）。</summary>
     private Action? _afterFileChange;
+
+    /// <summary>名前を変えたときに、お気に入りなど元のパスを持つ表示を付け替える処理（引数は前後のパス）。</summary>
+    private Action<string, string>? _followRename;
+
+    private bool _renaming;
 
     private Point? _panOrigin;
     private Point? _videoClickOrigin;
@@ -70,6 +76,7 @@ internal sealed partial class MediaViewerWindow : Window
         _viewModel.Video.PropertyChanged += OnVideoPropertyChanged;
         _viewModel.FilesChanged += OnViewModelFilesChanged;
         _viewModel.BecameEmpty += OnViewModelBecameEmpty;
+        _viewModel.PropertyChanged += OnViewModelPropertyChanged;
 
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         Resized += OnWindowResized;
@@ -111,11 +118,24 @@ internal sealed partial class MediaViewerWindow : Window
 
     /// <summary>表示する一覧と位置を差し替える。最小化されていたら戻して前面へ出す。</summary>
     /// <param name="afterFileChange">回転・削除のあとに、元の一覧を読み直してもらう処理。</param>
-    public void Open(IReadOnlyList<FileSystemEntry> items, int index, Action? afterFileChange = null)
+    /// <param name="followRename">名前を変えたあとに、元のパスを持つ表示を付け替える処理。</param>
+    public void Open(
+        IReadOnlyList<FileSystemEntry> items,
+        int index,
+        Action? afterFileChange = null,
+        Action<string, string>? followRename = null)
     {
         _afterFileChange = afterFileChange;
+        _followRename = followRename;
         StopSlideshow();
         _viewModel.Load(items, index);
+
+        // 操作の終わりを待って閉じるところだったら、取りやめて出し直す
+        if (_viewModel.IsClosePending)
+        {
+            _viewModel.CancelPendingClose();
+            Show();
+        }
 
         if (IsVisible)
         {
@@ -221,6 +241,41 @@ internal sealed partial class MediaViewerWindow : Window
         {
             _saveBounds(_normalWidth, _normalHeight, _normalX, _normalY, _wasMaximized);
         }
+
+        // 操作中に閉じると、このウィンドウを所有者にした進行状況や確認の画面まで消えてしまう。
+        // 隠しておき、操作が終わってから閉じる（アプリの終了は待たせない）
+        if (_viewModel.IsFileBusy && !_closeNow
+            && e.CloseReason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown))
+        {
+            e.Cancel = true;
+            _viewModel.RequestClose();
+            StopSlideshow();
+            _viewModel.ReleaseVideoForExternalOperation();
+            Hide();
+        }
+    }
+
+    private bool _closeNow;
+
+    /// <summary>操作中でも待たずに閉じる（アプリの終了用）。</summary>
+    public void CloseNow()
+    {
+        _closeNow = true;
+        Close();
+    }
+
+    private void OnViewModelPropertyChanged(object? sender, PropertyChangedEventArgs e)
+    {
+        if (e.PropertyName == nameof(MediaViewerViewModel.IsFileBusy) && !_viewModel.IsFileBusy && _viewModel.IsClosePending)
+        {
+            Dispatcher.UIThread.Post(() =>
+            {
+                if (_viewModel is { IsClosePending: true, IsFileBusy: false })
+                {
+                    Close();
+                }
+            });
+        }
     }
 
     private void OnWindowClosed(object? sender, EventArgs e)
@@ -234,14 +289,17 @@ internal sealed partial class MediaViewerWindow : Window
         _viewModel.Video.PropertyChanged -= OnVideoPropertyChanged;
         _viewModel.FilesChanged -= OnViewModelFilesChanged;
         _viewModel.BecameEmpty -= OnViewModelBecameEmpty;
+        _viewModel.PropertyChanged -= OnViewModelPropertyChanged;
         _viewModel.Dispose();
     }
 
     // ===== キー操作 =====
     //
-    // フォトに合わせる: ←→ / PageUp・PageDown で前後、Home・End で先頭・末尾、Ctrl+ホイール以外のホイールは拡大縮小、
-    // Ctrl+(+/-/0/1) で拡大縮小・収める・実寸、Ctrl+R で右回転（Shift 付きで左）、Delete で削除、Ctrl+C でコピー、
-    // Ctrl+I で画像情報、F5 でスライドショー、F11 で全画面、Esc でスライドショー・全画面の解除（なければ閉じる）。
+    // フォトに合わせる: ←→ / PageUp・PageDown で前後（動画の ←→ は早送り・巻き戻しとコマ送り）、Home・End で先頭・末尾、Ctrl+ホイール以外のホイールは拡大縮小、
+    // Ctrl+(+/-/0/1) で拡大縮小・収める・実寸、Ctrl+R で右回転（Shift 付きで左）、Delete で削除（Shift 付きで完全に削除）、
+    // Ctrl+C でコピー（Shift 付きでパスのコピー）、Ctrl+X で切り取り、Ctrl+Z / Ctrl+Y で元に戻す・やり直す、F2 で名前の変更、
+    // Alt+Enter でプロパティ、メニューキー・Shift+F10 でシェルのメニュー、
+    // ↑↓ でガンマ、Ctrl+I で画像情報、F5 でスライドショー、F11 で全画面、Esc でスライドショー・全画面の解除（なければ閉じる）。
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
@@ -287,9 +345,9 @@ internal sealed partial class MediaViewerWindow : Window
                 if (!_viewModel.Video.IsVideoPreview) return;
                 _viewModel.Video.SeekVideoBy(VideoPlayerViewModel.SeekStepSeconds);
                 break;
-            // 動画を一時停止しているときの ← / → はコマ送り（画像送りは PageUp / PageDown や Home / End、ナビボタンで行う）
-            case Key.Left when !ctrl && _viewModel.TryStepPausedVideoFrame(-1):
-            case Key.Right when !ctrl && _viewModel.TryStepPausedVideoFrame(1):
+            // 動画の ← / → は、再生中なら早送り・巻き戻し、止まっていればコマ送り（ファイル送りは Ctrl+← / →、PageUp / PageDown、ナビボタンで行う）
+            case Key.Left when !ctrl && _viewModel.TryHandleVideoArrow(-1):
+            case Key.Right when !ctrl && _viewModel.TryHandleVideoArrow(1):
                 break;
             case Key.Left:
             case Key.PageUp:
@@ -299,6 +357,13 @@ internal sealed partial class MediaViewerWindow : Window
             case Key.PageDown:
                 _viewModel.Move(1);
                 break;
+            // ↑ / ↓ はギャラリーと同じくガンマの調整
+            case Key.Up when e.KeyModifiers == KeyModifiers.None:
+                _viewModel.AdjustGamma(1);
+                break;
+            case Key.Down when e.KeyModifiers == KeyModifiers.None:
+                _viewModel.AdjustGamma(-1);
+                break;
             case Key.Home:
                 _viewModel.MoveToEdge(last: false);
                 break;
@@ -306,7 +371,33 @@ internal sealed partial class MediaViewerWindow : Window
                 _viewModel.MoveToEdge(last: true);
                 break;
             case Key.Delete:
-                _ = _viewModel.DeleteCurrentAsync();
+                _ = _viewModel.DeleteCurrentAsync(permanent: shift);
+                break;
+            case Key.F2:
+                _ = RenameCurrentAsync();
+                break;
+            case Key.X when ctrl:
+                _viewModel.CutCurrent();
+                break;
+            case Key.Z when ctrl:
+                _ = _viewModel.ExecuteHistoryAsync(undo: true);
+                break;
+            case Key.Y when ctrl:
+                _ = _viewModel.ExecuteHistoryAsync(undo: false);
+                break;
+            case Key.Enter when e.KeyModifiers.HasFlag(KeyModifiers.Alt):
+                if (_viewModel.Current is { } entry)
+                {
+                    ShellContextMenuService.ShowProperties(0, [entry.FullPath]);
+                }
+
+                break;
+            case Key.Apps:
+            case Key.F10 when shift:
+                ShowShellMenu(ImageArea.PointToScreen(new Point(ImageArea.Bounds.Width / 2, ImageArea.Bounds.Height / 2)));
+                break;
+            case Key.C when ctrl && shift:
+                _ = CopyCurrentPathAsync();
                 break;
             case Key.OemPlus or Key.Add when ctrl:
                 _viewModel.ZoomStep(zoomIn: true);
@@ -465,7 +556,41 @@ internal sealed partial class MediaViewerWindow : Window
     private void OnSlideshowTick(object? sender, EventArgs e)
     {
         _slideshowTimer.Stop();
-        if (_viewModel.IsSlideshow)
+        _ = AdvanceSlideshowAsync();
+    }
+
+    /// <summary>スライドショーを次へ進める。共有の認証が拒否されていたら終える。</summary>
+    private async Task AdvanceSlideshowAsync()
+    {
+        if (!_viewModel.IsSlideshow)
+        {
+            return;
+        }
+
+        // 削除の確認などを出している間は、確認の対象を画面に残しておく
+        if (_viewModel.IsFileBusy)
+        {
+            _slideshowTimer.Start();
+            return;
+        }
+
+        var current = _viewModel.Current;
+        var allowed = await _viewModel.CanAutoAdvanceAsync();
+        // 待っている間に送られた・止められたら、そちらを優先する
+        if (!_viewModel.IsSlideshow || !ReferenceEquals(_viewModel.Current, current))
+        {
+            return;
+        }
+
+        if (!allowed)
+        {
+            StopSlideshow();
+        }
+        else if (_viewModel.IsFileBusy)
+        {
+            _slideshowTimer.Start();
+        }
+        else
         {
             _viewModel.MoveWrapped();
         }
@@ -487,7 +612,7 @@ internal sealed partial class MediaViewerWindow : Window
         // ループ再生中は終わらないので、ここへ来るのはループ OFF のときだけ
         if (_viewModel.IsSlideshow && _viewModel.Video.IsVideoPreview && !_viewModel.Video.IsVideoLooping)
         {
-            _viewModel.MoveWrapped();
+            _ = AdvanceSlideshowAsync();
         }
     }
 
@@ -518,6 +643,87 @@ internal sealed partial class MediaViewerWindow : Window
         }
     }
 
+    private void FilmstripThumb_DragDelta(object? sender, VectorEventArgs e)
+        // フィルムストリップは下側なので、上へのドラッグで広げる
+        => _viewModel.FilmstripHeight -= e.Vector.Y;
+
+    private void Filmstrip_PointerWheelChanged(object? sender, PointerWheelEventArgs e)
+    {
+        // 縦のホイールで横へ送る
+        if (Filmstrip.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } scroller)
+        {
+            scroller.Offset = scroller.Offset.WithX(scroller.Offset.X - e.Delta.Y * 80);
+            e.Handled = true;
+        }
+    }
+
+    private void Filmstrip_PointerReleased(object? sender, PointerReleasedEventArgs e)
+    {
+        // 右ボタンを押した時点でそのコマが選ばれているので、表示中のファイルのメニューを出せばよい
+        if (e.InitialPressMouseButton == MouseButton.Right
+            && e.Source is Visual visual && visual.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { IsSelected: true })
+        {
+            ShowShellMenu(this.PointToScreen(e.GetPosition(this)));
+            e.Handled = true;
+        }
+    }
+
+    // ===== 名前の変更・パスのコピー =====
+
+    private async Task RenameCurrentAsync()
+    {
+        if (_renaming || _viewModel.Current is not { } entry)
+        {
+            return;
+        }
+
+        StopSlideshow();
+        _renaming = true;
+        try
+        {
+            var dialog = new TextInputDialog(
+                LocalizationService.Text("Text.Command.Rename"),
+                entry.Name,
+                Path.GetFileNameWithoutExtension(entry.Name).Length,
+                useAcrylic: false);
+            if (await dialog.ShowDialog<string?>(this) is { } newName
+                && await _viewModel.RenameAsync(entry, newName) is { } newPath)
+            {
+                _followRename?.Invoke(entry.FullPath, newPath);
+            }
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException("ビューアーで名前を変更できませんでした", ex);
+        }
+        finally
+        {
+            _renaming = false;
+        }
+
+        ImageArea.Focus();
+    }
+
+    private async Task CopyCurrentPathAsync()
+    {
+        if (_viewModel.Current is not { } entry || Clipboard is not { } clipboard)
+        {
+            return;
+        }
+
+        try
+        {
+            await clipboard.SetTextAsync($"\"{entry.FullPath}\"");
+            _viewModel.ShowNotice(LocalizationService.Text("Text.Clipboard.CopiedToClipboard"));
+        }
+        catch (Exception ex)
+        {
+            // 他プロセスがクリップボードを掴んでいる場合など
+            Logger.LogException("パスのコピーに失敗しました", ex);
+            _viewModel.ShowNotice(LocalizationService.Text("Text.Clipboard.CopyFailed"));
+        }
+    }
+
     // ===== シェルのメニュー（フォトの「…」・右クリックに当たる）=====
 
     private void More_Click(object? sender, RoutedEventArgs e)
@@ -540,11 +746,13 @@ internal sealed partial class MediaViewerWindow : Window
             return;
         }
 
+        // メニューを出したまま次の画像へ進むと、見えているものと違うファイルを操作してしまう
+        StopSlideshow();
         // 再生中の動画はファイルを掴むので、メニューの削除・名前変更が通るよう先に止める
         var releasedVideo = _viewModel.ReleaseVideoForExternalOperation();
         ShellContextMenuService.Show(handle, entry.FullPath, screenPoint.X, screenPoint.Y);
-        _viewModel.RemoveCurrentIfMissing();
-        if (releasedVideo)
+        _viewModel.RemoveIfMissing(entry);
+        if (releasedVideo && ReferenceEquals(_viewModel.Current, entry))
         {
             _viewModel.ReloadCurrent();
         }

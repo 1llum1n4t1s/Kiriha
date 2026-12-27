@@ -17,7 +17,7 @@ namespace Kiriha.ViewModels;
 ///
 /// ギャラリー（<see cref="TabViewModel"/>）の流用はしない。ギャラリーの XAML は MainWindow の
 /// ViewModel に依存し、動画の描画フレームも常にメインウィンドウから取るため、別ウィンドウへ
-/// 持ち出すと壊れる。ガンマ・ML 超解像・先読みは持たない。
+/// 持ち出すと壊れる。ガンマはギャラリーと別の値を持つ。
 /// </summary>
 internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposable
 {
@@ -71,6 +71,13 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         });
         Video.Ended += OnVideoEnded;
         Video.FrameSizeChanged += OnVideoFrameSizeChanged;
+        Video.PropertyChanged += (_, e) =>
+        {
+            if (e.PropertyName == nameof(VideoPlayerViewModel.VideoDurationSeconds))
+            {
+                PrefetchBesideVideo();
+            }
+        };
         ImageTransform = new TransformGroup { Children = { _center, _rotate, _scale, _pan } };
     }
 
@@ -106,6 +113,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             return;
         }
 
+        _removed.Clear();
         RebuildThumbs();
         _index = Math.Clamp(index, 0, _items.Count - 1);
         OnPropertyChanged(nameof(Count));
@@ -196,6 +204,35 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         ShowCurrent();
     }
 
+    /// <summary>
+    /// 自動で次へ進めてよいかを確かめる。共有の認証が拒否されていたら理由を知らせて false を返す
+    /// （一巡するたびに試行を重ねると、アカウントがロックされるため）。
+    /// </summary>
+    public async Task<bool> CanAutoAdvanceAsync()
+    {
+        if (Current is not { } entry)
+        {
+            return false;
+        }
+
+        try
+        {
+            await Task.Run(() => NetworkAuthenticationError.ThrowIfDenied(
+                Path.GetDirectoryName(entry.FullPath) ?? entry.FullPath, automatic: true));
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.Log($"共有を読めないためスライドショーを止めます: {entry.FullPath} ({ex.Message})", LogLevel.Warning);
+            if (!_disposed)
+            {
+                ShowNotice(ex.Message);
+            }
+
+            return false;
+        }
+    }
+
     [RelayCommand]
     private void MovePrevious() => Move(-1);
 
@@ -222,6 +259,9 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         _loadCts?.Cancel();
         var cts = new CancellationTokenSource();
         _loadCts = cts;
+        // 表示する 1 枚を優先するため、前のファイルの先読みは打ち切る
+        _prefetchCts?.Cancel();
+        NotifyMlState();
 
         var isVideo = TabViewModel.IsGalleryVideo(entry.FullPath);
         // 静止画は無劣化回転（保存あり）、動画は表示だけの回転。どちらもボタンは同じ。
@@ -230,10 +270,12 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         if (isVideo)
         {
             ClearImage();
+            _videoPrefetchPending = true;
             Video.Start(entry.FullPath);
         }
         else
         {
+            _videoPrefetchPending = false;
             Video.Stop();
             _ = LoadImageAsync(entry, cts);
         }
@@ -263,20 +305,123 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(ZoomText));
     }
 
-    private void ClearImage()
+    /// <summary>ガンマを掛ける前の静止画。無変換のときは <see cref="PreviewBitmap"/> と同じものを指す。</summary>
+    private Bitmap? _sourceBitmap;
+
+    /// <summary>いま <see cref="PreviewBitmap"/> に掛かっているガンマ値。</summary>
+    private double _appliedGamma = GammaAdjustService.Neutral;
+
+    /// <summary>背景で補正の元に使っている画像。読み終わるまで破棄しないための印。</summary>
+    private Bitmap? _gammaInput;
+
+    private void ClearImage() => SetImage(null, null, GammaAdjustService.Neutral);
+
+    /// <summary>表示する静止画を差し替え、使わなくなった画像を破棄する。</summary>
+    /// <param name="adjusted">補正済みの複製。無ければ <paramref name="source"/> をそのまま出す。</param>
+    private void SetImage(Bitmap? source, Bitmap? adjusted, double gamma)
     {
-        var old = PreviewBitmap;
-        PreviewBitmap = null;
-        old?.Dispose();
+        var oldPreview = PreviewBitmap;
+        var oldSource = _sourceBitmap;
+        _sourceBitmap = source;
+        _appliedGamma = gamma;
+        PreviewBitmap = adjusted ?? source;
+
+        if (!ReferenceEquals(oldPreview, oldSource))
+        {
+            oldPreview?.Dispose();
+        }
+
+        // 背景で読んでいる最中の元画像は、読み終わった側（RenderGammaAsync）が破棄する
+        if (!ReferenceEquals(oldSource, source) && !ReferenceEquals(oldSource, _gammaInput))
+        {
+            oldSource?.Dispose();
+        }
+    }
+
+    // ===== ガンマ補正 =====
+
+    /// <summary>ビューアー専用のガンマ値。ギャラリーの値とは別で、アプリを終えるまで開き直しても保つ。</summary>
+    private static double s_gamma = GammaAdjustService.Neutral;
+
+    /// <summary>キー操作 1 回ぶんのガンマ変化量（ギャラリーと同じ）。</summary>
+    private const double GammaKeyStep = TabViewModel.GammaKeyStep;
+
+    /// <summary>ガンマ補正（1.0 で無変換）。静止画・動画で共通。表示だけで、ファイルは書き換えない。</summary>
+    public double Gamma
+    {
+        get => s_gamma;
+        set
+        {
+            var clamped = Math.Clamp(value, GammaAdjustService.Minimum, GammaAdjustService.Maximum);
+            if (Math.Abs(clamped - s_gamma) < 0.0005)
+            {
+                return;
+            }
+
+            s_gamma = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(GammaText));
+            OnPropertyChanged(nameof(CanResetGamma));
+            _ = RenderGammaAsync();
+        }
+    }
+
+    public string GammaText => $"γ {Gamma:0.00}";
+
+    /// <summary>無変換から動いている（＝「1.00 に戻す」に意味がある）。</summary>
+    public bool CanResetGamma => !GammaAdjustService.IsNeutralValue(Gamma);
+
+    [RelayCommand]
+    private void ResetGamma() => Gamma = GammaAdjustService.Neutral;
+
+    /// <summary>↑ / ↓ からガンマを 1 段動かす。</summary>
+    public void AdjustGamma(int direction) => Gamma += direction * GammaKeyStep;
+
+    /// <summary>
+    /// 表示中の静止画へ、いまのガンマ値を掛け直す。スライダーのドラッグ中は値が続けて変わるので、
+    /// 同時に 1 本だけ走らせ、終わった時点の最新値で続ける（途中の値は飛ばす）。
+    /// </summary>
+    private async Task RenderGammaAsync()
+    {
+        if (_gammaInput is not null)
+        {
+            return;
+        }
+
+        while (_sourceBitmap is { } source && Math.Abs(_appliedGamma - s_gamma) >= 0.0005)
+        {
+            var gamma = s_gamma;
+            _gammaInput = source;
+            var adjusted = await Task.Run(() => GammaAdjustService.CreateAdjusted(source, gamma));
+            _gammaInput = null;
+
+            // 待っている間に別の画像へ移った・閉じられた場合は、結果と読み終えた元画像を捨てる
+            if (!ReferenceEquals(_sourceBitmap, source))
+            {
+                adjusted?.Dispose();
+                source.Dispose();
+                continue;
+            }
+
+            SetImage(source, adjusted, gamma);
+        }
     }
 
     private async Task LoadImageAsync(FileSystemEntry entry, CancellationTokenSource cts)
     {
         var token = cts.Token;
         Bitmap? bitmap;
+        Bitmap? adjusted = null;
+        var gamma = s_gamma;
+        _prefetched.Remove(entry.FullPath, out var prefetched);
         try
         {
-            bitmap = await Task.Run(() => DecodeImage(entry, token));
+            // 補正前の明るさが一瞬見えないよう、出す前にガンマまで掛けておく
+            (bitmap, adjusted) = await Task.Run(() =>
+            {
+                var decoded = prefetched is null ? DecodeImage(entry, token) : UsePrefetched(prefetched, entry, token);
+                return (decoded, decoded is null ? null : GammaAdjustService.CreateAdjusted(decoded, gamma));
+            });
         }
         catch (Exception ex)
         {
@@ -287,20 +432,170 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         // 待っている間にファイルが変わった・閉じられた場合は、古い結果を捨てる
         if (_disposed || token.IsCancellationRequested || !ReferenceEquals(_loadCts, cts))
         {
+            adjusted?.Dispose();
             bitmap?.Dispose();
             return;
         }
 
-        var old = PreviewBitmap;
-        PreviewBitmap = bitmap;
+        SetImage(bitmap, adjusted, gamma);
         IsCannotDisplay = bitmap is null;
-        old?.Dispose();
+
+        // 読み込み中にガンマが動いていたら、最新の値で掛け直す
+        _ = RenderGammaAsync();
+
+        // 読めなかったときは隣も読みに行かない（共有の認証が拒否されているとき、試行を重ねないため）
+        if (bitmap is not null)
+        {
+            _ = PrefetchNeighborsAsync();
+        }
+    }
+
+    // ===== 先読み =====
+
+    /// <summary>先読みした 1 枚（鮮鋭化まで済み、ガンマは未適用）と、読んだ時点のファイルの状態。</summary>
+    private sealed record PrefetchedImage(Bitmap Bitmap, DateTime ModifiedUtc, long Length);
+
+    /// <summary>先読み済みの前後の画像（キーは絶対パス）。取り出した時点で破棄の責任も渡す。</summary>
+    private readonly Dictionary<string, PrefetchedImage> _prefetched = new(StringComparer.OrdinalIgnoreCase);
+
+    private CancellationTokenSource? _prefetchCts;
+
+    /// <summary>動画を開けたら前後を先読みする。</summary>
+    private bool _videoPrefetchPending;
+
+    /// <summary>動画を開けたと分かってから前後を読む（共有の認証が拒否されているとき、試行を重ねないため）。</summary>
+    private void PrefetchBesideVideo()
+    {
+        if (_videoPrefetchPending && !_disposed && Video.VideoDurationSeconds > 0)
+        {
+            _videoPrefetchPending = false;
+            _ = PrefetchNeighborsAsync();
+        }
+    }
+
+    /// <summary>
+    /// 前後 1 枚ずつを裏で読んでおく。隣でなくなった分はここで捨てる。
+    /// 1 枚ずつ順に読み、読めないものがあればそこでやめる。
+    /// </summary>
+    private async Task PrefetchNeighborsAsync()
+    {
+        _prefetchCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _prefetchCts = cts;
+        var token = cts.Token;
+
+        // 次へ送ることのほうが多いので、次を先に読む
+        var targets = new[] { _index + 1, _index - 1 }
+            .Where(i => i >= 0 && i < _items.Count)
+            .Select(i => _items[i])
+            .Where(TabViewModel.IsPreviewableImage)
+            .ToList();
+        foreach (var path in _prefetched.Keys
+                     .Where(path => !targets.Any(e => string.Equals(e.FullPath, path, StringComparison.OrdinalIgnoreCase)))
+                     .ToList())
+        {
+            _prefetched.Remove(path, out var stale);
+            stale?.Bitmap.Dispose();
+        }
+
+        foreach (var entry in targets.Where(e => !_prefetched.ContainsKey(e.FullPath)))
+        {
+            PrefetchedImage? image;
+            try
+            {
+                image = await Task.Run(() =>
+                {
+                    var file = new FileInfo(entry.FullPath);
+                    var (modified, length) = (file.LastWriteTimeUtc, file.Length);
+                    return DecodeImage(entry, token) is { } decoded ? new PrefetchedImage(decoded, modified, length) : null;
+                });
+            }
+            catch (Exception ex)
+            {
+                Logger.Log($"ビューアーの先読みに失敗しました: {entry.FullPath} ({ex.GetType().Name}: {ex.Message})", LogLevel.Debug);
+                return;
+            }
+
+            // 待っている間に送った・閉じられた・設定が変わった場合は捨てる
+            if (_disposed || token.IsCancellationRequested)
+            {
+                image?.Bitmap.Dispose();
+                return;
+            }
+
+            if (image is null)
+            {
+                return;
+            }
+
+            _prefetched[entry.FullPath] = image;
+        }
+    }
+
+    /// <summary>先読みした画像を返す。先読みのあとでファイルが書き換えられていたら捨てて読み直す。</summary>
+    private static Bitmap? UsePrefetched(PrefetchedImage prefetched, FileSystemEntry entry, CancellationToken token)
+    {
+        try
+        {
+            var file = new FileInfo(entry.FullPath);
+            if (file.LastWriteTimeUtc == prefetched.ModifiedUtc && file.Length == prefetched.Length)
+            {
+                return prefetched.Bitmap;
+            }
+        }
+        catch
+        {
+            prefetched.Bitmap.Dispose();
+            throw;
+        }
+
+        prefetched.Bitmap.Dispose();
+        return DecodeImage(entry, token);
+    }
+
+    /// <summary>先読みを打ち切り、抱えている画像を破棄する。</summary>
+    private void ClearPrefetched()
+    {
+        _prefetchCts?.Cancel();
+        foreach (var image in _prefetched.Values)
+        {
+            image.Bitmap.Dispose();
+        }
+
+        _prefetched.Clear();
+    }
+
+    /// <summary>描画の設定が変わったことを動画の描画へ伝える番号（一時停止中でも描き直させる）。</summary>
+    [ObservableProperty]
+    private int _videoRenderRevision;
+
+    /// <summary>鮮鋭化の設定が変わったときに、表示中のものへ反映する。倍率と位置、動画の再生位置は動かさない。</summary>
+    public void RefreshRendering()
+    {
+        ClearPrefetched();
+        if (_disposed || Current is not { } entry)
+        {
+            return;
+        }
+
+        if (Video.IsVideoPreview)
+        {
+            VideoRenderRevision++;
+            _videoPrefetchPending = true;
+            PrefetchBesideVideo();
+            return;
+        }
+
+        _loadCts?.Cancel();
+        var cts = new CancellationTokenSource();
+        _loadCts = cts;
+        _ = LoadImageAsync(entry, cts);
     }
 
     /// <summary>
     /// 1 枚を元の解像度でデコードする（画素数の上限は 16M まで。Exif の向きは内部で反映）。
-    /// RAW・新世代フォーマットはシェルのコーデックに現像してもらう。鮮鋭化が ON なら元解像度のまま掛け、
-    /// ガンマは掛けない（ガンマはギャラリーと共有する設定で、ビューアーから動かすと干渉するため）。
+    /// RAW・新世代フォーマットはシェルのコーデックに現像してもらう。鮮鋭化が ON なら元解像度のまま掛ける。
+    /// ガンマは値を変えるたびに掛け直すため、ここでは掛けない。
     /// </summary>
     private static Bitmap? DecodeImage(FileSystemEntry entry, CancellationToken token)
     {
@@ -580,12 +875,18 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     public bool HasNotice => Notice.Length > 0;
 
     /// <summary>通知を出し、<see cref="NoticeDuration"/> 経ったら引っ込める（後から出した通知は消さない）。</summary>
-    public async void ShowNotice(string message)
+    /// <param name="keep">次の通知が出るまで残す（時間のかかる処理の進み具合）。</param>
+    public async void ShowNotice(string message, bool keep = false)
     {
         _noticeCts?.Cancel();
         var cts = new CancellationTokenSource();
         _noticeCts = cts;
         Notice = message;
+        if (keep)
+        {
+            return;
+        }
+
         try
         {
             await Task.Delay(NoticeDuration, cts.Token);
@@ -607,7 +908,23 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     [ObservableProperty]
     private bool _canRotate;
 
-    private bool _fileBusy;
+    /// <summary>ファイル操作の最中か。確認や進行状況の画面はビューアーを所有者にするので、終わるまで閉じずに待つ。</summary>
+    [ObservableProperty]
+    private bool _isFileBusy;
+
+    /// <summary>操作が終わりしだい閉じる（利用者はもう閉じたつもりでいる）。順番待ちの操作は始めない。</summary>
+    public bool IsClosePending { get; private set; }
+
+    /// <summary>閉じるよう求められた回数。順番待ちの間に閉じて開き直されたことも見分ける。</summary>
+    private int _closeRequests;
+
+    public void RequestClose()
+    {
+        IsClosePending = true;
+        _closeRequests++;
+    }
+
+    public void CancelPendingClose() => IsClosePending = false;
 
     [RelayCommand]
     private Task RotateLeft() => RotateAsync(clockwise: false);
@@ -621,7 +938,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     /// </summary>
     public async Task RotateAsync(bool clockwise)
     {
-        if (!CanRotate || _fileBusy || Current is not { } entry)
+        if (!CanRotate || IsFileBusy || Current is not { } entry)
         {
             return;
         }
@@ -639,7 +956,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             return;
         }
 
-        _fileBusy = true;
+        IsFileBusy = true;
         bool rotated;
         try
         {
@@ -652,7 +969,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         finally
         {
             TabViewModel.RotatingPaths.TryRemove(path, out _);
-            _fileBusy = false;
+            IsFileBusy = false;
         }
 
         if (_disposed)
@@ -675,6 +992,12 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         {
             ShowCurrent();
         }
+        else
+        {
+            // 隣へ移っていると、回す前の向きで先読みしているかもしれない
+            ClearPrefetched();
+            _ = PrefetchNeighborsAsync();
+        }
     }
 
     /// <summary>
@@ -683,14 +1006,17 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     /// 再生中の動画はファイルを掴んでいるので、先に止める（消せなかったら読み直して再生へ戻す）。
     /// </summary>
     [RelayCommand]
-    public async Task DeleteCurrentAsync()
+    private Task DeleteCurrent() => DeleteCurrentAsync(permanent: false);
+
+    /// <param name="permanent">ごみ箱を経由せずに完全に削除する（Shift+Delete。Windows の確認が出る）。</param>
+    public async Task DeleteCurrentAsync(bool permanent)
     {
-        if (_fileBusy || Current is not { } entry)
+        if (IsFileBusy || Current is not { } entry)
         {
             return;
         }
 
-        _fileBusy = true;
+        IsFileBusy = true;
         try
         {
             var path = entry.FullPath;
@@ -701,7 +1027,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             }
 
             var recycled = new List<RecycledItem>();
-            var (result, _) = await DeleteWorkflow.DeleteWithPermanentFallbackAsync([path], false, recycled);
+            var (result, _) = await DeleteWorkflow.DeleteWithPermanentFallbackAsync([path], permanent, recycled);
             FileUndoService.RecordDeleted(recycled);
             if (_disposed)
             {
@@ -710,6 +1036,11 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
             if (result.IsSuccess || !File.Exists(path))
             {
+                if (recycled.Count > 0)
+                {
+                    RememberRemoved(entry);
+                }
+
                 RemoveEntry(entry);
                 return;
             }
@@ -727,7 +1058,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
         finally
         {
-            _fileBusy = false;
+            IsFileBusy = false;
         }
     }
 
@@ -752,10 +1083,10 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
     }
 
-    /// <summary>シェルのメニューなどで、表示中のファイルが消えていたら送り先から外す。</summary>
-    public void RemoveCurrentIfMissing()
+    /// <summary>シェルのメニューなどで、<paramref name="entry"/> が消えていたら送り先から外す。</summary>
+    public void RemoveIfMissing(FileSystemEntry entry)
     {
-        if (Current is { } entry && !File.Exists(entry.FullPath))
+        if (!File.Exists(entry.FullPath))
         {
             RemoveEntry(entry);
         }
@@ -769,7 +1100,15 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             return;
         }
 
+        // フィルムストリップは項目が減った時点で選択位置を書き戻すので、先に位置を合わせておく
+        // （後から合わせると、二重にずれて別のファイルへ移ってしまう）
+        var beforeCurrent = position < _index;
         _items.RemoveAt(position);
+        if (beforeCurrent)
+        {
+            _index--;
+        }
+
         if (position < Thumbs.Count)
         {
             Thumbs[position].Dispose();
@@ -789,17 +1128,12 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
 
         // 待っている間に別のファイルへ移っていたら、いま見ているファイルは動かさない
-        if (position < _index)
+        if (position != _index || beforeCurrent)
         {
-            _index--;
             OnPropertyChanged(nameof(Index));
             OnPropertyChanged(nameof(PositionText));
-            return;
-        }
-
-        if (position > _index)
-        {
-            OnPropertyChanged(nameof(PositionText));
+            OnPropertyChanged(nameof(CanMovePrevious));
+            OnPropertyChanged(nameof(CanMoveNext));
             return;
         }
 
@@ -901,6 +1235,32 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     [ObservableProperty]
     private bool _isFilmstripVisible;
 
+    /// <summary>フィルムストリップの高さ。アプリを終えるまで、開き直しても保つ。</summary>
+    private static double s_filmstripHeight = 88;
+
+    /// <summary>フィルムストリップの高さ（境界のドラッグで変える）。上限はサムネイルの解像度に合わせる。</summary>
+    public double FilmstripHeight
+    {
+        get => s_filmstripHeight;
+        set
+        {
+            var clamped = Math.Round(Math.Clamp(value, 54, ViewerThumb.ThumbSize + FilmstripPadding));
+            if (clamped == s_filmstripHeight)
+            {
+                return;
+            }
+
+            s_filmstripHeight = clamped;
+            OnPropertyChanged();
+            OnPropertyChanged(nameof(FilmstripThumbSize));
+        }
+    }
+
+    private const double FilmstripPadding = 12;
+
+    /// <summary>コマの一辺。</summary>
+    public double FilmstripThumbSize => FilmstripHeight - FilmstripPadding;
+
     private void RebuildThumbs()
     {
         foreach (var thumb in Thumbs)
@@ -929,18 +1289,27 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     public VideoPlayerViewModel Video { get; }
 
     /// <summary>
-    /// 一時停止中のコマ送り。<paramref name="direction"/> は -1 で戻る、+1 で進む。
-    /// 動画を一時停止していて、コマ送りを行ったときだけ true を返す
+    /// 動画を見ているときの ← / → 。再生中は設定の秒数だけ早送り・巻き戻し、止まっているときはコマ送りをする。
+    /// <paramref name="direction"/> は -1 で戻る、+1 で進む。
+    /// 動画のセッションがあり、位置を動かしたときだけ true を返す
     /// （呼び出し側は true のとき画像送りをしない）。
     /// </summary>
-    public bool TryStepPausedVideoFrame(int direction)
+    public bool TryHandleVideoArrow(int direction)
     {
-        if (!Video.IsVideoPreview || !Video.IsSessionPaused)
+        if (!Video.IsVideoPreview || !Video.HasSession)
         {
             return false;
         }
 
-        Video.StepVideoFrame(direction);
+        if (Video.IsSessionPaused)
+        {
+            Video.StepVideoFrame(direction);
+        }
+        else
+        {
+            Video.SeekVideoBy(direction * VideoPlayerViewModel.SeekStepSeconds);
+        }
+
         return true;
     }
 
@@ -974,6 +1343,8 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         _loadCts = null;
         _metadataCts?.Cancel();
         _noticeCts?.Cancel();
+        _mlCts.Cancel();
+        ClearPrefetched();
 
         foreach (var thumb in Thumbs)
         {
@@ -981,10 +1352,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
 
         Thumbs.Clear();
-
-        var old = PreviewBitmap;
-        PreviewBitmap = null;
-        old?.Dispose();
+        ClearImage();
     }
 }
 
@@ -992,7 +1360,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 internal sealed partial class ViewerThumb : ObservableObject, IDisposable
 {
     /// <summary>サムネイルの外接矩形（画素）。</summary>
-    private const int ThumbSize = 160;
+    internal const int ThumbSize = 160;
 
     /// <summary>同時に取りに行く数。画面にコマが一気に出ても、シェルを占有しないための上限。</summary>
     private static readonly SemaphoreSlim Gate = new(3);

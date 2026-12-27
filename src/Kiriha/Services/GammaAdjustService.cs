@@ -46,7 +46,10 @@ internal static class GammaAdjustService
     }
 
     /// <summary>無変換か（この場合は 1 画素も触らない）。</summary>
-    public static bool IsNeutral => Math.Abs(_gamma - Neutral) < 0.0005;
+    public static bool IsNeutral => IsNeutralValue(_gamma);
+
+    /// <summary><paramref name="gamma"/> が無変換の値か。</summary>
+    public static bool IsNeutralValue(double gamma) => Math.Abs(gamma - Neutral) < 0.0005;
 
     private static byte[] BuildTable(double gamma)
     {
@@ -63,9 +66,17 @@ internal static class GammaAdjustService
     }
 
     /// <summary>BGRA 画素をその場で補正する（動画フレーム用）。アルファは触らない。</summary>
-    public static unsafe void Apply(nint pixels, int width, int height, int stride)
+    public static void Apply(nint pixels, int width, int height, int stride)
     {
-        if (_table is not { } table || width <= 0 || height <= 0)
+        if (_table is { } table)
+        {
+            ApplyTable(table, pixels, width, height, stride);
+        }
+    }
+
+    private static unsafe void ApplyTable(byte[] table, nint pixels, int width, int height, int stride)
+    {
+        if (width <= 0 || height <= 0)
         {
             return;
         }
@@ -96,11 +107,29 @@ internal static class GammaAdjustService
     }
 
     /// <summary>補正した新しいビットマップを返す（静止画用）。無変換のときは元をそのまま返す。</summary>
-    public static unsafe Bitmap Apply(Bitmap source)
+    public static Bitmap Apply(Bitmap source)
     {
-        if (IsNeutral || source.Format is not { BitsPerPixel: 32 } format)
+        if (_table is not { } table || CreateAdjusted(source, table) is not { } result)
         {
             return source;
+        }
+
+        source.Dispose();
+        return result;
+    }
+
+    /// <summary>
+    /// 共有の <see cref="Gamma"/> を使わず、<paramref name="gamma"/> で補正した複製を作る（ビューアー用）。
+    /// 元は破棄しない。無変換のときや補正できないときは null。
+    /// </summary>
+    public static Bitmap? CreateAdjusted(Bitmap source, double gamma)
+        => IsNeutralValue(gamma) ? null : CreateAdjusted(source, BuildTable(Math.Clamp(gamma, Minimum, Maximum)));
+
+    private static Bitmap? CreateAdjusted(Bitmap source, byte[] table)
+    {
+        if (source.Format is not { BitsPerPixel: 32 } format)
+        {
+            return null;
         }
 
         try
@@ -110,17 +139,16 @@ internal static class GammaAdjustService
             using (var locked = result.Lock())
             {
                 source.CopyPixels(new PixelRect(size), locked.Address, locked.RowBytes * size.Height, locked.RowBytes);
-                Apply(locked.Address, size.Width, size.Height, locked.RowBytes / 4);
+                ApplyTable(table, locked.Address, size.Width, size.Height, locked.RowBytes / 4);
             }
 
-            source.Dispose();
             return result;
         }
         catch (Exception ex)
         {
             // 表示できることのほうが大事なので、失敗したら補正を諦めて元をそのまま出す
             Logger.Log($"ガンマ補正に失敗したため元の画像を表示します: {ex.Message}", LogLevel.Debug);
-            return source;
+            return null;
         }
     }
 }
