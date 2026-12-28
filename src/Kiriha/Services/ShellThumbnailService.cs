@@ -144,7 +144,8 @@ internal static partial class ShellThumbnailService
     /// 呼び出し側が所有する画像を返す。
     /// </summary>
     public static Bitmap? TryGetIcon(
-        string path, int requestedSize, Dictionary<int, Bitmap> sharedByIndex, out bool isShared)
+        string path, int requestedSize, Dictionary<int, Bitmap> sharedByIndex, out bool isShared,
+        bool? isDirectory = null)
     {
         isShared = false;
         if (UsesPerItemIcon(Path.GetExtension(path)))
@@ -152,7 +153,7 @@ internal static partial class ShellThumbnailService
             return TryGetIcon(path, requestedSize);
         }
 
-        if (TryGetSystemImageListIcon(path, requestedSize, sharedByIndex) is { } shared)
+        if (TryGetSystemImageListIcon(path, requestedSize, sharedByIndex, isDirectory) is { } shared)
         {
             isShared = true;
             return shared;
@@ -289,7 +290,7 @@ internal static partial class ShellThumbnailService
     /// <paramref name="sharedByIndex"/> を渡すと、同じ番号の画像を共有して返す。
     /// </summary>
     private static Bitmap? TryGetSystemImageListIcon(
-        string path, int requestedSize, Dictionary<int, Bitmap>? sharedByIndex = null)
+        string path, int requestedSize, Dictionary<int, Bitmap>? sharedByIndex = null, bool? isDirectory = null)
     {
         if (string.IsNullOrEmpty(path) || requestedSize <= 0)
         {
@@ -314,7 +315,7 @@ internal static partial class ShellThumbnailService
             // ZIP などは Shell 上で FOLDER と STREAM を両方持つ。拡張子に関連付けられた
             // ファイルアイコンを使うべき項目なので、実ファイル属性が Directory の場合だけ加える。
             var isFolderOrDrive = (hasActualIndex && IsShellFolder(shellAttributes))
-                || IsDirectoryOrDrive(path);
+                || (isDirectory ?? IsDirectoryOrDrive(path));
             var extension = isFolderOrDrive ? string.Empty : Path.GetExtension(path);
             var prefersActualItemIcon = UsesPerItemIcon(extension);
 

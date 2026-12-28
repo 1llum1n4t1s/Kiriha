@@ -20,6 +20,91 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         => DirectoryObservationService.RestartDelaysMilliseconds = _originalRestartDelays;
 
     [Fact]
+    public async Task 大小だけの改名は新しい表記で配信すること()
+    {
+        using var scope = new AppStorageScope();
+        var path = Path.Combine(scope.Directory, "renamed");
+        Directory.CreateDirectory(path);
+        var delivered = new TaskCompletionSource<DirectoryChangeBatch>(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = DirectoryObservationService.Subscribe(path, batch =>
+        {
+            if (batch.Changes.Count > 0) delivered.TrySetResult(batch);
+        });
+        var observation = ObservationProbe.Find(path)!;
+        var record = observation.GetType().GetMethod("Record", BindingFlags.Instance | BindingFlags.NonPublic)!;
+
+        record.Invoke(observation, [DirectoryChangeKind.Deleted, Path.Combine(path, "memo.txt")]);
+        record.Invoke(observation, [DirectoryChangeKind.Created, Path.Combine(path, "MEMO.txt")]);
+
+        var change = Assert.Single((await delivered.Task.WaitAsync(TimeSpan.FromSeconds(10))).Changes);
+        Assert.Equal(Path.Combine(path, "MEMO.txt"), change.FullPath);
+    }
+
+    [Fact]
+    public void 再試行中に作り直した監視は再試行側が閉じないこと()
+    {
+        using var scope = new AppStorageScope();
+        var path = Path.Combine(scope.Directory, "rebuilt");
+        Directory.CreateDirectory(path);
+        var source = DirectoryObservationService.CreateSource;
+        DirectoryObservationService.RestartDelaysMilliseconds = [20];
+        var watchers = new ConcurrentQueue<FakeWatcher>();
+        Action<Exception>? fail = null;
+        DirectoryObservationService.CreateSource = (target, record, error, reload) =>
+        {
+            if (target != path) return source(target, record, error, reload);
+            fail = error;
+            var watcher = new FakeWatcher();
+            watchers.Enqueue(watcher);
+            return watcher;
+        };
+        try
+        {
+            Action<DirectoryChangeBatch> callback = _ => { };
+            using var subscription = DirectoryObservationService.Subscribe(path, callback)!;
+            var gate = (Lock)typeof(DirectoryObservationService)
+                .GetField("Gate", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
+            using (gate.EnterScope())
+            {
+                fail!(new IOException("瞬断"));
+                // 再試行側がロックを待つところまで進める。
+                Thread.Sleep(500);
+                DirectoryObservationService.Rebuild(subscription);
+            }
+
+            Thread.Sleep(500);
+
+            Assert.False(watchers.Last().Disposed);
+        }
+        finally { DirectoryObservationService.CreateSource = source; }
+    }
+
+    [Fact]
+    public void ポーリング監視を作り直したら取りこぼしがあり得ると返すこと()
+    {
+        using var scope = new AppStorageScope();
+        var path = Path.Combine(scope.Directory, "polled");
+        Directory.CreateDirectory(path);
+        var source = DirectoryObservationService.CreateSource;
+        DirectoryObservationService.CreateSource = (target, record, error, reload) =>
+            target == path ? DirectoryPollingSource.Subscribe(target, record, error) : source(target, record, error, reload);
+        try
+        {
+            using var subscription = DirectoryObservationService.Subscribe(path, _ => { })!;
+
+            Assert.True(DirectoryObservationService.Rebuild(subscription));
+        }
+        finally { DirectoryObservationService.CreateSource = source; }
+    }
+
+    private sealed class FakeWatcher : IDisposable
+    {
+        public volatile bool Disposed;
+
+        public void Dispose() => Disposed = true;
+    }
+
+    [Fact]
     public void 名前変更の片側が欠けたら既知側を配信し共有先を再列挙すること()
     {
         using var scope = new AppStorageScope();

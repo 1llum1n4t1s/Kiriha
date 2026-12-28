@@ -37,10 +37,10 @@ internal static class RecursiveSearchWalker
 
     /// <summary>
     /// 走査に使うワーカー数の既定値。ローカルのディスクでは論理コア数（上限 8）、
-    /// ネットワーク上のパス（UNC）では遅延が支配的で並列を増やしても得にくいため 2 に抑える。
+    /// 共有（UNC と割り当て済みドライブ）では遅延が支配的で並列を増やしても得にくいため 2 に抑える。
     /// </summary>
     internal static int DefaultWorkerCount(string root)
-        => root.StartsWith(@"\\", StringComparison.Ordinal)
+        => NetworkAuthenticationError.GetShareRoot(root) is not null
             ? 2
             : Math.Clamp(Environment.ProcessorCount, 2, 8);
 
@@ -54,7 +54,7 @@ internal static class RecursiveSearchWalker
         string query,
         bool showHidden,
         SearchEntryFactory factory,
-        int workerCount,
+        int? workerCount,
         CancellationToken token)
     {
         var channel = Channel.CreateUnbounded<FileSystemEntry>(new UnboundedChannelOptions
@@ -63,7 +63,9 @@ internal static class RecursiveSearchWalker
             SingleWriter = false,
         });
         var completion = Task.Run(
-            () => RunAsync(root, query, showHidden, factory, Math.Max(1, workerCount), channel.Writer, token),
+            // 既定値の判定はドライブの種類を問い合わせるので、呼び出し元（UI スレッド）では行わない。
+            () => RunAsync(root, query, showHidden, factory,
+                Math.Max(1, workerCount ?? DefaultWorkerCount(root)), channel.Writer, token),
             CancellationToken.None);
 
         // 読み取り側が結果の通路で失敗を受け取って終わるとき、Completion の例外が誰にも観測されないままにならないようにする。
@@ -101,7 +103,8 @@ internal static class RecursiveSearchWalker
         try
         {
             // ルートが無い・切断されているときは、無言で 0 件にせず失敗として伝える。
-            if (!Directory.Exists(root))
+            // 認証の拒否は「無い」に変えず、理由のまま伝える。
+            if (!NetworkAuthenticationError.DirectoryExists(root))
             {
                 throw new DirectoryNotFoundException(root);
             }

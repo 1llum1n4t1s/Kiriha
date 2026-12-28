@@ -18,11 +18,25 @@ internal static class DirectoryObservationService
     /// テストが短縮するためだけに差し替え可能にしており、製品の既定値は変えない。</summary>
     internal static int[] RestartDelaysMilliseconds = [2000, 4000, 8000, 16000, 30000];
 
+    /// <summary>監視元の生成。テストが開始の失敗を起こすためだけに差し替え可能にしている。</summary>
+    internal static Func<string, Action<DirectoryChangeKind, string>, Action<Exception>, Action, IDisposable> CreateSource =
+        DirectoryChangeSource.Subscribe;
+
+    /// <summary>認証の拒否で開始できなかった監視元が持つ、何もしない監視。</summary>
+    private sealed class NoWatcher : IDisposable
+    {
+        public static readonly NoWatcher Instance = new();
+
+        public void Dispose()
+        {
+        }
+    }
+
     /// <summary>同じルートへの再試行を 1 件ずつにする。認証が拒否されたら、待っている残りを試さずに止める。</summary>
     private static readonly Dictionary<string, SemaphoreSlim> RestartTurns = new(WindowsPathIdentity.Instance);
 
     /// <summary>まとめて止める範囲。共有ならそのルート、ローカルなら他のフォルダーを巻き込まないよう自分自身。</summary>
-    private static string GetRoot(string path) => NetworkAuthenticationError.GetShareRoot(path) ?? path;
+    private static string GetRoot(string path) => NetworkAuthenticationError.GetAuthenticationRoot(path) ?? path;
 
     private static SemaphoreSlim GetRestartTurn(string root)
     {
@@ -41,7 +55,7 @@ internal static class DirectoryObservationService
     }
 
     /// <summary>
-    /// 認証の拒否で止めた監視を、同じルートの分だけ再開する。利用者の操作で一覧を読めた（認証が通った）後に呼ぶ。
+    /// 認証の拒否で止めた監視を、同じルートの分と同じパスの分だけ再開する。利用者の操作で一覧を読めた（認証が通った）後に呼ぶ。
     /// 止めた監視が無ければ何もしない。
     /// </summary>
     public static void ResumeAfterAuthentication(string path)
@@ -54,6 +68,9 @@ internal static class DirectoryObservationService
             {
                 if (WindowsPathIdentity.Instance.Equals(observation.Root, root)) observation.Resume();
             }
+
+            // リンクを張り替えると相手の共有が変わるので、読めたパス自体の監視はルートを問わず再開する。
+            if (Observations.TryGetValue(path, out var same)) same.Resume();
         }
     }
 
@@ -97,7 +114,18 @@ internal static class DirectoryObservationService
             // 実体パスの解決と共有ルート監視の用意は同期 I/O になる。切断中のネットワークパスでは SMB の
             // タイムアウトまで返らないため、Gate を握ったまま待つと、無関係なフォルダーを見ている
             // 他タブの Record / Unsubscribe まで巻き添えで止まる。生成は必ずロックの外で行う。
-            var created = new Observation(path);
+            Observation created;
+            try
+            {
+                created = new Observation(path, suspended: false);
+            }
+            catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
+            {
+                // 監視の無い停止中の監視元として残し、利用者の操作で認証が通ったら再開できるようにする。
+                NetworkAuthenticationError.RecordDenial(path, ex);
+                Logger.LogException($"共有への認証が拒否されたため、フォルダー監視を保留しました: {path}", ex);
+                created = new Observation(path, suspended: true);
+            }
 
             Observation? redundant = null;
             try
@@ -133,6 +161,24 @@ internal static class DirectoryObservationService
         }
     }
 
+    /// <summary>
+    /// 同じパスの監視を作り直し、購読者を引き継ぐ。監視は最初に解決した実体を見続けるため、手動の更新で
+    /// ジャンクションの参照先の変更に追随する。<paramref name="requester"/>（自分の購読）は取り直し済みなので知らせない。
+    /// 作り直せなければ、いまの監視を残す。同期 I/O を伴うので背景で呼ぶ。
+    /// </summary>
+    /// <returns>参照先が変わったか監視が止まっていて、依頼元の列挙より後の変更を取りこぼし得るか。</returns>
+    public static bool Rebuild(IDisposable requester)
+    {
+        if (requester is not Subscription subscription) return false;
+        Observation? observation;
+        lock (Gate)
+        {
+            if (!Observations.TryGetValue(subscription.Path, out observation)) return false;
+        }
+
+        return observation.Rebuild(subscription.Callback);
+    }
+
     private static void Unsubscribe(string path, Action<DirectoryChangeBatch> callback)
     {
         Observation? removed = null;
@@ -161,6 +207,8 @@ internal static class DirectoryObservationService
     {
         private readonly string _path;
         private IDisposable _watcher;
+        /// <summary>監視が見ている実体のパス。</summary>
+        private string? _target;
         private CancellationTokenSource? _debounce;
         private CancellationTokenSource? _restartCts;
         private long _watcherErrorGeneration;
@@ -174,18 +222,83 @@ internal static class DirectoryObservationService
         /// <summary>認証の拒否で再試行を止めているか。Gate ロック下で読み書きする。</summary>
         private bool _suspended;
 
-        public string Root { get; }
+        /// <summary>認証の相手。リンクの参照先は変わり得るので、都度調べる。</summary>
+        public string Root => GetRoot(_path);
 
         /// <summary>再試行中か。Gate ロック下で読むこと。</summary>
         public bool IsRestarting => _restartCts is not null;
 
         public List<Action<DirectoryChangeBatch>> Callbacks { get; } = [];
 
-        public Observation(string path)
+        public Observation(string path, bool suspended)
         {
             _path = path;
-            Root = GetRoot(path);
-            _watcher = CreateWatcher();
+            _suspended = suspended;
+            _watcher = suspended ? NoWatcher.Instance : CreateWatcher();
+            _target = suspended ? null : ResolveTarget();
+        }
+
+        private string? ResolveTarget()
+        {
+            try
+            {
+                return DirectoryChangeSource.ResolveDirectory(_path).Directory;
+            }
+            catch (Exception)
+            {
+                // 分からなければ、作り直しのときに変わったものとして扱う。
+                return null;
+            }
+        }
+
+        public bool Rebuild(Action<DirectoryChangeBatch> requester)
+        {
+            long errorGeneration;
+            lock (Gate)
+            {
+                if (_disposed || _suspended) return false;
+                errorGeneration = _watcherErrorGeneration;
+            }
+
+            IDisposable fresh;
+            try
+            {
+                fresh = CreateWatcher();
+            }
+            catch (Exception ex)
+            {
+                NetworkAuthenticationError.RecordDenial(_path, ex);
+                Logger.LogException($"フォルダー監視を作り直せませんでした: {_path}", ex);
+                return false;
+            }
+
+            var target = ResolveTarget();
+            var missed = false;
+            var stale = fresh;
+            Action<DirectoryChangeBatch>[] others = [];
+            CancellationTokenSource? restart = null;
+            lock (Gate)
+            {
+                if (!_disposed && !_suspended && errorGeneration == _watcherErrorGeneration)
+                {
+                    stale = _watcher;
+                    _watcher = fresh;
+                    // 再試行中なら、この作り直しで目的を果たしている。
+                    restart = _restartCts;
+                    _restartCts = null;
+                    restart?.Cancel();
+                    // ポーリングは直前の一覧との差分しか通知せず、作り直すと未通知の変更が失われる。
+                    missed = restart is not null || target is null || !WindowsPathIdentity.Instance.Equals(target, _target)
+                             || DirectoryPollingSource.IsPolling(stale) || DirectoryPollingSource.IsPolling(fresh);
+                    _target = target;
+                    others = [.. Callbacks.Where(callback => callback != requester)];
+                }
+            }
+
+            stale.Dispose();
+            var batch = new DirectoryChangeBatch { LastEventUtc = DateTime.UtcNow, NeedsFullReload = true, Changes = [] };
+            foreach (var callback in others) callback(batch);
+            return missed;
         }
 
         /// <summary>再試行を止める。Gate ロック下で呼ぶこと。</summary>
@@ -210,7 +323,7 @@ internal static class DirectoryObservationService
         }
 
         private IDisposable CreateWatcher()
-            => DirectoryChangeSource.Subscribe(_path, Record, error => OnWatcherError(this, new ErrorEventArgs(error)), RequestFullReload);
+            => CreateSource(_path, Record,error => OnWatcherError(this, new ErrorEventArgs(error)), RequestFullReload);
 
         private void OnWatcherError(object sender, ErrorEventArgs e)
         {
@@ -272,7 +385,8 @@ internal static class DirectoryObservationService
                     long errorGeneration;
                     lock (Gate)
                     {
-                        if (_disposed) return;
+                        // 待っている間に作り直されていたら、その監視は閉じない。
+                        if (_disposed || !ReferenceEquals(_restartCts, restartCts)) return;
                         previous = _watcher;
                         errorGeneration = _watcherErrorGeneration;
                     }
@@ -312,6 +426,7 @@ internal static class DirectoryObservationService
                     var disposed = false;
                     if (fresh is not null)
                     {
+                        var target = ResolveTarget();
                         lock (Gate)
                         {
                             // 作り直している間に認証の拒否で止められた（または別の再開に替わった）なら採用しない。
@@ -319,6 +434,7 @@ internal static class DirectoryObservationService
                             if (!disposed && errorGeneration == _watcherErrorGeneration)
                             {
                                 _watcher = fresh;
+                                _target = target;
                                 // 採用後のエラーは新しい再開処理を起動できるよう、同じロックで解除する。
                                 _restartCts = null;
                                 restarted = true;
@@ -411,6 +527,8 @@ internal static class DirectoryObservationService
                 return;
             }
 
+            // 大小だけの改名は同じキーになる。入れ直さないと旧名の表記のまま配られる。
+            _pending.Remove(fullPath);
             _pending[fullPath] = (existing, kind) switch
             {
                 // 作られた直後に消えた（一時ファイル等）なら、表示上は何も起きていない扱いでよい。
@@ -500,6 +618,8 @@ internal static class DirectoryObservationService
     private sealed class Subscription(string path, Action<DirectoryChangeBatch> callback) : IDisposable
     {
         private int _disposed;
+        public string Path => path;
+        public Action<DirectoryChangeBatch> Callback => callback;
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _disposed, 1) == 0) Unsubscribe(path, callback);

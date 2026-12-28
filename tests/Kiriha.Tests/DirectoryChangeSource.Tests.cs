@@ -18,19 +18,15 @@ namespace Kiriha.Tests;
 public sealed class DirectoryChangeSourceTests
 {
     /// <summary>
-    /// 先に走った別のテストのタブが、購読を残したまま終わることがある（TabViewModel は購読を UI スレッドへ投稿して受け取るが、
-    /// UI ループのないテストでは投稿が実行されず、Dispose もされない）。
+    /// 先に走った別のテストが、閉じていない購読を残して終わることがある。
     /// 残った購読が同じボリュームの監視を握り続けると「最後の購読を解除したら監視を閉じる」検証が崩れるため、
-    /// 各テストの前に登録済みの監視をすべて閉じて空にする。遅れて届く購読を拾い切るため、少し待って 2 回行う。
+    /// 各テストの前に、登録済みの監視が無くなるまで閉じる。
     /// </summary>
     public DirectoryChangeSourceTests()
-    {
-        DrainRoots();
-        Thread.Sleep(100);
-        DrainRoots();
-    }
+        => Assert.True(SpinWait.SpinUntil(() => DrainRoots() == 0, TimeSpan.FromSeconds(15)), "残った監視を閉じ切れません");
 
-    private static void DrainRoots()
+    /// <returns>閉じた監視の数。</returns>
+    private static int DrainRoots()
     {
         var type = typeof(DirectoryChangeSource);
         var gate = (Lock)type.GetField("Gate", BindingFlags.NonPublic | BindingFlags.Static)!.GetValue(null)!;
@@ -46,6 +42,8 @@ public sealed class DirectoryChangeSourceTests
         {
             watcher.GetType().GetMethod("DisposeWatcher")!.Invoke(watcher, null);
         }
+
+        return leaked.Count;
     }
 
     private sealed class Recorder

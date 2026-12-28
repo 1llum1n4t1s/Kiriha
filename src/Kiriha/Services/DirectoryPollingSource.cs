@@ -10,6 +10,8 @@ internal static class DirectoryPollingSource
         return new Subscription(path, snapshot, changed, error);
     }
 
+    public static bool IsPolling(IDisposable source) => source is Subscription;
+
     private readonly record struct EntryState(FileAttributes Attributes, long Length, DateTime LastWriteUtc, DateTime CreationUtc);
 
     private static Dictionary<string, EntryState> ReadSnapshot(string path, CancellationToken cancellationToken)

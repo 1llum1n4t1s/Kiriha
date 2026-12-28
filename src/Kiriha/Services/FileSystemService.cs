@@ -104,6 +104,16 @@ public static partial class FileSystemService
         }
     }
 
+    /// <summary>
+    /// ドライブが使えるか。サイドバー・ツリー・PC ビューが続けて列挙するので、共有を割り当てたドライブは
+    /// 認証の確認を 1 回に合流させ、直前に拒否されていれば試さずに例外にする。
+    /// </summary>
+    internal static bool IsDriveReady(DriveInfo drive)
+    {
+        NetworkAuthenticationError.ThrowIfDenied(drive.Name, automatic: true, followLinks: false);
+        return drive.IsReady;
+    }
+
     /// <summary>準備済みのドライブを列挙する。1 台の異常で列挙全体を落とさない。</summary>
     public static List<DriveInfo> GetReadyDrives()
     {
@@ -123,7 +133,7 @@ public static partial class FileSystemService
         {
             try
             {
-                if (drive.IsReady)
+                if (IsDriveReady(drive))
                 {
                     drives.Add(drive);
                 }
