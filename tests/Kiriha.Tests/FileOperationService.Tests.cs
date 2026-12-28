@@ -31,6 +31,19 @@ public sealed class FileOperationServiceTests
             Assert.Equal(new FileOperationResult(FileOperationOutcome.Cancelled, 0), result);
         }
 
+        [Theory]
+        [InlineData(true)]
+        [InlineData(false)]
+        public void AWin32CancellationIsCancelled(bool itemFailure)
+        {
+            const int Cancelled = unchecked((int)0x800704C7);
+
+            var result = FileOperationService.ClassifyCompletion(
+                itemFailure ? 0 : Cancelled, 0, aborted: false, itemFailure ? Cancelled : null);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Cancelled, 0), result);
+        }
+
         [Fact]
         public void ACancelledPerformWithoutItemFailuresIsCancelled()
         {
@@ -235,6 +248,7 @@ public sealed class FileOperationServiceTests
         }
     }
 
+    [Collection(AppStorageCollection.Name)]
     public sealed class CopyOrMove
     {
         [Fact]

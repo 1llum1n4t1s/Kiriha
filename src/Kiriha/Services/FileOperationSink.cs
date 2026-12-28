@@ -9,8 +9,9 @@ internal sealed record RecycledItem(string OriginalPath, string RecycledParsingN
 
 /// <summary>IFileOperation が実際に完了させた移動・コピー・名前変更 1 件。
 /// <see cref="DestinationPath"/> は名前衝突の自動改名を含む実際の出力先であるため、
-/// 元に戻す / やり直す履歴は要求時の推測パスではなくこちらを正本にする。</summary>
-internal sealed record FileOperationTransfer(string SourcePath, string DestinationPath);
+/// 元に戻す / やり直す履歴は要求時の推測パスではなくこちらを正本にする。
+/// <see cref="Undoable"/> が false の項目は、完了はしたが元に戻すと中身が別の場所へ戻るため履歴に積まない。</summary>
+internal sealed record FileOperationTransfer(string SourcePath, string DestinationPath, bool Undoable = true);
 
 /// <summary>項目別の失敗 1 件。<see cref="Path"/> が null のときは、項目名を取れなかった通知の失敗。</summary>
 internal sealed record FileOperationItemFailure(string? Path, int HResult);

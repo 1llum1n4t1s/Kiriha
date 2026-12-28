@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Diagnostics;
 
 namespace Kiriha.Services;
@@ -117,6 +118,12 @@ internal static class DeleteWorkflow
         Func<IReadOnlyList<string>, bool, List<RecycledItem>, FileOperationResult>? retryDelete = null,
         Func<string, bool>? isProtected = null)
     {
+        // 認証が拒否される共有は、事前の列挙を含めて何も試さない。
+        if (await Task.Run(() => FileOperationService.CheckShareAuthentication(targets)) is { } denied)
+        {
+            return (denied, 0);
+        }
+
         var scan = await Task.Run(() => ExtendedPathDeleter.FindNulLeaves(targets));
         if (scan.LimitReached)
         {
@@ -226,6 +233,11 @@ internal static class DeleteWorkflow
         var first = await Task.Run(() => firstPass is null
             ? FileOperationService.DeleteToRecycleBin(paths, permanent, recycled)
             : firstPass(paths, permanent, recycled));
+        if (first.FailedPath is { } failedPath && IsAuthenticationDenial(first.NativeErrorCode))
+        {
+            NetworkAuthenticationError.RecordAccessDenial(failedPath, new Win32Exception(first.NativeErrorCode));
+        }
+
         var remaining = await ExistingPathsAsync(paths);
         return new FirstPass(first, remaining, PermanentDeleteFlow.Classify(first, remaining));
     }
@@ -243,7 +255,17 @@ internal static class DeleteWorkflow
     }
 
     private static Task<List<string>> ExistingPathsAsync(IReadOnlyList<string> paths)
-        => Task.Run(() => paths.Where(ExtendedPathDeleter.Exists).ToList());
+        => Task.Run(() => paths.Where(StillExists).ToList());
+
+    /// <summary>削除の後も残っているか。確認できないものは残っているとみなす。
+    /// 認証が拒否された共有は、残りの項目を試さない。</summary>
+    private static bool StillExists(string path)
+        => NetworkAuthenticationError.GetAccessRoot(path) is null
+            ? ExtendedPathDeleter.Exists(path)
+            : !FileHistoryExecutor.IsConfirmedAbsent(path);
+
+    private static bool IsAuthenticationDenial(int code)
+        => NetworkAuthenticationError.GetCode(new Win32Exception(code)) is not null;
 
     /// <summary>NUL の項目の完全削除の確認の答え。<see cref="Unavailable"/> は確認先が無い・確認が失敗した（拒否とは別）。</summary>
     private enum NulConfirmation
@@ -381,13 +403,17 @@ internal static class DeleteWorkflow
         var retryLimit = TimeSpan.FromSeconds(1);
         while (true)
         {
-            var remaining = await Task.Run(() =>
-                targets.Where(path => File.Exists(path) || Directory.Exists(path)).ToList());
+            var remaining = await ExistingPathsAsync(targets);
             if (remaining.Count == 0)
             {
                 // 結果的に全部消えている。呼び出し側が部分成功分の後始末（Undo 登録・一覧更新）へ
                 // 進めるよう成功として返す。
                 return new FileOperationResult(FileOperationOutcome.Success, 0);
+            }
+
+            if (remaining.Any(NetworkAuthenticationError.HasRecentAccessDenial))
+            {
+                return failure;
             }
 
             try
@@ -444,12 +470,17 @@ internal static class DeleteWorkflow
 
         // 1 回目で消えた項目を渡すと IShellItem の生成で ERROR_FILE_NOT_FOUND になり、残りへ到達できない。
         // リンク切れのジャンクションも Directory.Exists は true を返すため、残ったリンク自体は対象に残る。
-        var remaining = await Task.Run(() =>
-            targets.Where(path => File.Exists(path) || Directory.Exists(path)).ToList());
+        var remaining = await ExistingPathsAsync(targets);
         if (remaining.Count == 0)
         {
             // 選択した項目はすべて消えている。止まった原因は配下の既に無いパス等で、結果的に削除は完了している。
             return new FileOperationResult(FileOperationOutcome.Success, 0);
+        }
+
+        // 認証が拒否された共有へは、標準 UI でも試し直さない。
+        if (IsAuthenticationDenial(failure.NativeErrorCode) || remaining.Any(NetworkAuthenticationError.HasRecentAccessDenial))
+        {
+            return failure;
         }
 
         Logger.Log(

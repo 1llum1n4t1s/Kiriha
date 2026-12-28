@@ -124,7 +124,7 @@ internal static class FileUndoService
     public static void RecordMoved(IReadOnlyList<FileOperationTransfer> transfers)
     {
         var distinct = transfers
-            .Where(transfer => transfer.SourcePath.Length > 0 && transfer.DestinationPath.Length > 0)
+            .Where(transfer => transfer.Undoable && transfer.SourcePath.Length > 0 && transfer.DestinationPath.Length > 0)
             .DistinctBy(transfer => transfer.SourcePath, WindowsPathIdentity.Instance)
             .ToArray();
         if (distinct.Length > 0)
