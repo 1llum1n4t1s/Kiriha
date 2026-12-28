@@ -274,7 +274,7 @@ public class FolderViewSettingsServiceTests
     }
 
     [Fact]
-    public void I_O以外の読み取り失敗は再試行せずバックアップへ切り替えること()
+    public void アクセス拒否は再試行してからバックアップへ切り替えること()
     {
         using var scope = new AppStorageScope();
         File.WriteAllText(
@@ -296,7 +296,7 @@ public class FolderViewSettingsServiceTests
             return File.ReadAllText(path);
         });
 
-        Assert.Equal(1, primaryReads);
+        Assert.Equal(4, primaryReads);
         Assert.True(service.TryGet(@"C:\backup", out _));
     }
 

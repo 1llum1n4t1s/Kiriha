@@ -41,8 +41,6 @@ internal sealed partial class FolderViewSettingsJsonContext : JsonSerializerCont
 internal sealed class FolderViewSettingsService : IDisposable
 {
     private const int MaxEntries = 4096;
-    private const int ReadRetryCount = 3;
-    private const int ReadRetryDelayMilliseconds = 30;
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(750);
     // 置き場は AppStoragePaths が正本（テストが実ユーザーの設定を壊さないよう差し替え可能）。
     private static string SettingsDirectory => AppStoragePaths.Directory;
@@ -53,6 +51,8 @@ internal sealed class FolderViewSettingsService : IDisposable
     private readonly Lock _writeGate = new();
     private readonly Dictionary<string, FolderViewSettings> _settings = new(WindowsPathIdentity.Instance);
     private readonly Timer _saveTimer;
+    /// <summary>読み込めなかった、または壊れていて写せていないファイル。上書きする前に別名へ写す。</summary>
+    private readonly HashSet<string> _unpreserved = new(StringComparer.OrdinalIgnoreCase);
     private bool _dirty;
     private bool _disposed;
 
@@ -214,7 +214,7 @@ internal sealed class FolderViewSettingsService : IDisposable
 
     private void Load(Func<string, string> readText)
     {
-        var store = TryLoad(SettingsPath, readText) ?? TryLoad(BackupPath, readText);
+        var store = TryLoad(SettingsPath, readText, isBackup: false) ?? TryLoad(BackupPath, readText, isBackup: true);
         if (store is null)
         {
             return;
@@ -265,46 +265,46 @@ internal sealed class FolderViewSettingsService : IDisposable
         }
     }
 
-    private static FolderViewSettingsStore? TryLoad(string path, Func<string, string> readText)
+    private FolderViewSettingsStore? TryLoad(string path, Func<string, string> readText, bool isBackup)
     {
-        for (var attempt = 0; ; attempt++)
+        if (!SettingsService.TryReadStored(path, readText, "フォルダー別表示設定", out var text))
         {
-            if (!File.Exists(path))
+            _unpreserved.Add(path);
+            return null;
+        }
+
+        if (text is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            var store = JsonSerializer.Deserialize(text, FolderViewSettingsJsonContext.Default.FolderViewSettingsStore);
+            if (store?.Folders is null)
             {
-                return null;
+                throw new JsonException("Folders が null のフォルダー別表示設定は読み込めません。");
             }
 
-            try
+            // 旧世代は Load で全件破棄する。現行世代の壊れた項目は本体全体の読込失敗とし、
+            // 辞書へ取り込む前にバックアップの読込へ戻せるようにする。
+            if (store.SchemaVersion >= FolderViewSettingsStore.CurrentSchemaVersion
+                && store.Folders.Any(entry => entry is null || string.IsNullOrWhiteSpace(entry.Path)))
             {
-                var store = JsonSerializer.Deserialize(
-                    readText(path),
-                    FolderViewSettingsJsonContext.Default.FolderViewSettingsStore);
-                if (store?.Folders is null)
-                {
-                    throw new JsonException("Folders が null のフォルダー別表示設定は読み込めません。");
-                }
+                throw new JsonException("項目または Path が空のフォルダー別表示設定は読み込めません。");
+            }
 
-                // 旧世代は Load で全件破棄する。現行世代の壊れた項目は本体全体の読込失敗とし、
-                // 辞書へ取り込む前にバックアップの読込へ戻せるようにする。
-                if (store.SchemaVersion >= FolderViewSettingsStore.CurrentSchemaVersion
-                    && store.Folders.Any(entry => entry is null || string.IsNullOrWhiteSpace(entry.Path)))
-                {
-                    throw new JsonException("項目または Path が空のフォルダー別表示設定は読み込めません。");
-                }
+            return store;
+        }
+        catch (JsonException ex)
+        {
+            Logger.LogException($"フォルダー別表示設定の内容が壊れています: {path}", ex);
+            if (!isBackup && !SettingsService.TryPreserveCopy(path))
+            {
+                _unpreserved.Add(path);
+            }
 
-                return store;
-            }
-            catch (IOException ex) when (attempt < ReadRetryCount)
-            {
-                // 保存処理との競合による一時的な共有違反。古いバックアップへ戻らず読み直す。
-                Logger.Log($"フォルダー別表示設定を読み込めませんでした（再試行します）: {ex.Message}", LogLevel.Debug);
-                Thread.Sleep(ReadRetryDelayMilliseconds);
-            }
-            catch (Exception ex)
-            {
-                Logger.LogException($"フォルダー別表示設定を読み込めませんでした: {path}", ex);
-                return null;
-            }
+            return null;
         }
     }
 
@@ -349,10 +349,22 @@ internal sealed class FolderViewSettingsService : IDisposable
         }
     }
 
-    private static bool TrySave(FolderViewSettingsStore store)
+    /// <summary>_writeGate の中から呼ぶ。</summary>
+    private bool TrySave(FolderViewSettingsStore store)
     {
         try
         {
+            foreach (var path in _unpreserved.ToArray())
+            {
+                if (!SettingsService.TryPreserveCopy(path))
+                {
+                    Logger.Log("読み込めなかったフォルダー別表示設定を退避できないため、保存を見送りました", LogLevel.Warning);
+                    return false;
+                }
+
+                _unpreserved.Remove(path);
+            }
+
             // 書き込みは AtomicFile に任せる（設定 JSON と同じ契約。置き換えできない
             // ファイルシステムでは移動で退避するので、保存が黙って落ちない）
             var json = JsonSerializer.SerializeToUtf8Bytes(

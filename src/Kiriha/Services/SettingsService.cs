@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
@@ -284,10 +285,74 @@ public static class SettingsService
     private static string SettingsPath => Path.Combine(AppStoragePaths.Directory, "settings.json");
     private static string BackupPath => SettingsPath + ".bak";
 
-    /// <summary>ファイル共有違反で読めなかったときの再試行回数と間隔。
-    /// Save は一時ファイル + File.Replace で置き換えるため、その瞬間に読むと一時的に開けないことがある。</summary>
-    private const int ReadRetryCount = 3;
-    private const int ReadRetryDelayMilliseconds = 30;
+    /// <summary>一時的に開けないときの再試行の間隔。Save の置き換えやウイルス対策の走査の間は読めない。
+    /// 起動時に UI スレッドで待つので、本体とバックアップを合わせて 300ms 以内にする。</summary>
+    private static readonly int[] ReadRetryDelaysMilliseconds = [20, 40, 80];
+
+    /// <summary>読み込めず、中身が分からないままのファイル。上書きする前に別名へ写す。</summary>
+    private static readonly ConcurrentDictionary<string, byte> Unpreserved = new(StringComparer.OrdinalIgnoreCase);
+
+    /// <summary>読み込みを再試行し、存在しない（null）と読めなかった（例外なし・false）を分ける。</summary>
+    internal static bool TryReadStored(string path, Func<string, string> readText, string label, out string? text)
+    {
+        text = null;
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                text = readText(path);
+                return true;
+            }
+            catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+            {
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException
+                                       && attempt < ReadRetryDelaysMilliseconds.Length)
+            {
+                Logger.Log($"{label}を読み込めませんでした（再試行します）: {ex.Message}", LogLevel.Debug);
+                Thread.Sleep(ReadRetryDelaysMilliseconds[attempt]);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogException($"{label}を読み込めませんでした: {path}", ex);
+                return false;
+            }
+        }
+    }
+
+    /// <summary>ファイルを「名前-日時.corrupt.json」へ写す。読み取りを拒否されて写せなければ改名する
+    /// （共有違反の間は改名もしない）。元が無ければ何もせず成功にする。</summary>
+    internal static bool TryPreserveCopy(string path)
+    {
+        try
+        {
+            var source = path.EndsWith(".bak", StringComparison.OrdinalIgnoreCase) ? path[..^4] : path;
+            var copy = Path.Combine(
+                Path.GetDirectoryName(path)!,
+                $"{Path.GetFileNameWithoutExtension(source)}-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}-{Guid.NewGuid().ToString("N")[..4]}.corrupt.json");
+            try
+            {
+                File.Copy(path, copy, overwrite: false);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                // 読み取りだけの拒否は待っても直らないので、保存を止め続けないようにする。
+                File.Move(path, copy, overwrite: false);
+            }
+
+            return true;
+        }
+        catch (FileNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException($"読み込めなかったファイルを退避できませんでした: {path}", ex);
+            return false;
+        }
+    }
 
     public static AppSettings Load()
     {
@@ -313,48 +378,33 @@ public static class SettingsService
     private static AppSettings? TryLoadFrom(string path, bool isBackup)
     {
         var label = isBackup ? "設定バックアップ" : "設定ファイル";
-        for (var attempt = 0; ; attempt++)
+        if (!TryReadStored(path, File.ReadAllText, label, out var text))
         {
-            if (!File.Exists(path))
+            // 内容が壊れた証拠はないので、ここでは写さず、上書きする前に写す。
+            Unpreserved[path] = 0;
+            return null;
+        }
+
+        if (text is null)
+        {
+            return null;
+        }
+
+        try
+        {
+            return Normalize(JsonSerializer.Deserialize(text, SettingsJsonContext.Default.AppSettings)
+                             ?? new AppSettings());
+        }
+        catch (JsonException ex)
+        {
+            // 内容が本当に壊れているときだけ退避する（正常なファイルで *.corrupt.json を増やさない）。
+            Logger.LogException($"{label}の内容が壊れています", ex);
+            if (!isBackup && !TryPreserveCopy(path))
             {
-                return null;
+                Unpreserved[path] = 0;
             }
 
-            string text;
-            try
-            {
-                text = File.ReadAllText(path);
-            }
-            catch (IOException ex) when (attempt < ReadRetryCount)
-            {
-                // 保存処理との競合による一時的な共有違反。壊れたと決めつけず読み直す。
-                Logger.Log($"{label}を読み込めませんでした（再試行します）: {ex.Message}", LogLevel.Debug);
-                Thread.Sleep(ReadRetryDelayMilliseconds);
-                continue;
-            }
-            catch (Exception ex)
-            {
-                // I/O 系の失敗はファイルの内容が壊れた証拠ではないため退避しない。
-                Logger.LogException($"{label}を読み込めませんでした", ex);
-                return null;
-            }
-
-            try
-            {
-                return Normalize(JsonSerializer.Deserialize(text, SettingsJsonContext.Default.AppSettings)
-                                 ?? new AppSettings());
-            }
-            catch (JsonException ex)
-            {
-                // 内容が本当に壊れているときだけ退避する（正常なファイルで *.corrupt.json を増やさない）。
-                Logger.LogException($"{label}の内容が壊れています", ex);
-                if (!isBackup)
-                {
-                    PreserveCorruptSettings();
-                }
-
-                return null;
-            }
+            return null;
         }
     }
 
@@ -362,6 +412,18 @@ public static class SettingsService
     {
         try
         {
+            foreach (var path in new[] { SettingsPath, BackupPath })
+            {
+                if (!Unpreserved.ContainsKey(path)) continue;
+                if (!TryPreserveCopy(path))
+                {
+                    Logger.Log("読み込めなかった設定を退避できないため、保存を見送りました", LogLevel.Warning);
+                    return;
+                }
+
+                Unpreserved.TryRemove(path, out _);
+            }
+
             // 書き込みは AtomicFile に任せる（一時ファイル → 置き換え、失敗時は移動で退避）。
             // ReplaceFile を実装しないファイルシステムでも保存が黙って落ちないようにするため、
             // 自前の File.Replace 直書きはやめてこちらに寄せている。
@@ -396,26 +458,6 @@ public static class SettingsService
                 node.Children = children.OfType<Kiriha.Models.BookmarkNode>().ToList();
                 NormalizeBookmarkChildren(node.Children);
             }
-        }
-    }
-
-    private static void PreserveCorruptSettings()
-    {
-        try
-        {
-            if (!File.Exists(SettingsPath))
-            {
-                return;
-            }
-
-            var corruptPath = Path.Combine(
-                Path.GetDirectoryName(SettingsPath)!,
-                $"settings-{DateTime.UtcNow:yyyyMMdd-HHmmssfff}.corrupt.json");
-            File.Copy(SettingsPath, corruptPath, overwrite: false);
-        }
-        catch (Exception ex)
-        {
-            Logger.LogException("壊れた設定ファイルを退避できませんでした", ex);
         }
     }
 }
