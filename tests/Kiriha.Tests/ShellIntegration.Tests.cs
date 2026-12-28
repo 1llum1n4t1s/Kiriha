@@ -235,6 +235,49 @@ public sealed class ShellIntegrationTests
         Assert.Equal("手動で変えたラベル", after?.GetValue(null) as string);
     }
 
+    [Theory]
+    [InlineData("SecondApp")]
+    [InlineData(null)]
+    public void 有効化し直すと直前の既定へ戻すこと(string? replaced)
+    {
+        using var scope = new AppStorageScope();
+        SetShellDefault(DriveClass, "FirstApp");
+        Assert.True(WindowsIntegrationService.SetDefaultFolderAppEnabled(true));
+        SetShellDefault(DriveClass, replaced);
+
+        Assert.True(WindowsIntegrationService.SetDefaultFolderAppEnabled(true));
+        Assert.True(WindowsIntegrationService.SetDefaultFolderAppEnabled(false));
+
+        Assert.Equal(replaced, DefaultVerb(DriveClass));
+    }
+
+    [Fact]
+    public async Task 表示名の更新は登録済みのverbだけを書き直し既定値に触れないこと()
+    {
+        using var scope = new AppStorageScope();
+        Assert.True(WindowsIntegrationService.SetExplorerMenuEnabled(true));
+        SetShellDefault(DirectoryClass, "OtherApp");
+        using (var verb = Registry.CurrentUser.OpenSubKey($@"{ShellPath(DirectoryClass)}\Kiriha", writable: true))
+        {
+            verb!.SetValue(null, "旧言語の表示名");
+        }
+
+        await WindowsIntegrationService.RefreshMenuLabelAsync();
+
+        using var after = Registry.CurrentUser.OpenSubKey($@"{ShellPath(DirectoryClass)}\Kiriha");
+        Assert.Equal(LocalizationService.Text("Text.Integration.OpenWithKiriha"), after?.GetValue(null) as string);
+        Assert.Equal("OtherApp", DefaultVerb(DirectoryClass));
+        using var drive = Registry.CurrentUser.OpenSubKey($@"{ShellPath(DriveClass)}\Kiriha");
+        Assert.Null(drive);
+    }
+
+    private static void SetShellDefault(string className, string? value)
+    {
+        using var shell = Registry.CurrentUser.CreateSubKey(ShellPath(className))!;
+        if (value is null) shell.DeleteValue(string.Empty, throwOnMissingValue: false);
+        else shell.SetValue(null, value);
+    }
+
     private static void EnableBoth()
     {
         Assert.True(WindowsIntegrationService.SetExplorerMenuEnabled(true));

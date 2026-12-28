@@ -24,8 +24,14 @@ public static class UpdateService
     /// <summary>自動チェックのタイムアウト（半開き TCP / DNS 異常で長時間ロックされるのを防ぐ）。</summary>
     private static readonly TimeSpan AutomaticCheckTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>起動時自動チェックと手動チェックの並走を防ぐ先勝ちフラグ。</summary>
-    private static int _isChecking;
+    /// <summary>起動時自動チェックと手動チェックの並走を防ぎ、待たせた手動の要求を控える。</summary>
+    private static readonly UpdateCheckGate Gate = new();
+
+    /// <summary>更新ダイアログが開いたか。自動チェックが結果を見せたかの判定に使う。</summary>
+    private static bool _dialogShown;
+
+    static UpdateService()
+        => Window.WindowOpenedEvent.AddClassHandler<VelopackUpdateDialog.UpdateDialogWindow>((_, _) => _dialogShown = true);
 
     /// <summary>Settings から UpdateManager を組み立てる共通ファクトリ。</summary>
     private static UpdateManager BuildUpdateManager()
@@ -42,13 +48,14 @@ public static class UpdateService
     /// </param>
     public static void Check4Update(Window? owner, AppSettings settings, bool manually = false)
     {
-        if (Interlocked.CompareExchange(ref _isChecking, 1, 0) != 0)
+        if (!Gate.TryBegin(manually, () => Check4Update(owner, settings, manually: true)))
         {
             return;
         }
 
         Dispatcher.UIThread.InvokeAsync(async () =>
         {
+            _dialogShown = false;
             try
             {
                 var mgr = BuildUpdateManager();
@@ -118,7 +125,7 @@ public static class UpdateService
             }
             finally
             {
-                Interlocked.Exchange(ref _isChecking, 0);
+                Gate.Complete(_dialogShown)?.Invoke();
             }
         });
     }
@@ -144,5 +151,43 @@ public static class UpdateService
         };
         ok.Click += (_, _) => dialog.Close();
         await dialog.ShowDialog(owner);
+    }
+}
+
+/// <summary>更新確認を 1 件ずつにする。自動チェック中の手動の要求は控え、自動チェックが何も見せずに
+/// 終わったときだけ実行する（結果を見せたなら、もう一度確認してダイアログを重ねない）。</summary>
+internal sealed class UpdateCheckGate
+{
+    private readonly Lock _lock = new();
+    private bool _isChecking;
+    private bool _isManual;
+    private Action? _pendingManual;
+
+    public bool TryBegin(bool manually, Action runManual)
+    {
+        lock (_lock)
+        {
+            if (!_isChecking)
+            {
+                _isChecking = true;
+                _isManual = manually;
+                return true;
+            }
+
+            if (manually && !_isManual) _pendingManual = runManual;
+            return false;
+        }
+    }
+
+    /// <summary>確認を終え、続けて実行する手動の確認があれば返す。</summary>
+    public Action? Complete(bool shownToUser)
+    {
+        lock (_lock)
+        {
+            var pending = shownToUser ? null : _pendingManual;
+            _isChecking = false;
+            _pendingManual = null;
+            return pending;
+        }
     }
 }

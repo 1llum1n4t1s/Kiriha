@@ -138,7 +138,8 @@ public sealed partial class ExplorerContextMenu : ContextMenu
     {
         var item = new MenuItem
         {
-            Header = entry.Text,
+            // ファイル名などの「_」がアクセスキーとして消えないように重ねる
+            Header = entry.Text.Replace("_", "__", StringComparison.Ordinal),
             IsEnabled = entry.IsEnabled,
             // テンプレート側の「ショートカット表記」列がここを読む。KeyGesture ではなく文字列なのは、
             // シェルから来る表記が言語や拡張ごとに任意の文字列だから。

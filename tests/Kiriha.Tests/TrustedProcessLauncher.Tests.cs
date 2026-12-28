@@ -179,6 +179,32 @@ public sealed class TrustedProcessLauncherCreateStartInfoTests
         Assert.Equal(["a&b"], info.ArgumentList);
     }
 
+    [Theory]
+    [InlineData(@"C:\a,b", "\"C:\\a,b\"")]
+    [InlineData(@"C:\a=b", "\"C:\\a=b\"")]
+    [InlineData(@"C:\a,b\", "\"C:\\a,b\\\\\"")]
+    public void explorerには区切り文字を含むパスを引用符で囲んで渡す(string path, string expected)
+    {
+        var info = TrustedProcessLauncher.CreateStartInfo("explorer.exe", [path], @"C:\", false, false);
+
+        Assert.Equal((expected, 0), (info.Arguments, info.ArgumentList.Count));
+    }
+
+    [Fact]
+    public void explorerでも区切り文字の無いパスはそのまま渡す()
+    {
+        var info = TrustedProcessLauncher.CreateStartInfo("explorer.exe", [@"C:\a b,c"], @"C:\", false, false);
+
+        Assert.Equal([@"C:\a b,c"], info.ArgumentList);
+    }
+
+    [Fact]
+    public void explorerへ引用符を含む引数は渡さない()
+    {
+        Assert.Throws<InvalidOperationException>(
+            () => TrustedProcessLauncher.CreateStartInfo("explorer.exe", ["a,\"b"], @"C:\", false, false));
+    }
+
     [Fact]
     public void 通常の起動は解決済みパスと作業フォルダーを使い窓を隠さない()
     {

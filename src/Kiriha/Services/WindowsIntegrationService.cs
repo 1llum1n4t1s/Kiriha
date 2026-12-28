@@ -239,6 +239,36 @@ public static partial class WindowsIntegrationService
         }
     }
 
+    /// <summary>表示言語に合わせて、登録済み（command まで揃っている）の Kiriha verb の表示名だけを書き直す。
+    /// shell の既定値と未登録のキーには触れない。</summary>
+    internal static Task RefreshMenuLabelAsync()
+    {
+        // 表示名と書き込み先は呼び出した時点で決める（背景では言語の辞書を読めない）。
+        var label = MenuLabel;
+        string[] shellPaths = [.. ShellRoots, ShellClassPath("Drive")];
+        return Task.Run(() =>
+        {
+            try
+            {
+                using var currentUser = OpenCurrentUser();
+                var changed = false;
+                foreach (var shellPath in shellPaths.Where(path => HasVerbCommand(currentUser, path)))
+                {
+                    using var verb = currentUser.OpenSubKey($@"{shellPath}\{AppName}", writable: true);
+                    if (verb is null || verb.GetValue(null) as string == label) continue;
+                    verb.SetValue(null, label);
+                    changed = true;
+                }
+
+                if (changed) SHChangeNotify(ShcneAssocChanged, ShcnfIdList, 0, 0);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogException("右クリックメニューの表示名を更新できませんでした", ex);
+            }
+        });
+    }
+
     /// <summary>要求状態を書き込み、書けたことを検証する。失敗したら変更前の状態へ戻す。</summary>
     private static bool ApplyShellRegistrationSafely(bool contextMenu, bool defaultApp, string failureMessage)
     {
@@ -344,7 +374,7 @@ public static partial class WindowsIntegrationService
 
         using var shell = currentUser.CreateSubKey(shellPath)
             ?? throw new IOException($"レジストリキーを作成できません: {shellPath}");
-        SaveOriginalDefaultOnce(currentUser, className, shell);
+        SaveOriginalDefault(currentUser, className, shell);
         shell.SetValue(null, AppName);
     }
 
@@ -365,20 +395,30 @@ public static partial class WindowsIntegrationService
     private static RegistryKey OpenCurrentUser()
         => RegistryKey.OpenBaseKey(RegistryHive.CurrentUser, RegistryView.Registry64);
 
-    private static void SaveOriginalDefaultOnce(RegistryKey currentUser, string className, RegistryKey shell)
+    /// <summary>無効化で戻す値を控える。既定が Kiriha 以外なら利用者が選び直したものなので控え直す。</summary>
+    private static void SaveOriginalDefault(RegistryKey currentUser, string className, RegistryKey shell)
     {
-        using var backup = currentUser.CreateSubKey($@"{AssociationBackupPath}\{className}");
-        if (backup is null || backup.GetValue("Captured") is not null)
+        var original = shell.GetValue(null) as string;
+        if (string.Equals(original, AppName, StringComparison.OrdinalIgnoreCase))
         {
             return;
         }
 
-        var original = shell.GetValue(null) as string;
+        using var backup = currentUser.CreateSubKey($@"{AssociationBackupPath}\{className}");
+        if (backup is null)
+        {
+            return;
+        }
+
         backup.SetValue("Captured", 1, RegistryValueKind.DWord);
         backup.SetValue("HadUserDefault", original is null ? 0 : 1, RegistryValueKind.DWord);
         if (original is not null)
         {
             backup.SetValue("OriginalDefault", original, RegistryValueKind.String);
+        }
+        else
+        {
+            backup.DeleteValue("OriginalDefault", throwOnMissingValue: false);
         }
     }
 

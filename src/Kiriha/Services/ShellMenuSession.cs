@@ -129,6 +129,9 @@ internal sealed partial class ShellMenuSession : IDisposable
     /// <summary>先読みの完了（成功・失敗どちらでも）を待つための合図。</summary>
     private static readonly ManualResetEventSlim WarmUpCompleted = new(initialState: false);
 
+    /// <summary>先読み待ちが一度時間切れになったか（0 = まだ）。</summary>
+    private static int _warmUpGivenUp;
+
     /// <summary>いま実行中のスレッドが先読みスレッド自身か。先読みは <see cref="Create"/> を
     /// 呼ぶので、これが無いと自分の完了を自分で待って永久に固まる。</summary>
     [ThreadStatic]
@@ -184,14 +187,39 @@ internal sealed partial class ShellMenuSession : IDisposable
             return;
         }
 
+        if (Volatile.Read(ref _warmUpGivenUp) != 0)
+        {
+            return;
+        }
+
         var sw = System.Diagnostics.Stopwatch.StartNew();
-        var completed = WarmUpCompleted.Wait(WarmUpWaitTimeout);
+        var completed = WaitUnlessGivenUp(WarmUpCompleted, WarmUpWaitTimeout, ref _warmUpGivenUp);
         Logger.Log(
             completed
                 ? $"シェルメニューの先読み完了を待機: {sw.ElapsedMilliseconds}ms"
                 : $"シェルメニューの先読み待ちがタイムアウト: {sw.ElapsedMilliseconds}ms"
-                  + "（このメニューだけ一部のシェル拡張が出ない可能性）",
+                  + "（以後は待たない。一部のシェル拡張が出ない可能性）",
             completed ? LogLevel.Info : LogLevel.Warning);
+    }
+
+    /// <summary>
+    /// <paramref name="completed"/> を待つ。一度時間切れになったら <paramref name="givenUp"/> を立てて
+    /// 以後は待たない（固まったシェル拡張のために右クリックのたびに UI が止まるため）。
+    /// </summary>
+    internal static bool WaitUnlessGivenUp(ManualResetEventSlim completed, TimeSpan timeout, ref int givenUp)
+    {
+        if (Volatile.Read(ref givenUp) != 0)
+        {
+            return false;
+        }
+
+        if (completed.Wait(timeout))
+        {
+            return true;
+        }
+
+        Volatile.Write(ref givenUp, 1);
+        return false;
     }
 
     private static void WarmUpCore()

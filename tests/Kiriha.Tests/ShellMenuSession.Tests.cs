@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using Kiriha.Services;
 using Xunit;
 
@@ -50,4 +51,57 @@ public sealed class ShellMenuSessionTests
 
         Assert.Empty(buffer);
     }
+
+    [Fact]
+    public void WaitUnlessGivenUp_一度時間切れになったら以後は待たない()
+    {
+        using var completed = new ManualResetEventSlim(initialState: false);
+        var givenUp = 0;
+        Assert.False(ShellMenuSession.WaitUnlessGivenUp(completed, TimeSpan.FromMilliseconds(1), ref givenUp));
+
+        // 待てば true になる状態でも、諦めた後は見に行かない
+        completed.Set();
+
+        Assert.False(ShellMenuSession.WaitUnlessGivenUp(completed, TimeSpan.Zero, ref givenUp));
+    }
+
+    [Fact]
+    public void CreateInstalledFont_無い書体は飛ばして次の書体を使いどれも無ければ作らない()
+    {
+        var hdc = CreateCompatibleDC(0);
+        nint font = 0;
+        try
+        {
+            Assert.Equal(0, ShellContextMenuService.CreateInstalledFont(hdc, 16, "Kiriha 無い書体"));
+
+            font = ShellContextMenuService.CreateInstalledFont(hdc, 16, "Kiriha 無い書体", "Arial");
+
+            Assert.NotEqual(0, font);
+            var face = new char[32];
+            var previous = SelectObject(hdc, font);
+            GetTextFace(hdc, face.Length, face);
+            SelectObject(hdc, previous);
+            Assert.Equal("Arial", new string(face).TrimEnd('\0'));
+        }
+        finally
+        {
+            if (font != 0) DeleteObject(font);
+            DeleteDC(hdc);
+        }
+    }
+
+    [DllImport("gdi32.dll")]
+    private static extern nint CreateCompatibleDC(nint hdc);
+
+    [DllImport("gdi32.dll")]
+    private static extern nint SelectObject(nint hdc, nint obj);
+
+    [DllImport("gdi32.dll", EntryPoint = "GetTextFaceW", CharSet = CharSet.Unicode)]
+    private static extern int GetTextFace(nint hdc, int count, [Out] char[] name);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteObject(nint obj);
+
+    [DllImport("gdi32.dll")]
+    private static extern bool DeleteDC(nint hdc);
 }

@@ -723,7 +723,8 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
         }
     }
 
-    [StructLayout(LayoutKind.Explicit)]
+    // 64bit の VARIANT は 24 バイト。値渡しするため、小さいと呼び出し規約がずれる。
+    [StructLayout(LayoutKind.Explicit, Size = 24)]
     private struct Variant
     {
         [FieldOffset(0)] public ushort Type;

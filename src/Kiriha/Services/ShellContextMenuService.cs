@@ -789,27 +789,28 @@ internal static partial class ShellContextMenuService
             }
 
             // Windows 11 は Segoe Fluent Icons、Windows 10 は同じ符号位置を持つ Segoe MDL2 Assets
-            font = CreateFont(-cy, 0, 0, 0, FwNormal, 0, 0, 0, DefaultCharset, 0, 0, AntialiasedQuality, 0, "Segoe Fluent Icons");
+            font = CreateInstalledFont(hdc, cy, "Segoe Fluent Icons", "Segoe MDL2 Assets");
             if (font == 0)
             {
-                font = CreateFont(-cy, 0, 0, 0, FwNormal, 0, 0, 0, DefaultCharset, 0, 0, AntialiasedQuality, 0, "Segoe MDL2 Assets");
-            }
-
-            if (font == 0)
-            {
-                DeleteObject(bitmap);
                 return 0;
             }
 
             var previousBitmap = SelectObject(hdc, bitmap);
             var previousFont = SelectObject(hdc, font);
-            SetBkMode(hdc, Transparent);
-            SetTextColor(hdc, 0x00FFFFFF);
-            var rect = new Rect { Right = cx, Bottom = cy };
-            DrawText(hdc, glyph, glyph.Length, ref rect, DtCenter | DtVCenter | DtSingleLine | DtNoPrefix);
-            GdiFlush();
-            SelectObject(hdc, previousFont);
-            SelectObject(hdc, previousBitmap);
+            try
+            {
+                SetBkMode(hdc, Transparent);
+                SetTextColor(hdc, 0x00FFFFFF);
+                var rect = new Rect { Right = cx, Bottom = cy };
+                DrawText(hdc, glyph, glyph.Length, ref rect, DtCenter | DtVCenter | DtSingleLine | DtNoPrefix);
+                GdiFlush();
+            }
+            finally
+            {
+                // 選択中のオブジェクトは DeleteObject で解放できないため、必ず戻してから抜ける
+                SelectObject(hdc, previousFont);
+                SelectObject(hdc, previousBitmap);
+            }
 
             // 白で描いた明るさ＝不透明度。メニューは乗算済みアルファで合成するので、色にも掛けておく
             var r = (rgb >> 16) & 0xFF;
@@ -840,6 +841,42 @@ internal static partial class ShellContextMenuService
 
             DeleteDC(hdc);
         }
+    }
+
+    /// <summary>
+    /// <paramref name="faces"/> のうち最初に使える書体のフォントを作る。どれも無ければ 0。
+    /// 戻り値は呼び出し側が <c>DeleteObject</c> する。
+    /// </summary>
+    internal static nint CreateInstalledFont(nint hdc, int height, params string[] faces)
+    {
+        foreach (var face in faces)
+        {
+            var font = CreateFont(-height, 0, 0, 0, FwNormal, 0, 0, 0, DefaultCharset, 0, 0, AntialiasedQuality, 0, face);
+            if (font == 0)
+            {
+                continue;
+            }
+
+            // CreateFont は無い書体でも代わりのフォントを返すため、選んで実際の書体名を確かめる。
+            var previous = SelectObject(hdc, font);
+            var actual = GetSelectedFaceName(hdc);
+            SelectObject(hdc, previous);
+            if (string.Equals(actual, face, StringComparison.OrdinalIgnoreCase))
+            {
+                return font;
+            }
+
+            DeleteObject(font);
+        }
+
+        return 0;
+    }
+
+    private static unsafe string GetSelectedFaceName(nint hdc)
+    {
+        const int faceSize = 32;
+        var buffer = stackalloc char[faceSize];
+        return GetTextFace(hdc, faceSize, buffer) > 0 ? new string(buffer) : string.Empty;
     }
 
     /// <summary>HICON をメニューが扱える 32bpp のビットマップへ描き起こし、HICON は破棄する。</summary>
@@ -1026,6 +1063,9 @@ internal static partial class ShellContextMenuService
     private static partial nint CreateFont(int height, int width, int escapement, int orientation, int weight,
         uint italic, uint underline, uint strikeOut, uint charSet, uint outPrecision, uint clipPrecision,
         uint quality, uint pitchAndFamily, string faceName);
+
+    [LibraryImport("gdi32.dll", EntryPoint = "GetTextFaceW")]
+    private static unsafe partial int GetTextFace(nint hdc, int count, char* name);
 
     [LibraryImport("gdi32.dll")]
     private static partial int SetBkMode(nint hdc, int mode);

@@ -62,12 +62,32 @@ internal static class TrustedProcessLauncher
         {
             info.WindowStyle = ProcessWindowStyle.Hidden;
         }
+        // explorer は「,」「=」を区切りと解釈するが、ArgumentList は空白の無い引数を引用符で囲まない。
+        if (Path.GetFileName(executable).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase)
+            && Array.Exists(args, a => a.IndexOfAny([',', '=']) >= 0 && !a.Any(char.IsWhiteSpace)))
+        {
+            info.Arguments = string.Join(' ', args.Select(QuoteExplorerArgument));
+            return info;
+        }
+
         foreach (var argument in args)
         {
             info.ArgumentList.Add(argument);
         }
 
         return info;
+    }
+
+    private static string QuoteExplorerArgument(string argument)
+    {
+        if (argument.Contains('"'))
+        {
+            throw new InvalidOperationException($"引用符を含む引数は渡せません: {argument}");
+        }
+
+        // 末尾の「\」は閉じ引用符を打ち消すので二重にする。
+        var trailing = argument.Length - argument.TrimEnd('\\').Length;
+        return $"\"{argument}{new string('\\', trailing)}\"";
     }
 
     private static string ResolveExecutable(string fileName)

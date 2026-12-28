@@ -46,7 +46,8 @@ internal static class TerminalLauncher
         // Windows Terminal。-d は開始ディレクトリの指定で、エクスプローラーの「ターミナルで開く」と同じ。
         try
         {
-            start("wt.exe", ["-d", folderPath], folderPath, admin);
+            // wt は引数内の「;」もコマンドの区切りにするので、「\\;」にしてパスの一部として渡す。
+            start("wt.exe", ["-d", folderPath.Replace(";", "\\;")], folderPath, admin);
             return null;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
