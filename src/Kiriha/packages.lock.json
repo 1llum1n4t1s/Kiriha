@@ -59,9 +59,9 @@
       },
       "LlmChamber.SuperResolution": {
         "type": "Direct",
-        "requested": "[1.0.12, )",
-        "resolved": "1.0.12",
-        "contentHash": "vdY2p7VIF+RMnGN8C+DB6u1xz41snQXDK4lEro2moLKEI2YPSdi/iqsxad8DW9M8SAQHrZ0DVkaMKDOG9cm3OA==",
+        "requested": "[1.1.0, )",
+        "resolved": "1.1.0",
+        "contentHash": "xgfh/jCroUUQDIMC1o5/ZTMDK+dlBoNJPB1ucMCl4RorAvOmfH6oULjWIZeYgbKF3I8srsijLhVjhtAQ/LETcA==",
         "dependencies": {
           "Microsoft.ML.OnnxRuntime.DirectML": "1.24.4"
         }
@@ -111,11 +111,11 @@
       },
       "VelopackUpdateDialog.Avalonia": {
         "type": "Direct",
-        "requested": "[1.0.28, )",
-        "resolved": "1.0.28",
-        "contentHash": "Gie/nocqTgbZf+18SPEYQg0NOH8yKsWLyiXk4ozZCGzSvP8fn+Goz5DMUtrfUUk1oRLHyIjvU1rvb++H49lVig==",
+        "requested": "[1.0.29, )",
+        "resolved": "1.0.29",
+        "contentHash": "0vHvBM9fpcTn/j7RF6UbrpsCb5bzxDL9Ie2B2qZjecAvP52mnNP5B5LfS96NyqQDOUmyMxDrEMnl0Ajdj/lO0g==",
         "dependencies": {
-          "Avalonia": "12.2.1",
+          "Avalonia": "12.2.2",
           "CommunityToolkit.Mvvm": "8.4.2",
           "Velopack": "1.2.161"
         }
