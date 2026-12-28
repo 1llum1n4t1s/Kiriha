@@ -129,7 +129,7 @@ internal static class ExifOrientationService
         Buffer.BlockCopy(bytes, 2, output, 2 + segment.Length, bytes.Length - 2);
 
         // ファイル全体を書き直す経路なので、途中で落ちても元画像が残るよう原子的に置き換える
-        // （2 バイトだけ書き換える WriteOrientationInPlace と違い、直書きは失敗が即データ損失になる）。
+        // （直書きは失敗が即データ損失になる）。
         AtomicFile.WriteAllBytes(path, output);
     }
 

@@ -8,8 +8,8 @@ namespace Kiriha.Services;
 /// ガンマ補正。暗部を持ち上げたり締めたりする表示だけの調整で、ファイルは書き換えない。
 ///
 /// 変換は 1 チャンネルにつき 256 通りしかないので、値が変わったときだけ表を作り直し、
-/// 画素ごとには表引きだけを行う（動画は 1 秒あたり 4600 万画素を通すため、
-/// ここで pow を呼ぶと鮮鋭化より重くなる）。
+/// 画素ごとには表引きだけを行う（静止画でも数百万画素を通すため、
+/// 画素ごとに pow を呼ぶと鮮鋭化より重くなる）。
 /// </summary>
 internal static class GammaAdjustService
 {
@@ -65,7 +65,7 @@ internal static class GammaAdjustService
         return table;
     }
 
-    /// <summary>BGRA 画素をその場で補正する（動画フレーム用）。アルファは触らない。</summary>
+    /// <summary>BGRA 画素をその場で補正する。シェーダーと突き合わせるテストの基準。アルファは触らない。</summary>
     public static void Apply(nint pixels, int width, int height, int stride)
     {
         if (_table is { } table)
@@ -84,7 +84,7 @@ internal static class GammaAdjustService
         var buffer = (uint*)pixels;
         fixed (byte* map = table)
         {
-            // 行数ぶんの並列化。鮮鋭化と同じく、動画では 1 フレームあたり数百行を 30 回/秒処理する。
+            // 行数ぶんの並列化。鮮鋭化と同じく、静止画の行を範囲で区切って渡す。
             var chunk = Math.Max(32, height / (Environment.ProcessorCount * 4));
             var address = (nint)map;
             Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, height, chunk), range =>

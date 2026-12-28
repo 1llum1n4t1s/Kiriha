@@ -86,6 +86,9 @@ internal sealed partial class VideoPlaybackSession : IDisposable
     /// <summary>実行中のシークを投げた時刻（Stopwatch のタイムスタンプ）。取りこぼし対策の番人に使う。</summary>
     private long _seekIssuedAt;
 
+    /// <summary>開いているソースの通し番号。前のファイルの通知を捨てるために、MF のスレッドからも読む。</summary>
+    private int _sourceGeneration;
+
     /// <summary>直近に要求したシーク位置。完了までの間はこれを <see cref="Position"/> として見せる。</summary>
     private double _seekTarget;
 
@@ -295,6 +298,8 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         _framesRendered = 0;
         ResetSeekState();
 
+        // SetSource の後に進めると、新しいファイルの通知まで捨てる。
+        Interlocked.Increment(ref _sourceGeneration);
         var url = Marshal.StringToBSTR(path);
         try
         {
@@ -628,9 +633,9 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         => double.IsFinite(value) && value > 0 ? value : 0;
 
     /// <summary>MF のワーカースレッドから来た通知を UI スレッドで処理する。</summary>
-    private void HandleEvent(uint mediaEvent)
+    private void HandleEvent(uint mediaEvent, int generation)
     {
-        if (_disposed)
+        if (_disposed || generation != _sourceGeneration)
         {
             return;
         }
@@ -661,7 +666,8 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             case MediaEngineInterop.EventDurationChange:
                 Duration = Sanitize(_engine.GetDuration());
                 break;
-            case MediaEngineInterop.EventEnded:
+            // 世代を進めた後に届く前のファイルの通知もあるので、実際の状態を確かめる。
+            case MediaEngineInterop.EventEnded when _engine.IsEnded() != 0:
                 Ended?.Invoke(this, EventArgs.Empty);
                 break;
         }
@@ -731,7 +737,8 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             var owner = Owner;
             if (owner is not null)
             {
-                Dispatcher.UIThread.Post(() => owner.HandleEvent(mediaEvent), DispatcherPriority.Background);
+                var generation = Volatile.Read(ref owner._sourceGeneration);
+                Dispatcher.UIThread.Post(() => owner.HandleEvent(mediaEvent, generation), DispatcherPriority.Background);
             }
 
             return 0;

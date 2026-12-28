@@ -14,6 +14,7 @@ namespace Kiriha.Services;
 ///
 /// 対象外（false を返す）:
 /// - インターレース PNG（Adam7）: 展開後の並びが 7 パスに分かれ、扱いが別物になる。
+/// - アニメーション PNG（acTL あり）: 追加のコマ（fdAT）を回さないと壊れる。
 /// - ビット深度 8 未満: 1 バイトに複数画素が詰まっており、バイト単位の入れ替えでは動かせない。
 /// スクリーンショットや一般的な画像編集ソフトの出力はどちらにも当たらない。
 /// </summary>
@@ -65,7 +66,7 @@ internal static class PngRotationService
         }
 
         var header = chunks.FirstOrDefault(chunk => chunk.Type == "IHDR");
-        if (header is null || header.Data.Length < 13)
+        if (header is null || header.Data.Length < 13 || chunks.Any(chunk => chunk.Type == "acTL"))
         {
             return false;
         }
@@ -96,7 +97,7 @@ internal static class PngRotationService
         }
 
         var pixelBytes = channels * (bitDepth / 8);
-        var compressed = chunks.Where(chunk => chunk.Type == "IDAT").SelectMany(chunk => chunk.Data).ToArray();
+        var compressed = JoinImageData(chunks);
         if (compressed.Length == 0)
         {
             return false;
@@ -113,7 +114,7 @@ internal static class PngRotationService
             return false;
         }
 
-        if (!TryInflate(compressed, expectedLength, MaxRawBytes, out var raw) || raw.Length < expectedLength)
+        if (!TryInflate(compressed, expectedLength, MaxRawBytes, out var raw))
         {
             return false;
         }
@@ -159,17 +160,35 @@ internal static class PngRotationService
         return false;
     }
 
-    /// <summary>zlib 展開を <paramref name="maxLength"/> で打ち切りながら行う。IDAT が寸法から
-    /// 期待される量を大きく超えて展開されるとき（zip bomb 型、または IHDR 詐称）は false を返す。</summary>
+    private static byte[] JoinImageData(List<PngChunk> chunks)
+    {
+        var joined = new byte[chunks.Where(chunk => chunk.Type == "IDAT").Sum(chunk => chunk.Data.Length)];
+        var offset = 0;
+        foreach (var chunk in chunks.Where(chunk => chunk.Type == "IDAT"))
+        {
+            Buffer.BlockCopy(chunk.Data, 0, joined, offset, chunk.Data.Length);
+            offset += chunk.Data.Length;
+        }
+
+        return joined;
+    }
+
+    /// <summary>zlib を展開し、先頭の <paramref name="expectedLength"/> バイトを返す。足りないときと、
+    /// 全体が <paramref name="maxLength"/> を超えるとき（zip bomb 型、または IHDR 詐称）は false を返す。</summary>
     private static bool TryInflate(byte[] compressed, long expectedLength, long maxLength, out byte[] raw)
     {
         raw = [];
         using var source = new MemoryStream(compressed, writable: false);
         using var zlib = new ZLibStream(source, CompressionMode.Decompress);
-        using var output = new MemoryStream((int)Math.Clamp(expectedLength, 1024, maxLength));
+        var output = new byte[expectedLength];
+        if (zlib.ReadAtLeast(output, output.Length, throwOnEndOfStream: false) < output.Length)
+        {
+            return false;
+        }
 
+        // 期待より長いデータは使わないが、上限を超えないかは最後まで確かめる。
         var buffer = new byte[81920];
-        long total = 0;
+        long total = output.Length;
         int read;
         while ((read = zlib.Read(buffer, 0, buffer.Length)) > 0)
         {
@@ -178,11 +197,9 @@ internal static class PngRotationService
             {
                 return false;
             }
-
-            output.Write(buffer, 0, read);
         }
 
-        raw = output.ToArray();
+        raw = output;
         return true;
     }
 

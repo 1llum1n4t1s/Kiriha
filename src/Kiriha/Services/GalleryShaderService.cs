@@ -20,7 +20,7 @@ internal readonly record struct GalleryShaderParameters(
 ///
 /// 中身のアルゴリズムは <see cref="ContrastAdaptiveSharpenService"/> の CPU 実装と同じで、
 /// フル HD 1 フレームあたり 8〜10ms 掛かっていた処理を描画時の GPU へ移すためのもの。
-/// CPU 版は Skia のリースを取れなかったときの逃げ道として残してある。
+/// Skia のリースを取れないときは何も描かない（CPU 版へは切り替えない）。
 ///
 /// 隣接画素は「出力側の 1 画素」ぶん離してサンプリングする。拡大して表示しているときは
 /// 元画素より細かく見ても意味がないので、元画素 1 つぶんを下限にする（FSR が EASU で

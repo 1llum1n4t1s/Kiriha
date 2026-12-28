@@ -192,6 +192,33 @@ public class PngRotationTests
     }
 
     [Fact]
+    public void TryRotate_RejectsAnimatedPng()
+    {
+        using var temp = new TempDirectory("png");
+        var path = temp.Combine("animated.png");
+        var png = BuildPng(4, 4, Coordinate).ToList();
+        // IHDR（署名 8 + チャンク 25 バイト）の直後に acTL を差し込む（CRC は読まれない）。
+        png.InsertRange(33, [0, 0, 0, 8, (byte)'a', (byte)'c', (byte)'T', (byte)'L', 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]);
+        var original = png.ToArray();
+        File.WriteAllBytes(path, original);
+
+        Assert.False(PngRotationService.TryRotate(path, clockwise: true));
+        Assert.Equal(original, File.ReadAllBytes(path));
+    }
+
+    [Theory]
+    [InlineData(2, true)]
+    [InlineData(6, false)]
+    public void TryRotate_AcceptsExtraImageDataAndRejectsShortData(int declaredHeight, bool expected)
+    {
+        var png = BuildPng(4, 4, Coordinate);
+        // IHDR の高さ（署名 8 + 長さ 4 + 型 4 + 幅 4 の後）を、画素データより小さく・大きくする。
+        BinaryPrimitives.WriteInt32BigEndian(png.AsSpan(20), declaredHeight);
+
+        Assert.Equal(expected, PngRotationService.TryRotateBytes(png, clockwise: true, out _));
+    }
+
+    [Fact]
     public void TryRotate_RejectsBrokenFile()
     {
         using var temp = new TempDirectory("png");

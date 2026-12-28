@@ -122,8 +122,14 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     /// <summary>再生できる状態のセッションを持っている。</summary>
     internal bool HasSession => _session is not null;
 
-    /// <summary>セッションがあり、一時停止している。</summary>
-    internal bool IsSessionPaused => _session is { IsPlaying: false };
+    /// <summary>一度再生が始まり、位置を動かせる。読み込み中と再生できない動画では false。</summary>
+    internal bool IsPlaybackReady => CanSeek(HasSession, _started, IsVideoUnavailable);
+
+    internal static bool CanSeek(bool hasSession, bool started, bool unavailable)
+        => hasSession && started && !unavailable;
+
+    /// <summary>再生できる動画が止まっている（一時停止・再生終了後）。</summary>
+    internal bool IsSessionPaused => IsPlaybackReady && _session is { IsPlaying: false };
 
     public double VideoVolume
     {
@@ -280,7 +286,12 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     private void SeekVideoForward() => SeekVideoBy(SeekStepSeconds);
 
     /// <summary>一時停止中のコマ送り。<paramref name="direction"/> は -1 で戻る、+1 で進む。</summary>
-    public void StepVideoFrame(int direction) => SeekVideoBy(direction * FrameStepSeconds);
+    public void StepVideoFrame(int direction)
+    {
+        // 再生し終えた動画はシークで再生が再開し得る。
+        _session?.Pause();
+        SeekVideoBy(direction * FrameStepSeconds);
+    }
 
     /// <summary>スライダー操作での明示シーク。タイマー由来の書き戻しでは走らせない。</summary>
     partial void OnVideoPositionSecondsChanged(double value)

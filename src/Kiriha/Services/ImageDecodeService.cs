@@ -48,11 +48,9 @@ internal static class ImageDecodeService
     /// 読み取りに失敗したら null。
     /// Skia は Exif の Orientation を見ないため、ここで向きを適用してエクスプローラーの
     /// サムネイル（シェル経由なので向きが効いている）と表示を揃える。
-    /// <paramref name="sharpen"/> はギャラリーの大画面表示だけで立てる（一覧のサムネイルに
-    /// 掛けても効果が見えないうえ、枚数分の処理時間がそのままスクロールの重さになる）。
     /// <paramref name="fitToPixelLimit"/> は高解像度のギャラリー用。画素数上限を超える要求を
     /// 拒否する代わりに、上限内に収まる解像度へ縮小する。</summary>
-    public static Bitmap? TryDecodeToWidth(string path, int width, CancellationToken token = default, bool sharpen = false,
+    public static Bitmap? TryDecodeToWidth(string path, int width, CancellationToken token = default,
         bool fitToPixelLimit = false)
     {
         // 一覧時の事前サイズ確認後にファイルが伸びた場合や、サイズ確認を通らない
@@ -60,7 +58,7 @@ internal static class ImageDecodeService
         if (TryReadAllBytesCore(path, MaxFileBytes + 1, token, out var denied) is not { } bytes)
         {
             // 共有の認証が拒否されたときは、同じファイルを開き直して試行を重ねない
-            return denied ? null : TryDecodeLargePng(path, width, token, sharpen, fitToPixelLimit);
+            return denied ? null : TryDecodeLargePng(path, width, token, fitToPixelLimit);
         }
 
         try
@@ -105,8 +103,7 @@ internal static class ImageDecodeService
             }
 
             var orientation = ExifOrientationService.ReadOrientation(bytes);
-            var oriented = orientation <= 1 ? bitmap : ApplyOrientation(bitmap, orientation);
-            return sharpen ? ContrastAdaptiveSharpenService.Apply(oriented) : oriented;
+            return orientation <= 1 ? bitmap : ApplyOrientation(bitmap, orientation);
         }
         catch (Exception ex)
         {
@@ -135,8 +132,7 @@ internal static class ImageDecodeService
         return true;
     }
 
-    private static Bitmap? TryDecodeLargePng(string path, int width, CancellationToken token, bool sharpen,
-        bool fitToPixelLimit)
+    private static Bitmap? TryDecodeLargePng(string path, int width, CancellationToken token, bool fitToPixelLimit)
     {
         if (token.IsCancellationRequested) return null;
 
@@ -194,8 +190,7 @@ internal static class ImageDecodeService
 
                 if (!success) { result.Dispose(); return null; }
 
-                var oriented = (int)codec.EncodedOrigin <= 1 ? result : ApplyOrientation(result, (int)codec.EncodedOrigin);
-                return sharpen ? ContrastAdaptiveSharpenService.Apply(oriented) : oriented;
+                return (int)codec.EncodedOrigin <= 1 ? result : ApplyOrientation(result, (int)codec.EncodedOrigin);
             }
             catch
             {

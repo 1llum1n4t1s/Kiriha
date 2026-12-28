@@ -79,6 +79,16 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             }
         };
         ImageTransform = new TransformGroup { Children = { _center, _rotate, _scale, _pan } };
+        LocalizationService.Changed += OnLocalizationChanged;
+    }
+
+    /// <summary>画像情報は項目名も値も組み立て済みの文字なので、表示中なら新しい言語で取り直す。</summary>
+    private void OnLocalizationChanged(object? sender, EventArgs e)
+    {
+        if (IsInfoVisible)
+        {
+            _ = LoadMetadataAsync();
+        }
     }
 
     // ===== 表示対象と前後送り =====
@@ -446,6 +456,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         // 読めなかったときは隣も読みに行かない（共有の認証が拒否されているとき、試行を重ねないため）
         if (bitmap is not null)
         {
+            RetryDeniedThumbs(entry.FullPath);
             _ = PrefetchNeighborsAsync();
         }
     }
@@ -618,7 +629,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
         else
         {
-            bitmap = ImageDecodeService.TryDecodeToWidth(path, int.MaxValue, token, sharpen: false, fitToPixelLimit: true);
+            bitmap = ImageDecodeService.TryDecodeToWidth(path, int.MaxValue, token, fitToPixelLimit: true);
         }
 
         if (bitmap is null || token.IsCancellationRequested)
@@ -1034,7 +1045,14 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
                 return;
             }
 
-            if (result.IsSuccess || !File.Exists(path))
+            // 届かない場所は「無い」と区別する。共有は遅いことがあるので背景で調べる。
+            var gone = result.IsSuccess || await Task.Run(() => FileHistoryExecutor.IsConfirmedAbsent(path));
+            if (_disposed)
+            {
+                return;
+            }
+
+            if (gone)
             {
                 if (recycled.Count > 0)
                 {
@@ -1084,9 +1102,9 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     }
 
     /// <summary>シェルのメニューなどで、<paramref name="entry"/> が消えていたら送り先から外す。</summary>
-    public void RemoveIfMissing(FileSystemEntry entry)
+    public async Task RemoveIfMissingAsync(FileSystemEntry entry)
     {
-        if (!File.Exists(entry.FullPath))
+        if (await Task.Run(() => FileHistoryExecutor.IsConfirmedAbsent(entry.FullPath)) && !_disposed)
         {
             RemoveEntry(entry);
         }
@@ -1269,9 +1287,25 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
 
         Thumbs.Clear();
+        _thumbsDenied = new DeniedShares();
         foreach (var entry in _items)
         {
-            Thumbs.Add(new ViewerThumb(entry));
+            Thumbs.Add(new ViewerThumb(entry, _thumbsDenied));
+        }
+    }
+
+    /// <summary>コマで共有する、認証を拒否した範囲。</summary>
+    private DeniedShares _thumbsDenied = new();
+
+    /// <summary>画像を読めて認証が通ったと分かったら、拒否で止めたコマを取り直す。</summary>
+    private void RetryDeniedThumbs(string path)
+    {
+        if (_thumbsDenied.IsEmpty) return;
+        NetworkAuthenticationError.ClearDenial(path);
+        if (!_thumbsDenied.Remove(path)) return;
+        foreach (var thumb in Thumbs)
+        {
+            thumb.RetryAfterDenial();
         }
     }
 
@@ -1291,12 +1325,12 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     /// <summary>
     /// 動画を見ているときの ← / → 。再生中は設定の秒数だけ早送り・巻き戻し、止まっているときはコマ送りをする。
     /// <paramref name="direction"/> は -1 で戻る、+1 で進む。
-    /// 動画のセッションがあり、位置を動かしたときだけ true を返す
+    /// 再生が始まった動画の位置を動かしたときだけ true を返す
     /// （呼び出し側は true のとき画像送りをしない）。
     /// </summary>
     public bool TryHandleVideoArrow(int direction)
     {
-        if (!Video.IsVideoPreview || !Video.HasSession)
+        if (!Video.IsVideoPreview || !Video.IsPlaybackReady)
         {
             return false;
         }
@@ -1336,6 +1370,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
 
         _disposed = true;
+        LocalizationService.Changed -= OnLocalizationChanged;
 
         Video.Dispose();
 
@@ -1375,7 +1410,24 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
     /// <summary>取り直しの世代。古い取得が後から終わっても、新しい結果を上書きしないための印。</summary>
     private int _generation;
 
-    public ViewerThumb(FileSystemEntry entry) => Entry = entry;
+    /// <summary>同じ一覧のコマで共有する、認証を拒否した範囲。一覧を作り直すまで、その範囲の残りを試さない。</summary>
+    private readonly DeniedShares _denied;
+
+    internal ViewerThumb(FileSystemEntry entry, DeniedShares? denied = null)
+    {
+        Entry = entry;
+        _denied = denied ?? new DeniedShares();
+    }
+
+    /// <summary>認証の拒否で取らずに終えた印。</summary>
+    private bool _deniedSkipped;
+
+    public void RetryAfterDenial()
+    {
+        if (!_deniedSkipped || _offscreen) return;
+        _deniedSkipped = false;
+        _ = EnsureLoadedAsync();
+    }
 
     public FileSystemEntry Entry { get; }
 
@@ -1415,7 +1467,24 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
                         return;
                     }
 
-                    bitmap = await Task.Run(() => ShellThumbnailService.TryGetThumbnail(Entry.FullPath, ThumbSize, out isPending));
+                    var denied = false;
+                    bitmap = await Task.Run(() =>
+                    {
+                        denied = NetworkAuthenticationError.IsItemDenied(Entry.FullPath, _denied);
+                        var loaded = denied ? null : ShellThumbnailService.TryGetThumbnail(Entry.FullPath, ThumbSize, out isPending);
+                        if (!denied && loaded is null)
+                        {
+                            denied = NetworkAuthenticationError.IsItemDeniedAfterFailure(Entry.FullPath, _denied);
+                        }
+
+                        return loaded;
+                    });
+                    if (denied)
+                    {
+                        _deniedSkipped = true;
+                        _requested = false;
+                        return;
+                    }
                 }
                 finally
                 {

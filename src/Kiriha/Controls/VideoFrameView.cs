@@ -17,8 +17,8 @@ namespace Kiriha.Controls;
 /// フル HD の 1 フレームに CPU で 8〜10ms 掛かっていたぶんがまるごと GPU へ移る。
 ///
 /// レイアウトは <c>Stretch="Uniform"</c> の <c>Image</c> と同じ（映像の縦横比を保って領域に収める）。
-/// Skia のリースを取れない場合や SkSL のコンパイルに失敗した場合は、シェーダー無しで
-/// そのまま描画する（絵が出ないよりは効果が乗らないほうがまし）。
+/// Skia のリースを取れない場合は何も描かない。SkSL のコンパイルに失敗した場合は、
+/// シェーダー無しでそのまま描画する（絵が出ないよりは効果が乗らないほうがまし）。
 /// </summary>
 internal sealed class VideoFrameView : Control
 {

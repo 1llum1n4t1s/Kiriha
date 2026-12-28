@@ -81,6 +81,7 @@ internal sealed partial class MediaViewerWindow : Window
         AddHandler(KeyDownEvent, OnWindowKeyDown, RoutingStrategies.Tunnel);
         Resized += OnWindowResized;
         PositionChanged += OnWindowPositionChanged;
+        ScalingChanged += OnWindowScalingChanged;
         Opened += OnWindowOpened;
         Closing += OnWindowClosing;
         Closed += OnWindowClosed;
@@ -280,6 +281,7 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void OnWindowClosed(object? sender, EventArgs e)
     {
+        ScalingChanged -= OnWindowScalingChanged;
         _overlayTimer.Stop();
         _overlayTimer.Tick -= OnOverlayTimerTick;
         _slideshowTimer.Stop();
@@ -739,7 +741,7 @@ internal sealed partial class MediaViewerWindow : Window
     /// 表示中のファイルのシェルのコンテキストメニュー（印刷・背景に設定・プログラムから開く・プロパティなど）を出す。
     /// メニューの中で削除・移動されることがあるので、閉じたあとに消えていたら送り先から外す。
     /// </summary>
-    private void ShowShellMenu(PixelPoint screenPoint)
+    private async void ShowShellMenu(PixelPoint screenPoint)
     {
         if (_viewModel.Current is not { } entry || TryGetPlatformHandle()?.Handle is not { } handle || handle == 0)
         {
@@ -751,7 +753,7 @@ internal sealed partial class MediaViewerWindow : Window
         // 再生中の動画はファイルを掴むので、メニューの削除・名前変更が通るよう先に止める
         var releasedVideo = _viewModel.ReleaseVideoForExternalOperation();
         ShellContextMenuService.Show(handle, entry.FullPath, screenPoint.X, screenPoint.Y);
-        _viewModel.RemoveIfMissing(entry);
+        await _viewModel.RemoveIfMissingAsync(entry);
         if (releasedVideo && ReferenceEquals(_viewModel.Current, entry))
         {
             _viewModel.ReloadCurrent();
@@ -763,7 +765,21 @@ internal sealed partial class MediaViewerWindow : Window
     // ===== ポインター操作 =====
 
     private void ImageArea_SizeChanged(object? sender, SizeChangedEventArgs e)
-        => _viewModel.SetViewport(e.NewSize, RenderScaling);
+    {
+        _imageArea = sender as Control;
+        _viewModel.SetViewport(e.NewSize, RenderScaling);
+    }
+
+    private Control? _imageArea;
+
+    /// <summary>拡大率の違うモニターへ移ると、論理寸法が同じでも物理寸法は変わる。</summary>
+    private void OnWindowScalingChanged(object? sender, EventArgs e)
+    {
+        if (_imageArea is { } area)
+        {
+            _viewModel.SetViewport(area.Bounds.Size, RenderScaling);
+        }
+    }
 
     private void ImageArea_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
@@ -890,7 +906,10 @@ internal sealed partial class MediaViewerWindow : Window
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
             // Ctrl+ホイールは前後送り（上で前、下で次）
-            _viewModel.Move(e.Delta.Y > 0 ? -1 : 1);
+            if (e.Delta.Y != 0)
+            {
+                _viewModel.Move(e.Delta.Y > 0 ? -1 : 1);
+            }
         }
         else
         {

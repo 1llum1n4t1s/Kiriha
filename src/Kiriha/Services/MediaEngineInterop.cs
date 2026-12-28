@@ -59,7 +59,7 @@ internal static partial class MediaEngineInterop
     internal static readonly Guid AttributeVideoOutputFormat =
         new("5066893c-8cf9-42bc-8b8a-472212e52726");
 
-    /// <summary>Shutdown を同期実行させる。動画を送るたびに engine を作り直すため、
+    /// <summary>Shutdown を同期実行させる。engine は動画を送っても使い回すが、閉じて作り直すときに
     /// 前の engine の解放が終わる前に次を作らないようにする。</summary>
     internal static readonly Guid AttributeSynchronousClose =
         new("c3c2e12f-7e0e-4e43-b91c-dc992ccdfa5e");

@@ -233,6 +233,7 @@ internal static class ContrastAdaptiveSharpenService
     }
 
     /// <summary>
+    /// シェーダーと突き合わせるテストの基準。
     /// BGRA 画素の配列を鮮鋭化して転送先へ書き出す。元画素を参照しながら書くので、
     /// 転送元と転送先は必ず別のバッファにすること（同じにすると隣接画素が処理済みの値になる）。
     /// </summary>
@@ -261,7 +262,7 @@ internal static class ContrastAdaptiveSharpenService
     private static void ApplyFromAddress(nint address, int width, int height, nint destination, int destinationStride)
     {
         // 行ごとに Parallel.For を回すとデリゲート呼び出しと同期が行数ぶん増える。
-        // 動画では 1 フレームあたり数百〜千行を 30 回/秒処理するので、範囲で区切って渡す。
+        // 静止画は数百〜数千行あるので、範囲で区切って渡す。
         var chunk = Math.Max(16, height / (Environment.ProcessorCount * 4));
         Parallel.ForEach(Partitioner.Create(0, height, chunk), range =>
         {
@@ -301,7 +302,7 @@ internal static class ContrastAdaptiveSharpenService
         }
 
         // 横に 1 画素進むと、右の画素が中心に、中心が左になる。3 組を持ち回して
-        // 展開し直す回数を 5 → 3 に減らす（動画では 1 秒あたり 4600 万画素を通す）。
+        // 展開し直す回数を 5 → 3 に減らす（静止画でも数百万画素を通す）。
         Unpack(row[0], out var d);
         Unpack(row[1], out var e);
 

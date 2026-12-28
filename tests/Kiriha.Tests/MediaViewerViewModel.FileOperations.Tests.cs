@@ -1,3 +1,4 @@
+using System.Reflection;
 using Kiriha.Models;
 using Kiriha.Services;
 using Kiriha.ViewModels;
@@ -64,6 +65,32 @@ public sealed class MediaViewerViewModelFileOperationsTests : IDisposable
     });
 
     [Fact]
+    public Task 言語を切り替えると表示中の画像情報を作り直すこと() => Run(async () =>
+    {
+        var resolver = LocalizationService.ResolverOverride;
+        try
+        {
+            LocalizationService.ResolverOverride = key => "old " + key;
+            Open("a.bmp", "a.bmp");
+            // 1×1・24bit の BMP。画像として読める中身でないと情報が 1 件も返らない。
+            File.WriteAllBytes(PathOf("a.bmp"), Convert.FromHexString(
+                "424D3A0000000000000036000000280000000100000001000000010018000000000004000000000000000000000000000000000000000000FF00"));
+            _viewer.IsInfoVisible = true;
+            await TestWait.WaitUntilAsync(() => _viewer.Metadata.Count > 0, "画像情報の取得");
+            Assert.All(_viewer.Metadata, item => Assert.StartsWith("old ", item.Label));
+
+            // テストには言語の資源が無く切り替えの通知が起きないので、通知の受け口を直接呼ぶ。
+            LocalizationService.ResolverOverride = key => "new " + key;
+            typeof(MediaViewerViewModel).GetMethod("OnLocalizationChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(_viewer, [null, EventArgs.Empty]);
+
+            await TestWait.WaitUntilAsync(() => _viewer.Metadata.Count > 0, "画像情報の作り直し");
+            Assert.All(_viewer.Metadata, item => Assert.StartsWith("new ", item.Label));
+        }
+        finally { LocalizationService.ResolverOverride = resolver; }
+    });
+
+    [Fact]
     public Task 大文字と小文字だけの変更は通ること() => Run(async () =>
     {
         var entry = Open("a.jpg", "a.jpg");
@@ -93,6 +120,18 @@ public sealed class MediaViewerViewModelFileOperationsTests : IDisposable
         Open("b.jpg", "b.jpg");
         Assert.Null(await _viewer.RenameAsync(entry, "x.jpg"));
         Assert.True(File.Exists(PathOf("a.jpg")));
+    });
+
+    [Fact]
+    public Task 届かない場所の項目は並びから外さないこと() => Run(async () =>
+    {
+        var path = $@"\\kiriha-{Guid.NewGuid():N}.invalid\share\a.jpg";
+        var entry = new FileSystemEntry { Name = "a.jpg", DisplayName = "a.jpg", FullPath = path, IsDirectory = false };
+        _viewer.Load([entry], 0);
+
+        await _viewer.RemoveIfMissingAsync(entry);
+
+        Assert.Equal(["a.jpg"], Names);
     });
 
     [Fact]
