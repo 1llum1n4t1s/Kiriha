@@ -155,7 +155,14 @@ public partial class FileSystemEntry : ObservableObject
     }
 
     /// <summary>サムネイルを読み直させる。いま出ている画像は差し替わるまで残すので行が空欄にならない。</summary>
-    public void InvalidateThumbnail() => IsThumbnailFinal = false;
+    public void InvalidateThumbnail()
+    {
+        ThumbnailVersion++;
+        IsThumbnailFinal = false;
+    }
+
+    /// <summary>中身が変わるたびに増える番号。読み込み中の結果が古いかの判断に使う。</summary>
+    public int ThumbnailVersion { get; private set; }
 
     /// <summary>設定切替時に、フォルダーを再列挙せず Material アイコンキーだけを更新する。</summary>
     public void UpdateMaterialIconKey(bool enabled, bool preferLight)

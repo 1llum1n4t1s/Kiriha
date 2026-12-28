@@ -37,6 +37,7 @@
   <x:String x:Key="Text.Clipboard.Copied" xml:space="preserve">{0} elemento/i copiato/i</x:String>
   <x:String x:Key="Text.Clipboard.CopiedToClipboard" xml:space="preserve">Copiato negli appunti</x:String>
   <x:String x:Key="Text.Clipboard.CopyFailed" xml:space="preserve">Impossibile copiare negli appunti</x:String>
+  <x:String x:Key="Text.Clipboard.ReadFailed" xml:space="preserve">Impossibile leggere gli appunti</x:String>
   <x:String x:Key="Text.Clipboard.Cut" xml:space="preserve">{0} elemento/i tagliato/i</x:String>
   <x:String x:Key="Text.Clipboard.VirtualPasteFailed" xml:space="preserve">Impossibile incollare il file virtuale</x:String>
   <x:String x:Key="Text.Clipboard.WriteFailed" xml:space="preserve">Impossibile scrivere negli appunti</x:String>

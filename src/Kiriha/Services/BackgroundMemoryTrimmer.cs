@@ -5,7 +5,7 @@ using Avalonia.Threading;
 namespace Kiriha.Services;
 
 /// <summary>
-/// メインウィンドウが非アクティブになったまま、アプリのどのウィンドウも前面に来ないで一定時間たったら、
+/// メインウィンドウやビューアーが非アクティブになったまま、アプリのどのウィンドウも前面に来ないで一定時間たったら、
 /// マネージドヒープを圧縮して作業セットを OS へ返す。
 ///
 /// タスクマネージャーなど他のアプリを見ている間や、トレイ・最小化で待機している間に、
@@ -41,7 +41,7 @@ internal sealed partial class BackgroundMemoryTrimmer : IDisposable
         _timer.Tick += OnTick;
     }
 
-    /// <summary>メインウィンドウが非アクティブになった。待ち時間の後に整理する。</summary>
+    /// <summary>ウィンドウが非アクティブになった。待ち時間の後に整理する。</summary>
     public void OnDeactivated()
     {
         if (_disposed)
@@ -54,7 +54,7 @@ internal sealed partial class BackgroundMemoryTrimmer : IDisposable
         _timer.Start();
     }
 
-    /// <summary>メインウィンドウが前面に戻った。予約済みの整理を取り消す。</summary>
+    /// <summary>ウィンドウが前面に戻った。予約済みの整理を取り消す。</summary>
     public void OnActivated()
     {
         if (_disposed)

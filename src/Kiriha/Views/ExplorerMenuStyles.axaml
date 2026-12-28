@@ -204,14 +204,19 @@
                   BorderThickness="{TemplateBinding BorderThickness}"
                   CornerRadius="{TemplateBinding CornerRadius}"
                   Padding="{TemplateBinding Padding}">
-            <StackPanel>
+            <!-- アイコン行は固定し、画面に収まらない項目だけをスクロールする。 -->
+            <Grid RowDefinitions="Auto,*">
               <UniformGrid Name="PART_HeaderPanel"
                            Rows="1"
                            Margin="0,0,0,2"
                            IsVisible="{TemplateBinding HasHeaderEntries}" />
-              <ItemsPresenter Name="PART_ItemsPresenter"
-                              ItemsPanel="{TemplateBinding ItemsPanel}" />
-            </StackPanel>
+              <ScrollViewer Grid.Row="1"
+                            HorizontalScrollBarVisibility="Disabled"
+                            VerticalScrollBarVisibility="Auto">
+                <ItemsPresenter Name="PART_ItemsPresenter"
+                                ItemsPanel="{TemplateBinding ItemsPanel}" />
+              </ScrollViewer>
+            </Grid>
           </Border>
         </Panel>
       </ControlTemplate>

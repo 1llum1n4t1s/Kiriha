@@ -118,6 +118,11 @@ public sealed partial class BookmarkNode : ObservableObject
     [property: JsonIgnore]
     private bool _isDirectoryTarget = true;
 
+    /// <summary>ツリーでグループを開いているか。一覧を作り直しても開いたままにする（保存しない）。</summary>
+    [ObservableProperty]
+    [property: JsonIgnore]
+    private bool _isExpanded;
+
     /// <summary>ドラッグ中に、この項目のどこへ落とそうとしているかの目印。</summary>
     [ObservableProperty]
     [property: JsonIgnore]

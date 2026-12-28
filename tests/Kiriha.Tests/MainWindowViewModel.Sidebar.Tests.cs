@@ -103,7 +103,7 @@ public sealed class MainWindowViewModelSidebarTests
     }
 
     [Fact]
-    public async Task 並走した呼び出しでは新しい方の結果だけが反映される()
+    public async Task 並走した呼び出しでは先の未反映のピン留めも引き継ぐ()
     {
         using var host = new MainWindowViewModelHost();
         var older = host.Temp.CreateSubDirectory("older");
@@ -114,7 +114,7 @@ public sealed class MainWindowViewModelSidebarTests
         await Task.WhenAll(first, second);
 
         Assert.Contains(Links(host.ViewModel), l => l.Path == newer);
-        Assert.DoesNotContain(Links(host.ViewModel), l => l.Path == older);
+        Assert.Contains(Links(host.ViewModel), l => l.Path == older);
     }
 
     [Fact]

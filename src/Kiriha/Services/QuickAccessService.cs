@@ -62,13 +62,16 @@ internal static partial class QuickAccessService
             }
         }
 
-        return GetFallbackSnapshot();
+        return GetFallbackSnapshot(verify: true);
     }
 
-    public static Snapshot GetFallbackSnapshot()
+    /// <summary>既知フォルダーだけの仮の一覧。</summary>
+    /// <param name="verify">存在を確かめるか。起動時に UI スレッドで作る分は、切断中のリダイレクト先で
+    /// 止まらないよう確かめない（直後の背景の更新が正しい一覧にする）。</param>
+    public static Snapshot GetFallbackSnapshot(bool verify = false)
     {
         var folders = new List<(string Name, string Path)>();
-        AddFallbackFolders(folders);
+        AddFallbackFolders(folders, verify);
         return new Snapshot(folders, [], IsLive: false);
     }
 
@@ -365,25 +368,43 @@ internal static partial class QuickAccessService
         return value;
     }
 
-    private static void AddFallbackFolders(List<(string Name, string Path)> result)
+    private static void AddFallbackFolders(List<(string Name, string Path)> result, bool verify)
     {
-        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        static string Known(Environment.SpecialFolder folder)
+            => Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
+
+        var profile = Known(Environment.SpecialFolder.UserProfile);
         var candidates = new (string Name, string Path)[]
         {
-            (LocalizationService.Text("Text.Folder.Desktop"), Environment.GetFolderPath(Environment.SpecialFolder.Desktop)),
+            (LocalizationService.Text("Text.Folder.Desktop"), Known(Environment.SpecialFolder.Desktop)),
             (LocalizationService.Text("Text.Folder.Downloads"), Path.Combine(profile, "Downloads")),
-            (LocalizationService.Text("Text.Folder.Documents"), Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)),
-            (LocalizationService.Text("Text.Folder.Pictures"), Environment.GetFolderPath(Environment.SpecialFolder.MyPictures)),
-            (LocalizationService.Text("Text.Folder.Music"), Environment.GetFolderPath(Environment.SpecialFolder.MyMusic)),
-            (LocalizationService.Text("Text.Folder.Videos"), Environment.GetFolderPath(Environment.SpecialFolder.MyVideos)),
+            (LocalizationService.Text("Text.Folder.Documents"), Known(Environment.SpecialFolder.MyDocuments)),
+            (LocalizationService.Text("Text.Folder.Pictures"), Known(Environment.SpecialFolder.MyPictures)),
+            (LocalizationService.Text("Text.Folder.Music"), Known(Environment.SpecialFolder.MyMusic)),
+            (LocalizationService.Text("Text.Folder.Videos"), Known(Environment.SpecialFolder.MyVideos)),
         };
 
         foreach (var (name, path) in candidates)
         {
-            if (Directory.Exists(path))
+            if (path.Length > 0 && (!verify || Exists(path)))
             {
                 result.Add((name, path));
             }
+        }
+
+        // 認証を拒否した共有は確かめられないので、項目を残す。
+        static bool Exists(string path)
+        {
+            try
+            {
+                NetworkAuthenticationError.ThrowIfDenied(path, automatic: true);
+            }
+            catch (IOException)
+            {
+                return true;
+            }
+
+            return Directory.Exists(path);
         }
     }
 

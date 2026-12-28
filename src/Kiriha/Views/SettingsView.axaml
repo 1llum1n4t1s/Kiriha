@@ -37,7 +37,8 @@
 
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Language}">
                             <StackPanel Classes="settingsfields">
-                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Language}"
+                                          Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
                                           ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).LocaleOptions}"
                                           SelectedItem="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptLocale, Mode=TwoWay}">
                                     <ComboBox.ItemTemplate>
@@ -59,7 +60,8 @@
                             <StackPanel Spacing="8">
                                 <TextBlock Classes="settingscaption" Margin="0"
                                            Text="{DynamicResource Text.Settings.Startup.PathCaption}" />
-                                <TextBox Classes="settingsfield"
+                                <TextBox AutomationProperties.Name="{DynamicResource Text.Settings.Startup.PathCaption}"
+                                         Classes="settingsfield"
                                          Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptStartupPath}"
                                          LostFocus="StartupPath_LostFocus"
                                          KeyDown="StartupPath_KeyDown"
@@ -112,7 +114,8 @@
                             <StackPanel Spacing="12">
                                 <!-- 表示はロケール文字列、内部値（settings.json / ApplyTheme の switch）は英語のまま。
                                      SelectedValueBinding=Tag で ComboBoxItem.Tag を選択値として扱う。 -->
-                                <ComboBox Classes="settingsfield"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Theme}"
+                                          Classes="settingsfield"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptTheme}"
                                           SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}"
                                           MinWidth="200" HorizontalAlignment="Left">
@@ -148,7 +151,8 @@
 
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Icons}">
                             <StackPanel Classes="settingsfields">
-                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Icons}"
+                                          Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptIconSet}"
                                           SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
                                     <ComboBoxItem Tag="Original" Content="{DynamicResource Text.Settings.IconSet.Original}" />
@@ -194,7 +198,8 @@
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.DefaultView}">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="{DynamicResource Text.Settings.DefaultView.Mode}" FontSize="13" />
-                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.DefaultView.Mode}"
+                                          Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultViewMode}"
                                           SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
                                     <ComboBoxItem Tag="ExtraLargeIcons" Content="{DynamicResource Text.View.ExtraLarge}" />
@@ -207,7 +212,8 @@
                                 </ComboBox>
                                 <TextBlock Text="{DynamicResource Text.Settings.DefaultView.Sort}" FontSize="13" Margin="0,6,0,0" />
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <ComboBox Classes="settingsfield" MinWidth="180"
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.DefaultView.Sort}"
+                                              Classes="settingsfield" MinWidth="180"
                                               SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultSortKey}"
                                               SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
                                         <ComboBoxItem Tag="Name" Content="{DynamicResource Text.Column.Name}" />
@@ -216,7 +222,8 @@
                                         <ComboBoxItem Tag="Type" Content="{DynamicResource Text.Column.Type}" />
                                         <ComboBoxItem Tag="Size" Content="{DynamicResource Text.Column.Size}" />
                                     </ComboBox>
-                                    <ComboBox Classes="settingsfield" MinWidth="120"
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.DefaultView.Sort}"
+                                              Classes="settingsfield" MinWidth="120"
                                               SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultSortOrder}"
                                               SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
                                         <ComboBoxItem Tag="Ascending" Content="{DynamicResource Text.Sort.Ascending}" />
@@ -248,7 +255,8 @@
 
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.ContextMenu}">
                             <StackPanel Classes="settingsfields">
-                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.ContextMenu}"
+                                          Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptContextMenuStyle}"
                                           SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
                                     <ComboBoxItem Tag="Modern" Content="{DynamicResource Text.Settings.ContextMenu.Modern}" />
@@ -356,7 +364,8 @@
                             <StackPanel Spacing="10">
                                 <!-- 表示はロケール文字列、内部値（settings.json）は英語（テーマ設定と同じ Tag 方式） -->
                                 <TextBlock Text="{DynamicResource Text.Settings.Mouse.TabDoubleClick}" FontSize="13" />
-                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Mouse.TabDoubleClick}"
+                                          Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptTabDoubleClickAction}"
                                           SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
                                     <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
@@ -364,7 +373,8 @@
                                     <ComboBoxItem Tag="Close" Content="{DynamicResource Text.Settings.Mouse.CloseTab}" />
                                 </ComboBox>
                                 <TextBlock Text="{DynamicResource Text.Settings.Mouse.TabMiddleClick}" FontSize="13" Margin="0,6,0,0" />
-                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Mouse.TabMiddleClick}"
+                                          Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptTabMiddleClickAction}"
                                           SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
                                     <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
@@ -372,7 +382,8 @@
                                     <ComboBoxItem Tag="Close" Content="{DynamicResource Text.Settings.Mouse.CloseTab}" />
                                 </ComboBox>
                                 <TextBlock Text="{DynamicResource Text.Settings.Mouse.BackgroundDoubleClick}" FontSize="13" Margin="0,6,0,0" />
-                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Mouse.BackgroundDoubleClick}"
+                                          Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptBackgroundDoubleClickAction}"
                                           SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
                                     <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
@@ -380,7 +391,8 @@
                                     <ComboBoxItem Tag="Refresh" Content="{DynamicResource Text.Settings.Mouse.Refresh}" />
                                 </ComboBox>
                                 <TextBlock Text="{DynamicResource Text.Settings.Mouse.BackgroundMiddleClick}" FontSize="13" Margin="0,6,0,0" />
-                                <ComboBox Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Mouse.BackgroundMiddleClick}"
+                                          Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptBackgroundMiddleClickAction}"
                                           SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
                                     <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.Mouse.None}" />
@@ -429,7 +441,8 @@
                                 <CheckBox Content="{DynamicResource Text.Settings.Sharpen}"
                                           IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSharpenGallery}" />
                                 <!-- 強さ。表示はロケール文字列、内部値（settings.json）は英語のまま。 -->
-                                <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Sharpen}"
+                                          Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left"
                                           Margin="0,8,0,0"
                                           IsEnabled="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSharpenGallery}"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSharpenStrength}"
@@ -494,7 +507,8 @@
                                 </Grid>
                                 <TextBlock Classes="settingscaption" Margin="0,14,0,0"
                                            Text="{DynamicResource Text.Settings.MlModel}" />
-                                <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.MlModel}"
+                                          Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left" Margin="0,4,0,0"
                                           IsEnabled="{Binding !$parent[Window].((vm:MainWindowViewModel)DataContext).IsMlModelDownloading}"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlModel}"
                                           SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">

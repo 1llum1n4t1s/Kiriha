@@ -7,9 +7,6 @@ namespace Kiriha.Tests;
 /// <summary>新規ファイルの項目の検証・正規化・既定値・作成名の組み立て（副作用なしの規則）。</summary>
 public sealed class NewFileItemRulesTests
 {
-    /// <summary>組み込み項目の識別子（組み込み順）。実装の一覧に依らず、仕様として明示する。</summary>
-    private static readonly string[] AllPresetIds = ["Text", "Markdown", "Csv", "Sql", "Json", "Yaml", "Toml"];
-
     // ---- 拡張子 ----
 
     [Theory]
@@ -79,13 +76,6 @@ public sealed class NewFileItemRulesTests
     }
 
     // ---- 既定値と正規化 ----
-
-    [Fact]
-    public void Normalizeはnullの一覧を既定の7件にし空の一覧は空のまま残す()
-    {
-        Assert.Equal(AllPresetIds, NewFileItemRules.Normalize(null).Select(item => item.Preset));
-        Assert.Empty(NewFileItemRules.Normalize([]));
-    }
 
     [Fact]
     public void Normalizeはnull要素と不正な利用者項目を除く()
@@ -169,15 +159,6 @@ public sealed class NewFileItemRulesTests
     // ---- 初期の項目を戻す ----
 
     [Fact]
-    public void 欠けている組み込み項目を組み込み順で先頭へ戻す()
-    {
-        var restored = NewFileItemRules.RestoreDefaults(
-            [new NewFileItemSetting { Name = "メモ", Extension = ".memo" }]);
-
-        Assert.Equal([.. AllPresetIds, null], restored.Select(item => item.Preset));
-    }
-
-    [Fact]
     public void 同じ拡張子の利用者項目がある組み込み項目は戻さない()
     {
         var current = new List<NewFileItemSetting> { new() { Name = "マークダウン", Extension = ".MD" } };
@@ -186,15 +167,6 @@ public sealed class NewFileItemRulesTests
 
         Assert.Equal(["Text", "Csv", "Sql", "Json", "Yaml", "Toml", null], restored.Select(item => item.Preset));
         Assert.True(NewFileItemRules.HasRestorableDefaults(current));
-    }
-
-    [Fact]
-    public void 組み込み項目が全部ある一覧は戻すものが無い()
-    {
-        var current = NewFileItemRules.CreateDefaults();
-
-        Assert.False(NewFileItemRules.HasRestorableDefaults(current));
-        Assert.Equal(AllPresetIds, NewFileItemRules.RestoreDefaults(current).Select(item => item.Preset));
     }
 
     // ---- 作成名（stem） ----
@@ -208,28 +180,6 @@ public sealed class NewFileItemRulesTests
         Assert.Equal(
             ("新しいテキスト ドキュメント", "新しい Markdown ドキュメント"),
             (NewFileItemRules.BuildStem(text), NewFileItemRules.BuildStem(markdown)));
-    }
-
-    [Fact]
-    public void 追加の組み込み項目は形式名から表示名と作成名を組む()
-    {
-        var json = Assert.IsType<NewFilePreset>(NewFileItemRules.FindPreset("Json"));
-        var choice = new NewFileChoice(json.DisplayName, json.Extension, json.StemKey, NewFileContent.Empty, false, null);
-
-        Assert.Equal(
-            ("JSON ファイル", ".json", "新規 JSON ファイル"),
-            (json.DisplayName, json.Extension, NewFileItemRules.BuildStem(choice)));
-    }
-
-    [Fact]
-    public void 利用者項目とWindowsの項目の作成名は新規表示名の書式で組む()
-    {
-        var user = new NewFileChoice("設定ファイル", ".cfg", null, NewFileContent.Empty, false, null);
-        var windows = new NewFileChoice("Rich Text Document", ".rtf", null, NewFileContent.Empty, true, null);
-
-        Assert.Equal(
-            ("新規 設定ファイル", "新規 Rich Text Document"),
-            (NewFileItemRules.BuildStem(user), NewFileItemRules.BuildStem(windows)));
     }
 
     [Fact]

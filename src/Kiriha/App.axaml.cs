@@ -142,13 +142,15 @@ public partial class App : Application
                 // 起動時チェックだけだと、スリープ運用等でアプリを何日も再起動しないユーザーは
                 // それ以降ずっと更新を取りこぼす。長時間起動しっぱなしのセッションでも定期的に
                 // 再チェックする（mainWindow がトレイ格納で非表示中なら、同じ理由で owner を渡さない）。
-                if (viewModel.Settings.CheckUpdatesOnStartup)
+                // 設定は起動後にも切り替えられるので、タイマーは常に動かして実行のたびに見る。
+                _periodicUpdateCheckTimer = new DispatcherTimer { Interval = PeriodicUpdateCheckInterval };
+                _periodicUpdateCheckTimer.Tick += (_, _) =>
                 {
-                    _periodicUpdateCheckTimer = new DispatcherTimer { Interval = PeriodicUpdateCheckInterval };
-                    _periodicUpdateCheckTimer.Tick += (_, _) => Services.UpdateService.Check4Update(
+                    if (!viewModel.Settings.CheckUpdatesOnStartup) return;
+                    Services.UpdateService.Check4Update(
                         mainWindow.IsVisible ? mainWindow : null, viewModel.Settings, manually: false);
-                    _periodicUpdateCheckTimer.Start();
-                }
+                };
+                _periodicUpdateCheckTimer.Start();
             };
             mainWindow.Opened += onFirstOpened;
         }

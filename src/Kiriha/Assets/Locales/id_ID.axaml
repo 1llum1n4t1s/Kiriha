@@ -29,7 +29,7 @@
   <x:String x:Key="Text.Bookmarks.Empty" xml:space="preserve">Seret folder ke sini untuk menambahkannya ke markah</x:String>
   <x:String x:Key="Text.Bookmarks.MissingTitle" xml:space="preserve">Target tautan tidak ditemukan</x:String>
   <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">Target markah ini, &quot;{0}&quot;, telah diubah, dipindahkan, atau dihapus. Apakah Anda ingin menghapus markah ini?</x:String>
-  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">Hapus dari favorit</x:String>
+  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">Hapus dari markah</x:String>
   <x:String x:Key="Text.Bookmarks.SortByName" xml:space="preserve">Urutkan menurut nama</x:String>
   <x:String x:Key="Text.Bookmarks.SortByPath" xml:space="preserve">Urutkan menurut jalur</x:String>
   <x:String x:Key="Text.Caption.MaximizeRestore" xml:space="preserve">Maksimalkan atau pulihkan</x:String>
@@ -37,6 +37,7 @@
   <x:String x:Key="Text.Clipboard.Copied" xml:space="preserve">{0} item disalin</x:String>
   <x:String x:Key="Text.Clipboard.CopiedToClipboard" xml:space="preserve">Disalin ke papan klip</x:String>
   <x:String x:Key="Text.Clipboard.CopyFailed" xml:space="preserve">Tidak dapat menyalin ke papan klip</x:String>
+  <x:String x:Key="Text.Clipboard.ReadFailed" xml:space="preserve">Tidak dapat membaca papan klip</x:String>
   <x:String x:Key="Text.Clipboard.Cut" xml:space="preserve">{0} item dipotong</x:String>
   <x:String x:Key="Text.Clipboard.VirtualPasteFailed" xml:space="preserve">Tidak dapat menempelkan berkas virtual</x:String>
   <x:String x:Key="Text.Clipboard.WriteFailed" xml:space="preserve">Tidak dapat menulis ke papan klip</x:String>

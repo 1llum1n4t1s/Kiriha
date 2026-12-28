@@ -78,7 +78,17 @@ public static class MaterialIconService
 
         _themeWatchAttached = true;
         _isLightTheme = app.ActualThemeVariant == ThemeVariant.Light;
-        app.ActualThemeVariantChanged += (_, _) => _isLightTheme = app.ActualThemeVariant == ThemeVariant.Light;
+        app.ActualThemeVariantChanged += (_, _) => ApplyTheme(app.ActualThemeVariant == ThemeVariant.Light);
+    }
+
+    /// <summary>明暗が変わったときに発生する（UI スレッド）。表示中のアイコンを付け直すために使う。</summary>
+    public static event Action? ThemeChanged;
+
+    internal static void ApplyTheme(bool isLight)
+    {
+        if (_isLightTheme == isLight) return;
+        _isLightTheme = isLight;
+        ThemeChanged?.Invoke();
     }
 
     /// <summary>

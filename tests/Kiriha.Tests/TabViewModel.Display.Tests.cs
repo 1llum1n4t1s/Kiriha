@@ -245,6 +245,50 @@ public sealed class TabViewModelDisplayTests
     }
 
     [Fact]
+    public Task SetSelection_読み込み中のプレビューは複数選択の要約を上書きしないこと() => OnUiThread(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("preview-multi-stale");
+        temp.CreateSubDirectory("folder");
+        temp.CreateFile("z.txt");
+        var tab = await OpenPreviewTabAsync(temp.Root);
+        try
+        {
+            var folder = tab.Entries.Single(entry => entry.Name == "folder");
+            tab.SelectedEntry = folder;
+
+            tab.SetSelection(tab.Entries.Where(entry => !entry.IsDirectory).Append(folder).ToList());
+            await Task.Delay(500);
+
+            Assert.Equal(tab.SelectionText, tab.PreviewInfo);
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task SetSelection_複数選択から同じ1件へ戻すとプレビューを読み直すこと() => OnUiThread(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("preview-multi-back");
+        File.WriteAllText(temp.Combine("a.txt"), "本文");
+        File.WriteAllText(temp.Combine("b.txt"), "b");
+        var tab = await OpenPreviewTabAsync(temp.Root);
+        try
+        {
+            var first = tab.Entries.Single(entry => entry.Name == "a.txt");
+            tab.SelectedEntry = first;
+            await WaitUntilAsync(() => tab.PreviewText == "本文", "本文の表示");
+            tab.SetSelection(tab.Entries.ToList());
+            Assert.Equal("", tab.PreviewText);
+
+            tab.SetSelection([first]);
+
+            await WaitUntilAsync(() => tab.PreviewText == "本文", "本文の再表示");
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
     public Task UpdatePreview_512KB以上のテキストは本文を出さず情報だけにすること() => OnUiThread(大きいテキスト);
 
     private static async Task 大きいテキスト()
@@ -644,4 +688,28 @@ public sealed class TabViewModelDisplayTests
         }
         finally { tab.Detach(); }
     }
+
+    [Fact]
+    public Task SetSelection_ペインを閉じた後の選び直しでは読み込まないこと() => OnUiThread(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("preview-multi-closed");
+        File.WriteAllText(temp.Combine("a.txt"), "本文");
+        File.WriteAllText(temp.Combine("b.txt"), "b");
+        var tab = await OpenPreviewTabAsync(temp.Root);
+        try
+        {
+            var first = tab.Entries.Single(entry => entry.Name == "a.txt");
+            tab.SelectedEntry = first;
+            await WaitUntilAsync(() => tab.PreviewText == "本文", "本文の表示");
+            tab.SetSelection(tab.Entries.ToList());
+            tab.SetPreviewEnabled(false);
+
+            tab.SetSelection([first]);
+            await Task.Delay(500);
+
+            Assert.Equal("", tab.PreviewText);
+        }
+        finally { tab.Detach(); }
+    });
 }

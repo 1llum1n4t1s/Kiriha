@@ -29,7 +29,7 @@
   <x:String x:Key="Text.Bookmarks.Empty" xml:space="preserve">Arrastra aquí una carpeta para añadirla a marcadores</x:String>
   <x:String x:Key="Text.Bookmarks.MissingTitle" xml:space="preserve">No se encuentra el destino</x:String>
   <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">El destino de este marcador, «{0}», se ha cambiado, movido o eliminado. ¿Quieres eliminar este marcador?</x:String>
-  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">Quitar de favoritos</x:String>
+  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">Quitar de marcadores</x:String>
   <x:String x:Key="Text.Bookmarks.SortByName" xml:space="preserve">Ordenar por nombre</x:String>
   <x:String x:Key="Text.Bookmarks.SortByPath" xml:space="preserve">Ordenar por ruta</x:String>
   <x:String x:Key="Text.Caption.MaximizeRestore" xml:space="preserve">Maximizar o restaurar</x:String>
@@ -37,6 +37,7 @@
   <x:String x:Key="Text.Clipboard.Copied" xml:space="preserve">{0} elemento(s) copiado(s)</x:String>
   <x:String x:Key="Text.Clipboard.CopiedToClipboard" xml:space="preserve">Copiado en el portapapeles</x:String>
   <x:String x:Key="Text.Clipboard.CopyFailed" xml:space="preserve">No se pudo copiar al portapapeles</x:String>
+  <x:String x:Key="Text.Clipboard.ReadFailed" xml:space="preserve">No se pudo leer el portapapeles</x:String>
   <x:String x:Key="Text.Clipboard.Cut" xml:space="preserve">{0} elemento(s) cortado(s)</x:String>
   <x:String x:Key="Text.Clipboard.VirtualPasteFailed" xml:space="preserve">No se pudo pegar el archivo virtual</x:String>
   <x:String x:Key="Text.Clipboard.WriteFailed" xml:space="preserve">No se pudo escribir en el portapapeles</x:String>

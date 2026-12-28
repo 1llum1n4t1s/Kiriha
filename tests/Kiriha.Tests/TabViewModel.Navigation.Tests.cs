@@ -882,7 +882,12 @@ public sealed class TabViewModelNavigationTests : IDisposable
             await tab.NavigateToAsync(temp.Root, record: false, forceRefresh: true);
             SelectOnly(tab, tab.Entries.Single(e => e.Name == "b.txt"));
 
-            await WaitUntilAsync(() => EntryNames(tab) == "a.txt,added.txt,b.txt", "作り直す間の変更の反映");
+            // 監視の通知は Dispatcher.UIThread へ投稿されるので、回しながら待つ。
+            await WaitUntilAsync(() =>
+            {
+                Avalonia.Threading.Dispatcher.UIThread.RunJobs();
+                return EntryNames(tab) == "a.txt,added.txt,b.txt";
+            }, "作り直す間の変更の反映");
             Assert.Equal("b.txt", tab.SelectedEntry?.Name);
         }
         finally
@@ -1042,10 +1047,13 @@ public sealed class TabViewModelNavigationTests : IDisposable
         var link = temp.Combine("link");
         TestJunction.Create(link, oldTarget);
         var tab = await OpenAsync(link);
+        // 同じ監視元を共有する別のタブがあっても、更新したタブに合わせて作り直す
+        var other = await OpenAsync(link);
         var delivered = new System.Collections.Concurrent.ConcurrentQueue<string>();
         try
         {
             await WatcherReadyAsync(tab);
+            await WatcherReadyAsync(other);
             Directory.Delete(link);
             TestJunction.Create(link, newTarget);
 
@@ -1057,11 +1065,17 @@ public sealed class TabViewModelNavigationTests : IDisposable
             {
                 foreach (var change in batch.Changes) delivered.Enqueue(Path.GetFileName(change.FullPath));
             });
-            File.WriteAllText(Path.Combine(newTarget, "added.txt"), "x");
-            await WaitUntilAsync(() => delivered.Contains("added.txt"), "新しい参照先の変更の配信");
+            // 監視元の作り直しは背景で進むので、届くまで書き直す
+            var written = 0;
+            await WaitUntilAsync(() =>
+            {
+                if (written++ % 50 == 0) File.WriteAllText(Path.Combine(newTarget, "added.txt"), $"{written}");
+                return delivered.Contains("added.txt");
+            }, "新しい参照先の変更の配信");
         }
         finally
         {
+            other.Detach();
             tab.Detach();
             if (Directory.Exists(link)) Directory.Delete(link);
         }
@@ -1242,6 +1256,8 @@ public sealed class TabViewModelNavigationTests : IDisposable
             tab.CreateNewFolder();
             tab.IsEditingPath = true;
             await WaitUntilAsync(() => tab.Entries.Count == 2, "2 件の作成");
+            await WaitUntilAsync(() => requested >= expected, "名前入力の依頼");
+            // 期待より多くの依頼が出ないことの確認
             await Task.Delay(200);
 
             Assert.Equal(expected, requested);

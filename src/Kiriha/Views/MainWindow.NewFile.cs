@@ -112,7 +112,7 @@ public partial class MainWindow
             var captured = choice;
             children.Add(new ExplorerMenuEntry
             {
-                Text = EscapeAccessKey(choice.DisplayName),
+                Text = choice.DisplayName,
                 Image = choice.Icon,
                 Glyph = choice.Icon is null ? GlyphNewFile : null,
                 Invoke = () => tab.CreateNewFile(captured),

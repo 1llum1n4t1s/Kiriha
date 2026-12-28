@@ -70,10 +70,9 @@ public sealed class PinnedTabUnavailablePathTests
 
             Assert.True(
                 SpinWait.SpinUntil(
-                    () => tab.Entries is [{ Name: "new.txt" }],
+                    () => tab.Entries is [{ Name: "new.txt" }] && tab.CanCreateNew,
                     TimeSpan.FromSeconds(5)),
                 "再接続後の一覧が復旧しませんでした。");
-            Assert.True(tab.CanCreateNew);
         }
         finally
         {

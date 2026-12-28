@@ -25,11 +25,11 @@
   <x:String x:Key="Text.Address.Copy" xml:space="preserve">複製位址</x:String>
   <x:String x:Key="Text.Address.Edit" xml:space="preserve">編輯位址</x:String>
   <x:String x:Key="Text.Bookmarks.AddCurrent" xml:space="preserve">加入目前的資料夾</x:String>
-  <x:String x:Key="Text.Bookmarks.DeleteSelectedMessage" xml:space="preserve">要刪除選取的 {0} 個我的最愛嗎？</x:String>
+  <x:String x:Key="Text.Bookmarks.DeleteSelectedMessage" xml:space="preserve">要刪除選取的 {0} 個書籤嗎？</x:String>
   <x:String x:Key="Text.Bookmarks.Empty" xml:space="preserve">將資料夾拖曳到這裡即可加入書籤</x:String>
   <x:String x:Key="Text.Bookmarks.MissingTitle" xml:space="preserve">找不到連結目標</x:String>
-  <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">此我的最愛的目標「{0}」已變更、移動或刪除。要刪除此我的最愛嗎？</x:String>
-  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">從我的最愛移除</x:String>
+  <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">此書籤的目標「{0}」已變更、移動或刪除。要刪除此書籤嗎？</x:String>
+  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">從書籤移除</x:String>
   <x:String x:Key="Text.Bookmarks.SortByName" xml:space="preserve">依名稱排序</x:String>
   <x:String x:Key="Text.Bookmarks.SortByPath" xml:space="preserve">依路徑排序</x:String>
   <x:String x:Key="Text.Caption.MaximizeRestore" xml:space="preserve">最大化或還原</x:String>
@@ -37,6 +37,7 @@
   <x:String x:Key="Text.Clipboard.Copied" xml:space="preserve">已複製 {0} 個項目</x:String>
   <x:String x:Key="Text.Clipboard.CopiedToClipboard" xml:space="preserve">已複製到剪貼簿</x:String>
   <x:String x:Key="Text.Clipboard.CopyFailed" xml:space="preserve">無法複製到剪貼簿</x:String>
+  <x:String x:Key="Text.Clipboard.ReadFailed" xml:space="preserve">無法讀取剪貼簿</x:String>
   <x:String x:Key="Text.Clipboard.Cut" xml:space="preserve">已剪下 {0} 個項目</x:String>
   <x:String x:Key="Text.Clipboard.VirtualPasteFailed" xml:space="preserve">無法貼上虛擬檔案</x:String>
   <x:String x:Key="Text.Clipboard.WriteFailed" xml:space="preserve">無法寫入剪貼簿</x:String>

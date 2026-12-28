@@ -29,7 +29,7 @@
   <x:String x:Key="Text.Bookmarks.Empty" xml:space="preserve">Перетащите сюда папку, чтобы добавить её в закладки</x:String>
   <x:String x:Key="Text.Bookmarks.MissingTitle" xml:space="preserve">Целевой объект не найден</x:String>
   <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">Объект этой закладки «{0}» был изменён, перемещён или удалён. Удалить эту закладку?</x:String>
-  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">Удалить из избранного</x:String>
+  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">Удалить из закладок</x:String>
   <x:String x:Key="Text.Bookmarks.SortByName" xml:space="preserve">Сортировать по имени</x:String>
   <x:String x:Key="Text.Bookmarks.SortByPath" xml:space="preserve">Сортировать по пути</x:String>
   <x:String x:Key="Text.Caption.MaximizeRestore" xml:space="preserve">Развернуть или восстановить</x:String>
@@ -37,6 +37,7 @@
   <x:String x:Key="Text.Clipboard.Copied" xml:space="preserve">Скопировано объектов: {0}</x:String>
   <x:String x:Key="Text.Clipboard.CopiedToClipboard" xml:space="preserve">Скопировано в буфер обмена</x:String>
   <x:String x:Key="Text.Clipboard.CopyFailed" xml:space="preserve">Не удалось скопировать в буфер обмена</x:String>
+  <x:String x:Key="Text.Clipboard.ReadFailed" xml:space="preserve">Не удалось прочитать буфер обмена</x:String>
   <x:String x:Key="Text.Clipboard.Cut" xml:space="preserve">Вырезано объектов: {0}</x:String>
   <x:String x:Key="Text.Clipboard.VirtualPasteFailed" xml:space="preserve">Не удалось вставить виртуальный файл</x:String>
   <x:String x:Key="Text.Clipboard.WriteFailed" xml:space="preserve">Не удалось записать в буфер обмена</x:String>

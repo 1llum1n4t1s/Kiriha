@@ -99,14 +99,17 @@ public partial class MainWindowViewModel
     }
 
     /// <summary>UI スレッド外で実行する部分。ドライブは一覧と同じく Material の対象外。</summary>
-    private static IImage? ResolveTreeIconImage(
+    internal static IImage? ResolveTreeIconImage(
         FolderTreeNode node,
         FileIconSet iconSet,
         bool preferLight,
         Dictionary<int, Bitmap> windowsIcons)
         => iconSet switch
         {
-            FileIconSet.Windows => ShellThumbnailService.TryGetFolderIcon(node.Path, 32, windowsIcons),
+            // Shell は拒否を控えられないので、引く直前に確かめる
+            FileIconSet.Windows => IsShareDenied(node.Path)
+                ? null
+                : ShellThumbnailService.TryGetFolderIcon(node.Path, 32, windowsIcons),
             FileIconSet.Material when node.IsDrive => null,
             _ => ResolveIconImage(node.Path, node.Name, isDirectory: true, iconSet, preferLight),
         };

@@ -54,6 +54,9 @@ public partial class FolderTreeNode : ObservableObject
     /// <summary>画像アイコンを要求したときの世代（0 は未要求）。現在の世代と違えば次の要求で解決し直す。</summary>
     internal int IconGeneration { get; set; }
 
+    /// <summary>列挙結果を UI スレッドで反映する手段。テストはディスパッチャーを回せないため差し替える。</summary>
+    internal static Func<Action, Task> RunOnUi = action => Dispatcher.UIThread.InvokeAsync(action).GetTask();
+
     private Task? _loadTask;
     private int _loadGeneration;
 
@@ -114,7 +117,7 @@ public partial class FolderTreeNode : ObservableObject
             children = [];
         }
 
-        await Dispatcher.UIThread.InvokeAsync(() =>
+        await RunOnUi(() =>
         {
             // より新しい再列挙が始まっていれば、この結果は古い。遅い UNC の旧結果で
             // 新しい Children を巻き戻さないよう、最新世代だけを反映する。
@@ -123,8 +126,18 @@ public partial class FolderTreeNode : ObservableObject
                 return;
             }
 
-            var removed = Children.ToArray();
-            Children.Clear();
+            // 入力中の行は残す（外すと入力欄がフォーカスを失い、入力が取り消される）
+            var inputs = Children.TakeWhile(child => child is NewTreeItemNode).Count();
+            var removed = Children.Skip(inputs).ToArray();
+            if (inputs == 0)
+            {
+                Children.Clear();
+            }
+            else if (removed.Length > 0)
+            {
+                Children.RemoveRange(inputs, removed.Length);
+            }
+
             foreach (var old in removed)
             {
                 old.Discard();
@@ -187,7 +200,14 @@ public partial class FolderTreeNode : ObservableObject
     private static List<FolderTreeNode> EnumerateSubfolderNodes(string path)
     {
         var children = new List<FolderTreeNode>();
-        if (path.Length == 0 || !Directory.Exists(path))
+        if (path.Length == 0)
+        {
+            return children;
+        }
+
+        // 認証を拒否した共有は例外にし、同じ共有の残りのノードも試さない（呼び出し元がログに残す）
+        NetworkAuthenticationError.ThrowIfDenied(path, automatic: true);
+        if (!Directory.Exists(path))
         {
             return children;
         }
@@ -197,10 +217,18 @@ public partial class FolderTreeNode : ObservableObject
             IgnoreInaccessible = true,
             AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
         };
-        foreach (var dir in new DirectoryInfo(path).EnumerateDirectories("*", options)
-                     .OrderBy(d => d.Name, StringComparer.OrdinalIgnoreCase))
+        try
         {
-            children.Add(CreateFolderNode(dir.FullName, dir.Name, "📁"));
+            foreach (var dir in new DirectoryInfo(path).EnumerateDirectories("*", options)
+                         .OrderBy(d => Services.NameSortKey.Create(d.Name)))
+            {
+                children.Add(CreateFolderNode(dir.FullName, dir.Name, "📁"));
+            }
+        }
+        catch (Exception ex)
+        {
+            NetworkAuthenticationError.RecordDenial(path, ex);
+            throw;
         }
 
         return children;

@@ -225,9 +225,9 @@ public partial class MainWindowViewModel : ObservableObject
         get => _sidebarTreeSelectedItem;
         set
         {
-            if (value is not null)
+            if (value is not null && SetProperty(ref _sidebarTreeSelectedItem, value) && !IsSyncingSidebarTree)
             {
-                SetProperty(ref _sidebarTreeSelectedItem, value);
+                _treeUserSelectionVersion++;
             }
         }
     }
@@ -302,7 +302,10 @@ public partial class MainWindowViewModel : ObservableObject
     private int _sidebarTreeSyncDepth;
 
     /// <summary>同期中（アプリ側がツリー選択を動かしている最中）かどうか。</summary>
-    internal bool IsSyncingSidebarTree => _sidebarTreeSyncDepth > 0;
+    internal bool IsSyncingSidebarTree => _sidebarTreeSyncDepth > 0 || SidebarTreeRows.IsChanging;
+
+    /// <summary>利用者がツリーの選択を変えた回数。列挙を待つ間の選択を、完了時に上書きしないために見る。</summary>
+    private int _treeUserSelectionVersion;
 
     /// <summary>選択中タブの現在フォルダーまでツリーを展開して選択状態にする。
     /// 呼び出し元は「アクティブ ドキュメントとの同期」（<see cref="SidebarTreeSyncActive"/>）が
@@ -310,7 +313,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// ツリー表示をオンにした瞬間の初期位置決め。</summary>
     public async Task SyncSidebarTreeToCurrentPathAsync()
     {
-        _sidebarTreeSyncDepth++;
         try
         {
             await SyncSidebarTreeToCurrentPathCoreAsync();
@@ -319,10 +321,6 @@ public partial class MainWindowViewModel : ObservableObject
         {
             // 呼び出し元は fire-and-forget のため、ここで握りつぶさず必ずログへ残す
             Logger.LogException("サイドバーツリーの現在地同期に失敗しました", ex);
-        }
-        finally
-        {
-            _sidebarTreeSyncDepth--;
         }
     }
 
@@ -336,6 +334,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         var path = tab.CurrentPath;
         var generation = Interlocked.Increment(ref _treeSyncGeneration);
+        var userSelection = _treeUserSelectionVersion;
         var node = SidebarTreeRoots[0];
 
         // PC（ドライブ一覧）はルートそのもの
@@ -347,7 +346,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         node.IsExpanded = true;
         await node.EnsureChildrenAsync();
-        if (generation != _treeSyncGeneration)
+        if (generation != _treeSyncGeneration || userSelection != _treeUserSelectionVersion)
         {
             return;
         }
@@ -367,7 +366,7 @@ public partial class MainWindowViewModel : ObservableObject
             node = next;
             node.IsExpanded = true;
             await node.EnsureChildrenAsync();
-            if (generation != _treeSyncGeneration)
+            if (generation != _treeSyncGeneration || userSelection != _treeUserSelectionVersion)
             {
                 return;
             }
@@ -389,7 +388,33 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        SidebarTreeSelectedItem = node;
+        AssignTreeSelection(node);
+    }
+
+    /// <summary>アプリ側の選択の代入。折り返しの SelectionChanged を移動として扱わせない。</summary>
+    private void AssignTreeSelection(Models.FolderTreeNode node)
+    {
+        _sidebarTreeSyncDepth++;
+        try
+        {
+            SidebarTreeSelectedItem = node;
+        }
+        finally
+        {
+            _sidebarTreeSyncDepth--;
+        }
+    }
+
+    /// <summary>再列挙で同じパスのノードが作り直されていれば、選択を付け替える。</summary>
+    private void ReselectTreeNodeByPath(Models.FolderTreeNode root)
+    {
+        if (SidebarTreeSelectedItem?.Path is { Length: > 0 } path
+            && FindLoadedNodeByPath(root, path) is { } node)
+        {
+            AssignTreeSelection(node);
+        }
+
+        ClearDiscardedTreeSelection();
     }
 
     /// <summary>candidate が target 自身またはその祖先ディレクトリかどうか。</summary>
@@ -425,8 +450,18 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>入力行を挿入した親ノード（作成先フォルダー）。</summary>
     private Models.FolderTreeNode? _treeInputParent;
 
-    /// <summary>確定処理の再入ガード（Enter の確定中に LostFocus の確定が重ならないように）。</summary>
-    private bool _isCommittingNewTreeItem;
+    /// <summary>入力の開始と取り消しの世代。</summary>
+    private int _treeInputGeneration;
+
+    /// <summary>入力中の存在確認の世代。最後の打鍵の結果だけを反映する。</summary>
+    private int _treeValidationGeneration;
+
+    /// <summary>打鍵が続く間は存在確認を始めないための待ち時間。</summary>
+    private static readonly TimeSpan TreeValidationDelay = TimeSpan.FromMilliseconds(150);
+
+    /// <summary>確定中の入力行。Enter の確定中に LostFocus の確定が重ならないようにする。
+    /// 取り消して始めた別の入力の確定は止めないよう、行で区別する。</summary>
+    private Models.NewTreeItemNode? _committingTreeItem;
 
     /// <summary>
     /// 「新しいファイル / 新しいフォルダー」の入力行をツリーへ挿入する。
@@ -451,8 +486,7 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        // 展開・子の列挙で発火する SelectionChanged をユーザー操作と取り違えないようにする
-        _sidebarTreeSyncDepth++;
+        var generation = _treeInputGeneration;
         try
         {
             target.IsExpanded = true;
@@ -462,9 +496,11 @@ public partial class MainWindowViewModel : ObservableObject
         {
             Logger.LogException($"新規作成先の子フォルダーを列挙できませんでした: {target.Path}", ex);
         }
-        finally
+
+        // 列挙を待つ間に始め直しや取り消しがあれば、この入力は出さない
+        if (generation != _treeInputGeneration || target.IsDiscarded)
         {
-            _sidebarTreeSyncDepth--;
+            return;
         }
 
         var input = new Models.NewTreeItemNode
@@ -488,14 +524,45 @@ public partial class MainWindowViewModel : ObservableObject
             && ReferenceEquals(node, _treeInputNode)
             && _treeInputParent is { } parent)
         {
-            node.ValidationError = ValidateNewTreeItemName(parent.Path, node.EditText);
+            var generation = ++_treeValidationGeneration;
+            node.ValidationError = ValidateNewTreeItemFormat(node.EditText);
+            if (node.ValidationError is null)
+            {
+                _ = ValidateNewTreeItemExistenceAsync(node, parent.Path, node.EditText, generation);
+            }
+        }
+    }
+
+    private async Task ValidateNewTreeItemExistenceAsync(
+        Models.NewTreeItemNode node, string parentPath, string input, int generation)
+    {
+        await Task.Delay(TreeValidationDelay);
+        if (generation != _treeValidationGeneration)
+        {
+            return;
+        }
+
+        var name = input.Trim();
+        var exists = await Task.Run(() => !IsShareDenied(parentPath) && NewTreeItemExists(parentPath, name));
+        if (exists && generation == _treeValidationGeneration && ReferenceEquals(node, _treeInputNode))
+        {
+            node.ValidationError = LocalizationService.Text("Text.Tree.NewItemExists", name);
         }
     }
 
     /// <summary>入力行を確定せずに取り除く（Esc・別操作の開始時）。</summary>
     public void CancelNewTreeItem()
     {
-        if (_treeInputNode is not { } node)
+        _treeInputGeneration++;
+        if (_treeInputNode is { } node)
+        {
+            RemoveTreeInput(node);
+        }
+    }
+
+    private void RemoveTreeInput(Models.NewTreeItemNode node)
+    {
+        if (!ReferenceEquals(node, _treeInputNode))
         {
             return;
         }
@@ -514,12 +581,8 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     public async Task<bool> CommitNewTreeItemAsync()
     {
-        if (_isCommittingNewTreeItem)
-        {
-            return true;
-        }
-
-        if (_treeInputNode is not { } node || _treeInputParent is not { } parent)
+        if (_treeInputNode is not { } node || _treeInputParent is not { } parent
+            || ReferenceEquals(node, _committingTreeItem))
         {
             return true;
         }
@@ -531,17 +594,52 @@ public partial class MainWindowViewModel : ObservableObject
             return false;
         }
 
-        if (ValidateNewTreeItemName(parent.Path, name) is { } error)
+        if (ValidateNewTreeItemFormat(name) is { } error)
         {
             node.ValidationError = error;
             return false;
         }
 
-        _isCommittingNewTreeItem = true;
+        _committingTreeItem = node;
+        _treeValidationGeneration++;
         try
         {
+            var (denial, exists) = await Task.Run(() =>
+            {
+                try
+                {
+                    // 確定は利用者の操作なので、直前の拒否があっても一度は試す
+                    NetworkAuthenticationError.ThrowIfDenied(parent.Path, automatic: false);
+                }
+                catch (IOException ex)
+                {
+                    return (ex.Message, false);
+                }
+
+                return ((string?)null, NewTreeItemExists(parent.Path, name));
+            });
+            // 待つ間に取り消されたか、別の入力が始まっていれば何も作らない
+            if (!ReferenceEquals(node, _treeInputNode))
+            {
+                return true;
+            }
+
+            if (denial is not null)
+            {
+                node.ValidationError = LocalizationService.Text("Text.Tree.CreateFailed", denial);
+                return false;
+            }
+
+            if (exists)
+            {
+                node.ValidationError = LocalizationService.Text("Text.Tree.NewItemExists", name);
+                return false;
+            }
+
             var segments = name.Split(TreeInputSeparators, StringSplitOptions.RemoveEmptyEntries);
             var isFile = node.IsFile;
+            var userSelection = _treeUserSelectionVersion;
+            string? firstCreatedDirectory = null;
             try
             {
                 var undoRoot = await Task.Run(() =>
@@ -549,7 +647,6 @@ public partial class MainWindowViewModel : ObservableObject
                     var dirPath = isFile
                         ? Path.Combine([parent.Path, .. segments[..^1]])
                         : Path.Combine([parent.Path, .. segments]);
-                    string? firstCreatedDirectory = null;
                     var current = parent.Path;
                     var directorySegments = isFile ? segments[..^1] : segments;
                     foreach (var segment in directorySegments)
@@ -584,48 +681,55 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 Logger.LogException($"ツリーからの新規作成に失敗しました: {parent.Path} / {name}", ex);
                 node.ValidationError = LocalizationService.Text("Text.Tree.CreateFailed", ex.Message);
+                // 途中まで作れたフォルダーは、元に戻せるようにしてツリーへ出す
+                if (firstCreatedDirectory is not null)
+                {
+                    FileUndoService.RecordCreated([firstCreatedDirectory]);
+                    await ReloadNodeRecursivelyAsync(parent, parent);
+                    ReselectTreeNodeByPath(SidebarTreeRoots[0]);
+                }
+
                 return false;
             }
 
             // 成功: 入力行を外し、親を再列挙して作成したフォルダーを選択状態で見せる
             // （ファイル自体はツリーに出ないため、フォルダー階層ぶんだけ辿る）
-            CancelNewTreeItem();
-            _sidebarTreeSyncDepth++;
-            try
+            RemoveTreeInput(node);
+            await parent.ReloadChildrenAsync();
+            var current = parent;
+            var walked = parent.Path;
+            Models.FolderTreeNode? reveal = null;
+            var folderDepth = isFile ? segments.Length - 1 : segments.Length;
+            for (var i = 0; i < folderDepth; i++)
             {
-                await parent.ReloadChildrenAsync();
-                var current = parent;
-                var walked = parent.Path;
-                Models.FolderTreeNode? reveal = null;
-                var folderDepth = isFile ? segments.Length - 1 : segments.Length;
-                for (var i = 0; i < folderDepth; i++)
+                walked = Path.Combine(walked, segments[i]);
+                await current.EnsureChildrenAsync();
+                var child = current.Children.FirstOrDefault(
+                    c => WindowsPathIdentity.Instance.Equals(c.Path, walked));
+                if (child is null)
                 {
-                    walked = Path.Combine(walked, segments[i]);
-                    await current.EnsureChildrenAsync();
-                    var child = current.Children.FirstOrDefault(
-                        c => WindowsPathIdentity.Instance.Equals(c.Path, walked));
-                    if (child is null)
-                    {
-                        break;
-                    }
-
-                    reveal = child;
-                    current = child;
+                    break;
                 }
 
+                reveal = child;
+                current = child;
+            }
+
+            if (userSelection == _treeUserSelectionVersion)
+            {
                 SelectTreeNode(reveal);
                 ClearDiscardedTreeSelection();
             }
-            finally
+            else
             {
-                _sidebarTreeSyncDepth--;
+                ReselectTreeNodeByPath(SidebarTreeRoots[0]);
             }
 
             return true;
         }
         finally
         {
-            _isCommittingNewTreeItem = false;
+            if (ReferenceEquals(node, _committingTreeItem)) _committingTreeItem = null;
         }
     }
 
@@ -641,6 +745,26 @@ public partial class MainWindowViewModel : ObservableObject
 
     /// <summary>VSCode と同じ観点の名前検証（空 / 無効文字 / 予約名 / 既存）。問題なければ null。</summary>
     internal static string? ValidateNewTreeItemName(string parentPath, string input)
+    {
+        if (ValidateNewTreeItemFormat(input) is { } formatError)
+        {
+            return formatError;
+        }
+
+        var name = input.Trim();
+        return NewTreeItemExists(parentPath, name)
+            ? LocalizationService.Text("Text.Tree.NewItemExists", name)
+            : null;
+    }
+
+    private static bool NewTreeItemExists(string parentPath, string name)
+    {
+        var fullPath = Path.Combine([parentPath, .. name.Split(TreeInputSeparators, StringSplitOptions.RemoveEmptyEntries)]);
+        return File.Exists(fullPath) || Directory.Exists(fullPath);
+    }
+
+    /// <summary>名前の形式だけの検査（ディスクを読まない）。</summary>
+    private static string? ValidateNewTreeItemFormat(string input)
     {
         var name = input.Trim();
         if (name.Length == 0)
@@ -666,12 +790,6 @@ public partial class MainWindowViewModel : ObservableObject
             }
         }
 
-        var fullPath = Path.Combine([parentPath, .. segments]);
-        if (File.Exists(fullPath) || Directory.Exists(fullPath))
-        {
-            return LocalizationService.Text("Text.Tree.NewItemExists", name);
-        }
-
         return null;
     }
 
@@ -689,27 +807,16 @@ public partial class MainWindowViewModel : ObservableObject
         CancelNewTreeItem();
         // Windows のフォルダー画像の変化も拾う
         RefreshTreeIcons();
-        var selectedPath = SidebarTreeSelectedItem?.Path;
-        _sidebarTreeSyncDepth++;
         try
         {
             var root = SidebarTreeRoots[0];
             await ReloadNodeRecursivelyAsync(root, root);
-            if (selectedPath is { Length: > 0 }
-                && FindLoadedNodeByPath(root, selectedPath) is { } node)
-            {
-                SidebarTreeSelectedItem = node;
-            }
-
-            ClearDiscardedTreeSelection();
+            // 待つ間に利用者が選び直していれば、そのパスを引き継ぐ
+            ReselectTreeNodeByPath(root);
         }
         catch (Exception ex)
         {
             Logger.LogException("ツリーの再列挙に失敗しました", ex);
-        }
-        finally
-        {
-            _sidebarTreeSyncDepth--;
         }
     }
 
@@ -1603,6 +1710,7 @@ public partial class MainWindowViewModel : ObservableObject
         // 表示言語はウィンドウ構築前に確定させる（MainWindow の DynamicResource が初回解決される前）。
         LocalizationService.SetLocale(_settings.Locale);
         LocalizationService.Changed += OnLocalizationChanged;
+        MaterialIconService.ThemeChanged += OnIconThemeChanged;
         _folderViewSettings = new FolderViewSettingsService();
         InitializeNewFileItems();
         MigrateDetailColumnDefaults();
@@ -1824,6 +1932,9 @@ public partial class MainWindowViewModel : ObservableObject
             IsCompactView = _settings.CompactView,
         };
 
+        // 選ばれるまでは背景のタブとして扱い、見えないところで動画を始めさせない。
+        tab.SuspendGalleryVideo();
+
         // 列幅はオブジェクト初期化子（＝コンストラクター実行後）で全体既定を入れているため、
         // フォルダーごとに覚えた幅はここで上書きし直す。順序を入れ替えると記憶した幅が消える。
         tab.ApplyFolderViewSettings(initialViewSettings);
@@ -1904,7 +2015,7 @@ public partial class MainWindowViewModel : ObservableObject
         else if (e.PropertyName == nameof(TabViewModel.IsPinned))
         {
             ReorderPinned(tab);
-            SavePinned();
+            if (!_isPinningTabs) SavePinned();
         }
         else if (e.PropertyName == nameof(TabViewModel.Title) && ReferenceEquals(tab, SelectedTab))
         {
@@ -2151,7 +2262,8 @@ public partial class MainWindowViewModel : ObservableObject
         var iconSet = Options.IconSet;
         var preferLight = iconSet == FileIconSet.Material && MaterialIconService.IsLightTheme();
         var paths = nodes.Select(n => n.Path!).ToList();
-        var resolved = await Task.Run(() => ResolveBookmarkIcons(paths, iconSet, preferLight));
+        var known = nodes.Select(n => (n.ResolvedDisplayName, n.IsDirectoryTarget)).ToList();
+        var resolved = await Task.Run(() => ResolveBookmarkIcons(paths, known, iconSet, preferLight));
 
         // 並走した新しい呼び出しがある場合、こちらの（古い）結果は適用せず破棄する
         if (generation != _bookmarkIconGeneration)
@@ -2216,21 +2328,27 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>UI スレッド外で実行する部分。パスごとに（絵文字, 画像アイコン, フォルダーか）を返す。</summary>
     private static List<(string? DisplayName, string Icon, Avalonia.Media.IImage? Image, bool IsDirectory)> ResolveBookmarkIcons(
         List<string> paths,
+        List<(string? DisplayName, bool IsDirectory)> known,
         FileIconSet iconSet,
         bool preferLight)
     {
         var result = new List<(string?, string, Avalonia.Media.IImage?, bool)>(paths.Count);
-        foreach (var path in paths)
+        for (var i = 0; i < paths.Count; i++)
         {
+            var path = paths[i];
             var name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } n ? n : path;
+            // 認証を拒否した共有には触れず、分かっていた名前と種別を保つ。
+            var denied = IsShareDenied(path);
             // 実体が消えていても列挙は続ける（お気に入りは実体より長生きしうる）。
             // その場合はファイル扱いの既定アイコンになる。
-            var isDirectory = SafeIsDirectory(path);
-            var displayName = isDirectory
-                ? ShellDisplayService.GetFolderDisplayName(path, name)
-                : null;
+            var isDirectory = denied ? known[i].IsDirectory : SafeIsDirectory(path);
+            var displayName = denied
+                ? known[i].DisplayName
+                : isDirectory ? ShellDisplayService.GetFolderDisplayName(path, name) : null;
             var icon = FileSystemEntry.ResolveEmojiIcon(name, isDirectory);
-            var image = ResolveIconImage(path, name, isDirectory, iconSet, preferLight);
+            var image = denied && iconSet == FileIconSet.Windows
+                ? null
+                : ResolveIconImage(path, name, isDirectory, iconSet, preferLight);
             result.Add((displayName, icon, image, isDirectory));
         }
 
@@ -2253,6 +2371,21 @@ public partial class MainWindowViewModel : ObservableObject
                 : null,
             _ => null,
         };
+
+    /// <summary>共有へ触れる直前に呼ぶ。認証を拒否した共有なら true で、同じ共有の残りは試さない。
+    /// Shell 経由の取得は拒否を控えられないので、項目ごとにここを通す。</summary>
+    internal static bool IsShareDenied(string path)
+    {
+        try
+        {
+            NetworkAuthenticationError.ThrowIfDenied(path, automatic: true);
+            return false;
+        }
+        catch (Exception ex)
+        {
+            return NetworkAuthenticationError.GetCode(ex) is not null;
+        }
+    }
 
     private static bool SafeIsDirectory(string path)
     {
@@ -2775,6 +2908,7 @@ public partial class MainWindowViewModel : ObservableObject
         StopMlPreparation();
         GalleryMlService.Enabled = false;
         LocalizationService.Changed -= OnLocalizationChanged;
+        MaterialIconService.ThemeChanged -= OnIconThemeChanged;
         ShutdownNewFileItems();
         try
         {
@@ -2950,7 +3084,7 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>「新しいタブを下に開く」。</summary>
     public void NewTabToRight(TabViewModel anchor)
     {
-        var tab = AddTab(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), pinned: false);
+        var tab = AddTab(NewTabPath, pinned: false);
         var index = Tabs.IndexOf(anchor);
         Tabs.Move(Tabs.IndexOf(tab), Math.Min(Math.Max(index + 1, Tabs.Count(t => t.IsPinned)), Tabs.Count - 1));
         SelectedTab = tab;
@@ -2978,7 +3112,7 @@ public partial class MainWindowViewModel : ObservableObject
 
         var tab = AddTab(source.CurrentPath, pinned: false);
         var index = Tabs.IndexOf(source);
-        Tabs.Move(Tabs.IndexOf(tab), Math.Min(index + 1, Tabs.Count - 1));
+        Tabs.Move(Tabs.IndexOf(tab), Math.Min(Math.Max(index + 1, Tabs.Count(t => t.IsPinned)), Tabs.Count - 1));
         SelectedTab = tab;
     }
 
@@ -3066,7 +3200,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     internal static List<string> FilterExistingFolderPaths(IEnumerable<string> paths)
         => NormalizeShellPaths(paths)
-            .Where(Directory.Exists)
+            .Where(path => !IsShareDenied(path) && Directory.Exists(path))
             .Distinct(WindowsPathIdentity.Instance)
             .ToList();
 
@@ -3123,11 +3257,22 @@ public partial class MainWindowViewModel : ObservableObject
         return opened;
     }
 
+    private void OnIconThemeChanged()
+    {
+        if (Options.IconSet != FileIconSet.Material) return;
+        RefreshSidebar();
+        RefreshTreeIcons();
+        _ = RefreshBookmarkIconsAsync();
+        foreach (var tab in Tabs) tab.RefreshThemeIcons();
+    }
+
     private void OnLocalizationChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(MlModelStatusText));
         OnPropertyChanged(nameof(OptDefaultFolderAppStatus));
         RefreshNewFileItemsLocale();
+        FolderViewResetMessage = "";
+        _ = WindowsIntegrationService.RefreshMenuLabelAsync();
         // SidebarItem の見出し・名称・ツールチップは C# で生成済みの文字列なので、
         // DynamicResource と違って辞書交換だけでは変わらない。現在の言語で再構築する。
         RefreshSidebar();
@@ -3214,10 +3359,24 @@ public partial class MainWindowViewModel : ObservableObject
         foreach (var tab in tabs.Where(t => !t.IsSettingsTab).ToList()) tab.RefreshCommand.Execute(null);
     }
 
-    private static void SetPinned(IEnumerable<TabViewModel> tabs, bool pinned)
+    private void SetPinned(IEnumerable<TabViewModel> tabs, bool pinned)
     {
-        foreach (var tab in tabs.ToList()) tab.IsPinned = pinned;
+        // 解除したタブは固定の並びの直後へ移るので、後ろから解除すると元の順が保たれる。
+        var targets = pinned ? tabs.ToList() : tabs.Reverse().ToList();
+        _isPinningTabs = true;
+        try
+        {
+            foreach (var tab in targets) tab.IsPinned = pinned;
+        }
+        finally
+        {
+            _isPinningTabs = false;
+            SavePinned();
+        }
     }
+
+    /// <summary>まとめて固定・解除する間は、保存を最後の 1 回にする。</summary>
+    private bool _isPinningTabs;
 
     /// <summary>並べ替えの本体。固定タブと通常タブはそれぞれのブロック内だけで並び替え、
     /// ブロックの境界（固定タブが必ず上）は動かさない。
@@ -3294,6 +3453,8 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _settings.QuickAccessOrder.RemoveAll(item => WindowsPathIdentity.Instance.Equals(item, path));
         SaveSettings();
+        // 反映待ちのピン留めを残すと、次の再構築で行が戻る
+        _pendingQuickAccess.Remove(path);
 
         var link = SidebarItems.OfType<SidebarLink>()
             .FirstOrDefault(item => item.IsQuickAccess && WindowsPathIdentity.Instance.Equals(item.Path, path));
@@ -3395,7 +3556,7 @@ public partial class MainWindowViewModel : ObservableObject
     private int _sidebarRefreshGeneration;
 
     public Task RefreshSidebarAsync()
-        => RefreshSidebarAsync(expectation: null);
+        => RefreshSidebarAsync(awaitShell: false);
 
     /// <summary>Shell verb の反映完了を待ってから再列挙する。期限内に反映されなくても、
     /// 成功済みの操作結果を一覧から消さないよう期待状態を最終スナップショットへ補う。</summary>
@@ -3407,36 +3568,50 @@ public partial class MainWindowViewModel : ObservableObject
         IEnumerable<string> paths,
         bool expectedPresent)
     {
-        var expectedPaths = paths
-            .Where(path => !string.IsNullOrWhiteSpace(path))
-            .Distinct(WindowsPathIdentity.Instance)
-            .ToArray();
-        return RefreshSidebarAsync(expectedPaths.Length == 0
-            ? null
-            : new QuickAccessExpectation(expectedPaths, expectedPresent));
+        var added = false;
+        foreach (var path in paths.Where(path => !string.IsNullOrWhiteSpace(path)))
+        {
+            // 同じパスの逆の操作は、後の方で置き換える
+            _pendingQuickAccess[path] = new PendingQuickAccess(expectedPresent);
+            added = true;
+        }
+
+        return RefreshSidebarAsync(awaitShell: added);
     }
 
-    private sealed record QuickAccessExpectation(
-        IReadOnlyList<string> Paths,
-        bool ExpectedPresent);
+    /// <summary>Shell への反映をまだ確かめていないピン留め・解除。後から始まった再構築にも引き継ぐ。</summary>
+    private readonly Dictionary<string, PendingQuickAccess> _pendingQuickAccess = new(WindowsPathIdentity.Instance);
 
-    private async Task RefreshSidebarAsync(QuickAccessExpectation? expectation)
+    /// <summary>反映を確かめられないまま補い続ける再構築の回数。</summary>
+    private const int PendingQuickAccessLimit = 5;
+
+    private sealed class PendingQuickAccess(bool expectedPresent)
+    {
+        public bool ExpectedPresent { get; } = expectedPresent;
+
+        public int Waited { get; set; }
+    }
+
+    private async Task RefreshSidebarAsync(bool awaitShell)
     {
         // クイックアクセス列挙とドライブ列挙（DriveInfo.IsReady / 空き容量は切断中の
         // ネットワークドライブでブロックしうる）をまとめてバックグラウンドで取得してから再構築する。
         var generation = ++_sidebarRefreshGeneration;
         var iconSet = Options.IconSet;
         var preferLight = iconSet == FileIconSet.Material && MaterialIconService.IsLightTheme();
-        var quickAccessOrder = _settings.QuickAccessOrder.ToArray();
-        var (snapshot, drives, icons) = await Task.Run(() =>
+        var pending = _pendingQuickAccess.ToArray();
+        var expected = pending.GroupBy(item => item.Value.ExpectedPresent, item => item.Key)
+            .Select(group => (Present: group.Key, Paths: group.ToArray()))
+            .ToArray();
+        var (snapshot, reflected, drives, icons) = await Task.Run(() =>
         {
             var snap = QuickAccessService.GetSnapshot();
-            if (expectation is { } expected)
+            if (awaitShell)
             {
                 for (var attempt = 0; attempt < 6; attempt++)
                 {
-                    if (QuickAccessExpectationSatisfied(snap.Folders, expected.Paths, expected.ExpectedPresent)
-                        || !snap.IsLive)
+                    if (!snap.IsLive
+                        || expected.All(e => QuickAccessExpectationSatisfied(snap.Folders, e.Paths, e.Present)))
                     {
                         break;
                     }
@@ -3444,13 +3619,17 @@ public partial class MainWindowViewModel : ObservableObject
                     Thread.Sleep(50 * (attempt + 1));
                     snap = QuickAccessService.GetSnapshot();
                 }
-
-                ApplyQuickAccessExpectation(snap.Folders, expected.Paths, expected.ExpectedPresent);
             }
 
-            snap = snap with { Folders = OrderQuickAccessFolders(snap.Folders, quickAccessOrder) };
+            var confirmed = snap.IsLive
+                ? pending.Where(item => QuickAccessExpectationSatisfied(snap.Folders, [item.Key], item.Value.ExpectedPresent))
+                    .Select(item => item.Key)
+                    .ToHashSet(WindowsPathIdentity.Instance)
+                : [];
+            foreach (var e in expected) ApplyQuickAccessExpectation(snap.Folders, e.Paths, e.Present);
+
             var driveList = GetDriveDisplays();
-            return (snap, driveList, BuildSidebarIconImages(snap, driveList, iconSet, preferLight));
+            return (snap, confirmed, driveList, BuildSidebarIconImages(snap, driveList, iconSet, preferLight));
         });
 
         // 並走した新しい呼び出しがある場合、こちらの（古い）結果は適用せず破棄する
@@ -3462,6 +3641,17 @@ public partial class MainWindowViewModel : ObservableObject
             }
             return;
         }
+
+        foreach (var (path, item) in pending)
+        {
+            if (reflected.Contains(path) || ++item.Waited >= PendingQuickAccessLimit)
+            {
+                _pendingQuickAccess.Remove(path);
+            }
+        }
+
+        // 待つ間の並べ替えを失わないよう、順序は反映する時点のものを使う
+        snapshot = snapshot with { Folders = OrderQuickAccessFolders(snapshot.Folders, _settings.QuickAccessOrder) };
 
         // Windows Shell アイコンはこちらが所有しているため、旧項目の分を解放してから差し替える
         foreach (var link in SidebarItems.OfType<SidebarLink>())
@@ -3545,7 +3735,7 @@ public partial class MainWindowViewModel : ObservableObject
             Avalonia.Media.IImage? image;
             if (iconSet == FileIconSet.Windows)
             {
-                image = ShellThumbnailService.TryGetIcon(path, 32);
+                image = IsShareDenied(path) ? null : ShellThumbnailService.TryGetIcon(path, 32);
             }
             else
             {
@@ -3678,15 +3868,18 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     private static (string Path, string Icon)[] ResolveSpecialFolderIcons()
     {
-        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        // 起動時に UI スレッドで呼ぶので、存在は確かめない（切断中のリダイレクト先で止まる）
+        static string Known(Environment.SpecialFolder folder)
+            => Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
+
         return
         [
-            (Environment.GetFolderPath(Environment.SpecialFolder.Desktop), "🖥"),
-            (Path.Combine(profile, "Downloads"), "⬇"),
-            (Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "📄"),
-            (Environment.GetFolderPath(Environment.SpecialFolder.MyPictures), "🖼"),
-            (Environment.GetFolderPath(Environment.SpecialFolder.MyMusic), "🎵"),
-            (Environment.GetFolderPath(Environment.SpecialFolder.MyVideos), "🎬"),
+            (Known(Environment.SpecialFolder.Desktop), "🖥"),
+            (Path.Combine(Known(Environment.SpecialFolder.UserProfile), "Downloads"), "⬇"),
+            (Known(Environment.SpecialFolder.MyDocuments), "📄"),
+            (Known(Environment.SpecialFolder.MyPictures), "🖼"),
+            (Known(Environment.SpecialFolder.MyMusic), "🎵"),
+            (Known(Environment.SpecialFolder.MyVideos), "🎬"),
         ];
     }
 

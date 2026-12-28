@@ -35,7 +35,7 @@ public partial class MainWindow
     private static bool IsDriveRoot(string path) => WindowsPathIdentity.IsRoot(path);
 
     /// <summary>指定パス群をクリップボードへ載せる（切り取り / コピー）。</summary>
-    private static void SetPathClipboard(MainWindowViewModel vm, IReadOnlyList<string> paths, bool cut)
+    private void SetPathClipboard(MainWindowViewModel vm, IReadOnlyList<string> paths, bool cut)
     {
         if (paths.Count == 0)
         {
@@ -44,7 +44,7 @@ public partial class MainWindow
 
         if (!ClipboardFileService.SetFiles(paths, cut))
         {
-            SetPathStatus(vm, "Text.Clipboard.WriteFailed");
+            ReportPathFailure(vm, cut ? "Text.Command.Cut" : "Text.Common.Copy", "Text.Clipboard.WriteFailed");
             return;
         }
 
@@ -60,7 +60,7 @@ public partial class MainWindow
     /// <summary>指定パス群をテキストとしてコピーする（1 行 1 パス、エクスプローラーと同じ引用符付き）。</summary>
     private async Task CopyPathsTextAsync(MainWindowViewModel vm, IReadOnlyList<string> paths)
     {
-        if (paths.Count == 0 || vm.SelectedTab is not { IsSettingsTab: false } tab)
+        if (paths.Count == 0 || vm.SelectedTab is not { } tab)
         {
             return;
         }
@@ -69,10 +69,11 @@ public partial class MainWindow
     }
 
     /// <summary>指定フォルダーへ貼り付ける（一覧の貼り付けと同じ規則：切り取りなら移動、同一フォルダーなら自動リネーム）。</summary>
-    private static async Task PasteIntoFolderAsync(MainWindowViewModel vm, string dest)
+    private async Task PasteIntoFolderAsync(MainWindowViewModel vm, string dest)
     {
         if (!ClipboardFileService.TryGetFiles(out var files, out var isCut, out var clipboardSequence))
         {
+            ReportPathFailure(vm, "Text.Command.Paste", "Text.Clipboard.ReadFailed");
             return;
         }
 
@@ -83,7 +84,7 @@ public partial class MainWindow
             destination => ShellContextMenuService.InvokeDirectoryBackgroundVerb(0, destination, "paste"));
         if (virtualPaste == VirtualPasteInvocationResult.Failed)
         {
-            SetPathStatus(vm, "Text.Clipboard.VirtualPasteFailed");
+            ReportPathFailure(vm, "Text.Command.Paste", "Text.Clipboard.VirtualPasteFailed");
             return;
         }
 
@@ -123,14 +124,12 @@ public partial class MainWindow
         if (!result.IsSuccess)
         {
             // 反映を先に行い、その後にエラーを出す（削除と同じ順序で、表示の上書きを避ける）。
-            if (completed.Count > 0)
-            {
-                await AfterPathMutationAsync(vm);
-            }
+            // 完了の報告が無くても、途中まで書かれた項目が残り得る。
+            await AfterPathMutationAsync(vm);
 
             if (!result.IsCancelled)
             {
-                SetPathErrorStatus(vm, "Text.Op.PasteFailed", result.NativeErrorCode);
+                ReportPathError(vm, "Text.Command.Paste", "Text.Op.PasteFailed", result.NativeErrorCode);
             }
 
             return;
@@ -192,17 +191,36 @@ public partial class MainWindow
 
         if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
-            SetPathStatus(vm, "Text.Rename.InvalidChars");
+            ReportPathFailure(vm, "Text.Command.Rename", "Text.Rename.InvalidChars");
             return;
         }
 
         var newPath = Path.Combine(dir, newName);
         // 大文字・小文字だけの変更は、移動先の存在確認が自分自身に一致する。
-        if (!RenameWorkflow.IsCaseOnly(path, newPath)
-            && await Task.Run(() => Directory.Exists(newPath) || File.Exists(newPath)))
+        if (!RenameWorkflow.IsCaseOnly(path, newPath))
         {
-            SetPathStatus(vm, "Text.Rename.AlreadyExists", newName);
-            return;
+            bool exists;
+            try
+            {
+                exists = await Task.Run(() =>
+                {
+                    NetworkAuthenticationError.ThrowIfDenied(dir, automatic: false);
+                    return NetworkAuthenticationError.ItemExists(newPath);
+                });
+            }
+            catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(newPath, ex))
+            {
+                Logger.LogException($"名前の変更先を確認できませんでした: {newPath}", ex);
+                ReportPathError(vm, "Text.Command.Rename", "Text.Op.RenameFailed",
+                    NetworkAuthenticationError.GetCode(ex) ?? 0);
+                return;
+            }
+
+            if (exists)
+            {
+                ReportPathFailure(vm, "Text.Command.Rename", "Text.Rename.AlreadyExists", newName);
+                return;
+            }
         }
 
         var outcome = await RenameWorkflow.RenameAsync(path, newPath);
@@ -211,13 +229,13 @@ public partial class MainWindow
             case RenameStatus.Cancelled:
                 return;
             case RenameStatus.Failed:
-                SetPathErrorStatus(vm, "Text.Op.RenameFailed", outcome.NativeErrorCode);
+                ReportPathError(vm, "Text.Command.Rename", "Text.Op.RenameFailed", outcome.NativeErrorCode);
                 return;
             case RenameStatus.RevertedToOriginal:
-                SetPathStatus(vm, "Text.Rename.RevertedToOriginal");
+                ReportPathFailure(vm, "Text.Command.Rename", "Text.Rename.RevertedToOriginal");
                 break;
             case RenameStatus.StuckAsTemporary:
-                SetPathStatus(vm, "Text.Rename.StuckAsTemporary", outcome.TemporaryName);
+                ReportPathFailure(vm, "Text.Command.Rename", "Text.Rename.StuckAsTemporary", outcome.TemporaryName);
                 break;
             default:
                 vm.FollowRename(path, outcome.ActualPath);
@@ -300,6 +318,30 @@ public partial class MainWindow
         {
             tab.SetStatus(key, arguments);
         }
+    }
+
+    /// <summary>失敗を知らせる。設定タブではステータスバーが見えないので、OK だけのダイアログにする。</summary>
+    private void ReportPathFailure(MainWindowViewModel vm, string titleKey, string key, params object?[] arguments)
+    {
+        if (vm.SelectedTab is { IsSettingsTab: false } tab)
+        {
+            tab.SetStatus(key, arguments);
+            return;
+        }
+
+        _ = ConfirmAsync(
+            LocalizationService.Text(titleKey), LocalizationService.Text(key, arguments), showCancel: false);
+    }
+
+    private void ReportPathError(MainWindowViewModel vm, string titleKey, string key, int code)
+    {
+        if (vm.SelectedTab is { IsSettingsTab: false } tab)
+        {
+            tab.SetStatusError(key, code);
+            return;
+        }
+
+        ReportPathFailure(vm, titleKey, key, DeleteWorkflow.FormatOpError(code));
     }
 
     private static void SetPathErrorStatus(MainWindowViewModel vm, string key, int code)

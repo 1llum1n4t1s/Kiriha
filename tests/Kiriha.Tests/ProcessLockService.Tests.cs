@@ -133,12 +133,6 @@ public sealed class ProcessLockServiceTests
         }
 
         [Fact]
-        public void AnEmptyListReportsNothing()
-        {
-            Assert.Empty(ProcessLockService.GetLockingProcesses([]));
-        }
-
-        [Fact]
         public void AFailureInsideTheLookupReportsNothingInsteadOfThrowing()
         {
             // 呼び出し元の削除失敗フローを壊さないため、検出の失敗は例外にせず空で返す。

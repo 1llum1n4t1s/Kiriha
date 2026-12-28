@@ -29,7 +29,7 @@
   <x:String x:Key="Text.Bookmarks.Empty" xml:space="preserve">Ziehen Sie einen Ordner hierher, um ihn zu den Lesezeichen hinzuzufügen</x:String>
   <x:String x:Key="Text.Bookmarks.MissingTitle" xml:space="preserve">Verknüpfungsziel nicht gefunden</x:String>
   <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">Das Ziel dieses Lesezeichens „{0}“ wurde geändert, verschoben oder gelöscht. Möchten Sie dieses Lesezeichen entfernen?</x:String>
-  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">Aus Favoriten entfernen</x:String>
+  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">Aus Lesezeichen entfernen</x:String>
   <x:String x:Key="Text.Bookmarks.SortByName" xml:space="preserve">Nach Name sortieren</x:String>
   <x:String x:Key="Text.Bookmarks.SortByPath" xml:space="preserve">Nach Pfad sortieren</x:String>
   <x:String x:Key="Text.Caption.MaximizeRestore" xml:space="preserve">Maximieren oder wiederherstellen</x:String>
@@ -37,6 +37,7 @@
   <x:String x:Key="Text.Clipboard.Copied" xml:space="preserve">{0} Element(e) kopiert</x:String>
   <x:String x:Key="Text.Clipboard.CopiedToClipboard" xml:space="preserve">In die Zwischenablage kopiert</x:String>
   <x:String x:Key="Text.Clipboard.CopyFailed" xml:space="preserve">Kopieren in die Zwischenablage nicht möglich</x:String>
+  <x:String x:Key="Text.Clipboard.ReadFailed" xml:space="preserve">Zwischenablage konnte nicht gelesen werden</x:String>
   <x:String x:Key="Text.Clipboard.Cut" xml:space="preserve">{0} Element(e) ausgeschnitten</x:String>
   <x:String x:Key="Text.Clipboard.VirtualPasteFailed" xml:space="preserve">Die virtuelle Datei konnte nicht eingefügt werden</x:String>
   <x:String x:Key="Text.Clipboard.WriteFailed" xml:space="preserve">Schreiben in die Zwischenablage nicht möglich</x:String>

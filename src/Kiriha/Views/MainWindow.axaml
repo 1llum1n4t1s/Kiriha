@@ -143,6 +143,7 @@
                              DragDrop.AllowDrop="True"
                              ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                              ScrollViewer.VerticalScrollBarVisibility="Auto"
+                             KeyDown="SideList_KeyDown"
                              PointerMoved="Tabs_PointerMoved"
                              PointerReleased="Tabs_PointerReleased">
                         <ListBox.ItemTemplate>
@@ -459,6 +460,7 @@
 
                                     <!-- 直接入力モード -->
                                     <TextBox IsVisible="{Binding IsEditingPath}"
+                                             AutomationProperties.Name="{DynamicResource Text.Address.Edit}"
                                              Text="{Binding PathText}"
                                              KeyDown="PathBox_KeyDown"
                                              LostFocus="PathBox_LostFocus"
@@ -824,6 +826,7 @@
                                 <!-- XP 風フォルダーツリー（デスクトップ > マイ ドキュメント / マイ コンピュータ） -->
                                 <!-- 表示中の行だけを実体化する（字下げ・開閉記号・読み上げは c:FolderTreeList 側） -->
                                 <c:FolderTreeList Grid.Row="2" Margin="4,2,0,0"
+                                          AutomationProperties.Name="{DynamicResource Text.Sidebar.TreeView}"
                                           DragDrop.AllowDrop="True"
                                           IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSidebarTree}"
                                           ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SidebarTreeRows}"
@@ -878,6 +881,8 @@
                                          DragDrop.AllowDrop="True"
                                          ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SidebarItems}"
                                          Loaded="Sidebar_Loaded"
+                                         KeyDown="SideList_KeyDown"
+                                         AutomationProperties.Name="{DynamicResource Text.Sidebar.QuickAccess}"
                                          SelectionChanged="Sidebar_SelectionChanged"
                                          PointerReleased="Sidebar_PointerReleased">
                                     <ListBox.DataTemplates>
@@ -892,17 +897,17 @@
                                         </DataTemplate>
                                         <DataTemplate DataType="m:SidebarLink">
                                             <Panel Background="Transparent" ToolTip.Tip="{Binding Tooltip}">
-                                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                                    <Image Source="{Binding IconImage}" Width="16" Height="16"
+                                                <DockPanel HorizontalSpacing="10">
+                                                    <Image DockPanel.Dock="Left" Source="{Binding IconImage}" Width="16" Height="16"
                                                            IsVisible="{Binding HasIconImage}"
                                                            VerticalAlignment="Center" />
-                                                    <TextBlock Text="{Binding Icon}" FontSize="13"
+                                                    <TextBlock DockPanel.Dock="Left" Text="{Binding Icon}" FontSize="13"
                                                                IsVisible="{Binding !HasIconImage}"
                                                                VerticalAlignment="Center" />
                                                     <TextBlock Text="{Binding Name}" FontSize="13"
                                                                Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
+                                                </DockPanel>
                                                 <!-- クイックアクセスのピン留め / 並べ替えは行へ重ねず、前後の挿入線で示す。 -->
                                                 <Border Classes="dropline" VerticalAlignment="Top"
                                                         IsVisible="{Binding IsDropBefore}" />
@@ -933,9 +938,11 @@
                                              選んだだけで開く動きは単独選択のときだけに絞ってある
                                              （MainWindow.axaml.cs の BookmarkTree_SelectionChanged）。 -->
                                         <TreeView Margin="0,0,0,28" Padding="0"
+                                                  AutomationProperties.Name="{DynamicResource Text.Sidebar.Bookmarks}"
                                                   SelectionMode="Multiple"
                                                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
                                                   ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).BookmarkItems}"
+                                                  Loaded="Sidebar_Loaded"
                                                   SelectionChanged="BookmarkTree_SelectionChanged"
                                                   KeyDown="BookmarkTree_KeyDown"
                                                   PointerReleased="BookmarkTree_PointerReleased">
@@ -947,6 +954,7 @@
                                                 <Style Selector="TreeViewItem" x:DataType="m:BookmarkNode">
                                                     <!-- 読み上げ名。付けないとモデルの型名になる。 -->
                                                     <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
+                                                    <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                                                     <Setter Property="MinHeight" Value="26" />
                                                     <!-- クイックアクセスの行と同じ位置から文字が始まるようにする（実測合わせ） -->
                                                     <Setter Property="Padding" Value="12,0,0,0" />
@@ -1049,6 +1057,7 @@
                                                         </StackPanel>
                                                     </Button>
                                                     <Thumb Grid.Column="1" Classes="colsplit"
+                                                           AutomationProperties.Name="{Binding Title}"
                                                            DragStarted="ColumnThumb_DragStarted"
                                                            DragDelta="ColumnThumb_DragDelta"
                                                            DragCompleted="ColumnThumb_DragCompleted" />
@@ -1063,6 +1072,7 @@
                                 <Panel Grid.Row="1" PointerPressed="FileListSurface_PointerPressed">
                                     <!-- 詳細表示 -->
                                     <c:FileListBox Classes="files details"
+                                             AutomationProperties.Name="{DynamicResource Text.Settings.Tab.Files}"
                                              Margin="0,0,8,0"
                                              ScrollViewer.HorizontalScrollBarVisibility="{Binding DetailHorizontalScrollBarVisibility}"
                                              ScrollViewer.ScrollChanged="DetailsList_ScrollChanged"
@@ -1176,6 +1186,7 @@
 
                                     <!-- 一覧 / 小アイコン表示 -->
                                     <c:FileListBox Classes="files list"
+                                             AutomationProperties.Name="{DynamicResource Text.Settings.Tab.Files}"
                                              Classes.smallicons="{Binding IsViewSmall}"
                                              Classes.listview="{Binding IsViewList}"
                                              IsVisible="{Binding IsListView}"
@@ -1201,22 +1212,22 @@
                                         </ListBox.ItemsPanel>
                                         <ListBox.ItemTemplate>
                                             <DataTemplate x:DataType="m:FileSystemEntry">
-                                                <StackPanel Orientation="Horizontal" Spacing="6" Margin="8,0"
-                                                            Background="Transparent"
+                                                <DockPanel HorizontalSpacing="6" Margin="8,0"
+                                                            Background="Transparent" ToolTip.Tip="{Binding RowTooltip}"
                                                             EffectiveViewportChanged="FileItem_EffectiveViewportChanged"
                                                             DataContextChanged="FileItem_DataContextChanged"
                                                             DetachedFromVisualTree="FileItem_DetachedFromVisualTree"
                                                             Height="{Binding $parent[ListBox].((vm:TabViewModel)DataContext).ListRowHeight}"
                                                             Opacity="{Binding RowOpacity}">
-                                                    <CheckBox MinWidth="0" Padding="0" Margin="0,0,-4,0"
+                                                    <CheckBox DockPanel.Dock="Left" MinWidth="0" Padding="0" Margin="0,0,-4,0"
                                                               IsVisible="{Binding $parent[ListBox].((vm:TabViewModel)DataContext).ShowCheckBoxes}"
                                                               IsChecked="{Binding $parent[ListBoxItem].IsSelected, Mode=TwoWay}" />
-                                                    <c:FileIconPresenter VerticalAlignment="Center"
+                                                    <c:FileIconPresenter DockPanel.Dock="Left" VerticalAlignment="Center"
                                                                          Entry="{Binding}"
                                                                          Owner="{Binding $parent[ListBox].((vm:TabViewModel)DataContext)}" />
                                                     <TextBlock Text="{Binding DisplayName}" FontSize="13" Foreground="{DynamicResource TextPrimary}"
                                                                VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
-                                                </StackPanel>
+                                                </DockPanel>
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </c:FileListBox>
@@ -1226,6 +1237,7 @@
                                          タイル 250x55dip・左右の間隔 4・48px アイコン・行送り 16・
                                          左から右へ流して折り返す。アイコンサイズのスライダーには追従しない（本家も固定）。 -->
                                     <c:FileListBox Classes="files tiles"
+                                             AutomationProperties.Name="{DynamicResource Text.Settings.Tab.Files}"
                                              IsVisible="{Binding IsTilesView}"
                                              ItemsSource="{Binding Entries}"
                                              SelectedItem="{Binding SelectedEntry}"
@@ -1306,6 +1318,7 @@
 
                                     <!-- アイコン表示（特大 / 大 / 中）。スライダー最大時はギャラリー表示に譲る -->
                                     <c:FileListBox Classes="icons"
+                                             AutomationProperties.Name="{DynamicResource Text.Settings.Tab.Files}"
                                              ItemsSource="{Binding Entries}"
                                              SelectedItem="{Binding SelectedEntry}"
                                              SelectionMode="Multiple"
@@ -1560,6 +1573,7 @@
                                                IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}"
                                                DragDelta="GalleryStripThumb_DragDelta" />
                                         <c:FileListBox Grid.Row="2" Classes="files gallerystrip"
+                                                 AutomationProperties.Name="{DynamicResource Text.Settings.Tab.Files}"
                                                  IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}"
                                                  Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).GalleryStripHeight}"
                                                  ItemsSource="{Binding Entries}"
@@ -1698,11 +1712,13 @@
                                             Classes.active="{Binding IsViewDetails}"
                                             Width="26" Height="22" FontSize="12"
                                             Content="&#xE8FD;" ToolTip.Tip="{DynamicResource Text.Status.DetailsViewTip}" AutomationProperties.Name="{DynamicResource Text.Status.DetailsViewTip}"
+                                            IsEnabled="{Binding CanChangeViewMode}"
                                             Command="{Binding SetViewModeCommand}" CommandParameter="Details" />
                                     <Button Classes="cmd cmdicon statusview"
                                             Classes.active="{Binding IsViewLarge}"
                                             Width="26" Height="22" FontSize="12"
                                             Content="&#xE8A9;" ToolTip.Tip="{DynamicResource Text.Status.LargeIconsTip}" AutomationProperties.Name="{DynamicResource Text.Status.LargeIconsTip}"
+                                            IsEnabled="{Binding CanChangeViewMode}"
                                             Command="{Binding SetViewModeCommand}" CommandParameter="LargeIcons" />
                                     <!-- ギャラリー表示。以前はサイズスライダー最大で入る隠し動作だったので、
                                          ここに出して「表示モードのひとつ」だと分かるようにする -->

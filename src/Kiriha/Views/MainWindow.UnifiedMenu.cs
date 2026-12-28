@@ -271,7 +271,7 @@ public partial class MainWindow
         var entries = new List<ExplorerMenuEntry>();
 
         // 「PC」やごみ箱のような仮想パスは実体が無いので、実ファイル向けの項目は出さない
-        var allDirectories = target.AllDirectories ?? paths.All(Directory.Exists);
+        var allDirectories = target.AllDirectories ?? paths.All(IsExistingDirectory);
 
         // 既に excludedVerbs に入っている verb は「シェル側に任せる」の意味。Shell モードがこれを使い、
         // 「開く」「貼り付け」をシェルの項目のまま残して二重に並べないようにする。
@@ -360,7 +360,14 @@ public partial class MainWindow
                 {
                     foreach (var path in paths)
                     {
-                        TerminalLauncher.TryOpen(path);
+                        if (vm.SelectedTab is { IsSettingsTab: false } current)
+                        {
+                            current.OpenTerminalAt(path);
+                        }
+                        else if (TerminalLauncher.TryOpen(path) is { } error)
+                        {
+                            ReportPathFailure(vm, "Text.Common.OpenInTerminal", "Text.Launch.TerminalFailed", error);
+                        }
                     }
                 },
             });
@@ -372,7 +379,10 @@ public partial class MainWindow
                 {
                     foreach (var path in paths)
                     {
-                        vm.SelectedTab?.OpenFolderInExplorer(path);
+                        if (vm.SelectedTab is { } tab)
+                        {
+                            OpenInExplorerOrReport(tab, path);
+                        }
                     }
                 },
             });
@@ -389,9 +399,9 @@ public partial class MainWindow
         var scriptPath = paths[0];
         return new ShellMenuExtraItem(LocalizationService.Text("Text.Menu.RunPowerShellAsAdmin"), () =>
         {
-            if (PowerShellScriptLauncher.TryRunAsAdmin(scriptPath) is { } error)
+            if (PowerShellScriptLauncher.TryRunAsAdmin(scriptPath) is { } error && ViewModel is { } vm)
             {
-                ViewModel?.SelectedTab?.SetStatus("Text.Launch.PowerShellFailed", error);
+                ReportPathFailure(vm, "Text.Menu.RunPowerShellAsAdmin", "Text.Launch.PowerShellFailed", error);
             }
         }, 77) // SIID_SHIELD: UAC の昇格操作。
         {

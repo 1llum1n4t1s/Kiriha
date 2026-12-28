@@ -17,6 +17,11 @@ public sealed class FolderTreeRows : AvaloniaList<FolderTreeNode>
     /// <summary>行に出ているノードを、子の一覧から引けるようにする（子の変更通知は一覧が送り元になる）。</summary>
     private readonly Dictionary<object, FolderTreeNode> _parentsByChildren = new(ReferenceEqualityComparer.Instance);
 
+    private int _changing;
+
+    /// <summary>行を足し引きしている最中か。一覧はこの間に選択の変化を同期的に通知する。</summary>
+    public bool IsChanging => _changing > 0;
+
     /// <summary>ルートを差し替え、展開状態どおりに行を作り直す。</summary>
     public void SetRoot(FolderTreeNode root)
     {
@@ -75,7 +80,9 @@ public sealed class FolderTreeRows : AvaloniaList<FolderTreeNode>
             _parentsByChildren[node.Children] = node;
         }
 
-        InsertRange(index, rows);
+        _changing++;
+        try { InsertRange(index, rows); }
+        finally { _changing--; }
     }
 
     private void RemoveRows(int index, int count)
@@ -93,7 +100,9 @@ public sealed class FolderTreeRows : AvaloniaList<FolderTreeNode>
             _parentsByChildren.Remove(node.Children);
         }
 
-        RemoveRange(index, count);
+        _changing++;
+        try { RemoveRange(index, count); }
+        finally { _changing--; }
     }
 
     private void Node_PropertyChanged(object? sender, PropertyChangedEventArgs e)

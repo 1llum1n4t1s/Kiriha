@@ -178,7 +178,7 @@ public partial class MainWindow
                 IEnumerable<FileSystemEntry> entries = FileSystemService.GetFolders(segment.Path, options);
                 return (segment.Path == FileSystemService.ComputerPath
                         ? entries
-                        : entries.OrderBy(entry => entry.SortName, StringComparer.CurrentCultureIgnoreCase))
+                        : entries.OrderBy(entry => NameSortKey.Create(entry.SortName)))
                     .Take(MaxCrumbMenuItems)
                     .ToList();
             });

@@ -29,7 +29,7 @@
   <x:String x:Key="Text.Bookmarks.Empty" xml:space="preserve">I-drag dito ang isang folder para idagdag sa mga bookmark</x:String>
   <x:String x:Key="Text.Bookmarks.MissingTitle" xml:space="preserve">Hindi mahanap ang target</x:String>
   <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">Ang target ng bookmark na ito, &quot;{0}&quot;, ay binago, inilipat, o tinanggal. Gusto mo bang tanggalin ang bookmark na ito?</x:String>
-  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">Alisin sa mga paborito</x:String>
+  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">Alisin sa mga bookmark</x:String>
   <x:String x:Key="Text.Bookmarks.SortByName" xml:space="preserve">Ayusin ayon sa pangalan</x:String>
   <x:String x:Key="Text.Bookmarks.SortByPath" xml:space="preserve">Ayusin ayon sa path</x:String>
   <x:String x:Key="Text.Caption.MaximizeRestore" xml:space="preserve">I-maximize o ibalik</x:String>
@@ -37,6 +37,7 @@
   <x:String x:Key="Text.Clipboard.Copied" xml:space="preserve">{0} item ang nakopya</x:String>
   <x:String x:Key="Text.Clipboard.CopiedToClipboard" xml:space="preserve">Nakopya sa clipboard</x:String>
   <x:String x:Key="Text.Clipboard.CopyFailed" xml:space="preserve">Hindi makopya sa clipboard</x:String>
+  <x:String x:Key="Text.Clipboard.ReadFailed" xml:space="preserve">Hindi mabasa ang clipboard</x:String>
   <x:String x:Key="Text.Clipboard.Cut" xml:space="preserve">{0} item ang na-cut</x:String>
   <x:String x:Key="Text.Clipboard.VirtualPasteFailed" xml:space="preserve">Hindi ma-paste ang virtual na file</x:String>
   <x:String x:Key="Text.Clipboard.WriteFailed" xml:space="preserve">Hindi makasulat sa clipboard</x:String>

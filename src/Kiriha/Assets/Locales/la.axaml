@@ -25,11 +25,11 @@
   <x:String x:Key="Text.Address.Copy" xml:space="preserve">Inscriptionem exscribere</x:String>
   <x:String x:Key="Text.Address.Edit" xml:space="preserve">Inscriptionem recensere</x:String>
   <x:String x:Key="Text.Bookmarks.AddCurrent" xml:space="preserve">Plicam praesentem addere</x:String>
-  <x:String x:Key="Text.Bookmarks.DeleteSelectedMessage" xml:space="preserve">Visne {0} delicia selecta delere?</x:String>
+  <x:String x:Key="Text.Bookmarks.DeleteSelectedMessage" xml:space="preserve">Visne {0} notas selectas delere?</x:String>
   <x:String x:Key="Text.Bookmarks.Empty" xml:space="preserve">Plicam huc trahe ut inter notas addatur</x:String>
   <x:String x:Key="Text.Bookmarks.MissingTitle" xml:space="preserve">Meta nexus non inventa</x:String>
-  <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">Meta huius delicii, &quot;{0}&quot;, mutata, mota aut deleta est. Visne hoc delicium delere?</x:String>
-  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">E gratis removere</x:String>
+  <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">Meta huius notae, &quot;{0}&quot;, mutata, mota aut deleta est. Visne hanc notam delere?</x:String>
+  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">E notis removere</x:String>
   <x:String x:Key="Text.Bookmarks.SortByName" xml:space="preserve">Secundum nomen ordinare</x:String>
   <x:String x:Key="Text.Bookmarks.SortByPath" xml:space="preserve">Secundum semitam ordinare</x:String>
   <x:String x:Key="Text.Caption.MaximizeRestore" xml:space="preserve">Amplificare vel restituere</x:String>
@@ -37,6 +37,7 @@
   <x:String x:Key="Text.Clipboard.Copied" xml:space="preserve">Res {0} exscriptae</x:String>
   <x:String x:Key="Text.Clipboard.CopiedToClipboard" xml:space="preserve">In tabellam exscriptum</x:String>
   <x:String x:Key="Text.Clipboard.CopyFailed" xml:space="preserve">In tabellam exscribi non potuit</x:String>
+  <x:String x:Key="Text.Clipboard.ReadFailed" xml:space="preserve">Tabella legi non potuit</x:String>
   <x:String x:Key="Text.Clipboard.Cut" xml:space="preserve">Res {0} exsectae</x:String>
   <x:String x:Key="Text.Clipboard.VirtualPasteFailed" xml:space="preserve">Fasciculus virtualis agglutinari non potuit</x:String>
   <x:String x:Key="Text.Clipboard.WriteFailed" xml:space="preserve">In tabellam scribi non potuit</x:String>
@@ -170,7 +171,7 @@
   <x:String x:Key="Text.Nav.AccessDeniedTitle" xml:space="preserve">Aditus ad folium negatus est</x:String>
   <x:String x:Key="Text.Nav.Back" xml:space="preserve">Retro</x:String>
   <x:String x:Key="Text.Nav.BackTip" xml:space="preserve">Retro (dextro clicu pro historia)</x:String>
-  <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">Scrinia quae non capiuntur (preme ut enumerentur)</x:String>
+  <x:String x:Key="Text.Nav.CrumbOverflow" xml:space="preserve">Plicae quae non capiuntur (preme ut enumerentur)</x:String>
   <x:String x:Key="Text.Nav.DragFolderTip" xml:space="preserve">Hanc plicam trahere</x:String>
   <x:String x:Key="Text.Nav.EditPathTip" xml:space="preserve">Preme ut semitam recenseas</x:String>
   <x:String x:Key="Text.Nav.Forward" xml:space="preserve">Prorsum</x:String>

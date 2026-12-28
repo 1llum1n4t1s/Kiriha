@@ -25,11 +25,11 @@
   <x:String x:Key="Text.Address.Copy" xml:space="preserve">पदवीं प्रतिलिख</x:String>
   <x:String x:Key="Text.Address.Edit" xml:space="preserve">पदवीं सम्पादय</x:String>
   <x:String x:Key="Text.Bookmarks.AddCurrent" xml:space="preserve">वर्तमानं सञ्चिकाकोष्ठं योजय</x:String>
-  <x:String x:Key="Text.Bookmarks.DeleteSelectedMessage" xml:space="preserve">चितानि {0} रुचिचिह्नानि लोपयितुम् इच्छसि वा?</x:String>
+  <x:String x:Key="Text.Bookmarks.DeleteSelectedMessage" xml:space="preserve">चितानि {0} चिह्नानि लोपयितुम् इच्छसि वा?</x:String>
   <x:String x:Key="Text.Bookmarks.Empty" xml:space="preserve">चिह्नेषु योजयितुम् अत्र सञ्चिकाकोष्ठम् आकर्षय</x:String>
   <x:String x:Key="Text.Bookmarks.MissingTitle" xml:space="preserve">लक्ष्यं न प्राप्तम्</x:String>
-  <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">अस्य रुचिचिह्नस्य लक्ष्यं &quot;{0}&quot; परिवर्तितं चालितं वा लोपितम् अस्ति। इदं रुचिचिह्नं लोपयितुम् इच्छसि वा?</x:String>
-  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">प्रियेभ्यः अपसारय</x:String>
+  <x:String x:Key="Text.Bookmarks.MissingMessage" xml:space="preserve">अस्य चिह्नस्य लक्ष्यं &quot;{0}&quot; परिवर्तितं चालितं वा लोपितम् अस्ति। इदं चिह्नं लोपयितुम् इच्छसि वा?</x:String>
+  <x:String x:Key="Text.Bookmarks.Remove" xml:space="preserve">चिह्नेभ्यः अपसारय</x:String>
   <x:String x:Key="Text.Bookmarks.SortByName" xml:space="preserve">नाम्ना क्रमय</x:String>
   <x:String x:Key="Text.Bookmarks.SortByPath" xml:space="preserve">मार्गेण क्रमय</x:String>
   <x:String x:Key="Text.Caption.MaximizeRestore" xml:space="preserve">विस्तारय वा पुनःस्थापय</x:String>
@@ -37,6 +37,7 @@
   <x:String x:Key="Text.Clipboard.Copied" xml:space="preserve">{0} वस्तूनि प्रतिलिखितानि</x:String>
   <x:String x:Key="Text.Clipboard.CopiedToClipboard" xml:space="preserve">फलकं प्रति प्रतिलिखितम्</x:String>
   <x:String x:Key="Text.Clipboard.CopyFailed" xml:space="preserve">फलकं प्रति प्रतिलेखनं न शक्यते</x:String>
+  <x:String x:Key="Text.Clipboard.ReadFailed" xml:space="preserve">फलकं पठितुं न शक्यते</x:String>
   <x:String x:Key="Text.Clipboard.Cut" xml:space="preserve">{0} वस्तूनि छिन्नानि</x:String>
   <x:String x:Key="Text.Clipboard.VirtualPasteFailed" xml:space="preserve">आभासी सञ्चिका न लेपयितुं शक्यते</x:String>
   <x:String x:Key="Text.Clipboard.WriteFailed" xml:space="preserve">फलके लेखनं न शक्यते</x:String>

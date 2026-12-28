@@ -140,6 +140,7 @@ public partial class MainWindow : Window
         AddHandler(PointerReleasedEvent, DragSource_PointerReleased,
             RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerCaptureLostEvent, MarqueeSelection_PointerCaptureLost, handledEventsToo: true);
+        AddHandler(PointerCaptureLostEvent, ReorderDrag_PointerCaptureLost, handledEventsToo: true);
 
         // ファイル一覧のダブルクリック（FileListOpen_PointerPressed の説明を参照。
         // DoubleTapped ジェスチャは行内要素の差し替えで不発になるため使わない）
@@ -274,12 +275,13 @@ public partial class MainWindow : Window
 
         // 非アクティブのまま一定時間たったら、ヒープを圧縮して作業セットを OS へ返す。
         // 動画・スライドショーの再生中とギャラリー超解像の処理中は見送る（述語は UI スレッドで評価される）。
-        var memoryTrimmer = new Services.BackgroundMemoryTrimmer(() =>
+        var memoryTrimmer = _memoryTrimmer = new Services.BackgroundMemoryTrimmer(() =>
             Services.GalleryMlService.IsProcessing
             || (_mediaViewer?.ViewModel is { } viewer && (viewer.IsSlideshow || viewer.Video.IsVideoPlaying))
             || (ViewModel?.Tabs.Any(t => t.Video.IsVideoPlaying) ?? false));
         Deactivated += (_, _) => memoryTrimmer.OnDeactivated();
         Closed += (_, _) => memoryTrimmer.Dispose();
+        ScalingChanged += OnGalleryScalingChanged;
 
         // ウィンドウ復帰時: 貼り付け活性の再評価 + 切り取り表示の再同期 + PC ビューのドライブ情報更新。
         // エクスプローラー側で別の切り取り/コピーが行われても、Kiriha に戻った時点で半透明表示が
@@ -398,7 +400,10 @@ public partial class MainWindow : Window
             // 最小化に入る直前の最大化状態を覚えておき、閉じるときの保存に使う。
             if (state != WindowState.Minimized)
             {
-                _lastKnownMaximized = state == WindowState.Maximized;
+                _stateBeforeHide = state;
+                // 全画面は、入る前が最大化だったかを引き継ぐ。
+                _lastKnownMaximized = state == WindowState.Maximized
+                    || (state == WindowState.FullScreen && _stateBeforeFullScreen == WindowState.Maximized);
             }
             else if (ViewModel is { OptMinimizeToTray: true })
             {
@@ -414,6 +419,18 @@ public partial class MainWindow : Window
                 vm.IsWindowMaximized = state is WindowState.Maximized or WindowState.FullScreen;
             }
         }
+    }
+
+    private WindowState _stateBeforeFullScreen = WindowState.Normal;
+    private WindowState _stateBeforeHide = WindowState.Normal;
+    private (double Width, double Height, PixelPoint Position)? _boundsBeforeFullScreen;
+
+    /// <summary>全画面を抜けた先と、全画面のまま終了したときの保存内容を控えてから全画面にする。</summary>
+    private void EnterFullScreen()
+    {
+        _stateBeforeFullScreen = WindowState == WindowState.Maximized ? WindowState.Maximized : WindowState.Normal;
+        _boundsBeforeFullScreen = WindowState == WindowState.Normal ? (Width, Height, Position) : null;
+        WindowState = WindowState.FullScreen;
     }
 
     private void UpdateGallerySidebarWidth()
@@ -450,6 +467,8 @@ public partial class MainWindow : Window
     private bool _confirmingMlExit;
     private bool _mlExitConfirmed;
 
+    private Services.BackgroundMemoryTrimmer? _memoryTrimmer;
+
     /// <summary>画像・動画のダブルクリックで開く別ウィンドウのビューアー（1 枚を使い回す）。</summary>
     private MediaViewerWindow? _mediaViewer;
 
@@ -475,6 +494,19 @@ public partial class MainWindow : Window
         if (WindowState == WindowState.Minimized)
         {
             ViewModel?.SaveWindowMaximizedFlag(_lastKnownMaximized, monitorWorkingArea);
+        }
+        else if (WindowState == WindowState.FullScreen)
+        {
+            // 全画面の寸法は通常サイズにしない。通常表示から入ったときは、入る直前の寸法を保存する。
+            if (_stateBeforeFullScreen == WindowState.Normal && _boundsBeforeFullScreen is { } normal)
+            {
+                ViewModel?.SaveWindowBounds(normal.Width, normal.Height, normal.Position.X, normal.Position.Y,
+                    false, monitorWorkingArea);
+            }
+            else
+            {
+                ViewModel?.SaveWindowMaximizedFlag(_lastKnownMaximized, monitorWorkingArea);
+            }
         }
         else
         {
@@ -505,17 +537,19 @@ public partial class MainWindow : Window
     protected override void OnClosed(EventArgs e)
     {
         StopFileDragAutoScroll();
+        ScalingChanged -= OnGalleryScalingChanged;
         FileOperationService.SetOwnerWindow(0);
         base.OnClosed(e);
     }
 
     // ===== タスクトレイ =====
 
-    /// <summary>タスクトレイに格納された状態から、最小化前の状態（通常 / 最大化）に復元して最前面に出す。</summary>
+    /// <summary>タスクトレイに格納された状態から、最小化前の状態（通常 / 最大化 / 全画面）に復元して最前面に出す。</summary>
     public void RestoreFromTray()
     {
         Show();
-        WindowState = _lastKnownMaximized ? WindowState.Maximized : WindowState.Normal;
+        WindowState = _stateBeforeHide == WindowState.FullScreen ? WindowState.FullScreen
+            : _lastKnownMaximized ? WindowState.Maximized : WindowState.Normal;
         Activate();
     }
 
@@ -584,9 +618,14 @@ public partial class MainWindow : Window
                 }
                 else
                 {
-                    WindowState = WindowState == WindowState.FullScreen
-                        ? WindowState.Normal
-                        : WindowState.FullScreen;
+                    if (WindowState == WindowState.FullScreen)
+                    {
+                        WindowState = _stateBeforeFullScreen;
+                    }
+                    else
+                    {
+                        EnterFullScreen();
+                    }
                 }
 
                 break;
@@ -841,8 +880,12 @@ public partial class MainWindow : Window
             else if (gallerySource.GetSelfAndVisualAncestors().OfType<Panel>()
                      .Any(p => p.Name == "GalleryImageArea"))
             {
-                // ホイール上で前の画像、下で次の画像へ
-                galleryTab.MoveGallerySelection(e.Delta.Y > 0 ? -1 : 1);
+                // ホイール上で前の画像、下で次の画像へ（横ホイールは Delta.Y が 0）
+                if (e.Delta.Y != 0)
+                {
+                    galleryTab.MoveGallerySelection(e.Delta.Y > 0 ? -1 : 1);
+                }
+
                 e.Handled = true;
                 return;
             }
@@ -887,7 +930,7 @@ public partial class MainWindow : Window
             {
                 tab.IconSize = Math.Clamp(tab.IconSize + e.Delta.Y * 8, 24, 160);
             }
-            else
+            else if (e.Delta.Y != 0)
             {
                 // 並べて表示はエクスプローラーの Ctrl+ホイールでも詳細のひとつ下に来る
                 var order = new[]
@@ -970,9 +1013,17 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            // 他プロセスがクリップボードを掴んでいる場合など。async void なので未捕捉のまま落とさない。
-            Logger.LogException("パスのコピーに失敗しました", ex);
-            tab.SetStatus("Text.Clipboard.CopyFailed");
+            ReportTextCopyFailure(ex);
+        }
+    }
+
+    /// <summary>他プロセスがクリップボードを掴んでいる場合などの失敗を知らせる。</summary>
+    private void ReportTextCopyFailure(Exception exception)
+    {
+        Logger.LogException("パスのコピーに失敗しました", exception);
+        if (ViewModel is { } vm)
+        {
+            ReportPathFailure(vm, "Text.Common.CopyPath", "Text.Clipboard.CopyFailed");
         }
     }
 
@@ -1372,6 +1423,7 @@ public partial class MainWindow : Window
             initial,
             selectionLength ?? initial.Length,
             ViewModel?.OptUseAcrylicBackground ?? false);
+        EnsureVisibleForDialog();
         return await dialog.ShowDialog<string?>(this);
     }
 
@@ -1526,8 +1578,16 @@ public partial class MainWindow : Window
         };
         if (text is not null && Clipboard is not null)
         {
-            await Clipboard.SetTextAsync(text);
-            tab.SetStatus("Text.Clipboard.CopiedToClipboard");
+            try
+            {
+                await Clipboard.SetTextAsync(text);
+                tab.SetStatus("Text.Clipboard.CopiedToClipboard");
+            }
+            catch (Exception ex)
+            {
+                ReportTextCopyFailure(ex);
+            }
+
             return;
         }
         vm.ExecuteTabManagement(action.Id, tab);
@@ -1563,8 +1623,20 @@ public partial class MainWindow : Window
         return ReferenceEquals(listBox, _tabDragListBox) ? item?.DataContext as TabViewModel : null;
     }
 
+    /// <summary>離さずにキャプチャを失ったドラッグは、確定せずに状態だけを片付ける。</summary>
+    private void ReorderDrag_PointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
+    {
+        // ライブ並べ替えではキャプチャの移り先があるので、ドラッグを続ける。
+        if (e.Pointer.Captured is null)
+        {
+            EndTabDrag();
+            EndColumnDrag();
+        }
+    }
+
     private void Tabs_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        EndTabDrag();
         if (e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
         {
             _tabDragListBox = sender as ListBox;
@@ -1793,7 +1865,7 @@ public partial class MainWindow : Window
                 ? "PC"
                 : Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } n ? n : path;
             var steps = i + 1;
-            var item = new MenuItem { Header = name };
+            var item = new MenuItem { Header = EscapeAccessKey(name) };
             item.Click += (_, _) => tab.GoHistorySteps(steps, back);
             flyout.Items.Add(item);
         }
@@ -2048,6 +2120,71 @@ public partial class MainWindow : Window
         {
             control.RemoveHandler(PointerPressedEvent, Sidebar_PointerPressedTunnel);
             control.AddHandler(PointerPressedEvent, Sidebar_PointerPressedTunnel, RoutingStrategies.Tunnel);
+            control.RemoveHandler(PointerPressedEvent, SideRows_PointerPressedTunnel);
+            control.AddHandler(PointerPressedEvent, SideRows_PointerPressedTunnel, RoutingStrategies.Tunnel);
+            control.RemoveHandler(KeyDownEvent, SideRows_KeyDownTunnel);
+            control.AddHandler(KeyDownEvent, SideRows_KeyDownTunnel, RoutingStrategies.Tunnel);
+            control.RemoveHandler(KeyDownEvent, SideRows_KeyDownBubble);
+            control.AddHandler(KeyDownEvent, SideRows_KeyDownBubble, RoutingStrategies.Bubble, handledEventsToo: true);
+        }
+    }
+
+    /// <summary>方向キーで選択が動いている間だけ立つ。通り過ぎた行のファイルは起動しない。</summary>
+    private bool _selectingByNavigationKey;
+
+    private void SideRows_KeyDownTunnel(object? sender, KeyEventArgs e)
+    {
+        // 右クリックで立てた抑止は、続くキー操作の移動には効かせない。
+        _suppressSidebarNav = false;
+        _selectingByNavigationKey = e.Key is Key.Up or Key.Down or Key.Left or Key.Right
+            or Key.Home or Key.End or Key.PageUp or Key.PageDown;
+
+        if (e.Key is not (Key.Enter or Key.Space) || e.KeyModifiers != KeyModifiers.None)
+        {
+            return;
+        }
+
+        // 方向キーで選んだ行は選択済みで、押し直しても選択変更が起きないため、ここで開く。
+        if (e.Source is ListBoxItem { DataContext: SidebarLink link }
+            && sender is ListBox { DataContext: TabViewModel tab })
+        {
+            e.Handled = true;
+            OpenSidebarLink(link, tab);
+        }
+        else if (e.Source is TreeViewItem { DataContext: BookmarkNode { IsFolder: false, Path: { } path } node }
+                 && ViewModel is { } vm)
+        {
+            e.Handled = true;
+            _ = ActivateBookmarkAsync(node, path, vm, launch: true);
+        }
+    }
+
+    // 端の行では選択が変わらないので、印はキー処理の終わりに必ず下ろす。
+    private void SideRows_KeyDownBubble(object? sender, KeyEventArgs e)
+        => _selectingByNavigationKey = false;
+
+    /// <summary>選択済みの行のクリックは選択変更にならないので、押下の前に選択を外す。</summary>
+    private void SideRows_PointerPressedTunnel(object? sender, PointerPressedEventArgs e)
+    {
+        if (e.KeyModifiers != KeyModifiers.None || !e.GetCurrentPoint(this).Properties.IsLeftButtonPressed)
+        {
+            return;
+        }
+
+        var source = e.Source as Visual;
+        if (sender is ListBox list)
+        {
+            if (source?.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { IsSelected: true })
+            {
+                list.SelectedItem = null;
+            }
+        }
+        else if (sender is TreeView tree
+                 && source?.FindAncestorOfType<TreeViewItem>(includeSelf: true) is { DataContext: BookmarkNode { IsFolder: false } node }
+                 && SelectedBookmarkNodes(tree) is [var selected]
+                 && ReferenceEquals(selected, node))
+        {
+            tree.UnselectAll();
         }
     }
 
@@ -2066,6 +2203,12 @@ public partial class MainWindow : Window
         }
 
         var selected = listBox.SelectedItem;
+        // 方向キーで通るだけのファイルとシェル項目は、選択を残して起動しない。
+        if (_selectingByNavigationKey && selected is SidebarLink passed && (passed.IsFile || passed.IsShellCommand))
+        {
+            return;
+        }
+
         listBox.SelectedItem = null;
 
         // 右クリックでの選択はフォルダー遷移させない（右クリックメニューだけを出す）。
@@ -2080,13 +2223,17 @@ public partial class MainWindow : Window
             return;
         }
 
+        OpenSidebarLink(link, tab);
+    }
+
+    private static void OpenSidebarLink(SidebarLink link, TabViewModel tab)
+    {
         // 最近使用したファイルは関連付けアプリで起動
         if (link.IsFile)
         {
             try
             {
-                System.Diagnostics.Process.Start(
-                    new System.Diagnostics.ProcessStartInfo(link.Path) { UseShellExecute = true })?.Dispose();
+                FileLauncher.Open(link.Path);
             }
             catch (Exception ex)
             {
@@ -2276,7 +2423,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        _ = ActivateBookmarkAsync(node, path, vm);
+        _ = ActivateBookmarkAsync(node, path, vm, launch: !_selectingByNavigationKey);
     }
 
     /// <summary>お気に入りツリーで今選ばれている項目（複数選択対応）。</summary>
@@ -2286,23 +2433,30 @@ public partial class MainWindow : Window
     /// <summary>お気に入りツリーのキー操作。Delete で選択中の項目をまとめて削除する。</summary>
     private void BookmarkTree_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key != Key.Delete
-            || e.KeyModifiers != KeyModifiers.None
-            || sender is not TreeView tree
-            || ViewModel is not { } vm)
+        if (e.Key != Key.Delete)
         {
             return;
         }
 
-        var nodes = SelectedBookmarkNodes(tree);
-        if (nodes.Count == 0)
-        {
-            return;
-        }
-
-        // ファイル一覧側の削除（Window.OnKeyDown）へ流さない
+        // フォーカスはお気に入りにあるので、何もしない場合もファイル一覧側の削除（Window.OnKeyDown）へ流さない
         e.Handled = true;
-        _ = DeleteBookmarksAsync(nodes, vm);
+        if (e.KeyModifiers == KeyModifiers.None
+            && sender is TreeView tree
+            && ViewModel is { } vm
+            && SelectedBookmarkNodes(tree) is { Count: > 0 } nodes)
+        {
+            _ = DeleteBookmarksAsync(nodes, vm);
+        }
+    }
+
+    /// <summary>サイドバーと縦タブの一覧にフォーカスがある間の Delete / Shift+Delete は、
+    /// フォーカスの無いファイル一覧の選択を消さないようここで止める。</summary>
+    private void SideList_KeyDown(object? sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Delete)
+        {
+            e.Handled = true;
+        }
     }
 
     /// <summary>選択中のお気に入りを削除する。複数まとめての削除は取り消せないので確認を挟む
@@ -2326,51 +2480,162 @@ public partial class MainWindow : Window
     /// ショートカットを実行したときの Windows と同じく、削除するかを確認する。
     /// 存在確認はネットワークやクラウドのパスで数秒ブロックしうるのでスレッドプールで行う。
     /// </summary>
-    private async Task ActivateBookmarkAsync(BookmarkNode node, string path, MainWindowViewModel vm)
+    /// <param name="launch">false（方向キーでの通過）なら、フォルダーへの移動だけを行う。</param>
+    private async Task ActivateBookmarkAsync(BookmarkNode node, string path, MainWindowViewModel vm, bool launch = true)
     {
+        var request = ++_bookmarkRequest;
+        var tab = vm.SelectedTab;
+
         // 「PC」（ドライブ一覧）は実体を持たない特別なパスなので存在確認をしない
         if (path == FileSystemService.ComputerPath)
         {
-            vm.SelectedTab?.NavigateTo(path);
+            tab?.NavigateTo(path);
             return;
         }
 
-        switch (await ResolveBookmarkTargetKindAsync(path))
+        var destination = tab?.DestinationGeneration;
+        var plan = await Task.Run(() => PlanBookmarkOpen(path, launch));
+
+        // 確認を待つ間のタブ切替・別のお気に入り・別の場所への移動を、古い要求で上書きしない。
+        if (request != _bookmarkRequest
+            || !ReferenceEquals(vm.SelectedTab, tab)
+            || tab?.DestinationGeneration != destination)
         {
-            case BookmarkTargetKind.Directory:
-                vm.SelectedTab?.NavigateTo(path);
+            return;
+        }
+
+        switch (plan.Action)
+        {
+            case BookmarkOpenAction.Navigate:
+                tab?.NavigateTo(path);
                 break;
-            case BookmarkTargetKind.File:
+            case BookmarkOpenAction.OpenFile:
                 OpenBookmarkFile(path);
                 break;
-            default:
+            case BookmarkOpenAction.ConfirmRemove:
                 await ConfirmRemoveMissingBookmarkAsync(node, path, vm);
+                break;
+            case BookmarkOpenAction.ReportDenied:
+                // 移動すると同じ共有を試し直すので、控えた拒否の内容だけを知らせる。
+                ReportPathFailure(vm, "Text.Sidebar.Bookmarks", "Text.Nav.OpenFailed", plan.Denial!.Message);
                 break;
         }
     }
 
-    private enum BookmarkTargetKind
+    internal enum BookmarkOpenAction
+    {
+        Ignore,
+        Navigate,
+        OpenFile,
+        ConfirmRemove,
+        ReportDenied,
+    }
+
+    /// <summary>お気に入りを開く操作で行うこと。認証を拒否した共有は、1 回の操作で 1 回しか試さない。</summary>
+    /// <param name="launch">false（方向キーでの通過）なら、フォルダーへの移動だけを行う。</param>
+    internal static (BookmarkOpenAction Action, Exception? Denial) PlanBookmarkOpen(string path, bool launch)
+    {
+        // 拒否を控えた共有は確かめず、利用者が開いたときの移動 1 回だけに任せる。
+        if (NetworkAuthenticationError.HasRecentDenial(path))
+        {
+            return (launch ? BookmarkOpenAction.Navigate : BookmarkOpenAction.Ignore, null);
+        }
+
+        var kind = BookmarkTargetKind.Directory;
+        Exception? denial;
+        try
+        {
+            // 同じ共有への確認を 1 回に合流させ、方向キーの通過では参照先の拒否の控えも使う。
+            NetworkAuthenticationError.ThrowIfDenied(path, automatic: !launch);
+            kind = ResolveBookmarkTargetKind(path, out denial);
+        }
+        catch (IOException ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
+        {
+            denial = ex;
+        }
+
+        if (denial is not null)
+        {
+            return launch ? (BookmarkOpenAction.ReportDenied, denial) : (BookmarkOpenAction.Ignore, null);
+        }
+
+        var action = kind switch
+        {
+            BookmarkTargetKind.Directory => BookmarkOpenAction.Navigate,
+            _ when !launch => BookmarkOpenAction.Ignore,
+            BookmarkTargetKind.File => BookmarkOpenAction.OpenFile,
+            _ => BookmarkOpenAction.ConfirmRemove,
+        };
+        return (action, null);
+    }
+
+    internal enum BookmarkTargetKind
     {
         Directory,
         File,
         Missing,
     }
 
-    /// <summary>お気に入りのリンク先が今どうなっているかを調べる（存在確認はスレッドプールで行う）。</summary>
-    private static Task<BookmarkTargetKind> ResolveBookmarkTargetKindAsync(string path) => Task.Run(() =>
+    /// <summary>お気に入りを開く要求の番号。存在確認を待つ間に次の要求が来たかを見分ける。</summary>
+    private int _bookmarkRequest;
+
+    /// <summary>お気に入りのリンク先が今どうなっているかを調べる（呼び出し側がスレッドプールで実行する）。
+    /// 圏外や認証の拒否など、不在と確かめられないものは削除を勧めず、開く側の失敗表示に任せる。</summary>
+    internal static BookmarkTargetKind ResolveBookmarkTargetKind(string path)
+        => ResolveBookmarkTargetKind(path, out _);
+
+    private static BookmarkTargetKind ResolveBookmarkTargetKind(string path, out Exception? denial)
     {
+        denial = null;
         try
         {
-            if (Directory.Exists(path)) { return BookmarkTargetKind.Directory; }
-            return File.Exists(path) ? BookmarkTargetKind.File : BookmarkTargetKind.Missing;
+            if (NetworkAuthenticationError.DirectoryExists(path)) { return BookmarkTargetKind.Directory; }
+            if (File.Exists(path)) { return BookmarkTargetKind.File; }
+            return FileHistoryExecutor.IsConfirmedAbsent(path) ? BookmarkTargetKind.Missing : BookmarkTargetKind.Directory;
         }
         catch (Exception ex)
         {
-            // 判定できない場合（権限等）はこれまでどおり開こうとして、失敗は開く側の経路で報告する
+            if (NetworkAuthenticationError.RecordDenial(path, ex)) { denial = ex; }
             Logger.LogException($"お気に入りの実体を判定できませんでした: {path}", ex);
             return BookmarkTargetKind.Directory;
         }
-    });
+    }
+
+    /// <summary>実在するフォルダーか。認証を拒否した共有は、同じ共有の残りの項目で試し直さない。</summary>
+    internal static bool IsExistingDirectory(string path)
+    {
+        if (NetworkAuthenticationError.HasRecentDenial(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            return NetworkAuthenticationError.DirectoryExists(path);
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.RecordDenial(path, ex))
+        {
+            return false;
+        }
+    }
+
+    /// <summary>実パスを持たない項目か。認証を拒否した共有の項目は、確かめ直さず実パスとして扱う。</summary>
+    internal static bool IsMissingPath(string path)
+    {
+        if (NetworkAuthenticationError.HasRecentDenial(path))
+        {
+            return false;
+        }
+
+        try
+        {
+            return !NetworkAuthenticationError.DirectoryExists(path) && !File.Exists(path);
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.RecordDenial(path, ex))
+        {
+            return false;
+        }
+    }
 
     /// <summary>リンク切れのお気に入りを削除するか確認し、OK なら削除する。</summary>
     private async Task ConfirmRemoveMissingBookmarkAsync(BookmarkNode node, string path, MainWindowViewModel vm)
@@ -2392,8 +2657,23 @@ public partial class MainWindow : Window
         var parts = ConfirmDialog.Build(
             title, message, ViewModel?.OptUseAcrylicBackground ?? false, confirmText, cancelByDefault, showCancel);
         // ビューアーから始めた操作の確認は、そちらへ出す（こちらが最小化・トレイ格納中だと見えない・出せない）
-        await parts.Dialog.ShowDialog(_mediaViewer is { IsActive: true } viewer ? viewer : this);
+        Window owner = _mediaViewer is { IsActive: true } viewer ? viewer : this;
+        if (ReferenceEquals(owner, this))
+        {
+            EnsureVisibleForDialog();
+        }
+
+        await parts.Dialog.ShowDialog(owner);
         return parts.Confirmed;
+    }
+
+    /// <summary>トレイ格納中の所有者には出せず（例外）、最小化中は画面の外に出るため、先に戻す。</summary>
+    private void EnsureVisibleForDialog()
+    {
+        if (!IsVisible || WindowState == WindowState.Minimized)
+        {
+            RestoreFromTray();
+        }
     }
 
     /// <summary>お気に入りに登録されたファイルを関連付けアプリで開く（サイドバーの最近使用したファイルと同じ扱い）。</summary>
@@ -2401,8 +2681,7 @@ public partial class MainWindow : Window
     {
         try
         {
-            System.Diagnostics.Process.Start(
-                new System.Diagnostics.ProcessStartInfo(path) { UseShellExecute = true })?.Dispose();
+            FileLauncher.Open(path);
         }
         catch (Exception ex)
         {
@@ -2753,6 +3032,7 @@ public partial class MainWindow : Window
 
     private void DetailColumn_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
+        EndColumnDrag();
         if (!e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
             || (e.Source as Visual)?.FindAncestorOfType<Button>()?.DataContext is not DetailColumnViewModel column)
             return;
@@ -2782,6 +3062,11 @@ public partial class MainWindow : Window
         if (_columnDragActive) e.Handled = true;
         if (_columnDrag is not null && _columnDropTarget is not null)
             _columnDrag.Owner.MoveDetailColumn(_columnDrag, _columnDropTarget);
+        EndColumnDrag();
+    }
+
+    private void EndColumnDrag()
+    {
         if (_columnDrag is not null) _columnDrag.IsDragging = false;
         if (_columnDropTarget is not null) _columnDropTarget.IsDropTarget = false;
         _columnDrag = null;
@@ -2916,7 +3201,13 @@ public partial class MainWindow : Window
         };
         // シェルの確認（完全な削除など）は、操作を始めたウィンドウの上へ出す。メインのままだと、
         // 最小化・トレイ格納中に確認が見えず、操作が止まったままになる
-        viewer.Activated += (_, _) => UseAsFileOperationOwner(viewer);
+        viewer.Activated += (_, _) =>
+        {
+            UseAsFileOperationOwner(viewer);
+            _memoryTrimmer?.OnActivated();
+        };
+        // ビューアーから他のアプリへ移ったときも、裏に回ったものとして整理を予約する
+        viewer.Deactivated += (_, _) => _memoryTrimmer?.OnDeactivated();
 
         // 表示前にサイズ・位置・最大化を復元する（メインウィンドウのある画面の作業領域を基準にする）
         var workArea = Screens.ScreenFromWindow(this)?.WorkingArea;
@@ -3122,7 +3413,7 @@ public partial class MainWindow : Window
 
             _preGalleryFullScreenState = WindowState;
             _galleryOwnsFullScreen = true;
-            WindowState = WindowState.FullScreen;
+            EnterFullScreen();
         }
         else if (_galleryOwnsFullScreen)
         {
@@ -3209,6 +3500,8 @@ public partial class MainWindow : Window
             return;
         }
 
+        _galleryImageArea = imageArea as Panel;
+
         // ギャラリー同士のタブ切替では領域サイズが変わらず SizeChanged が発火しないため、
         // 新しいタブへ現在の領域をレイアウト後に明示的に渡す。
         Dispatcher.UIThread.Post(
@@ -3221,7 +3514,17 @@ public partial class MainWindow : Window
     {
         if (sender is Control imageArea)
         {
+            _galleryImageArea = imageArea as Panel;
             ApplyGalleryViewportMetrics(imageArea, e.NewSize);
+        }
+    }
+
+    /// <summary>拡大率の違うモニターへ移ると、論理寸法が同じでも物理寸法は変わる。</summary>
+    private void OnGalleryScalingChanged(object? sender, EventArgs e)
+    {
+        if (_galleryImageArea is { } imageArea)
+        {
+            ApplyGalleryViewportMetrics(imageArea, imageArea.Bounds.Size);
         }
     }
 
@@ -3361,16 +3664,16 @@ public partial class MainWindow : Window
             // 左右キーでの画像送り。フォーカスがストリップにあるときは ListBox 標準のキーナビが
             // 担うが、メイン画像をクリックしてこちらにフォーカスが来ると届かなくなるため補う。
             // Alt+← / Alt+→ は履歴の戻る / 進むなので、ここでは消費せず Window.OnKeyDown へ通す。
-            // 動画再生中は Space で再生 / 一時停止、Shift+← / → で 5 秒シーク。
+            // 動画再生中は Space で再生 / 一時停止、Shift+← / → はビューアーと同じ幅でシーク。
             // 素の ← / → はファイル送りのままにしたいので、シークには Shift を要求する。
             case Key.Space when tab.Video.IsVideoPreview:
                 if (tab.Video.ToggleVideoPlaybackCommand.CanExecute(null)) tab.Video.ToggleVideoPlaybackCommand.Execute(null);
                 break;
             case Key.Left when tab.Video.IsVideoPreview && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
-                tab.Video.SeekVideoBy(-5);
+                tab.Video.SeekVideoBy(-VideoPlayerViewModel.SeekStepSeconds);
                 break;
             case Key.Right when tab.Video.IsVideoPreview && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
-                tab.Video.SeekVideoBy(5);
+                tab.Video.SeekVideoBy(VideoPlayerViewModel.SeekStepSeconds);
                 break;
             // ギャラリー中の通常の矢印キーと Ctrl+← / Ctrl+→（ファイル送り）は
             // GalleryArrows_KeyDown がトンネル段階で確定させるので、ここには置かない。
@@ -3889,7 +4192,16 @@ public partial class MainWindow : Window
         if (Clipboard is not null)
         {
             var text = tab.CurrentPath == FileSystemService.ComputerPath ? "PC" : tab.CurrentPath;
-            await Clipboard.SetTextAsync(text);
+            try
+            {
+                await Clipboard.SetTextAsync(text);
+            }
+            catch (Exception ex)
+            {
+                ReportTextCopyFailure(ex);
+                return;
+            }
+
             ShowActionToast(
                 LocalizationService.Text("Text.Common.CopyPath"),
                 LocalizationService.Text("Text.Toast.PathCopied", text));
@@ -5119,7 +5431,7 @@ public partial class MainWindow : Window
             var snapshot = files.ToArray();
             _ = Task.Run(() =>
             {
-                var existingFolders = snapshot.Where(Directory.Exists).ToList();
+                var existingFolders = snapshot.Where(IsExistingDirectory).ToList();
                 Dispatcher.UIThread.Post(() =>
                 {
                     if (string.Equals(key, _dragFolderCheckKey, StringComparison.OrdinalIgnoreCase))
@@ -5145,6 +5457,8 @@ public partial class MainWindow : Window
                 UpdateTabHoverSwitch(null);
                 ClearFileDropVisual();
                 ResetDropResolutionCaches();
+                // 取り消した右ドラッグの印を次の左ドラッグへ持ち越さない（戻ってきた場合は DragOver で取り直す）
+                _rightButtonDragObserved = false;
             }
         }, TimeSpan.FromMilliseconds(45));
     }
@@ -5567,7 +5881,8 @@ public partial class MainWindow : Window
             _dropTargetLinkCheckKey = shortcutPath;
             // Directory.Exists は切断中のネットワーク先で数秒ブロックしうるため UI スレッドでは呼ばない。
             _dropTargetLinkTask = Task.Run(() =>
-                ShellLinkService.TryResolveTarget(shortcutPath, out var target) && Directory.Exists(target)
+                !NetworkAuthenticationError.HasRecentDenial(shortcutPath)
+                && ShellLinkService.TryResolveTarget(shortcutPath, out var target) && IsExistingDirectory(target)
                     ? target
                     : null);
         }
@@ -6126,7 +6441,7 @@ public partial class MainWindow : Window
                 }
 
                 // アドレスバーの入力中にフォーカスを移すと、入力が消え、続きの文字が一覧へ流れる。
-                if (!IsTypingAddress())
+                if (!IsTypingAddress() && !IsTypingNewTreeItem())
                 {
                     FocusListItem(listBox, request.Entry);
                 }
@@ -6179,7 +6494,7 @@ public partial class MainWindow : Window
                 }
 
                 // 待つ間に始まったものも含め、アドレスバーの入力はフォーカスを移すと消えるので残す。
-                if (IsTypingAddress())
+                if (IsTypingAddress() || IsTypingNewTreeItem())
                 {
                     return;
                 }
@@ -6201,6 +6516,10 @@ public partial class MainWindow : Window
     /// 編集中の印だけが残るので、印ではなく入力欄のフォーカスも見る。</summary>
     private bool IsTypingAddress()
         => FocusManager?.GetFocusedElement() is TextBox { DataContext: TabViewModel { IsEditingPath: true } };
+
+    /// <summary>ツリーの新規項目の名前を入力している最中か。フォーカスを奪うと打ちかけの名前で作られる。</summary>
+    private bool IsTypingNewTreeItem()
+        => FocusManager?.GetFocusedElement() is TextBox { DataContext: NewTreeItemNode };
 
     /// <summary>
     /// キーボードフォーカスが宙に浮いているか（行コンテナが破棄されて行き場を失った状態）。
@@ -6369,7 +6688,7 @@ public partial class MainWindow : Window
 
         // ごみ箱・ライブラリなど実パスを持たない Shell 名前空間は、この層で完了項目を安全に
         // 追跡できない。従来どおり Windows 側へ委譲する。
-        if (paths.Any(path => !File.Exists(path) && !Directory.Exists(path)))
+        if (paths.Any(IsMissingPath))
         {
             return false;
         }
@@ -6409,7 +6728,8 @@ public partial class MainWindow : Window
                 }
 
                 return true;
-            case "paste" when paths.Count == 1 && Directory.Exists(paths[0]):
+            case "paste" when paths.Count == 1
+                && (NetworkAuthenticationError.HasRecentDenial(paths[0]) || IsExistingDirectory(paths[0])):
                 _ = PasteIntoFolderAsync(vm, paths[0]);
                 return true;
             default:
@@ -6486,7 +6806,7 @@ public partial class MainWindow : Window
     /// Windows 11 のシェルメニューには同等の項目が無く、Kiriha を既定のフォルダー表示にしていると
     /// エクスプローラー側で開き直す手段が無くなるため、こちらで補う。
     /// </summary>
-    private static ShellMenuExtraItem? BuildOpenInExplorerItem(
+    private ShellMenuExtraItem? BuildOpenInExplorerItem(
         TabViewModel tab,
         IReadOnlyList<string>? targets)
     {
@@ -6501,14 +6821,23 @@ public partial class MainWindow : Window
             {
                 foreach (var path in targets)
                 {
-                    tab.OpenFolderInExplorer(path);
+                    OpenInExplorerOrReport(tab, path);
                 }
             },
             ShellContextMenuService.StockIconFolder);
     }
 
+    private void OpenInExplorerOrReport(TabViewModel tab, string path)
+    {
+        // 設定タブではステータスが見えないので、ダイアログで知らせる。
+        if (tab.OpenFolderInExplorer(path) is { } error && tab.IsSettingsTab && ViewModel is { } vm)
+        {
+            ReportPathFailure(vm, "Text.Common.OpenInExplorer", "Text.Launch.ExplorerFailed", error);
+        }
+    }
+
     private static IReadOnlyList<string>? CollectDirectoryTargets(IReadOnlyList<string> paths)
-        => CollectDirectoryTargets(paths, static path => Directory.Exists(path));
+        => CollectDirectoryTargets(paths, IsExistingDirectory);
 
     /// <summary>
     /// 追加のフォルダー操作が共有する対象を 1 回の存在確認でコピーする。

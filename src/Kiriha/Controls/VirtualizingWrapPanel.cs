@@ -458,53 +458,68 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
             ? _horizontalRowOffsets[^1] / _horizontalRowHeights.Length
             : ItemHeight;
         var visibleRows = Math.Max(1, (int)Math.Floor(_viewport.Height / navigationRowHeight));
-        var target = Orientation == Avalonia.Layout.Orientation.Vertical
-            ? GetVerticalNavigationTarget(direction, current)
-            : direction switch
-            {
-                NavigationDirection.First => 0,
-                NavigationDirection.Last => count - 1,
-                NavigationDirection.Next or NavigationDirection.Right => current + 1,
-                NavigationDirection.Previous or NavigationDirection.Left => current - 1,
-                NavigationDirection.Up => current - _columns,
-                NavigationDirection.Down => current + _columns,
-                NavigationDirection.PageUp => current - (_columns * visibleRows),
-                NavigationDirection.PageDown => current + (_columns * visibleRows),
-                _ => current,
-            };
-
         if (current < 0 && direction is not NavigationDirection.First and not NavigationDirection.Last)
         {
             return null;
         }
 
-        if (wrap)
-        {
-            target = ((target % count) + count) % count;
-        }
-        else
-        {
-            target = Math.Clamp(target, 0, count - 1);
-        }
+        var vertical = Orientation == Avalonia.Layout.Orientation.Vertical;
+        var target = ResolveNavigationTarget(
+            direction,
+            current,
+            count,
+            vertical,
+            vertical ? _rows : _columns,
+            vertical
+                ? Math.Max(1, (int)Math.Floor(ResolveViewportWidth(double.NaN) / ItemWidth))
+                : visibleRows,
+            wrap);
 
         return target == current ? from : ScrollIntoView(target);
     }
 
-    private int GetVerticalNavigationTarget(NavigationDirection direction, int current)
+    /// <summary>キー移動の行き先を求める。</summary>
+    /// <param name="vertical">縦に詰めて列を右へ増やす並びか。</param>
+    /// <param name="lineLength">1 本の行（縦向きは列）に並ぶ項目数。</param>
+    /// <param name="visibleLines">画面に収まる行（縦向きは列）の数。</param>
+    internal static int ResolveNavigationTarget(
+        NavigationDirection direction,
+        int current,
+        int count,
+        bool vertical,
+        int lineLength,
+        int visibleLines,
+        bool wrap)
     {
-        var visibleColumns = Math.Max(1, (int)Math.Floor(ResolveViewportWidth(double.NaN) / ItemWidth));
-        return direction switch
+        var target = direction switch
         {
             NavigationDirection.First => 0,
-            NavigationDirection.Last => Items.Count - 1,
-            NavigationDirection.Next or NavigationDirection.Down => current + 1,
-            NavigationDirection.Previous or NavigationDirection.Up => current - 1,
-            NavigationDirection.Left => current - _rows,
-            NavigationDirection.Right => current + _rows,
-            NavigationDirection.PageUp => current - (_rows * visibleColumns),
-            NavigationDirection.PageDown => current + (_rows * visibleColumns),
+            NavigationDirection.Last => count - 1,
+            NavigationDirection.Next => current + 1,
+            NavigationDirection.Previous => current - 1,
+            NavigationDirection.Right => current + (vertical ? lineLength : 1),
+            NavigationDirection.Left => current - (vertical ? lineLength : 1),
+            NavigationDirection.Down => current + (vertical ? 1 : lineLength),
+            NavigationDirection.Up => current - (vertical ? 1 : lineLength),
+            NavigationDirection.PageUp => current - (lineLength * visibleLines),
+            NavigationDirection.PageDown => current + (lineLength * visibleLines),
             _ => current,
         };
+
+        if (wrap)
+        {
+            return ((target % count) + count) % count;
+        }
+
+        var isArrow = direction is NavigationDirection.Up or NavigationDirection.Down
+            or NavigationDirection.Left or NavigationDirection.Right;
+        if (isArrow && (target < 0 || target >= count))
+        {
+            // 端を越える矢印移動は留まる。ただし次の行があるのに短くて真下が無いときは、最後の項目へ移る。
+            return target >= count && current / lineLength < (count - 1) / lineLength ? count - 1 : current;
+        }
+
+        return Math.Clamp(target, 0, count - 1);
     }
 
     private double ResolveAvailableWidth(double measuredWidth)
