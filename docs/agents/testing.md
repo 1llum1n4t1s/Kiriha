@@ -39,7 +39,8 @@ dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj --filter "FullyQual
 ## 画面を占有しない確認
 
 - 利用者のデスクトップにウィンドウ、ダイアログ、メニューを出さない。画面の外へ置いたウィンドウも、タスクバーやフォーカスに影響するため同じ扱いにする。
-- 表示と操作は Avalonia.Headless で確かめる。確認用のコードは一時置き場に作り、リポジトリへ足さない。
+- 表示と操作は Avalonia.Headless で確かめる。実際の `MainWindow` を描画・操作・撮影する `.claude/skills/run-kiriha/driver.cs` を使う（使い方と制約は [SKILL.md](../../.claude/skills/run-kiriha/SKILL.md)）。繰り返し使う操作は driver の `switch` に足し、その場限りの確認用コードは一時置き場に作ってリポジトリへ足さない。
+- driver は `Avalonia.Headless` と `Avalonia.Skia` の版をファイル内で固定し、ソリューションのビルドにも CI にも含まれない。`Kiriha.csproj` の Avalonia や対象フレームワークを変えたら、driver の指定もそろえて実行できることを確かめる。
 - 実画面でしか確かめられない項目（UI Automation の実クライアント、Shell のダイアログやメニュー、実マウスとドラッグ＆ドロップ、見た目）は、項目と所要時間を示して利用者の了承を得てから、最後に1回、10分以内で行う。了承が無ければ未確認として報告する。
 - 画面の確認と性能の計測は、変更がそろってから1回にまとめる。途中の担当ごとに起動せず、同じ条件で繰り返さない。1回の確認が30分を超える見込みなら、範囲を絞る。
 
