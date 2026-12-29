@@ -44,5 +44,5 @@ ILC（11.0.1 の `Microsoft.NETCore.Native.Windows.targets`）は vswhere を PA
 
 ## 兄弟リポジトリ
 
-- ML 超解像は nuget.org の `LlmChamber.SuperResolution`（`Kiriha.csproj` の `PackageReference` で版を固定）を使う。兄弟リポジトリ LlmChamber の配置や CI での checkout は要らない。新しい機能が要るときは、LlmChamber 側でパッケージを公開してから版を上げる。責務の境界は [DESIGN.md](../design/gallery-and-media.md#ギャラリーとメディア) を参照する。
+- ML 超解像は nuget.org の `LlmChamber.SuperResolution`（`Kiriha.csproj` の `PackageReference` で版を固定）を使う。兄弟リポジトリ LlmChamber の配置や CI での checkout は要らない。新しい機能が要るときは、LlmChamber 側でパッケージを公開してから版を上げる。責務の境界は [ML超解像](../design/ml-super-resolution.md) を参照する。
 - 問い合わせ API の認証・検証・送信契約の正本は `Kagayoi.Support.Client`。兄弟リポジトリ `Kagayoi.Support` があれば `Kiriha.csproj` がそのプロジェクトを参照し、なければ `KagayoiSupportClientVersion` で固定した NuGet パッケージを使う。`KagayoiSupportClientUsePackage=true` でパッケージ経路を明示できる。共通処理を Kiriha へ複製せず、UI とローカライズだけをここに置く。

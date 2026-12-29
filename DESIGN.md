@@ -43,7 +43,11 @@ IFileOperation・Undo・ロック解除・DnDは [file-operations.md](docs/desig
 
 ### ギャラリーとメディア
 
-画像・PDF・動画・ML超解像は [gallery-and-media.md](docs/design/gallery-and-media.md#ギャラリーとメディア) にあります。
+画像・PDF・動画・ML超解像（登録した別のPCへの演算の委譲を含む）・動画の高画質化は [gallery-and-media.md](docs/design/gallery-and-media.md#ギャラリーとメディア) にあります。
+
+- 別ウィンドウのビューアー: [media-viewer.md](docs/design/media-viewer.md)
+- ML超解像と別の PC での演算: [ml-super-resolution.md](docs/design/ml-super-resolution.md)
+- 動画の高画質化: [video-enhancement.md](docs/design/video-enhancement.md)
 
 ### ウィンドウ装飾とギャラリーの余白
 
