@@ -1,25 +1,3 @@
-# release-local.ps1 — 署名付き Velopack リリース
-#
-# 署名は Sigilune (Certum SimplySign のクラウド鍵を signtool /dlib で使う CLI) で行う。
-# 通常のリリースは GitHub Actions の .github/workflows/release.yml (版タグの push で起動・Environment "release") が
-# 本スクリプトを実行する (手動実行は同じタグの再実行専用)。ローカル実行も同じ手順で動き、検証や再開に使う。
-#
-# 署名は 2 段階: vpk が Kiriha.exe・Velopack Setup などを署名し、その署名済み Setup を埋め込んだ
-# 設定保全ラッパー Kiriha.Setup.exe (新規ビルドで未署名) を別途署名する。同じファイルへの
-# 入れ子署名 (SHA1+SHA256 等) ではないため、どちらも sigilune sign で再現できる。
-#
-# 前提:
-#   - Sigilune を使えること (scripts/Sigilune.Common.ps1 参照)。
-#     ローカルは `sigilune setup` で Certum アカウントを登録済み、CI は SIGILUNE_EMAIL / SIGILUNE_TOTP_URI を渡す
-#   - Directory.Build.props の <Version> がリリースしたいバージョンになっていること (/vava 済み)
-#   - 環境変数 CLOUDFLARE_API_TOKEN (CI)、なければ D:\Dev\Secret\secrets.json の cloudflare.api_token (ローカル)
-#
-# 使い方:
-#   pwsh scripts/release-local.ps1                # フルリリース (build + sign + upload + cleanup)
-#   pwsh scripts/release-local.ps1 -SkipUpload    # ビルド + 署名のみ (アップロードしない動作確認用)
-#   pwsh scripts/release-local.ps1 -PreflightOnly # 外部ツール・認証・R2 の事前確認のみ
-#   pwsh scripts/release-local.ps1 -Runtimes win-x64   # 対象 RID を絞る (テスト用)
-#   ./scripts/release-local.ps1 -UploadOnly -UploadFiles @('Kiriha-win-Setup.exe') # 配信先を照合済みの未完了分だけ再送
 
 [CmdletBinding()]
 param(
@@ -37,8 +15,6 @@ Set-StrictMode -Version Latest
 $ReleaseStopwatch = [System.Diagnostics.Stopwatch]::StartNew()
 $selectiveUpload = $PSBoundParameters.ContainsKey('UploadFiles')
 if ($selectiveUpload -and -not $UploadOnly) { throw 'UploadFiles は UploadOnly と組み合わせて指定してください' }
-# 引数だけで判定できる矛盾は、Sigilune ログインや Cloudflare 照会などの外部呼び出しより前に拒否する。
-# -PreflightOnly 併用時も事前確認の途中で return するため、ここで検出しないと見逃す。
 if ($UploadOnly -and $SkipUpload) { throw 'UploadOnly と SkipUpload は同時に指定できません' }
 
 $Bucket = 'kiriha-updates'
@@ -46,7 +22,6 @@ $BaseUrl = 'https://kiriha.kagayoi.com'
 $ZoneName = 'kagayoi.com'
 $AccountId = '10901bfadbf1005164774a7350082985'
 $SecretsPath = 'D:\Dev\Secret\secrets.json'
-# 署名者の CN。証明書の年次更新で thumbprint が変わっても同じ値で照合できる。
 $CertSubjectName = 'Open Source Developer Yuichiro Shinozaki'
 $RuntimeMatrix = @{
     'win-x64'   = @{ PlatformTarget = 'x64';   Channel = 'win' }
@@ -74,7 +49,6 @@ function Initialize-NativeCompiler {
     if (-not $vsPath) { throw 'Visual Studio のインストール先が見つかりません' }
     Import-Module (Join-Path $vsPath 'Common7\Tools\Microsoft.VisualStudio.DevShell.dll')
     $targetArch = if ($Runtime -eq 'win-arm64') { 'arm64' } else { 'amd64' }
-    # 繰り返し初期化するとPATHが伸び、VsDevCmdの上限で切替に失敗する。呼出前のPATHへ戻す。
     $env:PATH = $NativeCompilerBasePath
     Enter-VsDevShell -VsInstallPath $vsPath -SkipAutomaticLocation -Arch $targetArch -HostArch amd64
     $expectedArch = if ($Runtime -eq 'win-arm64') { 'arm64' } else { 'x64' }
@@ -99,11 +73,7 @@ function Protect-SetupUserData {
             -p:SetupPayloadPath=$installer -o $setupPublish --artifacts-path $setupBuild
     }
     $protectedSetup = Join-Path $setupPublish 'Kiriha.Setup.exe'
-    # 新規ビルドした外側ラッパーへ署名する。Invoke-SigiluneSign は署名後に有効性・署名者 CN・
-    # タイムスタンプを確認し、不一致なら停止する。Sigilune の場所は冒頭で絶対パスに確定済み
-    # (Initialize-NativeCompiler が PATH を巻き戻すため、ここで PATH から探さない)。
     Invoke-SigiluneSign -SigiluneExe $Sigilune -Path $protectedSetup -CertificateSubjectName $CertSubjectName
-    # vpk の assets manifest は名前・種別だけを持つ。最終ハッシュはこの置換後に確定する。
     Copy-Item -LiteralPath $protectedSetup -Destination $installer -Force
 }
 
@@ -114,7 +84,6 @@ function Assert-PackagePayload {
     New-Item -ItemType Directory -Path $inspection -Force | Out-Null
     $archive = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
     try {
-        # AOT本体に加え、ML推論に必須のネイティブDLLが実際の配布物へ入っていることを確認する。
         foreach ($name in @('Kiriha.exe', 'DirectML.dll', 'onnxruntime.dll', 'onnxruntime_providers_shared.dll')) {
             $entry = $archive.GetEntry($PayloadPrefix + $name)
             if (-not $entry -or $entry.Length -eq 0) { throw "配布物に必須ファイルがありません: $ArchivePath / $name" }
@@ -179,8 +148,6 @@ Write-Host '== プリフライト ==' -ForegroundColor Cyan
 if (-not ${env:ProgramFiles(x86)}) {
     ${env:ProgramFiles(x86)} = 'C:\Program Files (x86)'
 }
-# 一部の非対話実行環境ではOS環境変数が欠落し、Native AOTがWindows間の
-# publishまでCross-OSと誤判定するため、Windows標準値を補完する。
 if (-not $env:OS) {
     $env:OS = 'Windows_NT'
 }
@@ -197,24 +164,17 @@ if (-not $version) { throw 'Directory.Build.props からバージョンを取得
 Write-Host "バージョン: $version"
 $WorkDir = Join-Path (Join-Path $RepoRoot 'local-release') $version
 $ArtifactsDir = Join-Path $WorkDir 'artifacts'
-# Setup のビルドと公開前パッケージ検査はリポジトリ外の一時領域へ置く。
 if (-not $VerificationRoot) {
     $VerificationRoot = Join-Path ([IO.Path]::GetTempPath()) ('Codex\Kiriha\release-' + [Guid]::NewGuid().ToString('N'))
 }
 $VerificationRoot = [IO.Path]::GetFullPath($VerificationRoot)
 
 if (-not $UploadOnly -or $PreflightOnly) {
-    # 署名の準備 (Sigilune の場所とクラウドへのログインを、ビルド前に確認して早く落とす)。
-    # 配信だけを再開する -UploadOnly では署名しないためログインしない。
     . (Join-Path $PSScriptRoot 'Sigilune.Common.ps1')
     $Sigilune = Resolve-SigiluneExe
     Connect-Sigilune -SigiluneExe $Sigilune
-    # Velopack はファイルごとに別プロセスで署名テンプレートを実行する。Sigilune はログインを共有し、
-    # 署名後に有効性・署名者・タイムスタンプを検証して失敗なら非0で終わる。
-    # DirectML / onnxruntime など既に信頼済み署名のあるファイルは vpk 自身が飛ばす。
     $SignTemplate = "`"$Sigilune`" sign {{file}}"
 
-    # Velopack (vpk) は常に最新安定版を使う (ゆろ君ルール): NuGet から実行時に最新を解決して pin する
     $VpkVersion = (Invoke-RestMethod 'https://api.nuget.org/v3-flatcontainer/vpk/index.json' -TimeoutSec 30).versions |
         Where-Object { $_ -notmatch '-' } | Select-Object -Last 1
     if (-not $VpkVersion) { throw 'vpk の最新安定版バージョンの取得に失敗しました (NuGet API)' }
@@ -228,12 +188,7 @@ if (-not $UploadOnly -or $PreflightOnly) {
     Write-Host "vpk: $VpkVersion"
 }
 
-# Cloudflare トークン (アップロード時のみ必要)
-# zone 解決もここで行う: トークンに zone:read / cache purge 権限が無い場合に
-# R2 アップロード後の途中失敗 (新ファイルだけ R2 に乗ってパージ・クリーンアップが
-# 走らない半端なリリース) を避け、何もアップロードしていない時点で fail fast する
 if (-not $SkipUpload) {
-    # CI では Environment "release" の Secret が環境変数で渡る。ローカルは secrets.json から必要なキーだけ読む。
     if (-not $env:CLOUDFLARE_API_TOKEN) {
         $secrets = Get-Content $SecretsPath -Raw | ConvertFrom-Json
         if (-not $secrets.cloudflare.api_token) { throw "secrets.json に cloudflare.api_token が見つかりません" }
@@ -279,7 +234,6 @@ foreach ($runtime in $Runtimes) {
 if (-not $UploadOnly) {
 $publishStageTimer = [System.Diagnostics.Stopwatch]::StartNew()
 foreach ($plan in $publishPlans) {
-    # component ID に依存せず、インストール済みの開発環境を対象 CPU ごとに読み込む。
     Initialize-NativeCompiler $plan.Runtime
     Write-Host "== publish: $($plan.Runtime) ==" -ForegroundColor Cyan
     Invoke-Native "dotnet publish ($($plan.Runtime))" {
@@ -297,7 +251,6 @@ foreach ($plan in $publishPlans) {
         throw "Kiriha.exe がpublish出力にありません: $($plan.Runtime)"
     }
 
-    # README.txt 生成 (Markdown 記法を簡易除去してプレーンテキスト化)
     $content = Get-Content 'README.md' -Raw -Encoding utf8
     $content = $content -replace '!\[.*?\]\(.*?\)\r?\n?', ''
     $content = $content -replace '<img[^>]*/?>\r?\n?', ''
@@ -398,7 +351,6 @@ if ($selectiveUpload) {
 }
 $uploaded = 0
 foreach ($file in $orderedFiles) {
-    # 外部から再取得して一致した受理済み成果物は、再開時の送信対象から外す。
     if ($selectiveUpload -and $file.Name -notin $UploadFiles) {
         Write-Host "  = 照合済みのため再送しません: $($file.Name)"
         continue
@@ -414,20 +366,11 @@ $uploadTimer.Stop()
 Write-Host "✅ R2 アップロード完了: $uploaded ファイル"
 Write-Host ("  ⏱️  R2 アップロード全体: {0:N1} 秒" -f $uploadTimer.Elapsed.TotalSeconds)
 
-# ---- Cloudflare エッジキャッシュのパージ ----
-# 固定名ファイル (Setup.exe / Portable.zip / RELEASES* / releases.*.json / assets.*.json) は
-# 毎リリースで中身が変わるのに URL が不変。CDN エッジが旧版を Cache-Control の max-age 分保持するため、
-# パージしないと新規ダウンロード・自動更新が旧バージョンを掴む。バージョン付き nupkg は URL が一意
-# (旧キャッシュなし) のためパージ不要。
-# R2 アップロードは既に成功済みのため、パージ失敗はリリースを止めず warning-and-continue にする
-# (CDN は max-age 経過で自然に新版へ追従する)。
 Write-Host '== Cloudflare キャッシュパージ ==' -ForegroundColor Cyan
 $purgeTimer = [System.Diagnostics.Stopwatch]::StartNew()
-# 固定 URL は配信内容を取得せず全件パージする。
 $purgeUrls = @($orderedFiles | Where-Object { $_.Name -notlike '*.nupkg' } | ForEach-Object { "$BaseUrl/$($_.Name)" })
 if ($purgeUrls.Count -gt 0) {
     try {
-        # purge_cache は 1 リクエストあたり最大 30 URL までのため分割送信する
         for ($i = 0; $i -lt $purgeUrls.Count; $i += 30) {
             $batch = $purgeUrls[$i..[Math]::Min($i + 29, $purgeUrls.Count - 1)]
             $purgeBody = ConvertTo-Json -InputObject @{ files = $batch } -Compress
@@ -446,10 +389,6 @@ if ($purgeUrls.Count -gt 0) {
 $purgeTimer.Stop()
 Write-Host ("  ⏱️  キャッシュパージ: {0:N1} 秒" -f $purgeTimer.Elapsed.TotalSeconds)
 
-# ---- 旧バージョン成果物のクリーンアップ ----
-# ローカル artifacts と R2 上の全公開 manifest が参照するファイルを保護し、
-# R2 上のバージョン付き成果物は直近 2 版を保持する。それより古い版だけを削除し、
-# バージョン文字列を含まない固定ファイル名は保持する。
 Write-Host '== 旧バージョン成果物クリーンアップ ==' -ForegroundColor Cyan
 $cleanupTimer = [System.Diagnostics.Stopwatch]::StartNew()
 $keep = @{}
@@ -470,7 +409,6 @@ while ($true) {
     $uri = "$api/objects?per_page=1000" + $(if ($cursor) { "&cursor=$cursor" })
     $resp = Invoke-RestMethod -Uri $uri -Headers $headers -TimeoutSec 30
     foreach ($obj in $resp.result) { $allKeys.Add($obj.key) }
-    # 全件 1 ページに収まると result_info が省略される (StrictMode 下では直接参照が throw)
     $info = $resp.PSObject.Properties['result_info']
     if (-not $info -or -not $info.Value) { break }
     $truncated = $info.Value.PSObject.Properties['is_truncated']
@@ -480,8 +418,6 @@ while ($true) {
     if (-not $cursor) { break }
 }
 
-# 今回更新しなかった CPU / チャネルの参照も、削除候補を作る前に保護する。
-# 取得・解析に失敗した場合は throw し、参照が不明なまま削除へ進まない。
 foreach ($manifestKey in $allKeys | Where-Object { $_ -match '^releases\.[^/]+\.json$' }) {
     $encodedManifest = [uri]::EscapeDataString($manifestKey)
     $response = Invoke-WebRequest -Uri "$BaseUrl/$encodedManifest`?cleanup=$([DateTimeOffset]::UtcNow.ToUnixTimeMilliseconds())" `
@@ -503,9 +439,6 @@ foreach ($manifestKey in $allKeys | Where-Object { $_ -match '^releases\.[^/]+\.
 }
 Write-Host "  manifest 参照による保護対象: $($keep.Count) 件"
 
-# 全プロジェクト共通の保持ポリシー: 直近 2 バージョン。
-# 旧実装は '*.nupkg' だけを削除対象にしていたため、バージョン付きの配布物
-# (zip / deb / rpm / AppImage 等) が R2 に永久に溜まっていた (Ferry で 351 個 7.2GB)。
 $KeepVersionCount = 2
 $versionPattern = '(\d+\.\d+\.\d+)'
 $allVersions = @(
@@ -518,9 +451,7 @@ $keepVersions = @($allVersions | Select-Object -Last $KeepVersionCount)
 Write-Host "  保持バージョン: $($keepVersions -join ', ') (全 $($allVersions.Count) 世代)"
 
 $toDelete = $allKeys | Where-Object {
-    # manifest が参照するファイルは絶対保持 (消すと自動更新が壊れる)
     if ($keep.ContainsKey($_)) { return $false }
-    # 固定ファイル名はバージョン文字列を含まない = 毎リリース上書きなので保持
     $m = [regex]::Match($_, $versionPattern)
     if (-not $m.Success) { return $false }
     return $keepVersions -notcontains $m.Groups[1].Value
@@ -541,7 +472,6 @@ if (-not $toDelete) {
         }
     }
     Write-Host "  🧹 クリーンアップ: $deleted 削除 / $failed 失敗"
-    # 全件失敗は token 権限等の異常なので fail (一部失敗は次回リリースで再試行される)
     if ($failed -gt 0 -and $deleted -eq 0) { throw '旧バージョンの成果物の削除がすべて失敗しました。API token の権限を確認してください。' }
 }
 $cleanupTimer.Stop()

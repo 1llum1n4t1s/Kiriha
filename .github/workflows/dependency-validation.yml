@@ -1,7 +1,5 @@
 name: Dependency validation
 
-# 通常の変更 (main への push と全 PR) でもテストを走らせる。Dependabot 限定にしない。
-# 署名・配信が要る検証 (release.yml) と実機操作が要る確認はここに含めない。
 on:
   push:
     branches: [main]

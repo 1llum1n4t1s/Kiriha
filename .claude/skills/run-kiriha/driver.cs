@@ -1,6 +1,3 @@
-// Kiriha の実ウィンドウを Avalonia.Headless で描画して操作する driver（画面にウィンドウを出さない）。
-// 使い方: dotnet run .claude/skills/run-kiriha/driver.cs -- <手順>...
-//   open <フォルダー> | dblclick <表示名> | list | shot <png> | wait <ミリ秒>
 #:project ../../../src/Kiriha/Kiriha.csproj
 #:package Avalonia.Headless@12.2.2
 #:package Avalonia.Skia@12.2.2
@@ -23,7 +20,6 @@ using Kiriha.Services;
 using Kiriha.ViewModels;
 using Kiriha.Views;
 
-// 設定・ログを一時フォルダーへ、HKCU の参照先をテスト用の接頭辞へ差し替える（本人の Kiriha に触れない）
 var work = Path.Combine(Path.GetTempPath(), "run-skills", "Kiriha");
 var data = Path.Combine(work, "data");
 Directory.CreateDirectory(data);
@@ -83,7 +79,6 @@ await session.Dispatch(async () =>
     }
 
     window.Close();
-    // Kiriha のサービスが残すスレッドでプロセスが終わらないので、ここで終了する
     Environment.Exit(0);
     return true;
 }, CancellationToken.None);

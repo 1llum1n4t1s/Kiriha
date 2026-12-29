@@ -1,6 +1,5 @@
 <Project>
   <PropertyGroup>
-    <!-- Windows API の参照用 TFM。最小 OS は下の SupportedOSPlatformVersion。 -->
     <TargetFramework>net11.0-windows10.0.26100.0</TargetFramework>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
@@ -9,11 +8,7 @@
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <Version>1.3.11</Version>
     <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
-    <!-- 依存解決の再現性と改ざん検知のため packages.lock.json を使う（更新は dotnet restore が自動で行う） -->
     <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
-    <!-- restore 時に両 RID 分のセクションを lock file へ書かせる。publish する RID（csproj の
-         RuntimeIdentifier、既定 win-x64 / CLI で win-arm64）だけを restore すると、リリースのたびに
-         x64 と arm64 のセクションが入れ替わって lock file が毎回 dirty になるため。 -->
     <RuntimeIdentifiers>win-x64;win-arm64</RuntimeIdentifiers>
     <AssemblyTitle>Kiriha</AssemblyTitle>
     <AssemblyDescription>Chrome ライクなタブ型ファイラー</AssemblyDescription>
@@ -22,10 +17,8 @@
     <Copyright>Copyright © 2026 Kagayoi</Copyright>
     <Title>Kiriha</Title>
     <Authors>Kagayoi</Authors>
-    <!-- IDE コードスタイル分析をビルド時にも強制する。IDE0005 はドキュメント生成が必須なため対象外。 -->
     <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
     <KagayoiSupportClientProject Condition="'$(KagayoiSupportClientUsePackage)' != 'true' and '$(KagayoiSupportClientProject)' == '' and Exists('$(MSBuildThisFileDirectory)..\Kagayoi.Support\clients\dotnet\src\Kagayoi.Support.Client\Kagayoi.Support.Client.csproj')">$(MSBuildThisFileDirectory)..\Kagayoi.Support\clients\dotnet\src\Kagayoi.Support.Client\Kagayoi.Support.Client.csproj</KagayoiSupportClientProject>
-    <!-- 公開パッケージを使う CI と兄弟プロジェクトを使うローカルで依存グラフが異なるため、lock file を分ける。 -->
     <NuGetLockFilePath Condition="'$(KagayoiSupportClientProject)' != '' and '$(NuGetLockFilePath)' == ''">$(MSBuildProjectDirectory)\packages.project.lock.json</NuGetLockFilePath>
     <RestoreAdditionalProjectSources Condition="'$(KagayoiSupportClientProject)' == '' and '$(KagayoiSupportClientPackageSource)' != ''">$(RestoreAdditionalProjectSources);$(KagayoiSupportClientPackageSource)</RestoreAdditionalProjectSources>
   </PropertyGroup>
