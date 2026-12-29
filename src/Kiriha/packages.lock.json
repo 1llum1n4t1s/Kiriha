@@ -59,9 +59,9 @@
       },
       "LlmChamber.SuperResolution": {
         "type": "Direct",
-        "requested": "[1.1.0, )",
-        "resolved": "1.1.0",
-        "contentHash": "xgfh/jCroUUQDIMC1o5/ZTMDK+dlBoNJPB1ucMCl4RorAvOmfH6oULjWIZeYgbKF3I8srsijLhVjhtAQ/LETcA==",
+        "requested": "[1.1.1, )",
+        "resolved": "1.1.1",
+        "contentHash": "eZA2rT4ryFhgfyWCO0avHhtTBDgu4ruD005TTXLKWkP3BXy2NEfWQgZeGpfM6biQpRqCv7neze8GKNA3bPKMCQ==",
         "dependencies": {
           "Microsoft.ML.OnnxRuntime.DirectML": "1.24.4"
         }

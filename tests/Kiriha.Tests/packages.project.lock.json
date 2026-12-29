@@ -177,8 +177,8 @@
       },
       "LlmChamber.SuperResolution": {
         "type": "Transitive",
-        "resolved": "1.1.0",
-        "contentHash": "xgfh/jCroUUQDIMC1o5/ZTMDK+dlBoNJPB1ucMCl4RorAvOmfH6oULjWIZeYgbKF3I8srsijLhVjhtAQ/LETcA==",
+        "resolved": "1.1.1",
+        "contentHash": "eZA2rT4ryFhgfyWCO0avHhtTBDgu4ruD005TTXLKWkP3BXy2NEfWQgZeGpfM6biQpRqCv7neze8GKNA3bPKMCQ==",
         "dependencies": {
           "Microsoft.ML.OnnxRuntime.DirectML": "1.24.4"
         }
@@ -444,7 +444,7 @@
           "Avalonia.Themes.Fluent": "[12.2.2, )",
           "CommunityToolkit.Mvvm": "[8.4.2, )",
           "Kagayoi.Support.Client": "[1.0.10, )",
-          "LlmChamber.SuperResolution": "[1.1.0, )",
+          "LlmChamber.SuperResolution": "[1.1.1, )",
           "Microsoft.AI.DirectML": "[1.15.4, )",
           "PDFtoImage": "[6.1.0, )",
           "SharpCompress": "[0.50.12, )",

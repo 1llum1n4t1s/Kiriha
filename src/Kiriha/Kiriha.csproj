@@ -55,7 +55,7 @@
 
   <ItemGroup>
     <!-- 超解像は nuget.org の LlmChamber.SuperResolution を参照する。 -->
-    <PackageReference Include="LlmChamber.SuperResolution" Version="1.1.0" />
+    <PackageReference Include="LlmChamber.SuperResolution" Version="1.1.1" />
     <!-- DirectML の再配布 DLL を直接参照として明示し、publish 出力へ確実に含める。 -->
     <PackageReference Include="Microsoft.AI.DirectML" Version="1.15.4" />
     <PackageReference Include="Avalonia" Version="12.2.2" />

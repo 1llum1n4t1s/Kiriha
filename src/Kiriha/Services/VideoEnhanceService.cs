@@ -448,6 +448,12 @@ internal static partial class VideoEnhanceService
         }
     }
 
+    /// <summary>
+    /// 大きなタイルを使う GPU の専用メモリの下限。1080p から 4K への拡大と補間を合わせた実測は約 8.4 GB で、
+    /// 足りないと GPU の応答が止まり、CPU での処理に変わってしまう。
+    /// </summary>
+    private const long LargeTileMemory = 10L << 30;
+
     /// <summary>全部のコマを変換する。元の動画を最後まで読めなかったと見られるときは true を返す。</summary>
     private static async Task<bool> ProcessFramesAsync(VideoEnhancePlan plan, string memoryMode, string output,
         IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
@@ -470,7 +476,12 @@ internal static partial class VideoEnhanceService
         using var encoder = new FfmpegProcess(VideoEnhanceFiles.Ffmpeg, EncodeArguments(plan, output), readsInput: true, writesOutput: false);
         using var upscaler = plan.Scale == 2
             ? new VideoUpscaler(VideoEnhanceFiles.Upscaling(plan.Anime), info.Width, info.Height,
-                GalleryMlService.NormalizeMemoryMode(memoryMode) switch { "Low" => 448, "High" => 2048, _ => 960 })
+                GalleryMlService.NormalizeMemoryMode(memoryMode) switch
+                {
+                    "Low" => 448,
+                    "High" when GpuAdapters.FindPreferred().DedicatedBytes >= LargeTileMemory => 2048,
+                    _ => 960,
+                })
             : null;
         using var interpolator = plan.Interpolate ? new VideoInterpolator(VideoEnhanceFiles.Interpolation, layout) : null;
 
