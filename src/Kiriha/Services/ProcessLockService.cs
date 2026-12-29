@@ -105,8 +105,6 @@ internal static partial class ProcessLockService
         {
             RecurseSubdirectories = true,
             IgnoreInaccessible = true,
-            // 隠し・システムファイルも掴まれ得るので既定の除外（Hidden | System）は外し、
-            // 再解析ポイントだけを除外して配下へ潜らないようにする。
             AttributesToSkip = FileAttributes.ReparsePoint,
         };
 
@@ -122,7 +120,6 @@ internal static partial class ProcessLockService
                 continue;
             }
 
-            // フォルダー自体が再解析ポイントなら、その先は削除対象の実体ではないので展開しない。
             if (new DirectoryInfo(path).Attributes.HasFlag(FileAttributes.ReparsePoint))
             {
                 continue;
@@ -158,23 +155,16 @@ internal static partial class ProcessLockService
                 try
                 {
                     proc = Process.GetProcessById(process.ProcessId);
-                    // Restart Manager の分類を通過していても、OS の重要プロセス名なら終了しない。
-                    // 分類値やシェル拡張側の報告が不正確だった場合の最後の防御。
                     if (ProcessLockService.IsProtectedProcessName(proc.ProcessName))
                     {
                         continue;
                     }
 
-                    // 確認ダイアログ表示中にロック元プロセスが終了し、同じ PID が別プロセスへ
-                    // 再利用されている可能性がある。開始時刻が一致する場合だけ終了する。
                     if (proc.StartTime.ToUniversalTime() != process.StartTimeUtc)
                     {
                         continue;
                     }
 
-                    // Restart Manager がロック元として列挙した PID だけを終了する。子孫を一括終了すると、
-                    // そのプロセスが起動した別用途のヘルパーまで巻き込みうる。子プロセス自身もロック元なら
-                    // Restart Manager が別項目として返すため、このループで個別に扱える。
                     proc.Kill();
                     Logger.Log($"ロック元のプロセスへ終了を要求しました: {process.ProcessName} (PID {process.ProcessId})");
                     terminatedProcesses.Add(proc);
@@ -182,18 +172,15 @@ internal static partial class ProcessLockService
                 }
                 catch (ArgumentException)
                 {
-                    // 対象プロセスが既に終了している。他のプロセスの終了は続行する。
                 }
                 catch (Win32Exception ex)
                 {
-                    // 権限不足などで終了できなかった。他のプロセスの終了は続行する。
                     Logger.Log(
                         $"ロック元のプロセスを終了できませんでした: {process.ProcessName} (PID {process.ProcessId}), win32={ex.NativeErrorCode}",
                         LogLevel.Warning);
                 }
                 catch (InvalidOperationException)
                 {
-                    // Kill 呼び出し時点で既に終了していた場合など。他のプロセスの終了は続行する。
                 }
                 finally
                 {
@@ -205,20 +192,16 @@ internal static partial class ProcessLockService
             {
                 try
                 {
-                    // Kill は非同期なので、固定時間を空けるだけではハンドル解放前に再試行しうる。
-                    // 全プロセスへ終了要求を出し終えてから、件数に依存しない共通上限で終了を待つ。
                     using var exitTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
                     await Task.WhenAll(terminatedProcesses.Select(
                         process => process.WaitForExitAsync(exitTimeout.Token)));
                 }
                 catch (OperationCanceledException)
                 {
-                    // 終了しないプロセスがあっても無限待機せず、従来どおり削除の再試行へ進む。
                     Logger.Log("ロック元のプロセスが期限内に終了しませんでした", LogLevel.Warning);
                 }
                 catch (InvalidOperationException)
                 {
-                    // 待機開始までにプロセス情報が無効になっても、削除の再試行は妨げない。
                 }
             }
         }
@@ -248,8 +231,6 @@ internal static partial class ProcessLockService
                 return [];
             }
 
-            // 1 回目: 件数だけ問い合わせる（rgAffectedApps は null、pnProcInfo は 0 のまま渡す）。
-            // 通常 ERROR_MORE_DATA が返り、pnProcInfoNeeded に必要な配列長が書き込まれる。
             uint procInfoNeeded = 0;
             uint procInfoCount = 0;
             hr = RmGetList(sessionHandle, out procInfoNeeded, ref procInfoCount, null, out _);
@@ -258,7 +239,6 @@ internal static partial class ProcessLockService
                 return [];
             }
 
-            // 2 回目: 必要件数ぶんの配列を確保して取り直す。
             var processInfo = new RmProcessInfo[procInfoNeeded];
             procInfoCount = procInfoNeeded;
             hr = RmGetList(sessionHandle, out procInfoNeeded, ref procInfoCount, processInfo, out _);
@@ -267,8 +247,6 @@ internal static partial class ProcessLockService
                 return [];
             }
 
-            // 自プロセス（Kiriha 自身）が万一含まれていても終了対象からは除く。
-            // 誤って自分自身を kill する事故を避けるための保険。
             var currentProcessId = Environment.ProcessId;
             var result = new List<LockingProcessInfo>((int)procInfoCount);
             for (var i = 0; i < procInfoCount; i++)

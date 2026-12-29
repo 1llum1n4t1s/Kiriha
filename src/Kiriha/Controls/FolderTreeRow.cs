@@ -46,7 +46,6 @@ public sealed class FolderTreeRow : ListBoxItem
     internal void Attach(FolderTreeList owner, FolderTreeNode node)
     {
         Detach();
-        // 回収中に作られた読み上げ部品も残さない
         FolderTreeAutomation.ResetRowPeers(this);
         Owner = owner;
         Node = node;
@@ -97,7 +96,6 @@ public sealed class FolderTreeRow : ListBoxItem
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        // 入力行の入力欄などから伝わったキーは扱わない
         if (!e.Handled && ReferenceEquals(e.Source, this))
         {
             Owner?.HandleRowKey(this, e);
@@ -186,7 +184,6 @@ public sealed class FolderTreeChevron : Control, IFolderTreeRowPart
     public override void Render(DrawingContext context)
     {
         var size = Bounds.Size;
-        // 記号の形に関係なく、全体をクリックできるようにする
         context.FillRectangle(Brushes.Transparent, new Rect(size));
         if (Data is not { Bounds: { Width: > 0, Height: > 0 } shape } data)
         {

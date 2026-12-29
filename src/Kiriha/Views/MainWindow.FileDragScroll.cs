@@ -17,8 +17,6 @@ public partial class MainWindow
     /// <param name="files">呼び出し元（OnDragOver）が取得済みのドロップパス。再取得しないために受け取る。</param>
     private void UpdateFileDragAutoScroll(DragEventArgs e, IReadOnlyList<string> files)
     {
-        // 詳細行には列表示用の ListBox もあるため、ファイル一覧のコンテナーまでたどる。
-        // DataContext とクラスの条件は FirstOrDefault の述語で確定済みなので、下では再判定しない。
         var list = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBox>()
             .FirstOrDefault(candidate => candidate.DataContext is TabViewModel
                 && (candidate.Classes.Contains("files") || candidate.Classes.Contains("icons")));

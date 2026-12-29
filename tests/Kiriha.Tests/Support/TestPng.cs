@@ -40,9 +40,9 @@ internal static class TestPng
         var header = new byte[13];
         BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(0), width);
         BinaryPrimitives.WriteInt32BigEndian(header.AsSpan(4), height);
-        header[8] = 8;  // ビット深度
-        header[9] = 6;  // カラータイプ = RGBA
-        header[12] = 0; // インターレースなし
+        header[8] = 8;
+        header[9] = 6;
+        header[12] = 0;
 
         using var output = new MemoryStream();
         output.Write([0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);

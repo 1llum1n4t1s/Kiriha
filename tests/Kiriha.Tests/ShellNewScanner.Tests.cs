@@ -27,8 +27,6 @@ public sealed class ShellNewScannerTests
     private static IReadOnlyList<ShellNewEntry> Scan(TempRegistryRoot root, ShellNewEnvironment? env = null)
         => ShellNewScanner.Scan(root.Classes, env ?? Env(), CancellationToken.None);
 
-    // ---- 作れる型 ----
-
     [Fact]
     public void NullFileは空のファイルとして拾う()
     {
@@ -78,8 +76,6 @@ public sealed class ShellNewScannerTests
         Assert.Empty(Scan(root));
     }
 
-    // ---- FileName ----
-
     [Fact]
     public void FileNameの実在する絶対パスはテンプレートとして拾い存在しないものは除外する()
     {
@@ -128,7 +124,6 @@ public sealed class ShellNewScannerTests
         using var root = new TempRegistryRoot();
         root.Set(@".abc\ShellNew", "FileName", fileName);
 
-        // どこへ解決しても「実在する」環境でも、指定の形そのもので除外されること。
         Assert.Empty(Scan(root, Env(["C:\\templates"], fileExists: _ => true)));
     }
 
@@ -144,8 +139,6 @@ public sealed class ShellNewScannerTests
 
         Assert.Equal(template, entry.Content.TemplatePath);
     }
-
-    // ---- 除外と優先順位 ----
 
     [Fact]
     public void HandlerやCommandやConfigのIsFolderは除外する()
@@ -209,8 +202,6 @@ public sealed class ShellNewScannerTests
         Assert.Empty(Scan(root));
     }
 
-    // ---- 探す場所 ----
-
     [Fact]
     public void 既定値のProgIDの下のShellNewを拡張子直下より優先する()
     {
@@ -260,11 +251,8 @@ public sealed class ShellNewScannerTests
 
         var entry = Assert.Single(Scan(root, Env(loadIndirectString: _ => "Word 文書")));
 
-        // 名前順で先の Another.Document が選ばれる（OpenWithProgids は ProgID ではないので飛ばす）。
         Assert.Equal((NewFileContentKind.Bytes, "DOCX"), (entry.Content.Kind, entry.DisplayName));
     }
-
-    // ---- 表示名 ----
 
     [Fact]
     public void 表示名はMenuTextのアクセスキーを外して使う()

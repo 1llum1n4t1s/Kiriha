@@ -40,7 +40,6 @@ internal static class DirectoryObservationService
 
     private static SemaphoreSlim GetRestartTurn(string root)
     {
-        // ローカルは範囲が自分自身だけなので、控えを残さない。
         if (NetworkAuthenticationError.GetShareRoot(root) is null) return new SemaphoreSlim(1, 1);
         lock (Gate)
         {
@@ -69,14 +68,14 @@ internal static class DirectoryObservationService
                 if (WindowsPathIdentity.Instance.Equals(observation.Root, root)) observation.Resume();
             }
 
-            // リンクを張り替えると相手の共有が変わるので、読めたパス自体の監視はルートを問わず再開する。
             if (Observations.TryGetValue(path, out var same)) same.Resume();
         }
     }
 
     /// <summary>認証が拒否されたルートで、再試行中の監視をすべて止める。</summary>
-    private static void SuspendRoot(string root, Observation origin, Exception error)
+    private static void SuspendRoot(string root, Observation origin, string path, Exception error)
     {
+        NetworkAuthenticationError.RecordDenial(path, error);
         lock (Gate)
         {
             origin.Suspend();
@@ -101,7 +100,6 @@ internal static class DirectoryObservationService
     {
         try
         {
-            // 既に見ているフォルダーなら I/O 無しで相乗りできる。
             lock (Gate)
             {
                 if (Observations.TryGetValue(path, out var existing))
@@ -111,9 +109,6 @@ internal static class DirectoryObservationService
                 }
             }
 
-            // 実体パスの解決と共有ルート監視の用意は同期 I/O になる。切断中のネットワークパスでは SMB の
-            // タイムアウトまで返らないため、Gate を握ったまま待つと、無関係なフォルダーを見ている
-            // 他タブの Record / Unsubscribe まで巻き添えで止まる。生成は必ずロックの外で行う。
             Observation created;
             try
             {
@@ -121,7 +116,6 @@ internal static class DirectoryObservationService
             }
             catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
             {
-                // 監視の無い停止中の監視元として残し、利用者の操作で認証が通ったら再開できるようにする。
                 NetworkAuthenticationError.RecordDenial(path, ex);
                 Logger.LogException($"共有への認証が拒否されたため、フォルダー監視を保留しました: {path}", ex);
                 created = new Observation(path, suspended: true);
@@ -132,11 +126,8 @@ internal static class DirectoryObservationService
             {
                 lock (Gate)
                 {
-                    // 作っている間に他タブが同じフォルダーを見始めていたら、そちらへ相乗りして
-                    // こちらは捨てる（監視インスタンスはパスごとに 1 つに保つ）。
                     if (Observations.TryGetValue(path, out var existing))
                     {
-                        // 誰にも配らないうちに畳む。ハンドルを閉じるのはロックを出てから。
                         created.StopDelivery();
                         redundant = created;
                         existing.Callbacks.Add(callback);
@@ -150,7 +141,6 @@ internal static class DirectoryObservationService
             }
             finally
             {
-                // 破棄も監視ハンドルを閉じる I/O なのでロックの外で行う。
                 redundant?.Dispose();
             }
         }
@@ -190,7 +180,6 @@ internal static class DirectoryObservationService
                 observation.Callbacks.Remove(callback);
                 if (observation.Callbacks.Count == 0)
                 {
-                    // 配信と再起動はロック下で止める。ハンドルを閉じるのはロックを出てから。
                     observation.StopDelivery();
                     Observations.Remove(path);
                     removed = observation;
@@ -246,7 +235,6 @@ internal static class DirectoryObservationService
             }
             catch (Exception)
             {
-                // 分からなければ、作り直しのときに変わったものとして扱う。
                 return null;
             }
         }
@@ -283,11 +271,9 @@ internal static class DirectoryObservationService
                 {
                     stale = _watcher;
                     _watcher = fresh;
-                    // 再試行中なら、この作り直しで目的を果たしている。
                     restart = _restartCts;
                     _restartCts = null;
                     restart?.Cancel();
-                    // ポーリングは直前の一覧との差分しか通知せず、作り直すと未通知の変更が失われる。
                     missed = restart is not null || target is null || !WindowsPathIdentity.Instance.Equals(target, _target)
                              || DirectoryPollingSource.IsPolling(stale) || DirectoryPollingSource.IsPolling(fresh);
                     _target = target;
@@ -318,7 +304,6 @@ internal static class DirectoryObservationService
             _suspended = false;
             var restartCts = new CancellationTokenSource();
             _restartCts = restartCts;
-            // 呼び出し元は UI スレッド。そのまま始めると、待った後の同期 I/O も UI スレッドへ戻って画面が固まる。
             _ = Task.Run(() => RestartWatcherAsync(restartCts));
         }
 
@@ -327,7 +312,6 @@ internal static class DirectoryObservationService
 
         private void OnWatcherError(object sender, ErrorEventArgs e)
         {
-            // 監視停止につながるエラー（ネットワーク瞬断等）では、作り直して復旧する。
             CancellationTokenSource restartCts;
             lock (Gate)
             {
@@ -336,10 +320,8 @@ internal static class DirectoryObservationService
                     return;
                 }
 
-                // 再開中のエラーも世代へ残す。停止済みの新しい購読を採用しないために使う。
                 _watcherErrorGeneration++;
                 if (_restartCts is not null || _suspended) return;
-                // 同じ共有が既に認証を拒否しているなら、遅れて届いたこのエラーでも試さず、一緒に再開を待つ。
                 if (Observations.Values.Any(other => other._suspended && WindowsPathIdentity.Instance.Equals(other.Root, Root)))
                 {
                     _suspended = true;
@@ -353,7 +335,7 @@ internal static class DirectoryObservationService
             Logger.LogException($"フォルダー監視でエラーが発生しました: {_path}", e.GetException());
             if (NetworkAuthenticationError.GetCode(e.GetException()) is not null)
             {
-                SuspendRoot(Root, this, e.GetException());
+                SuspendRoot(Root, this, _path, e.GetException());
                 restartCts.Dispose();
                 return;
             }
@@ -375,17 +357,11 @@ internal static class DirectoryObservationService
                     await Task.Delay(delay, token);
                     await turn.WaitAsync(token);
                     using var turnHolder = new RestartTurn(turn);
-                    // 取り消しと順番の返却が続けて起きると、WaitAsync は取り消し済みでも順番を渡すことがある。
-                    // 認証の拒否で止められた後にもう一度試さないよう、ここで確かめ直す。
                     token.ThrowIfCancellationRequested();
-                    // 破棄も生成も同期 I/O になるため、Gate を握ったままでは行わない
-                    // （握ると、無関係なフォルダーを見ている他タブの通知まで巻き添えで止まる）。
-                    // ロックの外で作り直し、差し替えだけロック内で確定する。
                     IDisposable previous;
                     long errorGeneration;
                     lock (Gate)
                     {
-                        // 待っている間に作り直されていたら、その監視は閉じない。
                         if (_disposed || !ReferenceEquals(_restartCts, restartCts)) return;
                         previous = _watcher;
                         errorGeneration = _watcherErrorGeneration;
@@ -395,22 +371,18 @@ internal static class DirectoryObservationService
                     try
                     {
                         previous.Dispose();
-                        // 削除・移動・切断中は復帰を待つ。存在しないパスで毎回 watcher を
-                        // 生成すると ArgumentException を記録し続ける。I/O は Gate の外で行う。
                         if (!NetworkAuthenticationError.DirectoryExists(_path)) continue;
                         fresh = CreateWatcher();
                     }
                     catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
                     {
-                        // 無効な資格情報で繰り返すとアカウントがロックされるため、利用者の操作まで試さない。
-                        SuspendRoot(Root, this, ex);
+                        SuspendRoot(Root, this, _path, ex);
                         return;
                     }
                     catch (Exception ex) when (
                         (ex is ArgumentException or IOException or UnauthorizedAccessException)
                         && !Directory.Exists(_path))
                     {
-                        // 存在確認の直後に消えた場合も、同じ復帰待ちとして扱う。
                     }
                     catch (Exception ex)
                     {
@@ -429,13 +401,11 @@ internal static class DirectoryObservationService
                         var target = ResolveTarget();
                         lock (Gate)
                         {
-                            // 作り直している間に認証の拒否で止められた（または別の再開に替わった）なら採用しない。
                             disposed = _disposed || !ReferenceEquals(_restartCts, restartCts);
                             if (!disposed && errorGeneration == _watcherErrorGeneration)
                             {
                                 _watcher = fresh;
                                 _target = target;
-                                // 採用後のエラーは新しい再開処理を起動できるよう、同じロックで解除する。
                                 _restartCts = null;
                                 restarted = true;
                             }
@@ -443,10 +413,8 @@ internal static class DirectoryObservationService
 
                         if (!restarted)
                         {
-                            // 作り直している間に購読が全部消えていた。掴んだ分はここで閉じる。
                             fresh.Dispose();
                             if (disposed) return;
-                            // 作成中に監視が止まった場合は、この再開処理で次の試行へ進む。
                             continue;
                         }
                     }
@@ -455,7 +423,6 @@ internal static class DirectoryObservationService
                     {
                         Logger.Log($"フォルダー監視を再開しました: {_path}");
                         NetworkAuthenticationError.ClearDenial(_path);
-                        // 停止中に見逃した変更は差分では埋められないため、全体の読み直しを依頼する
                         RequestFullReload();
                         return;
                     }
@@ -463,7 +430,6 @@ internal static class DirectoryObservationService
             }
             catch (OperationCanceledException)
             {
-                // 購読解除時の停止は正常終了。
             }
             finally
             {
@@ -527,16 +493,11 @@ internal static class DirectoryObservationService
                 return;
             }
 
-            // 大小だけの改名は同じキーになる。入れ直さないと旧名の表記のまま配られる。
             _pending.Remove(fullPath);
             _pending[fullPath] = (existing, kind) switch
             {
-                // 作られた直後に消えた（一時ファイル等）なら、表示上は何も起きていない扱いでよい。
-                // ただし取りこぼしを避けるため Deleted として配る（存在しなければ何もしないだけ）。
                 (DirectoryChangeKind.Created, DirectoryChangeKind.Deleted) => DirectoryChangeKind.Deleted,
-                // 消えた直後に同名で作られた（上書き保存）なら、行としては作り直しになる。
                 (DirectoryChangeKind.Deleted, DirectoryChangeKind.Created) => DirectoryChangeKind.Created,
-                // 追加された項目への書き込みは追加のまま（まだ画面に出ていないので更新にはならない）
                 (DirectoryChangeKind.Created, DirectoryChangeKind.Updated) => DirectoryChangeKind.Created,
                 _ => kind,
             };

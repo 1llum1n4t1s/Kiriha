@@ -43,6 +43,17 @@ public sealed class ShellMenuSessionTests
     }
 
     [Fact]
+    public void NormalizeMenuBitmapAlpha_乗算済みの画素列は二重に掛けない()
+    {
+        byte[] buffer = [50, 100, 25, 128, 128, 128, 128, 128, 10, 20, 30, 255, 0, 0, 0, 0];
+        byte[] expected = [.. buffer];
+
+        ShellMenuSession.NormalizeMenuBitmapAlpha(buffer);
+
+        Assert.Equal(expected, buffer);
+    }
+
+    [Fact]
     public void NormalizeMenuBitmapAlpha_空の画素列でも例外にしない()
     {
         var buffer = Array.Empty<byte>();
@@ -59,7 +70,6 @@ public sealed class ShellMenuSessionTests
         var givenUp = 0;
         Assert.False(ShellMenuSession.WaitUnlessGivenUp(completed, TimeSpan.FromMilliseconds(1), ref givenUp));
 
-        // 待てば true になる状態でも、諦めた後は見に行かない
         completed.Set();
 
         Assert.False(ShellMenuSession.WaitUnlessGivenUp(completed, TimeSpan.Zero, ref givenUp));

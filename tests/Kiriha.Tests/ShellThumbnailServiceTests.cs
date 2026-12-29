@@ -19,6 +19,48 @@ public sealed partial class ShellThumbnailServiceTests
     public void SelectImageListSize_ChoosesSmallestSuitableList(int requestedSize, int expected)
         => Assert.Equal(expected, ShellThumbnailService.SelectImageListSize(requestedSize));
 
+    [Theory]
+    [InlineData("plain")]
+    [InlineData("desktop.ini")]
+    [InlineData("drive")]
+    public void TryGetSystemIconIndex_属性の照会を省いてもフォルダーの番号は変わらない(string kind)
+    {
+        using var temp = new TempFolder();
+        var path = kind == "drive" ? Path.GetPathRoot(temp.Path)! : temp.Path;
+        if (kind == "desktop.ini")
+        {
+            var ini = Path.Combine(path, "desktop.ini");
+            File.WriteAllText(ini, "[.ShellClassInfo]\r\nIconResource=C:\\Windows\\System32\\shell32.dll,12\r\n", System.Text.Encoding.Unicode);
+            File.SetAttributes(ini, FileAttributes.Hidden | FileAttributes.System);
+            File.SetAttributes(path, File.GetAttributes(path) | FileAttributes.ReadOnly);
+        }
+
+        var initializeResult = CoInitializeEx(0, 0);
+        try
+        {
+            Assert.True(ShellThumbnailService.TryGetSystemIconIndex(path, 0, 0x00000800, out var withAttributes, out _, out _));
+            Assert.True(ShellThumbnailService.TryGetSystemIconIndex(path, 0, 0, out var withoutAttributes, out _, out _));
+
+            Assert.Equal(withAttributes, withoutAttributes);
+        }
+        finally
+        {
+            if (initializeResult >= 0) CoUninitialize();
+        }
+    }
+
+    private sealed class TempFolder : IDisposable
+    {
+        public string Path { get; } = Directory.CreateTempSubdirectory("Kiriha.Tests.Icon.").FullName;
+
+        public void Dispose()
+        {
+            foreach (var entry in new DirectoryInfo(Path).EnumerateFileSystemInfos()) entry.Attributes = FileAttributes.Normal;
+            File.SetAttributes(Path, FileAttributes.Directory);
+            Directory.Delete(Path, recursive: true);
+        }
+    }
+
     [Fact]
     public async Task TryGetSystemIconIndex_ConcurrentExtensionQueries_AllSucceed()
     {

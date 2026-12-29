@@ -47,7 +47,6 @@ public sealed partial class ShellContextMenuServiceExtraItemsTests
             Assert.NotEqual(0u, GetMenuState(submenu, 1, MfByPosition) & MfSeparator);
             Assert.NotEqual(0u, GetMenuState(submenu, 2, MfByPosition) & MfGrayed);
 
-            // 子 2 件と末尾の項目に、出現順で連番が振られる
             Assert.Equal(3, actions.Count);
             Assert.Equal(ShellContextMenuService.ExtraItemCommandId, GetMenuItemID(submenu, 0));
             Assert.Equal(ShellContextMenuService.ExtraItemCommandId + 1, GetMenuItemID(submenu, 2));

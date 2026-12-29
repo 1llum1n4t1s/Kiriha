@@ -205,7 +205,7 @@ internal static class NewFileItemRules
 
     /// <summary>
     /// 新規ファイルの名前（拡張子の前）を決める。組み込み項目は言語ごとの完全名、
-    /// 利用者項目と Windows の項目は「新しい {表示名}」の書式で組み立てる。
+    /// 利用者項目と Windows の項目は「新規 {0}」の書式（{0} は表示名）で組み立てる。
     /// </summary>
     internal static string BuildStem(NewFileChoice choice)
     {
@@ -227,7 +227,6 @@ internal static class NewFileItemRules
         if (text.Length > MaxStemLength)
         {
             text = text[..MaxStemLength];
-            // サロゲートペアの途中で切れた場合は、壊れた片割れを落とす。
             if (char.IsHighSurrogate(text[^1]))
             {
                 text = text[..^1];

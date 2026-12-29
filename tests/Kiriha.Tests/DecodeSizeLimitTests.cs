@@ -20,10 +20,10 @@ public sealed class DecodeSizeLimitTests
     }
 
     [Theory]
-    [InlineData(500, 300, 2560, 500, 300)]   // 元より大きい幅は求めても元の幅で止まる
-    [InlineData(4000, 3000, 1000, 1000, 750)] // 縦横比を保って縮小する
-    [InlineData(1000, 333, 500, 500, 167)]    // 高さは切り上げる（166.5 → 167）
-    [InlineData(4096, 4096, int.MaxValue, 4096, 4096)] // 画素数上限ちょうどは通す
+    [InlineData(500, 300, 2560, 500, 300)]
+    [InlineData(4000, 3000, 1000, 1000, 750)]
+    [InlineData(1000, 333, 500, 500, 167)]
+    [InlineData(4096, 4096, int.MaxValue, 4096, 4096)]
     public void 指定幅へ縮小した寸法を返す(int sourceWidth, int sourceHeight, int requestedWidth,
         int expectedWidth, int expectedHeight)
     {
@@ -49,8 +49,8 @@ public sealed class DecodeSizeLimitTests
     }
 
     [Theory]
-    [InlineData(10000, 10000, 10000)]      // 縮小せずに 1 億画素で上限を超える
-    [InlineData(4097, 4096, int.MaxValue)] // 画素数上限を 1 超える
+    [InlineData(10000, 10000, 10000)]
+    [InlineData(4097, 4096, int.MaxValue)]
     public void 縮小後の画素数が上限を超えるなら拒否する(int sourceWidth, int sourceHeight, int requestedWidth)
     {
         Assert.False(ImageDecodeService.TryGetDecodeTargetSize(
@@ -58,11 +58,11 @@ public sealed class DecodeSizeLimitTests
     }
 
     [Theory]
-    [InlineData(10000, 10000, int.MaxValue, 4096, 4096)] // 上限ちょうどの正方形
-    [InlineData(6000, 4000, int.MaxValue, 5016, 3344)]   // 5017 だと高さの切り上げで上限を超える
-    [InlineData(6000, 4000, 1000, 1000, 667)]            // 上限より小さい要求はそのまま通す
-    [InlineData(3840, 2160, int.MaxValue, 3840, 2160)]   // 上限以下の画像は元の解像度を保つ
-    [InlineData(20000, 1000, int.MaxValue, 18315, 916)]  // 横長も上限まで保つ
+    [InlineData(10000, 10000, int.MaxValue, 4096, 4096)]
+    [InlineData(6000, 4000, int.MaxValue, 5016, 3344)]
+    [InlineData(6000, 4000, 1000, 1000, 667)]
+    [InlineData(3840, 2160, int.MaxValue, 3840, 2160)]
+    [InlineData(20000, 1000, int.MaxValue, 18315, 916)]
     public void 画素数上限へ収める要求は縦横比を保つ最大の寸法を返す(int sourceWidth, int sourceHeight,
         int requestedWidth, int expectedWidth, int expectedHeight)
     {
@@ -86,7 +86,6 @@ public sealed class DecodeSizeLimitTests
     {
         using var temp = new TempDirectory("decode-broken");
         var path = temp.Combine("broken.png");
-        // 署名だけが正しく、IHDR の幅・高さが 0。
         File.WriteAllBytes(path, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A, .. new byte[16]]);
 
         Assert.Null(ImageDecodeService.TryDecodeToWidth(path, 32));
@@ -97,7 +96,6 @@ public sealed class DecodeSizeLimitTests
     {
         using var temp = new TempDirectory("decode-oversize");
         var path = temp.Combine("huge-dimensions.png");
-        // 20000 x 20000 = 4 億画素（MaxSourcePixels の 1.28 億を超える）。本体は 1 バイトも無い。
         File.WriteAllBytes(path, PngHeader(20000, 20000));
 
         Assert.Null(ImageDecodeService.TryDecodeToWidth(path, 32));

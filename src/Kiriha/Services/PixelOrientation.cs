@@ -35,7 +35,6 @@ internal static class PixelOrientation
             var row = y * destinationStride;
             for (var x = 0; x < outputWidth; x++)
             {
-                // 出力画素ごとに、元画像のどこから持ってくるかを Orientation の定義どおりに引く。
                 var (sx, sy) = orientation switch
                 {
                     2 => (width - 1 - x, y),

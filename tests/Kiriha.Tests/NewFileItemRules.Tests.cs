@@ -7,8 +7,6 @@ namespace Kiriha.Tests;
 /// <summary>新規ファイルの項目の検証・正規化・既定値・作成名の組み立て（副作用なしの規則）。</summary>
 public sealed class NewFileItemRulesTests
 {
-    // ---- 拡張子 ----
-
     [Theory]
     [InlineData("md", ".md")]
     [InlineData(".md", ".md")]
@@ -44,8 +42,6 @@ public sealed class NewFileItemRulesTests
         Assert.Equal(string.Empty, extension);
     }
 
-    // ---- 表示名 ----
-
     [Theory]
     [InlineData("Markdown", "Markdown")]
     [InlineData("  設定ファイル  ", "設定ファイル")]
@@ -74,8 +70,6 @@ public sealed class NewFileItemRulesTests
         Assert.True(NewFileItemRules.TryNormalizeDisplayName(new string('あ', 64), out _));
         Assert.False(NewFileItemRules.TryNormalizeDisplayName(new string('あ', 65), out _));
     }
-
-    // ---- 既定値と正規化 ----
 
     [Fact]
     public void Normalizeはnull要素と不正な利用者項目を除く()
@@ -156,8 +150,6 @@ public sealed class NewFileItemRulesTests
         Assert.Equal(("Text", null, null), (item.Preset, item.Name, item.Extension));
     }
 
-    // ---- 初期の項目を戻す ----
-
     [Fact]
     public void 同じ拡張子の利用者項目がある組み込み項目は戻さない()
     {
@@ -168,8 +160,6 @@ public sealed class NewFileItemRulesTests
         Assert.Equal(["Text", "Csv", "Sql", "Json", "Yaml", "Toml", null], restored.Select(item => item.Preset));
         Assert.True(NewFileItemRules.HasRestorableDefaults(current));
     }
-
-    // ---- 作成名（stem） ----
 
     [Fact]
     public void 組み込み項目の作成名は言語ごとの完全名を使う()

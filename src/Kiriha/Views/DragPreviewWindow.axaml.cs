@@ -86,8 +86,6 @@ public partial class DragPreviewWindow : Window
 
     public void SetDropOperation(DragDropEffects effect, bool isBookmark, bool isTabOpen = false)
     {
-        // 操作はドロップ先が解決した結果を表示する。修飾キーだけでは拒否や追加先を判断できない。
-        // アプリ外は ClearFileDropVisual が「ドラッグ中」へ戻し、操作可否は OS のカーソルに任せる。
         DragPreviewOperation.Text = isTabOpen
             ? LocalizationService.Text("Text.Drag.OpenInTab")
             : isBookmark

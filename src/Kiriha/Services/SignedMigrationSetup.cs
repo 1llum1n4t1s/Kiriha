@@ -10,7 +10,6 @@ internal static partial class SignedMigrationSetup
     internal static void Verify(string file, Version version, Architecture architecture)
     {
         VerifyTrust(file);
-        // Authenticodeから署名証明書を取り出す代替APIはX509CertificateLoaderにはない。
 #pragma warning disable SYSLIB0057
         using var signer = X509Certificate.CreateFromSignedFile(file);
 #pragma warning restore SYSLIB0057

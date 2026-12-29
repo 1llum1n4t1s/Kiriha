@@ -16,7 +16,6 @@ internal static partial class InstallRegistrationMigration
         legacyRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(legacyRoot));
         using (var uninstall = currentUser.OpenSubKey(UninstallKey))
         {
-            // Velopack は取消時にも終了コード 0 を返すため、登録が更新されたことを別に確認する。
             var updater = Path.Combine(installRoot, "Update.exe");
             if (uninstall?.GetValue("InstallLocation") is not string location
                 || !location.Equals(installRoot, StringComparison.OrdinalIgnoreCase)

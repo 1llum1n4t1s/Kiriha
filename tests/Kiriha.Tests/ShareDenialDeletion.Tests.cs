@@ -10,7 +10,6 @@ public sealed class ShareDenialDeletionTests : IDisposable
 {
     private readonly Func<string, FileAttributes> _originalReadAttributes = NetworkAuthenticationError.ReadAttributes;
 
-    // 控えた拒否が他のテストへ残らないよう、テストごとに別の共有にする。
     private readonly string _host = $"kiriha-{Guid.NewGuid():N}.invalid";
     private int _attempts;
 
@@ -126,6 +125,54 @@ public sealed class ShareDenialDeletionTests : IDisposable
 
         Assert.Equal(1326, result.NativeErrorCode);
         Assert.Equal(1, _attempts);
+    }
+
+    [Fact]
+    public void 改名の前に共有の認証を一度だけ確かめること()
+    {
+        FakeShare(_ => LogonFailure());
+
+        var result = FileOperationService.Rename($@"\\{_host}\share\memo.txt", $@"\\{_host}\share\MEMO.txt");
+
+        Assert.Equal(1326, result.NativeErrorCode);
+        Assert.Equal(1, _attempts);
+    }
+
+    [Fact]
+    public void 宛先の認証の拒否は控えること()
+    {
+        FakeShare(_ => LogonFailure());
+        using var temp = new TempDirectory("share-destination");
+        var destination = $@"\\{_host}\share\dest";
+
+        var result = FileOperationService.CopyOrMove([temp.CreateFile("a.txt")], destination, move: false);
+
+        Assert.Equal(1326, result.NativeErrorCode);
+        Assert.True(NetworkAuthenticationError.HasRecentDenial(destination));
+        Assert.Equal(1, _attempts);
+    }
+
+    [Fact]
+    public async Task 同じ戻し先のフォルダーは一度だけ確かめること()
+    {
+        using var temp = new TempDirectory("history-parent");
+        var parent = temp.CreateSubDirectory("back");
+        var checks = 0;
+        NetworkAuthenticationError.ReadAttributes = path =>
+        {
+            if (string.Equals(path, parent, StringComparison.Ordinal)) Interlocked.Increment(ref checks);
+            return _originalReadAttributes(path);
+        };
+        var entry = FileHistoryEntry.Moved(
+        [
+            .. new[] { "a.txt", "b.txt" }.Select(name =>
+                new FileOperationTransfer(Path.Combine(parent, name), temp.CreateFile(name))),
+        ]);
+
+        var execution = await FileHistoryExecutor.ExecuteAsync(entry, undo: true);
+
+        Assert.Equal(2, execution.CompletedCount);
+        Assert.Equal(1, checks);
     }
 
     [Fact]

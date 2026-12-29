@@ -116,11 +116,8 @@ public partial class MainWindow
 
         if (target is { Paths.Count: > 0 })
         {
-            // シェル拡張の項目は実在パスにだけ意味がある。取れなくてもメニューは出す（自前項目だけになる）。
             if (canShowShellMenu && TryGetPlatformHandle() is { } handle)
             {
-                // 統一メニューも Modern と同じく、シェルのサブメニューは表示しない。
-                // 展開は「その他のオプションを確認」の Win32 メニューへ委ねる。
                 session = ShellMenuSession.Create(
                     handle.Handle,
                     target.Paths,
@@ -243,7 +240,6 @@ public partial class MainWindow
             Invoke = () => ShowPropertiesForPaths(session, paths),
         });
 
-        // 自前で用意した以上、シェル側の同じ機能は重複させない
         excludedVerbs.Add("cut");
         excludedVerbs.Add("copy");
         excludedVerbs.Add("copyaspath");
@@ -251,11 +247,6 @@ public partial class MainWindow
         excludedVerbs.Add("delete");
         excludedVerbs.Add("properties");
 
-        // 共有は自前項目を廃止した後も除外し続ける。理由は重複ではなく、この項目が Kiriha からは
-        // 動かせないため: ModernSharing ハンドラーは表示先ウィンドウを CMINVOKECOMMANDINFOEX.hwnd
-        // ではなくエクスプローラーのサイトチェーンから取るので、自前ホストの IContextMenu::InvokeCommand
-        // では ERROR_INVALID_WINDOW_HANDLE (0x80070578) になる（2026-08-11 実測）。並べると
-        // 「押しても何も起きない項目」になるので出さない。
         excludedVerbs.Add("Windows.Share");
         excludedVerbs.Add("Windows.ModernShare");
     }
@@ -270,11 +261,8 @@ public partial class MainWindow
         var paths = target.Paths.ToList();
         var entries = new List<ExplorerMenuEntry>();
 
-        // 「PC」やごみ箱のような仮想パスは実体が無いので、実ファイル向けの項目は出さない
         var allDirectories = target.AllDirectories ?? paths.All(IsExistingDirectory);
 
-        // 既に excludedVerbs に入っている verb は「シェル側に任せる」の意味。Shell モードがこれを使い、
-        // 「開く」「貼り付け」をシェルの項目のまま残して二重に並べないようにする。
         if (paths.Count == 1 && !excludedVerbs.Contains("open"))
         {
             excludedVerbs.Add("open");
@@ -302,8 +290,6 @@ public partial class MainWindow
 
         if (allDirectories)
         {
-            // シェルの「お気に入りに追加」(pintohomefile) はエクスプローラーの Home 用で、
-            // Kiriha のお気に入りには出ない。同じ表示名が 2 つ並ぶのを避けてこちらを残す。
             excludedVerbs.Add("pintohomefile");
 
             entries.Add(new ExplorerMenuEntry
@@ -318,8 +304,6 @@ public partial class MainWindow
                 Glyph = GlyphPin,
                 Invoke = () => vm.PinFolderTabs(paths),
             });
-            // 全部が登録済みなら出さない（AddBookmark は重複を弾くので押しても何も起きず、
-            // お気に入りペインを右クリックしたときに「追加」と「削除」が並んで意味不明になる）
             if (paths.Any(p => vm.FindBookmark(p) is null))
             {
                 entries.Add(new ExplorerMenuEntry
@@ -336,7 +320,6 @@ public partial class MainWindow
                 });
             }
 
-            // 貼り付け先が 1 つに定まるときだけ。背景メニューはアイコン行が持っているので二重には出さない。
             if (paths.Count == 1 && !excludedVerbs.Contains("paste"))
             {
                 excludedVerbs.Add("paste");
@@ -403,7 +386,7 @@ public partial class MainWindow
             {
                 ReportPathFailure(vm, "Text.Menu.RunPowerShellAsAdmin", "Text.Launch.PowerShellFailed", error);
             }
-        }, 77) // SIID_SHIELD: UAC の昇格操作。
+        }, 77)
         {
             ReplacesShellVerbs = ["runas"],
         };
@@ -434,7 +417,6 @@ public partial class MainWindow
             return;
         }
 
-        // お気に入りは実体が消えていることがあるので、行の選択で開いたときと同じ確認経路へ通す
         if (target is { Source: ContextMenuSource.Bookmarks, BookmarkNodes: [{ } bookmark] })
         {
             _ = ActivateBookmarkAsync(bookmark, path, target.ViewModel);

@@ -25,11 +25,11 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
     private readonly Func<string, bool> _originalIsLocalRoot = NetworkAuthenticationError.IsLocalRoot;
     private readonly Func<string, string?> _originalReadLinkTarget = NetworkAuthenticationError.ReadLinkTarget;
 
-    // 一時フォルダーのドライブを、共有のルートとして扱わせる。
     public NetworkAuthenticationErrorTests()
     {
         DirectoryObservationService.RestartDelaysMilliseconds = [100];
         NetworkAuthenticationError.IsLocalRoot = _ => false;
+        NetworkAuthenticationError.ClearDenial(Path.GetTempPath());
     }
 
     public void Dispose()
@@ -85,7 +85,6 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
             await Task.Delay(1000);
             Assert.Equal(1, Volatile.Read(ref attempts));
 
-            // 止まっている間に届いたエラーでは、同じ共有の別のフォルダーでも再試行を始めない。
             RaiseError(paths[0], LogonFailure(64));
             RaiseError(paths[2], LogonFailure(64));
             await Task.Delay(400);
@@ -233,7 +232,6 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
 
         NetworkAuthenticationError.ReadAttributes = _originalReadAttributes;
         NetworkAuthenticationError.ThrowIfDenied(scope.Directory, automatic: false);
-        // 通った後は、控えた拒否を自動の読み込みにも使わない。
         NetworkAuthenticationError.ThrowIfDenied(scope.Directory, automatic: true);
     }
 
@@ -314,7 +312,6 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
         var read = UseLinks(new Dictionary<string, string> { [link] = share.Root + @"\item" });
         NetworkAuthenticationError.RecordDenial(share.Root + @"\item", LogonFailure());
 
-        // 配下の項目のリンクを読むだけでも、リンク越しに共有へ触れる。
         Assert.All(Enumerable.Range(0, 20), index => Assert.True(IsAccessDenied(null, $@"{link}\{index}.png")));
         Assert.DoesNotContain(read, path => path.StartsWith(link + @"\", StringComparison.OrdinalIgnoreCase));
         Assert.Equal(0, share.Attempts);

@@ -34,11 +34,8 @@ public sealed class ShellIntegrationTests
         Assert.Equal(contextMenu, WindowsIntegrationService.IsExplorerMenuEnabled());
         Assert.Equal(defaultApp, WindowsIntegrationService.IsDefaultFolderAppEnabled());
 
-        // Directory\shell\Kiriha は共有。どちらかが ON の間は残る。
         Assert.Equal(contextMenu || defaultApp, VerbCommand(DirectoryClass) is not null);
-        // 背景の右クリックは右クリックメニュー専用。
         Assert.Equal(contextMenu, VerbCommand(BackgroundClass) is not null);
-        // ドライブは既定フォルダーアプリ専用。
         Assert.Equal(defaultApp, VerbCommand(DriveClass) is not null);
         Assert.Equal(defaultApp ? "Kiriha" : null, DefaultVerb(DirectoryClass));
         Assert.Equal(defaultApp ? "Kiriha" : null, DefaultVerb(DriveClass));
@@ -174,7 +171,6 @@ public sealed class ShellIntegrationTests
 
         Assert.True(WindowsIntegrationService.IsDefaultFolderAppEnabled());
         Assert.NotNull(VerbCommand(DirectoryClass));
-        // 背景 verb まで消えていた＝右クリックメニューは OFF だったので、勝手に復活させない。
         Assert.False(WindowsIntegrationService.IsExplorerMenuEnabled());
         Assert.Null(VerbCommand(BackgroundClass));
     }

@@ -12,8 +12,6 @@ namespace Kiriha.Tests;
 [Collection(AppStorageCollection.Name)]
 public sealed class MainWindowViewModelInstanceTests
 {
-    // ---- コンストラクター: タブの復元 ----
-
     [Fact]
     public void 固定タブを復元し前回選択していたものを選ぶ()
     {
@@ -83,8 +81,6 @@ public sealed class MainWindowViewModelInstanceTests
         Assert.True(vm.Tabs[0].IsSettingsTab);
     }
 
-    // ---- コンストラクター: 設定の正規化 ----
-
     [Theory]
     [InlineData(nameof(AppSettings.SidebarWidth), 50, 230)]
     [InlineData(nameof(AppSettings.SidebarWidth), 700, 230)]
@@ -116,7 +112,6 @@ public sealed class MainWindowViewModelInstanceTests
         }
     }
 
-    // 幅の一部は設定へ書き戻さず ViewModel の値だけを正規化するため、見る場所を分ける。
     private static double GetDimension(MainWindowViewModel vm, string field) => field switch
     {
         nameof(AppSettings.SidebarWidth) => vm.Settings.SidebarWidth,
@@ -188,8 +183,6 @@ public sealed class MainWindowViewModelInstanceTests
         var saved = host.LoadSaved();
         Assert.Equal((0.5, true, 1.5), (saved.VideoVolume, saved.VideoMuted, saved.VideoRate));
     }
-
-    // ---- タブの変更通知 ----
 
     [Fact]
     public void アイコンの大きさは既定として設定へ引き継ぐ()
@@ -274,8 +267,6 @@ public sealed class MainWindowViewModelInstanceTests
 
         Assert.Contains(nameof(MainWindowViewModel.WindowTitle), notified);
     }
-
-    // ---- タブを閉じる（RemoveTab） ----
 
     [Fact]
     public async Task 閉じたタブのパスを記憶する()
@@ -381,8 +372,6 @@ public sealed class MainWindowViewModelInstanceTests
 
         Assert.Equal((1, 0), (vm.Tabs.Count, vm.ClosedTabPaths.Count));
     }
-
-    // ---- タブの一括管理（ExecuteTabManagement） ----
 
     [Fact]
     public void 左を閉じるは固定タブを残して左側の通常タブを閉じる()
@@ -583,8 +572,6 @@ public sealed class MainWindowViewModelInstanceTests
         Assert.Single(vm.Tabs);
     }
 
-    // ---- 設定のリセット ----
-
     [Fact]
     public void 設定のリセットは変更した設定を既定へ戻し表示言語を保ち既定の表示と並びを通知する()
     {
@@ -603,7 +590,6 @@ public sealed class MainWindowViewModelInstanceTests
                 settings.GalleryMlStrengthPercent = 40;
             });
             var vm = host.ViewModel;
-            // 開いているタブの読み込みの通知は、UI スレッドの無いテストでは別スレッドから届く
             var notified = new System.Collections.Concurrent.ConcurrentQueue<string?>();
             vm.PropertyChanged += (_, e) => notified.Enqueue(e.PropertyName);
 
@@ -646,8 +632,6 @@ public sealed class MainWindowViewModelInstanceTests
             (computer.ViewMode, string.Join(",", tab.Entries.Select(e => e.Name))));
     }
 
-    // ---- 移動先の既定表示 ----
-
     [Fact]
     public async Task 表示方法を覚えていないフォルダーへ移動すると設定した既定の表示方法になる()
     {
@@ -659,8 +643,6 @@ public sealed class MainWindowViewModelInstanceTests
 
         Assert.Equal((second, ViewMode.List), (tab.CurrentPath, tab.ViewMode));
     }
-
-    // ---- 改名への追従 ----
 
     [Fact]
     public async Task 大文字小文字だけの改名は配下を開いたタブとお気に入りの表記も変える()
@@ -679,6 +661,19 @@ public sealed class MainWindowViewModelInstanceTests
         var expected = Path.Combine(newPath, "inner");
         await TestWait.WaitUntilAsync(() => tab.CurrentPath == expected, "タブが新しい表記へ移る");
         Assert.Equal((newPath, expected), (vm.BookmarkItems.Single().Path, tab.CurrentPath));
+    }
+
+    [Fact]
+    public void 改名したフォルダーと配下はクイックアクセスの保存した位置に残る()
+    {
+        using var host = new MainWindowViewModelHost((settings, temp) => settings.QuickAccessOrder =
+            [temp.Combine("docs"), temp.Combine(@"docs\inner"), temp.Combine("docs2")]);
+
+        host.ViewModel.FollowRename(host.Temp.Combine("docs"), host.Temp.Combine("files"));
+
+        Assert.Equal(
+            [host.Temp.Combine("files"), host.Temp.Combine(@"files\inner"), host.Temp.Combine("docs2")],
+            host.ViewModel.Settings.QuickAccessOrder);
     }
 
     /// <summary>名前ごとに一時フォルダーを作り、そのタブを背景で追加する。戻り値は追加順のタブと最後のタブ。</summary>

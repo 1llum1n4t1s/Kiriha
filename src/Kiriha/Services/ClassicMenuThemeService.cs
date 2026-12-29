@@ -11,7 +11,6 @@ namespace Kiriha.Services;
 /// </summary>
 internal static partial class ClassicMenuThemeService
 {
-    // SetPreferredAppMode の引数（Explorer 内部の PreferredAppMode 列挙に対応）
     private const int ForceDark = 2;
     private const int ForceLight = 3;
 
@@ -55,7 +54,6 @@ internal static partial class ClassicMenuThemeService
             return;
         }
 
-        // 名前なし（ordinal のみ）のエクスポートのため GetProcAddress を序数で直接呼ぶ
         _setPreferredAppMode = (delegate* unmanaged<int, int>)GetProcAddress(module, 135);
         _flushMenuThemes = (delegate* unmanaged<void>)GetProcAddress(module, 136);
     }

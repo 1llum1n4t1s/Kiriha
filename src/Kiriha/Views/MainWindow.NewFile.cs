@@ -30,10 +30,8 @@ public partial class MainWindow
         catalog.RefreshIfStale();
         if (!catalog.HasScanned)
         {
-            // 起動直後に押された場合だけ、短く待って Windows の項目も並べる。
             await catalog.WaitForFirstScanAsync(NewFileFirstScanWait);
 
-            // 待つ間にタブが切り替わっていたら、別のタブへ作ってしまわないよう開かない。
             if (!ReferenceEquals(button.DataContext, tab) || !tab.CanCreateNew)
             {
                 return;
@@ -50,7 +48,6 @@ public partial class MainWindow
         var separated = false;
         foreach (var choice in choices)
         {
-            // 利用者の項目と Windows の項目の境目に区切り線を入れる。
             if (choice.IsFromWindows && !separated && flyout.Items.Count > 0)
             {
                 flyout.Items.Add(new Separator());
@@ -158,8 +155,6 @@ public partial class MainWindow
             });
         }
 
-        // Windows の「新規作成」は同じ役割なので外す（フォルダーは BuildNewFolderShellItem が代わりに出す）。
-        // アイコンは、シェルの標準アイコンだと白紙の書類しか無いので、ツールバーと同じ字形をアクセントカラーで描く。
         return new ShellMenuExtraItem(LocalizationService.Text("Text.Command.NewFile"), static () => { }, StockIconDocument)
         {
             Glyph = GlyphNewFile,

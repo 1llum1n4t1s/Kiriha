@@ -53,18 +53,18 @@ internal static class TempFileCleanup
             foreach (var file in Directory.EnumerateFiles(path, "*", SearchOption.AllDirectories))
             {
                 try { File.SetAttributes(file, FileAttributes.Normal); }
-                catch (Exception) { /* 消せる限りで良い */ }
+                catch (Exception) { }
             }
 
             foreach (var directory in Directory.EnumerateDirectories(path, "*", SearchOption.AllDirectories))
             {
                 try { new DirectoryInfo(directory).Attributes = FileAttributes.Directory; }
-                catch (Exception) { /* 消せる限りで良い */ }
+                catch (Exception) { }
             }
         }
-        catch (Exception) { /* 列挙自体が失敗しても削除を試みる */ }
+        catch (Exception) { }
 
         try { Directory.Delete(path, recursive: true); }
-        catch (Exception) { /* 一時ディレクトリの残骸はテスト失敗にしない */ }
+        catch (Exception) { }
     }
 }

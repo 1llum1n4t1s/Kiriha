@@ -18,7 +18,7 @@ public sealed class MediaViewerViewModelFileOperationsTests : IDisposable
     public void Dispose()
     {
         FileUndoService.ClearForTests();
-        Directory.Delete(_directory, recursive: true);
+        TempFileCleanup.DeleteRecursive(_directory);
     }
 
     private Task Run(Func<Task> test) => UiThread.Instance.Run(async () =>

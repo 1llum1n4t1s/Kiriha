@@ -203,7 +203,6 @@ public sealed partial class ExtendedPathDeleterTests
             result = ExtendedPathDeleter.DeleteAll([target]);
         }
 
-        // 共有違反（32）の 1 件だけ。親の sub と target の「空でない」は記録しない。
         Assert.Equal([(locked, 32)], result.Failures.Select(failure => (failure.Path, failure.Win32Error)));
         Assert.True(File.Exists(locked));
     }
@@ -221,7 +220,6 @@ public sealed partial class ExtendedPathDeleterTests
     [Fact]
     public void ドライブのルートは保護の判定で拒否する()
     {
-        // 実在のルートは判定だけを確かめ、DeleteAll へは渡さない（退行したときに実際に消してしまうため）。
         var root = Path.GetPathRoot(Path.GetTempPath())!;
 
         Assert.True(ExtendedPathDeleter.IsProtected(root));
@@ -253,7 +251,6 @@ public sealed partial class ExtendedPathDeleterTests
         var alias = temp.Combine("alias");
         TestJunction.Create(alias, guarded);
 
-        // 文字列では alias の下は保護されていないが、実パスは guarded の下で保護されている。
         var result = ExtendedPathDeleter.DeleteAll(
             [Path.Combine(alias, "inner.txt")],
             isProtected: path => path.Contains("guarded", StringComparison.OrdinalIgnoreCase));
@@ -265,8 +262,6 @@ public sealed partial class ExtendedPathDeleterTests
     [Fact]
     public void 認識できない形のパスは削除しない()
     {
-        // 一時フォルダーの外のパスは DeleteAll へ渡さない。DeleteAll が最初に使う変換（ToExtendedPath）が拒否することと、
-        // 保護の判定が拒否することを、純関数で確かめる。
         string[] unrecognized = [@"\\?\Volume{00000000-0000-0000-0000-000000000000}\x", @"\\?\GLOBALROOT\x", @"\\.\NUL", "C:keep.txt", @"relative\keep.txt"];
 
         Assert.All(unrecognized, path => Assert.Null(ExtendedPathDeleter.ToExtendedPath(path)));
@@ -334,8 +329,6 @@ public sealed partial class ExtendedPathDeleterTests
         TestJunction.Create(alias, guarded);
         var seen = new List<string>();
 
-        // alias 自体はリンクなので、実パスは alias の位置を返す（リンクの中へは入らない）。ルートのハンドルから
-        // 求めた実パスが判定に渡ること（\\?\ 付きの実パスが 1 回渡る）を確かめる。
         var result = ExtendedPathDeleter.DeleteAll([alias], isProtected: path =>
         {
             seen.Add(path);
@@ -408,6 +401,26 @@ public sealed partial class ExtendedPathDeleterTests
     }
 
     [Fact]
+    public void 保護する場所の一覧が欠けていないこと()
+    {
+        string[] Folders(params Environment.SpecialFolder[] specials)
+            => [.. specials.Select(special => Path.TrimEndingDirectorySeparator(Environment.GetFolderPath(special)))
+                .Where(folder => folder.Length > 0)];
+
+        var trees = new[]
+        {
+            Environment.SpecialFolder.Windows,
+            Environment.SpecialFolder.System,
+            Environment.SpecialFolder.ProgramFiles,
+            Environment.SpecialFolder.ProgramFilesX86,
+            Environment.SpecialFolder.CommonApplicationData,
+        };
+
+        Assert.Equal(Folders(trees), ExtendedPathDeleter.ProtectedTrees());
+        Assert.Equal(Folders([.. trees, Environment.SpecialFolder.UserProfile]), ExtendedPathDeleter.CriticalFolders());
+    }
+
+    [Fact]
     public void 事前の列挙は葉がNULの項目をすべて集め対象自身がNULならそれも含める()
     {
         using var temp = new TempDirectory("ext-scan");
@@ -428,7 +441,6 @@ public sealed partial class ExtendedPathDeleterTests
         {
             var scan = ExtendedPathDeleter.FindNulLeaves(targets);
 
-            // NUL ディレクトリの中へは入らない。NUL.txt は NUL ではない。無い対象は飛ばす。
             Assert.Equal(
                 new[] { topNul, deepNul, selfNul }.Order(StringComparer.OrdinalIgnoreCase),
                 scan.Paths.Order(StringComparer.OrdinalIgnoreCase));
@@ -451,10 +463,8 @@ public sealed partial class ExtendedPathDeleterTests
         }
 
         var second = temp.CreateSubDirectory("second");
-        // 名前順で NUL より前（a1.txt）に並ぶ項目を 1 つ置く。
         File.WriteAllText(Path.Combine(second, "a1.txt"), "x");
         File.WriteAllText(@"\\?\" + Path.Combine(second, "NUL"), "x");
-        // 直下に大量の項目があり、NUL は名前順で最後（f01〜f30 の後）にある。
         var wide = temp.CreateSubDirectory("wide");
         for (var i = 1; i <= 30; i++)
         {
@@ -463,26 +473,20 @@ public sealed partial class ExtendedPathDeleterTests
 
         File.WriteAllText(@"\\?\" + Path.Combine(wide, "NUL"), "x");
 
-        // このテストは、NTFS がディレクトリを名前順（a1.txt < NUL、f01〜f30 < NUL の順）で列挙することに頼っている。
-        // 「上限の先にある NUL は見つからない」という期待は、その列挙順が前提。別の列挙順の
-        // ファイルシステムでは成り立たないため、順序を変える変更や別のボリュームでの実行では見直す。
         try
         {
             var plenty = ExtendedPathDeleter.FindNulLeaves([first, second, wide]);
             Assert.Equal(2, plenty.Paths.Count);
             Assert.False(plenty.LimitReached);
 
-            // first が 3 件を使い、残り 1 件では second の a1.txt だけで打ち切られ、その先の NUL は見つからない。
             var shared = ExtendedPathDeleter.FindNulLeaves([first, second], limit: 4);
             Assert.Empty(shared.Paths);
             Assert.True(shared.LimitReached);
 
-            // 直下に大量の項目があっても、上限で読むのをやめる（上限の先にある NUL は見つからない）。
             var cutOff = ExtendedPathDeleter.FindNulLeaves([wide], limit: 5);
             Assert.Empty(cutOff.Paths);
             Assert.True(cutOff.LimitReached);
 
-            // 上限に十分な余裕があれば、上限以降の対象の NUL も見つかる。
             var enough = ExtendedPathDeleter.FindNulLeaves([first, second], limit: 100);
             Assert.Single(enough.Paths);
             Assert.EndsWith(@"second\NUL", enough.Paths[0], StringComparison.OrdinalIgnoreCase);
@@ -508,12 +512,10 @@ public sealed partial class ExtendedPathDeleterTests
 
         try
         {
-            // exact の直下は NUL を含めてちょうど 4 件。残り 0 件のあとに空のフォルダーを調べても、打ち切りではない。
             var scan = ExtendedPathDeleter.FindNulLeaves([exact, empty], limit: 4);
             Assert.Single(scan.Paths);
             Assert.False(scan.LimitReached);
 
-            // 1 件足りないと、読み残しがあるので打ち切り。
             var shortOfOne = ExtendedPathDeleter.FindNulLeaves([exact], limit: 3);
             Assert.True(shortOfOne.LimitReached);
         }
@@ -540,7 +542,6 @@ public sealed partial class ExtendedPathDeleterTests
 
         try
         {
-            // a.txt・sub・sub\b.txt・link の 4 件（リンクの中へは入らない）。NUL のファイルはフォルダーに数えない。
             var all = ExtendedPathDeleter.CountNulContents([nulDir, nulFile]);
             Assert.Equal(new NulContents(1, 4, false), all);
 

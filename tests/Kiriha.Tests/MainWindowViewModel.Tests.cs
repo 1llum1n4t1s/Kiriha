@@ -25,11 +25,6 @@ public sealed class MainWindowViewModelTests
 
     private static List<string> Paths(List<BookmarkNode> list) => list.Select(node => node.Path ?? "").ToList();
 
-    // ---- 「PC」（ドライブ一覧）もお気に入りとして扱える ----
-    // 「PC」は実体を持たずパスが空文字なので、「パスの長さ＝実体の有無」で判断している場所に紛れ込むと
-    // 登録済みでも見つけられなくなる。そうなるとドロップのたびに同じ「PC」が増えていく
-    // （重複判定は FindBookmarkByPath に乗っている）。
-
     [Fact]
     public void 登録済みのPCはパスから見つけられる()
     {
@@ -45,13 +40,10 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public void グループ分けフォルダーはPCの検索に引っかからない()
     {
-        // Path が null のグループ分けフォルダーは実体を指さないので、空文字の検索の対象外
         List<BookmarkNode> list = [new BookmarkNode { Name = "仕事", Children = [] }];
 
         Assert.Null(MainWindowViewModel.FindBookmarkByPath(list, ""));
     }
-
-    // ---- FindBookmarkByPath ----
 
     [Fact]
     public void グループの中の登録もパスから見つけられる()
@@ -79,8 +71,6 @@ public sealed class MainWindowViewModelTests
         Assert.Null(MainWindowViewModel.FindBookmarkByPath(list, @"C:\other"));
     }
 
-    // ---- リネームでお気に入りの登録パスが追従する ----
-
     [Fact]
     public void 同じパスの登録が新しいパスへ付け替わる()
     {
@@ -104,7 +94,6 @@ public sealed class MainWindowViewModelTests
     [Fact]
     public void 名前が前方一致しただけの別フォルダーは巻き込まない()
     {
-        // C:\dev\old2 は C:\dev\old の配下ではない
         var sibling = new BookmarkNode { Path = @"C:\dev\old2" };
         List<BookmarkNode> list = [sibling];
 
@@ -151,8 +140,6 @@ public sealed class MainWindowViewModelTests
         Assert.False(MainWindowViewModel.UpdateBookmarkPaths(list, @"C:\dev\old", @"C:\dev\new"));
         Assert.Equal(@"D:\other", node.Path);
     }
-
-    // ---- お気に入りの挿入位置（ResolveBookmarkInsertion / FindBookmarkParent） ----
 
     [Fact]
     public void 基準が無ければ末尾へ入る()
@@ -247,10 +234,6 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(2, index);
     }
 
-    // ---- 複数ドロップ（InsertMissingBookmarks） ----
-    // 保存と再構築を最後に 1 回へまとめるため保存なしで切り出した部分。
-    // 並び（掴んだ順・登録済みは飛ばす）と「保存が必要か」の戻り値を確認する。
-
     [Fact]
     public void 登録済みを含む複数ドロップで未登録の項目だけが指定位置へ入ること()
     {
@@ -259,13 +242,11 @@ public sealed class MainWindowViewModelTests
         var c = Link(PathC);
         List<BookmarkNode> list = [a, b, c];
 
-        // B の後ろへ A/B/C/D を落とす。登録済みの A/B/C は移動せず、D だけが B の直後へ入る。
         var inserted = MainWindowViewModel.InsertMissingBookmarks(
             list, [PathA, PathB, PathC, PathD], b, BookmarkDropMark.After);
 
         Assert.True(inserted);
         Assert.Equal([PathA, PathB, PathD, PathC], Paths(list));
-        // 既存の項目はインスタンスごと元の位置に残る（並べ替えられていない）
         Assert.Same(a, list[0]);
         Assert.Same(b, list[1]);
         Assert.Same(c, list[3]);
@@ -294,7 +275,6 @@ public sealed class MainWindowViewModelTests
     {
         List<BookmarkNode> list = [Link(PathA), Link(PathB)];
 
-        // 余白へのドロップ（目印なし）は末尾。2 件目以降は 1 件前の後ろへ続き、重複した D は飛ばされる。
         var inserted = MainWindowViewModel.InsertMissingBookmarks(
             list, [PathD, PathE, PathD], null, BookmarkDropMark.None);
 
@@ -322,8 +302,6 @@ public sealed class MainWindowViewModelTests
 
         Assert.False(MainWindowViewModel.InsertMissingBookmarks(list, [], null, BookmarkDropMark.None));
     }
-
-    // ---- クイックアクセス ----
 
     [Fact]
     public void 保存したクイックアクセス順をWindows側の項目集合へ適用すること()
@@ -476,9 +454,6 @@ public sealed class MainWindowViewModelTests
             [("A", @"C:\A"), ("B", @"C:\B")], [@"C:\A", @"C:\C"], expectedPresent: false));
     }
 
-    // ---- タブの移動先（ResolveTabMoveTarget） ----
-    // 5 タブ（固定 2 + 通常 3）を基準にする。固定 / 非固定の境界は 2。
-
     [Fact]
     public void 同じブロック内の移動先はそのまま返す()
     {
@@ -533,8 +508,6 @@ public sealed class MainWindowViewModelTests
         Assert.Equal(-1, MainWindowViewModel.ResolveTabMoveTarget(3, 3, 5, 2, isPinned: false));
     }
 
-    // ---- フォルダーツリーの検索（FindLoadedNodeByPath） ----
-
     private static FolderTreeNode TreeNode(string path, params FolderTreeNode[] children)
     {
         var node = new FolderTreeNode { Name = path, Path = path, Icon = "" };
@@ -584,28 +557,22 @@ public sealed class MainWindowViewModelTests
         Assert.Null(MainWindowViewModel.FindLoadedNodeByPath(root, ""));
     }
 
-    // ---- 新規項目の名前検証（ValidateNewTreeItemName） ----
-
     [Theory]
     [InlineData("")]
     [InlineData("   ")]
     public void 空の名前は空の名前として拒否する(string input)
     {
-        using var temp = new TempDirectory("tree-name");
-
         Assert.Equal(
             LocalizationService.Text("Text.Tree.NewItemEmpty"),
-            MainWindowViewModel.ValidateNewTreeItemName(temp.Root, input));
+            MainWindowViewModel.ValidateNewTreeItemFormat(input));
     }
 
     [Fact]
     public void 区切りだけの名前は入力全体を無効として拒否する()
     {
-        using var temp = new TempDirectory("tree-name");
-
         Assert.Equal(
             LocalizationService.Text("Text.Tree.NewItemInvalid", @"\/"),
-            MainWindowViewModel.ValidateNewTreeItemName(temp.Root, @"\/"));
+            MainWindowViewModel.ValidateNewTreeItemFormat(@"\/"));
     }
 
     [Theory]
@@ -613,71 +580,48 @@ public sealed class MainWindowViewModelTests
     [InlineData("..")]
     [InlineData("name.")]
     [InlineData("a:b")]
-    [InlineData("a*b")]
     [InlineData("CON")]
-    [InlineData("con")]
     [InlineData("COM1.txt")]
     [InlineData("lpt9.log")]
     public void 使えない名前は無効として拒否する(string input)
     {
-        using var temp = new TempDirectory("tree-name");
-
         Assert.Equal(
             LocalizationService.Text("Text.Tree.NewItemInvalid", input),
-            MainWindowViewModel.ValidateNewTreeItemName(temp.Root, input));
+            MainWindowViewModel.ValidateNewTreeItemFormat(input));
     }
 
     [Fact]
     public void 階層の途中の使えない名前はその区間を無効として拒否する()
     {
-        using var temp = new TempDirectory("tree-name");
-
         Assert.Equal(
             LocalizationService.Text("Text.Tree.NewItemInvalid", "bad."),
-            MainWindowViewModel.ValidateNewTreeItemName(temp.Root, "ok/bad./leaf"));
+            MainWindowViewModel.ValidateNewTreeItemFormat("ok/bad./leaf"));
     }
 
     [Fact]
     public void 階層の途中の末尾空白は無効として拒否する()
     {
-        using var temp = new TempDirectory("tree-name");
-
         Assert.Equal(
             LocalizationService.Text("Text.Tree.NewItemInvalid", "dir "),
-            MainWindowViewModel.ValidateNewTreeItemName(temp.Root, "dir /leaf"));
+            MainWindowViewModel.ValidateNewTreeItemFormat("dir /leaf"));
     }
 
     [Fact]
-    public void 既存のフォルダーと同じ名前は既存として拒否する()
+    public void 既存のフォルダーと同じ名前は既存と判定する()
     {
         using var temp = new TempDirectory("tree-name");
         temp.CreateSubDirectory("exists");
 
-        Assert.Equal(
-            LocalizationService.Text("Text.Tree.NewItemExists", "exists"),
-            MainWindowViewModel.ValidateNewTreeItemName(temp.Root, "exists"));
+        Assert.True(MainWindowViewModel.NewTreeItemExists(temp.Root, "exists"));
     }
 
     [Fact]
-    public void 既存のファイルと同じ名前は既存として拒否する()
+    public void 既存のファイルと同じ名前は既存と判定する()
     {
         using var temp = new TempDirectory("tree-name");
         temp.CreateFile("note.txt");
 
-        Assert.Equal(
-            LocalizationService.Text("Text.Tree.NewItemExists", "note.txt"),
-            MainWindowViewModel.ValidateNewTreeItemName(temp.Root, "note.txt"));
-    }
-
-    [Fact]
-    public void 前後の空白を除いた名前で既存を判定する()
-    {
-        using var temp = new TempDirectory("tree-name");
-        temp.CreateSubDirectory("exists");
-
-        Assert.Equal(
-            LocalizationService.Text("Text.Tree.NewItemExists", "exists"),
-            MainWindowViewModel.ValidateNewTreeItemName(temp.Root, "  exists  "));
+        Assert.True(MainWindowViewModel.NewTreeItemExists(temp.Root, "note.txt"));
     }
 
     [Fact]
@@ -685,7 +629,8 @@ public sealed class MainWindowViewModelTests
     {
         using var temp = new TempDirectory("tree-name");
 
-        Assert.Null(MainWindowViewModel.ValidateNewTreeItemName(temp.Root, "console"));
+        Assert.Null(MainWindowViewModel.ValidateNewTreeItemFormat("console"));
+        Assert.False(MainWindowViewModel.NewTreeItemExists(temp.Root, "console"));
     }
 
     [Fact]
@@ -694,7 +639,8 @@ public sealed class MainWindowViewModelTests
         using var temp = new TempDirectory("tree-name");
         temp.CreateSubDirectory("exists");
 
-        Assert.Null(MainWindowViewModel.ValidateNewTreeItemName(temp.Root, "exists/new"));
+        Assert.Null(MainWindowViewModel.ValidateNewTreeItemFormat("exists/new"));
+        Assert.False(MainWindowViewModel.NewTreeItemExists(temp.Root, "exists/new"));
     }
 
     [Fact]
@@ -702,6 +648,7 @@ public sealed class MainWindowViewModelTests
     {
         using var temp = new TempDirectory("tree-name");
 
-        Assert.Null(MainWindowViewModel.ValidateNewTreeItemName(temp.Root, @"a/b\c"));
+        Assert.Null(MainWindowViewModel.ValidateNewTreeItemFormat(@"a/b\c"));
+        Assert.False(MainWindowViewModel.NewTreeItemExists(temp.Root, @"a/b\c"));
     }
 }

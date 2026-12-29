@@ -127,19 +127,16 @@ public sealed class MainWindowViewModelTreeTests
         var vm = host.ViewModel;
         var (root, a, _) = AttachTree(host);
 
-        // ツリー表示でない
         vm.SidebarTreeSelectedItem = a;
         await vm.BeginNewTreeItemAsync(isFile: false);
         Assert.DoesNotContain(a.Children, c => c is NewTreeItemNode);
 
         EnterTreeMode(vm);
 
-        // 作成先なし（PC のような Path が空のノードと、選択なし）
         var placeholder = new FolderTreeNode { Name = "PC", Path = "", Icon = "" };
         await vm.BeginNewTreeItemAsync(isFile: false, placeholder);
         Assert.Empty(placeholder.Children);
 
-        // 破棄済みのノード
         a.Discard();
         await vm.BeginNewTreeItemAsync(isFile: false, a);
         Assert.DoesNotContain(a.Children, c => c is NewTreeItemNode);
@@ -180,7 +177,6 @@ public sealed class MainWindowViewModelTreeTests
         Assert.False(committed);
         Assert.Equal(argument is null ? LocalizationService.Text(key) : LocalizationService.Text(key, argument), input.ValidationError);
         Assert.Same(input, parent.Children[0]);
-        // 作成先 a には最初から b だけがある
         Assert.Equal([Path.Combine(parent.Path, "b")], Directory.EnumerateFileSystemEntries(parent.Path));
     }
 
@@ -204,7 +200,6 @@ public sealed class MainWindowViewModelTreeTests
     {
         using var host = new MainWindowViewModelHost();
         var (input, parent) = await BeginInputAsync(host);
-        // 1 要素が 255 文字を超える名前は検証を通るが、実際の作成で失敗する
         input.EditText = new string('n', 300) + ".txt";
 
         var committed = await host.ViewModel.CommitNewTreeItemAsync();

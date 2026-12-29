@@ -108,7 +108,6 @@ public sealed partial class ExplorerContextMenu : ContextMenu
         {
             if (entry.IsSeparator)
             {
-                // 先頭・末尾・連続の区切り線は出さない（項目を条件で間引くと簡単に発生する）
                 if (controls.Count == 0 || controls[^1] is Separator)
                 {
                     continue;
@@ -138,11 +137,8 @@ public sealed partial class ExplorerContextMenu : ContextMenu
     {
         var item = new MenuItem
         {
-            // ファイル名などの「_」がアクセスキーとして消えないように重ねる
             Header = entry.Text.Replace("_", "__", StringComparison.Ordinal),
             IsEnabled = entry.IsEnabled,
-            // テンプレート側の「ショートカット表記」列がここを読む。KeyGesture ではなく文字列なのは、
-            // シェルから来る表記が言語や拡張ごとに任意の文字列だから。
             Tag = entry.Shortcut,
             Icon = BuildIcon(entry),
         };
@@ -259,7 +255,6 @@ public sealed partial class ExplorerContextMenu : ContextMenu
         _session = null;
         _afterInvoke = null;
 
-        // ポップアップが実際に消えてから実行する（クラス冒頭の注記を参照）。
         Dispatcher.UIThread.Post(
             () =>
             {
@@ -277,8 +272,6 @@ public sealed partial class ExplorerContextMenu : ContextMenu
                 }
                 finally
                 {
-                    // 項目が持つ Image はセッション所有のビットマップを指しているので、
-                    // 破棄より先に手放す（このインスタンスは使い捨てで再表示しない）。
                     Items.Clear();
                     _headerEntries = [];
                     session?.Dispose();

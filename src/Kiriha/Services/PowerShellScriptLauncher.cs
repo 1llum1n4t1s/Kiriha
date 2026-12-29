@@ -42,8 +42,6 @@ internal static class PowerShellScriptLauncher
 
     private static string ResolvePowerShellExecutable()
     {
-        // 閲覧先や PATH 上の同名 exe を昇格させない。PowerShell 7 の標準配置と Store の
-        // 正規エイリアスを優先し、どちらも無い環境だけ Windows PowerShell へ切り替える。
         var installed = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles),
             "PowerShell", "7", "pwsh.exe");
         if (File.Exists(installed)) return installed;

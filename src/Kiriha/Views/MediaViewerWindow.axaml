@@ -155,6 +155,14 @@
                                 Content="{DynamicResource Text.Gallery.Ml}"
                                 AutomationProperties.Name="{DynamicResource Text.Gallery.MlTip}"
                                 ToolTip.Tip="{DynamicResource Text.Gallery.MlTip}" />
+                        <!-- 動画の高画質化。進行中は割合を表示し、押すと中止する。 -->
+                        <Button Classes="videobtn" Width="NaN" MinWidth="32" Padding="10,0" Margin="8,0,0,0"
+                                IsVisible="{Binding IsVideoEnhanceVisible}"
+                                Command="{Binding ToggleCommand, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
+                                CommandParameter="{Binding Current.FullPath}"
+                                Content="{Binding ButtonText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
+                                AutomationProperties.Name="{Binding ButtonText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
+                                ToolTip.Tip="{Binding TipText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}" />
                         </WrapPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="12,0,0,0">
@@ -258,6 +266,7 @@
                    IsVisible="{Binding IsFilmstripVisible}"
                    DragDelta="FilmstripThumb_DragDelta" />
             <ListBox x:Name="Filmstrip" Grid.Row="2"
+                     AutomationProperties.Name="{DynamicResource Text.Viewer.Filmstrip}"
                      PointerWheelChanged="Filmstrip_PointerWheelChanged"
                      PointerReleased="Filmstrip_PointerReleased"
                      IsVisible="{Binding IsFilmstripVisible}"

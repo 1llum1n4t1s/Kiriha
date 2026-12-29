@@ -28,7 +28,6 @@ public partial class MainWindow
             return;
         }
 
-        // 右ボタンドラッグを終えた直後のリリースではメニューを出さない（一覧・左ペインと同じ規則）
         if (_suppressContextMenuAfterDrag)
         {
             _suppressContextMenuAfterDrag = false;
@@ -44,14 +43,12 @@ public partial class MainWindow
         var node = (e.Source as Visual)?.FindAncestorOfType<FolderTreeRow>(true)?.Node;
         if (node is NewTreeItemNode)
         {
-            // 入力中の行はメニューの対象にしない（確定・取り消しの操作を邪魔しないため）
             return;
         }
 
         e.Handled = true;
         var screen = this.PointToScreen(e.GetPosition(this));
 
-        // PC（ドライブ一覧）と余白は実在するフォルダーではないので、ツリー自体の操作だけ出す
         var target = node is { Path.Length: > 0 } folder
             ? new ContextMenuTarget(ContextMenuSource.Tree, [folder.Path], vm, screen)
             {
@@ -70,9 +67,6 @@ public partial class MainWindow
         var entries = new List<ExplorerMenuEntry>();
         if (node is { Path.Length: > 0 } target)
         {
-            // ツリー固有の項目にはグリフを付けない。Segoe に「新規ファイル」「すべて折りたたむ」に
-            // ちょうど合う字体が無く、近い字を当てると Windows 10 の Segoe MDL2 で豆腐になる恐れがある
-            // （ExplorerContextMenu は Glyph が null なら余白だけ空けて描く）。
             entries.Add(new ExplorerMenuEntry
             {
                 Text = LocalizationService.Text("Text.Tree.NewFile"),

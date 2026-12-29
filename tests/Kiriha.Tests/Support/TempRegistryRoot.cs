@@ -44,7 +44,6 @@ internal sealed class TempRegistryRoot : IDisposable
         }
         catch (Exception)
         {
-            // 後片付けの失敗はテスト結果に影響させない。
         }
     }
 }

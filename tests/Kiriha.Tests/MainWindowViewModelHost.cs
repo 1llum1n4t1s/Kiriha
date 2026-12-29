@@ -32,7 +32,6 @@ internal sealed class MainWindowViewModelHost : IDisposable
     public void Dispose()
     {
         ViewModel.Shutdown();
-        // 破棄後の動画の設定保存が、差し替えを戻した実ユーザーの設定へ向かないようにする
         VideoPlayerViewModel.VideoPreferencesChanged = null;
         foreach (var tab in ViewModel.Tabs.ToList())
         {

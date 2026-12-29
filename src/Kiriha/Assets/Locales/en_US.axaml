@@ -403,7 +403,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Date modified: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Size: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Type: {0}</x:String>
-  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Super-resolution is in progress. Exiting will interrupt it. Exit?</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">AI processing (super-resolution or video enhancement) is in progress. Exiting will interrupt it. Exit?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">Exit</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Open Kiriha</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>
@@ -439,6 +439,8 @@
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Software update</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">You are on the latest version</x:String>
   <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">Updates cannot be checked because this copy was not installed with Velopack.</x:String>
+  <x:String x:Key="Text.Update.Processing" xml:space="preserve">AI processing (super-resolution or video enhancement) is in progress. Updating restarts Kiriha and would interrupt it, so check again after it finishes.</x:String>
+  <x:String x:Key="Text.Update.WaitingForProcessing" xml:space="preserve">The update will start when AI processing finishes</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Compact view</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Details</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Extra large icons</x:String>
@@ -476,6 +478,9 @@
   <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Upscale the selected image 4× and save it as a separate PNG in the same folder</x:String>
   <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML upscaling model</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Start here. Fast, for quickly enlarging photos and web images</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Stays true to the original. For portraits and photos you want to keep (takes several times longer)</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Crisper edges and textures. For landscapes and soft images (takes several times longer)</x:String>
   <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Saves a separate PNG and keeps the original image. Downloaded models are retained when turned off.</x:String>
   <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Downloading the {0} model… {1:P0}</x:String>
   <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Upscaling with {0}… {1}/{2}</x:String>
@@ -488,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configure features that use machine learning.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Image upscaling</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Use ML upscaling</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Images are processed on this device. Turning this on downloads the selected model.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Images are processed on this PC or on the PC you choose. When processing on this PC, turning this on downloads the selected model.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Download size</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Off</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">On</x:String>
@@ -503,6 +508,79 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Low</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Normal</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">High</x:String>
+  <x:String x:Key="Text.Status.MlConnecting" xml:space="preserve">Connecting to {0}…</x:String>
+  <x:String x:Key="Text.Status.MlQueued" xml:space="preserve">Waiting for {0}… position {1}</x:String>
+  <x:String x:Key="Text.Status.MlSending" xml:space="preserve">Sending the image to {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteDownloading" xml:space="preserve">{0} is downloading the {1} model… {2:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteProcessing" xml:space="preserve">{0} is upscaling with {1}… {2}/{3}</x:String>
+  <x:String x:Key="Text.Status.MlReceiving" xml:space="preserve">Receiving the image from {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessingFallback" xml:space="preserve">Could not reach {0}, upscaling on this PC… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">The image is too large. Upscaling supports up to about {0} megapixels</x:String>
+  <x:String x:Key="Text.MlRemote.Unreachable" xml:space="preserve">Could not reach {0}. Check that GPU lending is turned on in Kiriha on that PC</x:String>
+  <x:String x:Key="Text.MlRemote.Disconnected" xml:space="preserve">The connection to {0} was lost</x:String>
+  <x:String x:Key="Text.MlRemote.NotPaired" xml:space="preserve">{0} has not allowed this PC. Add the PC again in Settings</x:String>
+  <x:String x:Key="Text.MlRemote.IdentityMismatch" xml:space="preserve">{0} does not match the registered PC. Add the PC again in Settings</x:String>
+  <x:String x:Key="Text.MlRemote.Version" xml:space="preserve">{0} runs an incompatible version of Kiriha. Update both PCs to the latest version</x:String>
+  <x:String x:Key="Text.MlRemote.Refused" xml:space="preserve">{0} did not allow the connection</x:String>
+  <x:String x:Key="Text.MlRemote.Busy" xml:space="preserve">{0} is busy. Try again later</x:String>
+  <x:String x:Key="Text.MlRemote.Failed" xml:space="preserve">Processing on {0} failed: {1}</x:String>
+  <x:String x:Key="Text.Settings.MlComputer" xml:space="preserve">PC that does the processing</x:String>
+  <x:String x:Key="Text.Settings.MlThisPc" xml:space="preserve">This PC</x:String>
+  <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Add a PC…</x:String>
+  <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Remove</x:String>
+  <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Process on this PC when the other PC cannot be reached</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">When another PC is selected, the original image is sent to it encrypted and the finished image is returned. GPU memory usage follows the setting on that PC.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Video enhancement</x:String>
+  <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Enhance</x:String>
+  <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Upscale the video 2x, double the frame rate if it is 30 fps or less, and save a separate file</x:String>
+  <x:String x:Key="Text.VideoEnhance.Preparing" xml:space="preserve">Preparing…</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonRunning" xml:space="preserve">Enhancing {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Downloading" xml:space="preserve">Downloading required files… {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Processing" xml:space="preserve">Enhancing {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ProcessingRemaining" xml:space="preserve">Enhancing {0}… {1:P0} (about {2} left)</x:String>
+  <x:String x:Key="Text.VideoEnhance.CancelTip" xml:space="preserve">Press again to cancel</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadConfirm" xml:space="preserve">First use: ffmpeg and the AI models (about {0} MB in total) will be downloaded from GitHub and Hugging Face. Continue?</x:String>
+  <x:String x:Key="Text.VideoEnhance.Confirm" xml:space="preserve">{0}
+{1} → {2}
+Video type: {3}
+Estimated size: about {4} (free: {5})
+
+The original is kept, and the result is saved in the same folder with lossless compression (FFV1 in MKV). Kiriha and the standard Windows players cannot play it, so open it with VLC or similar. Long videos take many hours.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">There may not be enough free space.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Saved: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Enhancement failed: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">This video format is not supported (HDR and videos with transparency cannot be converted).</x:String>
+  <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">The video is too large. Up to 4K can be converted.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">This video already has a high enough resolution and frame rate.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Another video is being enhanced.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Stopped because there is not enough free space.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">The original may not have been read to the end. Check the length before deleting the original.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">The video could not be read. The file may be damaged.</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">A downloaded file was not valid. Please try again later.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">Some audio or subtitle tracks cannot be stored in MKV and will not be saved.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">Start</x:String>
+  <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Video type</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Live action / general</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / illustration</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Open a video in the gallery or viewer and press “Enhance”. Processing always runs on this PC. The picture is never recompressed with loss, and audio is copied as is.</x:String>
+  <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU lending</x:String>
+  <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Lend the GPU of this PC to other PCs</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Upscales images for the PCs you allow while Kiriha is running. Received images are not saved to files. If Windows Firewall asks, allow access.</x:String>
+  <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">Accepting requests (name of this PC: {0})</x:String>
+  <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Could not start accepting requests: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">Allowed PCs</x:String>
+  <x:String x:Key="Text.MlPair.Title" xml:space="preserve">Add a PC</x:String>
+  <x:String x:Key="Text.MlPair.Searching" xml:space="preserve">Looking for PCs on the same network…</x:String>
+  <x:String x:Key="Text.MlPair.SearchDone" xml:space="preserve">Turn on GPU lending in Kiriha on the other PC, then choose it from the list or enter its name.</x:String>
+  <x:String x:Key="Text.MlPair.Address" xml:space="preserve">PC name or IP address</x:String>
+  <x:String x:Key="Text.MlPair.Connect" xml:space="preserve">Connect</x:String>
+  <x:String x:Key="Text.MlPair.Compare" xml:space="preserve">Check that {0} shows the same number, then allow it on both PCs.</x:String>
+  <x:String x:Key="Text.MlPair.Waiting" xml:space="preserve">Waiting for {0} to allow the connection…</x:String>
+  <x:String x:Key="Text.MlPair.RequestTitle" xml:space="preserve">Allow use of the GPU?</x:String>
+  <x:String x:Key="Text.MlPair.RequestMessage" xml:space="preserve">{0} wants to use the GPU of this PC. Allow it if the other screen shows the same number.
+
+{1}</x:String>
+  <x:String x:Key="Text.MlPair.Allow" xml:space="preserve">Allow</x:String>
   <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Text Document</x:String>
   <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown Document</x:String>
   <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} File</x:String>

@@ -8,12 +8,6 @@ namespace Kiriha.Tests;
 /// <summary>フォルダーツリーのキー操作の判定（<see cref="FolderTreeKeys"/>）。画面に依存しない部分だけを検証する。</summary>
 public sealed class FolderTreeKeysTests
 {
-    // PC
-    //   a (展開)
-    //     a1 (閉・子あり)
-    //     a2 (展開・子あり)
-    //       a2x (子なし)
-    //   b (子なし)
     private sealed class Tree
     {
         private readonly HashSet<FolderTreeNode> _expanded = [];
@@ -69,8 +63,6 @@ public sealed class FolderTreeKeysTests
         Assert.Equal(changes, plan.Changes);
     }
 
-    // ---- Resolve ----
-
     [Theory]
     [InlineData(Key.Left, KeyModifiers.None, nameof(FolderTreeCommand.CollapseOrParent))]
     [InlineData(Key.Left, KeyModifiers.Control, nameof(FolderTreeCommand.CollapseOrParent))]
@@ -103,8 +95,6 @@ public sealed class FolderTreeKeysTests
     public void キーを操作へ対応付ける(Key key, KeyModifiers modifiers, string expected)
         => Assert.Equal(expected, FolderTreeKeys.Resolve(key, modifiers).ToString());
 
-    // ---- PassesToList ----
-
     [Theory]
     [InlineData(Key.Home, KeyModifiers.None, true, true)]
     [InlineData(Key.End, KeyModifiers.None, true, true)]
@@ -121,8 +111,6 @@ public sealed class FolderTreeKeysTests
     [InlineData(Key.PageDown, KeyModifiers.Alt, false, true)]
     public void 標準の移動へ渡すキーを選ぶ(Key key, KeyModifiers modifiers, bool fromRow, bool expected)
         => Assert.Equal(expected, FolderTreeKeys.PassesToList(key, modifiers, fromRow));
-
-    // ---- Plan ----
 
     [Fact]
     public void 左は展開した行を閉じ_それ以外は親へ移る()

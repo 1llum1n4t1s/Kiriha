@@ -26,7 +26,6 @@ internal static class UserDataMigration
     internal static void MigrateAll(string legacyDirectory, string dataDirectory)
         => Migrate(legacyDirectory, dataDirectory, allFiles: true);
 
-    // 旧インストール直下から既知の状態ファイルだけを取り出す。全ファイル移行の入れ子は禁止のまま。
     internal static void MigrateInstallState(string legacyDirectory, string dataDirectory)
         => Migrate(legacyDirectory, dataDirectory, allFiles: false, allowChild: true);
 
@@ -74,7 +73,6 @@ internal static class UserDataMigration
         var staged = new List<(string TemporaryPath, string TargetPath)>();
         try
         {
-            // 全原本を読取り専用で保持し、既存の書込みハンドルや置換と競合したら移行全体を止める。
             foreach (var relative in files)
             {
                 var target = Path.Combine(destination, relative);
@@ -109,14 +107,12 @@ internal static class UserDataMigration
                     throw new IOException($"ユーザーデータのコピー内容が一致しません: {relative}");
             }
 
-            // 列挙中にファイルが増減した場合も、不完全なスナップショットを確定しない。
             if (!files.SequenceEqual(EnumerateFiles(source, allFiles), StringComparer.OrdinalIgnoreCase))
                 throw new IOException("移行中に旧データのファイル構成が変更されました。");
 
             foreach (var (temporary, target) in staged)
             {
                 EnsureSafePath(target);
-                // 同じディレクトリ内の rename で公開する。既存ファイルは決して上書きしない。
                 var attributes = GetAttributesOrNull(target);
                 if (attributes is null) File.Move(temporary, target, overwrite: false);
                 else if ((attributes.Value & FileAttributes.Directory) != 0)
@@ -128,7 +124,6 @@ internal static class UserDataMigration
         finally
         {
             foreach (var (_, stream) in opened) stream.Dispose();
-            // 完成済みの原本・移行先には触れず、この実行が作った一時物だけを除去する。
             foreach (var (temporary, _) in staged)
             {
                 EnsureSafePath(temporary);

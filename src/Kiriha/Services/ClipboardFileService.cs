@@ -77,8 +77,6 @@ internal static partial class ClipboardFileService
 
         try
         {
-            // 確保は EmptyClipboard より先に済ませる。先に空にしてしまうと、確保に失敗して
-            // false を返したときには利用者が前に入れていた内容まで消えている。
             var hDrop = CreateHDrop(paths);
             if (hDrop == 0)
             {
@@ -89,9 +87,6 @@ internal static partial class ClipboardFileService
             var hEffect = effectFormat == 0 ? 0 : CreateDword(cut ? DropEffectMove : DropEffectCopy);
             if (hEffect == 0 && cut)
             {
-                // 切り取りは "Preferred DropEffect" が無いとエクスプローラーにコピーとして
-                // 解釈される。半透明表示だけ切り取りになって実際はコピー、という食い違いは
-                // 「貼り付けたので元を消す」を誘発するため、操作ごと失敗させる。
                 _ = GlobalFree(hDrop);
                 return false;
             }
@@ -99,7 +94,6 @@ internal static partial class ClipboardFileService
             EmptyClipboard();
             if (SetClipboardData(CfHdrop, hDrop) == 0)
             {
-                // 設定に失敗したときは所有権がクリップボードへ移らないので、こちらで解放する
                 _ = GlobalFree(hDrop);
                 if (hEffect != 0)
                 {
@@ -114,12 +108,10 @@ internal static partial class ClipboardFileService
                 _ = GlobalFree(hEffect);
                 if (cut)
                 {
-                    // 上と同じ理由。パス一覧だけが載った中途半端な状態を残さない。
                     EmptyClipboard();
                     return false;
                 }
 
-                // コピーは効果指定が無くても既定でコピー扱いになるので、記録だけ残して続行する。
                 Logger.Log("クリップボードへ Preferred DropEffect を設定できませんでした（コピーとして続行）", LogLevel.Warning);
             }
 
@@ -170,16 +162,13 @@ internal static partial class ClipboardFileService
             var count = DragQueryFileW(hDrop, 0xFFFFFFFF, 0, 0);
             for (uint i = 0; i < count; i++)
             {
-                // 固定長バッファ（旧実装は 520 文字）だと、それを超えるパスが黙って切り詰められ、
-                // 存在しない別のパスとして扱われてしまう（\\?\ 付きや深いクラウド同期のパスは
-                // 32767 文字まであり得る）。項目ごとに必要な長さを問い合わせてから確保する。
                 var needed = DragQueryFileW(hDrop, i, 0, 0);
                 if (needed == 0)
                 {
                     continue;
                 }
 
-                var buffer = new char[needed + 1]; // 終端 NUL の分
+                var buffer = new char[needed + 1];
                 uint len;
                 unsafe
                 {
@@ -227,7 +216,6 @@ internal static partial class ClipboardFileService
         var cleared = false;
         try
         {
-            // 確認から削除まで同じ OpenClipboard の間に行い、外部の書き換えを挟ませない。
             cleared = GetClipboardSequenceNumber() == sequence && EmptyClipboard();
         }
         finally
@@ -235,14 +223,12 @@ internal static partial class ClipboardFileService
             CloseClipboard();
         }
 
-        // 内容が変わっていた場合も、半透明表示は現在のクリップボードへ揃える。
         SyncFromClipboard();
         return cleared;
     }
 
     private static nint CreateHDrop(IReadOnlyList<string> paths)
     {
-        // DROPFILES (20 bytes) + 各パス (NUL 終端) + 終端 NUL
         var joined = string.Join('\0', paths) + "\0\0";
         var bytes = 20 + joined.Length * 2;
         var handle = GlobalAlloc(GmemMoveable, (nuint)bytes);
@@ -258,11 +244,11 @@ internal static partial class ClipboardFileService
             return 0;
         }
 
-        Marshal.WriteInt32(ptr, 0, 20);      // pFiles
-        Marshal.WriteInt32(ptr, 4, 0);       // pt.x
-        Marshal.WriteInt32(ptr, 8, 0);       // pt.y
-        Marshal.WriteInt32(ptr, 12, 0);      // fNC
-        Marshal.WriteInt32(ptr, 16, 1);      // fWide
+        Marshal.WriteInt32(ptr, 0, 20);
+        Marshal.WriteInt32(ptr, 4, 0);
+        Marshal.WriteInt32(ptr, 8, 0);
+        Marshal.WriteInt32(ptr, 12, 0);
+        Marshal.WriteInt32(ptr, 16, 1);
         unsafe
         {
             fixed (char* src = joined)

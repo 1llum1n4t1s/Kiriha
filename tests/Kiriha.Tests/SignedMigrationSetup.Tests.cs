@@ -18,7 +18,6 @@ public sealed class SignedMigrationSetupTests
     [Fact]
     public void 署名が有効でも発行者が一致しなければ拒否する()
     {
-        // 実行中の .NET ホスト（dotnet.exe）は Microsoft の Authenticode 署名を持つ。本アプリの発行者ではない。
         var host = Path.GetFullPath(Path.Combine(RuntimeEnvironment.GetRuntimeDirectory(), "..", "..", "..", "dotnet.exe"));
         Assert.True(File.Exists(host), $"署名付きの dotnet.exe が見つかりません: {host}");
 

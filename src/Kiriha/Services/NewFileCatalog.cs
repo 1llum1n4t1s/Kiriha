@@ -88,7 +88,6 @@ internal sealed class NewFileCatalog : IDisposable
                 return Task.CompletedTask;
             }
 
-            // 利用者の項目は UI スレッドで書き換わるので、背景へ渡す前にここで写しを取る。
             var userExtensions = _getUserItems().Select(GetExtension).OfType<string>().ToList();
             return _running = Task.Run(() => RunScan(userExtensions));
         }
@@ -120,7 +119,6 @@ internal sealed class NewFileCatalog : IDisposable
         {
             if (!string.IsNullOrEmpty(item.Preset))
             {
-                // 未知の組み込み識別子（新しい版が保存したもの）は、表示せず保存だけ残す。
                 if (NewFileItemRules.FindPreset(item.Preset) is { } preset && used.Add(preset.Extension))
                 {
                     choices.Add(new NewFileChoice(
@@ -187,7 +185,6 @@ internal sealed class NewFileCatalog : IDisposable
                 Logger.Log($"新規ファイルのアイコンを取得できませんでした: {extension} ({ex.Message})", LogLevel.Debug);
             }
 
-            // 取れなかったものも null で確定させ、メニューを開くたびに再試行しない。
             _icons[extension] = icon;
             IconLoaded?.Invoke(extension);
         });
@@ -204,7 +201,6 @@ internal sealed class NewFileCatalog : IDisposable
         }
         catch (OperationCanceledException) when (_lifetime.IsCancellationRequested)
         {
-            // 終了時の中断。結果は使わない。
         }
         catch (Exception ex)
         {

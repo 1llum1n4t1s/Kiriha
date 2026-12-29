@@ -30,7 +30,6 @@ public partial class ThemedDialogWindow : Window
             : [WindowTransparencyLevel.None];
         UpdateBackdrop();
         Opened += (_, _) => UpdateBackdrop();
-        // 設定アプリで透過効果を切り替えて戻ってきた場合に追従する。
         Activated += (_, _) => UpdateBackdrop();
         PropertyChanged += (_, e) =>
         {
@@ -90,7 +89,6 @@ public partial class ThemedDialogWindow : Window
         OpaqueFallback.IsVisible = useFallback;
     }
 
-    // Windows は透過効果 OFF やリモート接続でも AcrylicBlur を適用済みと報告するので、OS 側の状態も見る。
     private bool ShouldUseOpaqueBackground()
         => ActualTransparencyLevel != WindowTransparencyLevel.AcrylicBlur
             || (OperatingSystem.IsWindows() && (IsRemoteSession() || !IsTransparencyEnabled()));

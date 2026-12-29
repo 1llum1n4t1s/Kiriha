@@ -13,8 +13,6 @@ internal sealed partial class ShellMenuMessageHook : IDisposable
     private const uint WmMenuChar = 0x0120;
     private const uint WmNcDestroy = 0x0082;
 
-    // コールバック自体は静的に維持する。解除後は参照を消し、万一解除に失敗しても
-    // 解放済み COM オブジェクトや GCHandle を参照せず、元のウィンドウ処理へ戻せるようにする。
     private static readonly ConcurrentDictionary<nuint, IContextMenu> Menus = new();
     private static long _nextId;
     private readonly nint _hwnd;
@@ -34,7 +32,6 @@ internal sealed partial class ShellMenuMessageHook : IDisposable
             return null;
         }
 
-        // SetWindowSubclass は同じスレッドの HWND にだけ使用できる。
         if (hwnd == 0 || GetWindowThreadProcessId(hwnd, out _) != GetCurrentThreadId())
         {
             Logger.Log("シェルメニューの通知転送先が現在のスレッドのウィンドウではありません", LogLevel.Warning);
@@ -60,7 +57,6 @@ internal sealed partial class ShellMenuMessageHook : IDisposable
         if (message is not (WmInitMenuPopup or WmDrawItem or WmMeasureItem or WmMenuChar)
             || (message is WmDrawItem or WmMeasureItem && wParam != 0))
         {
-            // wParam が 0 以外なら、メニューではなく子コントロールの描画通知。
             return false;
         }
 
@@ -71,7 +67,6 @@ internal sealed partial class ShellMenuMessageHook : IDisposable
                 return menu3.HandleMenuMsg2(message, wParam, lParam, out result) == 0;
             }
 
-            // IContextMenu2 は WM_MENUCHAR 用の LRESULT を返せないため、標準処理へ任せる。
             if (message != WmMenuChar && menu is IContextMenu2 menu2
                 && menu2.HandleMenuMsg(message, wParam, lParam) == 0)
             {
@@ -81,7 +76,6 @@ internal sealed partial class ShellMenuMessageHook : IDisposable
         }
         catch (Exception ex)
         {
-            // サードパーティの例外をアンマネージドのウィンドウプロシージャへ漏らさない。
             Logger.Log($"シェルメニューの通知処理に失敗: {ex.Message}", LogLevel.Warning);
         }
 

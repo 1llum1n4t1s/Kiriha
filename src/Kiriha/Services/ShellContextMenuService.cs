@@ -130,12 +130,11 @@ internal static partial class ShellContextMenuService
                 Size = (uint)sizeof(CmInvokeCommandInfoEx),
                 Mask = CmicMaskUnicode,
                 Hwnd = hwnd,
-                // コマンド ID 指定（MAKEINTRESOURCE）のときは ANSI・Unicode どちらも同じ値を入れる。
                 Verb = verbName is null ? commandId : verbAnsi,
                 VerbW = verbName is null ? commandId : verbUnicode,
                 Directory = directoryAnsi,
                 DirectoryW = directoryUnicode,
-                Show = 1, // SW_SHOWNORMAL
+                Show = 1,
             };
             return menu.InvokeCommand((nint)(&info));
         }
@@ -169,7 +168,6 @@ internal static partial class ShellContextMenuService
         }
         catch (ArgumentException)
         {
-            // シェル名前空間の仮想パス（::{GUID} 等）は実フォルダーではないので指定しない
             return null;
         }
     }
@@ -209,7 +207,6 @@ internal static partial class ShellContextMenuService
             return false;
         }
 
-        // IContextMenu の実体はサードパーティのシェル拡張。使い終えたら必ず手放す
         try
         {
             var hmenu = CreatePopupMenu();
@@ -227,10 +224,6 @@ internal static partial class ShellContextMenuService
                     return false;
                 }
 
-                // Quick Access の動的項目は正規 verb 名を GetCommandString で返していても、
-                // その文字列を InvokeCommand へ渡すと ERROR_NO_ASSOCIATION になることがある。
-                // QueryContextMenu が割り当てたコマンド ID を優先し、取得できない実装だけ従来の
-                // verb 文字列へフォールバックする。
                 var commandId = FindCommandIdByVerb(menu, hmenu, verb);
                 var hr = InvokeCommandInDirectory(
                     menu,
@@ -283,7 +276,6 @@ internal static partial class ShellContextMenuService
                 return LogBackgroundVerbFailure("SHBindToParent", result);
             }
 
-            // RCW は UniqueInstance で作る（ComRelease.Wrap）。None で作ると finally の Release が効かない。
             var parent = ComRelease.Wrap<IShellFolder>(parentPtr);
 
             IShellFolder? folder = null;
@@ -336,7 +328,6 @@ internal static partial class ShellContextMenuService
                 return LogBackgroundVerbFailure("IContextMenu.QueryContextMenu", result);
             }
 
-            // 背景メニューはそのフォルダー自身が作業ディレクトリ（貼り付け先もここ）。
             result = InvokeCommandInDirectory(menu, hwnd, verb, commandId: 0, workingDirectory);
             return result >= 0 || LogBackgroundVerbFailure("IContextMenu.InvokeCommand", result);
         }
@@ -390,8 +381,6 @@ internal static partial class ShellContextMenuService
         bool isBackground,
         params ShellMenuExtraItem?[] extraItems)
     {
-        // GetUIObjectOf へ渡す child PIDL は 1 つの親フォルダーに属する必要がある。
-        // 複数のお気に入りなどで先頭項目の親へ別フォルダーの child PIDL を混ぜない。
         if ((isBackground && paths.Count != 1) || !WindowsPathIdentity.HaveSameParentDirectory(paths))
         {
             return false;
@@ -439,13 +428,8 @@ internal static partial class ShellContextMenuService
         Action<string?>? onShellCommandInvoked,
         Func<string?, bool>? tryHandleShellCommand)
     {
-        // プロセス内で最初の QueryContextMenu は Windows 11 系のハンドラーが欠けるため、
-        // 起動時の先読みが走っている最中ならその完了を待つ（ShellMenuSession.WarmUp 参照）。
-        // このパス（設定「Windows 標準」）も同じ制約を受けるので同じ待ちを通す。
         ShellMenuSession.WaitForWarmUp();
 
-        // シェル拡張（クラウドストレージ・AV 等）の不調で QueryContextMenu が数十秒ブロックすることが
-        // あるため、所要時間を計測して遅延時だけ記録する（犯人特定の手掛かりを残す）。
         var sw = System.Diagnostics.Stopwatch.StartNew();
         if (!TryBindContextMenu(hwnd, pidls, isBackground, out var folder, out var menu, out var children))
         {
@@ -461,7 +445,6 @@ internal static partial class ShellContextMenuService
             return false;
         }
 
-        // アプリ独自項目のアイコン。メニューを壊した後に解放する（表示中は必要）。
         var extraBitmaps = new List<nint>();
         try
         {
@@ -478,14 +461,8 @@ internal static partial class ShellContextMenuService
                     LogLevel.Warning);
             }
 
-            // Kiriha 自身の中で「Kiriha で開く」は無意味なので取り除く（エクスプローラー側には残る）。
-            // 自前項目が肩代わりするシェル verb（ターミナルで開く 等）も同時に落とす。
             RemoveOwnVerbItems(menu, hmenu, extraItems);
 
-            // アプリ独自の項目（「新しいタブで開く」「エクスプローラーで開く」等）はシェル項目の後ろへ足す。
-            // シェル拡張の項目を押しのけないよう、必ず QueryContextMenu の後に追加する。
-            // コマンド ID は ExtraItemCommandId から連番。シェルが使う 1〜0x7FFF の外側なので衝突しない。
-            // サブメニューの子も同じ連番に含め、選ばれた ID から実行する処理を引けるようにする。
             var extraActions = new List<Action>();
             if (extraItems.Count > 0)
             {
@@ -493,11 +470,8 @@ internal static partial class ShellContextMenuService
                 AppendExtraItems(hmenu, extraItems, extraActions, extraBitmaps);
             }
 
-            // 前面でないウィンドウからだとメニュー外クリックで閉じなくなるため前面化する
             SetForegroundWindow(hwnd);
             int cmd;
-            // 拡張の遅延サブメニューとオーナー描画に必要な通知を、表示中だけ転送する。
-            // コマンド実行で別のダイアログが開く前に解除し、そちらの通知を取り込まない。
             using (var hook = ShellMenuMessageHook.Attach(hwnd, menu))
             {
                 cmd = TrackPopupMenuEx(hmenu, TpmReturnCmd | TpmRightButton, x, y, hwnd, 0);
@@ -515,10 +489,6 @@ internal static partial class ShellContextMenuService
 
             unsafe
             {
-                // 複数選択のプロパティは IContextMenu.InvokeCommand だと、特殊フォルダー
-                // （Contacts 等のカスタムプロパティシート持ち）が混ざったときに S_OK のまま
-                // 何も表示されないことがある。Explorer 自身が使う公開 API の
-                // SHMultiFileProperties へ切り替えて確実に表示する。
                 if (pidls.Count > 1 && IsVerb(menu, cmd, "properties"))
                 {
                     fixed (nint* pChildren2 = children)
@@ -537,8 +507,6 @@ internal static partial class ShellContextMenuService
                     }
                 }
 
-                // InvokeCommand ではサードパーティ拡張のコードが動く。フリーズ・クラッシュ時に
-                // 「どの項目を実行した直後か」をログから追えるよう、実行前に記録し遅延も計測する
                 Logger.Log($"シェルメニュー項目を実行: cmd={cmd}", LogLevel.Debug);
                 var invokedVerb = TryGetVerb(menu, cmd);
                 if (tryHandleShellCommand?.Invoke(invokedVerb) == true)
@@ -573,7 +541,6 @@ internal static partial class ShellContextMenuService
                 DeleteObject(bitmap);
             }
 
-            // IContextMenu の実体はサードパーティのシェル拡張。GC 任せにせずここで手放す
             ComRelease.Release(menu);
             ComRelease.Release(folder);
         }
@@ -614,7 +581,7 @@ internal static partial class ShellContextMenuService
     /// </summary>
     internal static unsafe void CollapseSeparators(nint hmenu)
     {
-        var previousIsSeparator = true; // 先頭の区切り線も消すため、直前を区切り線とみなして始める
+        var previousIsSeparator = true;
         for (var i = 0; i < GetMenuItemCount(hmenu);)
         {
             var info = new MenuItemInfoW { Size = (uint)sizeof(MenuItemInfoW), Mask = MiimFType };
@@ -668,7 +635,6 @@ internal static partial class ShellContextMenuService
 
                 AppendExtraItems(submenu, item.Children, actions, bitmaps);
 
-                // 親へ付けたサブメニューは、親の DestroyMenu で一緒に破棄される。
                 if (!AppendMenu(hmenu, flags | MfPopup, (nuint)submenu, item.Text))
                 {
                     DestroyMenu(submenu);
@@ -788,7 +754,6 @@ internal static partial class ShellContextMenuService
                 return 0;
             }
 
-            // Windows 11 は Segoe Fluent Icons、Windows 10 は同じ符号位置を持つ Segoe MDL2 Assets
             font = CreateInstalledFont(hdc, cy, "Segoe Fluent Icons", "Segoe MDL2 Assets");
             if (font == 0)
             {
@@ -807,12 +772,10 @@ internal static partial class ShellContextMenuService
             }
             finally
             {
-                // 選択中のオブジェクトは DeleteObject で解放できないため、必ず戻してから抜ける
                 SelectObject(hdc, previousFont);
                 SelectObject(hdc, previousBitmap);
             }
 
-            // 白で描いた明るさ＝不透明度。メニューは乗算済みアルファで合成するので、色にも掛けておく
             var r = (rgb >> 16) & 0xFF;
             var g = (rgb >> 8) & 0xFF;
             var b = rgb & 0xFF;
@@ -857,7 +820,6 @@ internal static partial class ShellContextMenuService
                 continue;
             }
 
-            // CreateFont は無い書体でも代わりのフォントを返すため、選んで実際の書体名を確かめる。
             var previous = SelectObject(hdc, font);
             var actual = GetSelectedFaceName(hdc);
             SelectObject(hdc, previous);
@@ -894,7 +856,6 @@ internal static partial class ShellContextMenuService
 
             try
             {
-                // 高さを負にしてトップダウン DIB にする（アルファ付きのままメニューへ渡せる）
                 var header = new BitmapInfoHeader
                 {
                     Size = (uint)sizeof(BitmapInfoHeader),

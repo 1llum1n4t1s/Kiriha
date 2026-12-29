@@ -57,7 +57,6 @@ internal static class MediaViewerPlacement
 
         if (workArea is { } area)
         {
-            // 作業領域（物理ピクセル）の 9 割を DIP へ直した上限。縮めるだけで、最小サイズは割らない。
             width = Math.Min(width, area.Width * MaxWorkAreaRatio / scaling);
             height = Math.Min(height, area.Height * MaxWorkAreaRatio / scaling);
         }
@@ -72,7 +71,6 @@ internal static class MediaViewerPlacement
         }
         else if (workArea is { } center)
         {
-            // 作業領域の中央（位置は物理ピクセルなのでサイズを拡大率で換算する）
             var x = center.X + (int)Math.Round((center.Width - width * scaling) / 2);
             var y = center.Y + (int)Math.Round((center.Height - height * scaling) / 2);
             position = (Math.Max(x, center.X), Math.Max(y, center.Y));

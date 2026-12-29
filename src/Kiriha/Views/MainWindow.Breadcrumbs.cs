@@ -49,7 +49,6 @@ public partial class MainWindow
             return;
         }
 
-        // 押下の時点でメニューが先に閉じ、そのあとクリックが届くこともある。ここで開き直すと閉じられなくなる。
         var closedByThisPress = ReferenceEquals(_crumbClosedOwner, button)
             && Environment.TickCount64 - _crumbClosedAt < CrumbReopenGuardMs;
         _crumbClosedOwner = null;
@@ -80,7 +79,6 @@ public partial class MainWindow
     {
         var request = ++_crumbMenuRequest;
         IReadOnlyList<MenuItem> items;
-        // 「…」と「›」の並び全体（ItemsControl と「…」を収める Grid）
         var crumbBar = button.Parent as InputElement;
         if (button.DataContext is BreadcrumbSegment segment
             && button.FindAncestorOfType<ItemsControl>() is { DataContext: TabViewModel tab } crumbs)
@@ -97,7 +95,6 @@ public partial class MainWindow
             return;
         }
 
-        // 列挙を待つ間に別のボタンが押された・移動してパンくずが作り直された場合は出さない。
         if (request != _crumbMenuRequest || items.Count == 0 || !button.IsAttachedToVisualTree()
             || !button.IsEffectivelyVisible)
         {
@@ -109,10 +106,8 @@ public partial class MainWindow
         var flyout = new MenuFlyout
         {
             Placement = PlacementMode.BottomEdgeAlignedLeft,
-            // 開いたままでもパンくずがポインターを受け取れるようにする（隣の「›」への切り替えに要る）。
             OverlayInputPassThroughElement = crumbBar,
         };
-        // 件数が多いときにアドレスバーへ重ならないよう高さを抑える（MainWindowStyles.axaml）
         flyout.FlyoutPresenterClasses.Add("crumbmenu");
         foreach (var item in items)
         {
@@ -134,7 +129,6 @@ public partial class MainWindow
         _crumbFlyoutOwner = button;
         button.Classes.Add("open");
         flyout.ShowAt(button);
-        // 項目が多いときも、いま通っている階層が見える位置から始める。
         items.FirstOrDefault(item => item.Classes.Contains("current"))?.BringIntoView();
     }
 
@@ -172,7 +166,6 @@ public partial class MainWindow
         List<FileSystemEntry> folders;
         try
         {
-            // 切断中のネットワークフォルダーで画面を止めないよう、列挙は背景で行う。
             folders = await Task.Run(() =>
             {
                 IEnumerable<FileSystemEntry> entries = FileSystemService.GetFolders(segment.Path, options);
@@ -185,7 +178,6 @@ public partial class MainWindow
         }
         catch (Exception ex)
         {
-            // 表示は「アクセス拒否」に集約するが、原因の切り分けのため例外は記録する。
             Logger.LogException($"パンくずのサブフォルダーを列挙できませんでした: {segment.Path}", ex);
             return [new MenuItem { Header = LocalizationService.Text("Text.Menu.AccessDenied"), IsEnabled = false }];
         }
@@ -213,7 +205,6 @@ public partial class MainWindow
     /// <summary>フォルダーアイコン付きの移動用メニュー項目を作る。「›」「…」と「上へ」の祖先メニューで共用する。</summary>
     private static MenuItem CreateFolderNavigationItem(string name, Action navigate, string icon = "📁")
     {
-        // 文字列のまま Header へ渡すと「_」がアクセスキーの印として消えるため、TextBlock で包む。
         var item = new MenuItem
         {
             Header = new TextBlock { Text = name },

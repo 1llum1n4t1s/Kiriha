@@ -42,7 +42,6 @@ public sealed partial class ShellFileSystemItemTests
                     }
                 }
 
-                // テスト専用データのため、確認・進捗・昇格の UI を表示しない。
                 Marshal.ThrowExceptionForHR(operation.SetOperationFlags(SilentShellFlags.For(permanent: true)));
                 item = FileOperationService.ResolvePhysicalShellItem(target);
                 Marshal.ThrowExceptionForHR(operation.DeleteItem(item, 0));

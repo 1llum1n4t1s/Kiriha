@@ -35,6 +35,40 @@ internal static class TrustedProcessLauncher
         return process.ExitCode;
     }
 
+    /// <summary>標準入出力をつないで窓なしで動かすときの起動情報。実行ファイルは絶対パスだけを受け付ける。</summary>
+    internal static ProcessStartInfo CreatePipedStartInfo(
+        string executable, IEnumerable<string> arguments, string workingDirectory, bool redirectInput, bool redirectOutput)
+    {
+        if (!Path.IsPathFullyQualified(executable) || !executable.EndsWith(".exe", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException($"実行ファイルは絶対パスで指定してください: {executable}");
+        }
+
+        var info = new ProcessStartInfo(executable)
+        {
+            UseShellExecute = false,
+            CreateNoWindow = true,
+            // 強制終了や異常終了でも、動画の読み書きをする子プロセスを残さない。
+            KillOnParentExit = true,
+            WorkingDirectory = workingDirectory,
+            RedirectStandardInput = redirectInput,
+            RedirectStandardOutput = redirectOutput,
+            RedirectStandardError = true,
+            StandardErrorEncoding = System.Text.Encoding.UTF8,
+        };
+        if (redirectOutput)
+        {
+            info.StandardOutputEncoding = System.Text.Encoding.UTF8;
+        }
+
+        foreach (var argument in arguments)
+        {
+            info.ArgumentList.Add(argument);
+        }
+
+        return info;
+    }
+
     internal static ProcessStartInfo CreateStartInfo(
         string fileName, IEnumerable<string> arguments, string workingDirectory, bool runAsAdmin, bool hidden)
     {

@@ -27,7 +27,6 @@ internal static class NetworkAuthenticationError
         if ((attributes & FileAttributes.Directory) == 0) return false;
         if ((attributes & FileAttributes.ReparsePoint) != 0)
         {
-            // 属性はリンク自体のものなので、リンク先の共有が認証を拒否するかは開いて確かめる。
             FollowLinks(path);
             try
             {
@@ -36,7 +35,6 @@ internal static class NetworkAuthenticationError
             }
             catch (Exception exception) when (GetCode(exception) is null)
             {
-                // それ以外の失敗は、リンクがある限り従来どおり呼び出し側の操作で扱う。
             }
         }
 
@@ -113,9 +111,6 @@ internal static class NetworkAuthenticationError
         return exception;
     }
 
-    // 判定は用途で 2 つに分ける。中身を読む（開く・列挙・サムネイル・監視）はリンクの参照先の共有、
-    // 項目そのものを扱う（削除・移動・改名・履歴・残存確認）は親の共有が相手になる。
-
     /// <summary>中身を読むときの認証の相手。分かっているリンクとその配下は参照先の共有。I/O で調べない。</summary>
     public static string? GetAuthenticationRoot(string path)
         => GetShareRoot(path) ?? FindLink(path)?.Share;
@@ -152,7 +147,6 @@ internal static class NetworkAuthenticationError
     /// </summary>
     public static bool IsItemDenied(string path, DeniedShares? denied)
     {
-        // 拒否が無いのが普通なので、そのときは普通の項目に I/O を足さない。
         bool any;
         lock (Gate) any = Denials.Count > 0;
         if (any || denied is { IsEmpty: false }) LearnLink(path);
@@ -179,7 +173,6 @@ internal static class NetworkAuthenticationError
 
     private sealed record Link(string Path, string Target, string Share);
 
-    // 共有を指すと分かったローカルのリンク。キーはリンク自体のパス。
     private static readonly ConcurrentDictionary<string, Link> Links = new(WindowsPathIdentity.Instance);
 
     /// <summary>自身か祖先に当たる、分かっているリンクのうち最も深いもの。</summary>
@@ -198,7 +191,6 @@ internal static class NetworkAuthenticationError
     /// <summary>項目そのものが共有へのリンクかを読んで覚える。</summary>
     private static void LearnLink(string path)
     {
-        // 項目だけを読むと祖先のリンク越しに共有へ触れるので、手前から辿って最初の共有へのリンクで止まる。
         if (GetShareRoot(path) is null) FollowLinks(path);
     }
 
@@ -285,7 +277,6 @@ internal static class NetworkAuthenticationError
 
     private static bool HasRecentDenial(string path, Func<string, string?> rootOf)
     {
-        // 一度も拒否されていないのが普通なので、ドライブの種類を調べる前に抜ける。
         lock (Gate)
         {
             if (Denials.Count == 0) return false;
@@ -311,7 +302,6 @@ internal static class NetworkAuthenticationError
     {
         if (GetCode(exception) is not { } code) return false;
         if (exception.Data.Contains(ReusedKey)) return true;
-        // 読めなかった後なので、まだ知らないリンクはここで読む。
         if (rootOf(path) is null && linked is not null) FollowLinks(linked);
         if (rootOf(path) is { } root)
         {
@@ -339,7 +329,6 @@ internal static class NetworkAuthenticationError
         Denial? denial = null;
         try
         {
-            // ファイルのシンボリックリンクは属性がリンク自体のものなので、参照先も確かめる。
             if (!DirectoryExists(path) && linkedPath is not null) _ = DirectoryExists(linkedPath);
         }
         catch (Exception exception)
@@ -358,28 +347,46 @@ internal static class NetworkAuthenticationError
         return denial;
     }
 
+    /// <summary>ドライブや共有へ届かなくなった失敗か。</summary>
+    public static bool IsDisconnection(Exception exception)
+        => FileOperationService.ToErrorCode(exception.HResult) is
+            21
+            or 51
+            or 53
+            or 54
+            or 55
+            or 59
+            or 64
+            or 67
+            or 121
+            or 1167
+            or 1231
+            or 1232
+            or 1236;
+
     /// <summary>認証の拒否なら Win32 エラー番号を返す。圏外・サーバー停止・フォルダーのアクセス拒否は含めない。</summary>
     public static int? GetCode(Exception exception)
     {
-        // Win32Exception の HResult は E_FAIL 固定なので、元の番号を見る。
         var code = exception is Win32Exception win32
             ? win32.NativeErrorCode
             : FileOperationService.ToErrorCode(exception.HResult);
-        return code is
-            86 // ERROR_INVALID_PASSWORD
-            or 1244 // ERROR_NOT_AUTHENTICATED
-            or 1326 // ERROR_LOGON_FAILURE
-            or 1327 // ERROR_ACCOUNT_RESTRICTION
-            or 1328 // ERROR_INVALID_LOGON_HOURS
-            or 1329 // ERROR_INVALID_WORKSTATION
-            or 1330 // ERROR_PASSWORD_EXPIRED
-            or 1331 // ERROR_ACCOUNT_DISABLED
-            or 1385 // ERROR_LOGON_TYPE_NOT_GRANTED
-            or 1793 // ERROR_ACCOUNT_EXPIRED
-            or 1907 // ERROR_PASSWORD_MUST_CHANGE
-            or 1909 // ERROR_ACCOUNT_LOCKED_OUT
-            or 2202 // ERROR_BAD_USERNAME
-            ? code
-            : null;
+        return IsDenialCode(code) ? code : null;
     }
+
+    /// <summary>Win32 エラー番号が認証の拒否か。</summary>
+    public static bool IsDenialCode(int code)
+        => code is
+            86
+            or 1244
+            or 1326
+            or 1327
+            or 1328
+            or 1329
+            or 1330
+            or 1331
+            or 1385
+            or 1793
+            or 1907
+            or 1909
+            or 2202;
 }

@@ -17,7 +17,6 @@ internal static class ShellDropData
         }
         catch
         {
-            // 外部プロセスの提供する任意形式は、取得不能なら拒否する。
             return [];
         }
     }

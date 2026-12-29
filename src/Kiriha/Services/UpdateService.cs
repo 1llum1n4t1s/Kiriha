@@ -35,7 +35,7 @@ public static class UpdateService
 
     /// <summary>Settings から UpdateManager を組み立てる共通ファクトリ。</summary>
     private static UpdateManager BuildUpdateManager()
-        => new(new SimpleWebSource(CanonicalUpdateBaseUrl));
+        => new IdleUpdateManager(new SimpleWebSource(CanonicalUpdateBaseUrl));
 
     /// <summary>
     /// 更新を確認し、更新がある場合は VelopackUpdateDialog でダウンロード / 適用までを誘導する。
@@ -75,11 +75,18 @@ public static class UpdateService
                     return;
                 }
 
+                if (manually && owner is not null && GalleryMlService.IsProcessing)
+                {
+                    await ShowInfoAsync(
+                        owner, settings.UseAcrylicBackground,
+                        LocalizationService.Text("Text.Update.Processing"));
+                    return;
+                }
+
                 var options = new VelopackUpdateDialog.UpdateDialogOptions
                 {
                     Strings = KirihaUpdateStrings.Instance,
                     IgnoredTagName = settings.IgnoreUpdateTag,
-                    // 更新ダイアログ本体も Kiriha のアクリル設定に合わせる。
                     ChromeMode = settings.UseAcrylicBackground
                         ? VelopackUpdateDialog.WindowChromeMode.Custom
                         : VelopackUpdateDialog.WindowChromeMode.System,
@@ -96,12 +103,18 @@ public static class UpdateService
 
                 Logger.Log($"Velopack 更新チェック開始: manually={manually}, baseUrl={CanonicalUpdateBaseUrl}");
 
-                // 自動チェックのみタイムアウトを設定（手動はユーザーが待てる前提・Close で中断可）
                 CancellationTokenSource? autoCts = manually ? null : new CancellationTokenSource(AutomaticCheckTimeout);
                 try
                 {
-                    await VelopackUpdateDialog.UpdateDialogWindow.ShowAsync(
-                        owner, mgr, options, manualCheck: manually, autoCts?.Token ?? CancellationToken.None);
+                    if (manually)
+                    {
+                        await VelopackUpdateDialog.UpdateDialogWindow.ShowAsync(
+                            owner is { IsVisible: true } ? owner : null, mgr, options, manualCheck: true, CancellationToken.None);
+                    }
+                    else
+                    {
+                        await CheckAutomaticallyAsync(owner, mgr, options, autoCts!.Token);
+                    }
                 }
                 catch (OperationCanceledException)
                 {
@@ -113,8 +126,6 @@ public static class UpdateService
                 finally
                 {
                     autoCts?.Dispose();
-                    // Velopack の UpdateManager は IDisposable ではないので破棄不要。
-                    // `as IDisposable` で書くと「解放しているつもり」の無言の no-op になるため置かない。
                 }
 
                 Logger.Log($"Velopack 更新チェック完了: manually={manually}");
@@ -128,6 +139,73 @@ public static class UpdateService
                 Gate.Complete(_dialogShown)?.Invoke();
             }
         });
+    }
+
+    /// <summary>
+    /// 自動確認。確認してから表示先を決める。ライブラリの一括呼び出しは確認前のオーナーを使うため、
+    /// 確認中にトレイへ格納されると <c>ShowDialog</c> が例外になり通知が出ない。
+    /// 更新があり、無視した版でないときだけ表示する。更新は確認なしで再起動するため、AI の処理中は次の確認へ回す。
+    /// </summary>
+    private static async Task CheckAutomaticallyAsync(
+        Window? owner,
+        UpdateManager manager,
+        VelopackUpdateDialog.UpdateDialogOptions options,
+        CancellationToken cancellationToken)
+    {
+        var viewModel = new VelopackUpdateDialog.UpdateDialogViewModel(manager, options);
+        try
+        {
+            await viewModel.CheckAsync(manualCheck: false, cancellationToken);
+            if (viewModel.State != VelopackUpdateDialog.UpdateState.Available
+                || IsIgnoredVersion(viewModel.AvailableTagName, options.IgnoredTagName))
+            {
+                return;
+            }
+
+            if (GalleryMlService.IsProcessing)
+            {
+                Logger.Log("AI の処理中のため、更新の知らせを次の確認へ回しました");
+                return;
+            }
+
+            await ShowUnderVisibleOwnerAsync(owner, new VelopackUpdateDialog.UpdateDialogWindow(viewModel));
+        }
+        finally
+        {
+            viewModel.Dispose();
+            await viewModel.WaitForDownloadCompletionAsync();
+        }
+    }
+
+    /// <summary>無視した版か。前後の空白と先頭の v / V の有無は区別しない（ライブラリと同じ比較）。</summary>
+    internal static bool IsIgnoredVersion(string? available, string? ignored)
+    {
+        if (string.IsNullOrEmpty(available) || string.IsNullOrEmpty(ignored)) return false;
+        return WithoutPrefix(available).SequenceEqual(WithoutPrefix(ignored));
+
+        static ReadOnlySpan<char> WithoutPrefix(string tag)
+        {
+            var value = tag.AsSpan().Trim();
+            return value is ['v' or 'V', ..] ? value[1..] : value;
+        }
+    }
+
+    /// <summary>
+    /// オーナーが表示中ならモーダルで、非表示や未指定なら独立ウィンドウで開き、閉じるまで待つ。
+    /// 非表示のオーナーを前面へ戻すことはしない。
+    /// </summary>
+    internal static async Task ShowUnderVisibleOwnerAsync(Window? owner, Window dialog)
+    {
+        if (owner is { IsVisible: true })
+        {
+            await dialog.ShowDialog(owner);
+            return;
+        }
+
+        var closed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        dialog.Closed += (_, _) => closed.TrySetResult();
+        dialog.Show();
+        await closed.Task;
     }
 
     private static async Task ShowInfoAsync(Window owner, bool useAcrylic, string message)
@@ -144,13 +222,46 @@ public static class UpdateService
             Title = KirihaUpdateStrings.Instance.Title,
             Width = 420,
             SizeToContent = SizeToContent.Height,
-            WindowStartupLocation = WindowStartupLocation.CenterOwner,
+            WindowStartupLocation = owner.IsVisible ? WindowStartupLocation.CenterOwner : WindowStartupLocation.CenterScreen,
             CanResize = false,
             DialogContent = new TextBlock { Text = message, FontSize = 14, TextWrapping = Avalonia.Media.TextWrapping.Wrap },
             DialogActions = ok,
         };
         ok.Click += (_, _) => dialog.Close();
-        await dialog.ShowDialog(owner);
+        await ShowUnderVisibleOwnerAsync(owner, dialog);
+    }
+}
+
+/// <summary>
+/// ダウンロードの後、AI の処理が終わるまで適用へ進ませない。更新ダイアログはダウンロードが終わるとすぐ確認なしで再起動するので、
+/// ダイアログを開いた後に始まった処理（別の PC から受けた演算を含む）が中断されるため。ダイアログを閉じると待つのをやめる。
+/// </summary>
+internal sealed class IdleUpdateManager(IUpdateSource source) : UpdateManager(source)
+{
+    public override async Task DownloadUpdatesAsync(
+        UpdateInfo updates, Action<int>? progress = null, CancellationToken cancelToken = default)
+    {
+        await base.DownloadUpdatesAsync(updates, progress, cancelToken).ConfigureAwait(false);
+        await WaitUntilIdleAsync(
+            () => GalleryMlService.IsProcessing,
+            waiting => Dispatcher.UIThread.Post(() => KirihaUpdateStrings.Instance.IsWaitingForProcessing = waiting),
+            TimeSpan.FromMilliseconds(500),
+            cancelToken).ConfigureAwait(false);
+    }
+
+    internal static async Task WaitUntilIdleAsync(
+        Func<bool> isBusy, Action<bool> setWaiting, TimeSpan interval, CancellationToken cancellationToken)
+    {
+        if (!isBusy()) return;
+        setWaiting(true);
+        try
+        {
+            while (isBusy()) await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
+        }
+        finally
+        {
+            setWaiting(false);
+        }
     }
 }
 

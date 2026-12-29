@@ -2,6 +2,7 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:vm="using:Kiriha.ViewModels"
              xmlns:m="using:Kiriha.Models"
+             xmlns:services="using:Kiriha.Services"
              x:Class="Kiriha.Views.SettingsView"
              x:DataType="vm:TabViewModel">
     <!-- 設定タブの中身。DataContext は TabViewModel、ウィンドウ設定へは $parent[Window] 経由。
@@ -506,6 +507,24 @@
                                                   IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlEnabled, Mode=TwoWay}" />
                                 </Grid>
                                 <TextBlock Classes="settingscaption" Margin="0,14,0,0"
+                                           Text="{DynamicResource Text.Settings.MlComputer}" />
+                                <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,4,0,0">
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.MlComputer}"
+                                              Classes="settingsfield" MinWidth="200"
+                                              ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MlComputers}"
+                                              SelectedItem="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SelectedMlComputer, Mode=TwoWay}" />
+                                    <Button Classes="cmd" Content="{DynamicResource Text.Settings.MlAddPc}"
+                                            Click="AddMlComputer_Click" />
+                                    <Button Classes="cmd" Content="{DynamicResource Text.Settings.MlRemovePc}"
+                                            IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsMlRemoteSelected}"
+                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveMlComputerCommand}" />
+                                </StackPanel>
+                                <CheckBox Content="{DynamicResource Text.Settings.MlFallback}" Margin="0,6,0,0"
+                                          IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsMlRemoteSelected}"
+                                          IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlFallbackToLocal, Mode=TwoWay}" />
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.MlComputerHint}" />
+                                <TextBlock Classes="settingscaption" Margin="0,14,0,0"
                                            Text="{DynamicResource Text.Settings.MlModel}" />
                                 <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.MlModel}"
                                           Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left" Margin="0,4,0,0"
@@ -516,6 +535,13 @@
                                     <ComboBoxItem Tag="RealHatGan" Content="Real-HAT-GAN" />
                                     <ComboBoxItem Tag="RealHatGanSharper" Content="Real-HAT-GAN Sharper" />
                                 </ComboBox>
+                                <!-- 選ぶ前に比べられるよう、選択中のものだけでなく 3 つとも出す。 -->
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.MlModelHint.RealEsrgan}" />
+                                <TextBlock Classes="settingscaption" Margin="0,2,0,0" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.MlModelHint.RealHatGan}" />
+                                <TextBlock Classes="settingscaption" Margin="0,2,0,0" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.MlModelHint.RealHatGanSharper}" />
                                 <TextBlock Classes="settingscaption" Margin="0,14,0,0" Text="{DynamicResource Text.Settings.MlStrength}" />
                                 <Grid ColumnDefinitions="*,Auto" Width="240" HorizontalAlignment="Left" Margin="0,4,0,0">
                                     <Slider Minimum="0" Maximum="100" TickFrequency="5" IsSnapToTickEnabled="True"
@@ -550,6 +576,61 @@
                                              IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsMlModelDownloading}"
                                              IsIndeterminate="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsMlModelDownloadIndeterminate}"
                                              Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MlModelDownloadFraction}" />
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.VideoEnhance.Title}">
+                            <StackPanel>
+                                <TextBlock Classes="settingscaption" Margin="0" Text="{DynamicResource Text.Settings.VideoKind}" />
+                                <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                          AutomationProperties.Name="{DynamicResource Text.Settings.VideoKind}"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptVideoEnhanceKind, Mode=TwoWay}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="General" Content="{DynamicResource Text.Settings.VideoKind.General}" />
+                                    <ComboBoxItem Tag="Anime" Content="{DynamicResource Text.Settings.VideoKind.Anime}" />
+                                </ComboBox>
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.VideoHint}" />
+                                <!-- 変換はタブを閉じても続くので、ここからも進み具合を見て中止できるようにする。 -->
+                                <StackPanel Margin="0,10,0,0" IsVisible="{Binding IsBusy, Source={x:Static vm:VideoEnhanceViewModel.Shared}}">
+                                    <TextBlock Classes="settingscaption" Margin="0" TextWrapping="Wrap"
+                                               Text="{Binding StatusText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}" />
+                                    <Button Classes="cmd" Margin="0,6,0,0" HorizontalAlignment="Left"
+                                            Command="{Binding ToggleCommand, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
+                                            Content="{DynamicResource Text.Common.Cancel}" />
+                                </StackPanel>
+                            </StackPanel>
+                        </HeaderedContentControl>
+                        <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.MlLend}">
+                            <StackPanel>
+                                <Grid ColumnDefinitions="*,Auto">
+                                    <TextBlock Text="{DynamicResource Text.Settings.MlLendEnable}" VerticalAlignment="Center" TextWrapping="Wrap" />
+                                    <ToggleSwitch Grid.Column="1" Margin="12,0,0,0"
+                                                  AutomationProperties.Name="{DynamicResource Text.Settings.MlLendEnable}"
+                                                  OnContent="{DynamicResource Text.Settings.MlOn}"
+                                                  OffContent="{DynamicResource Text.Settings.MlOff}"
+                                                  IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlLend, Mode=TwoWay}" />
+                                </Grid>
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.MlLendHint}" />
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MlLendStatusText}" />
+                                <StackPanel IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).HasMlLendClients}">
+                                    <TextBlock Classes="settingscaption" Margin="0,14,0,0"
+                                               Text="{DynamicResource Text.Settings.MlLendClients}" />
+                                    <ItemsControl ItemsSource="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).MlLendClients}">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate x:DataType="services:RemoteMlPeer">
+                                                <Grid ColumnDefinitions="*,Auto" Margin="0,4,0,0">
+                                                    <TextBlock Text="{Binding Name}" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" />
+                                                    <Button Grid.Column="1" Classes="cmd" Margin="12,0,0,0"
+                                                            Content="{DynamicResource Text.Settings.MlRemovePc}"
+                                                            Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveMlClientCommand}"
+                                                            CommandParameter="{Binding}" />
+                                                </Grid>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
                             </StackPanel>
                         </HeaderedContentControl>
                     </StackPanel>

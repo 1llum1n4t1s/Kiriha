@@ -50,7 +50,6 @@ internal static class AutomaticStorageMigration
                 HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
             await SaveDownloadAsync(response.Content, setup, timeout.Token).ConfigureAwait(false);
-            // 検査から起動まで書込み・置換を許さず、検査した実物をそのまま起動する。
             using var protection = new FileStream(setup, FileMode.Open, FileAccess.Read, FileShare.Read);
             SignedMigrationSetup.Verify(setup, typeof(AutomaticStorageMigration).Assembly.GetName().Version!, RuntimeInformation.ProcessArchitecture);
             timeout.Token.ThrowIfCancellationRequested();
@@ -67,7 +66,6 @@ internal static class AutomaticStorageMigration
         }
         finally
         {
-            // 起動済みSetupは実行中のため、次回起動時に既知の一時ファイルだけを清掃する。
             if (!started && directory is not null) CleanupDirectory(directory);
             Interlocked.Exchange(ref _running, 0);
         }

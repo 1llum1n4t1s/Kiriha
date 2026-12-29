@@ -45,7 +45,6 @@ internal static class PngRotationService
                 return false;
             }
 
-            // 直書き（WriteAllBytes）は先に元ファイルを切り詰めるため、途中で落ちると写真が壊れる。
             AtomicFile.WriteAllBytes(path, rotated);
             return true;
         }
@@ -84,11 +83,11 @@ internal static class PngRotationService
 
         var channels = colorType switch
         {
-            0 => 1, // グレースケール
-            2 => 3, // トゥルーカラー
-            3 => 1, // パレット（インデックス 1 バイト）
-            4 => 2, // グレースケール + アルファ
-            6 => 4, // トゥルーカラー + アルファ
+            0 => 1,
+            2 => 3,
+            3 => 1,
+            4 => 2,
+            6 => 4,
             _ => 0,
         };
         if (channels == 0)
@@ -103,10 +102,6 @@ internal static class PngRotationService
             return false;
         }
 
-        // IHDR の寸法は展開前の自己申告に過ぎない。展開後サイズをここで検算せずに Inflate へそのまま
-        // 渡すと、寸法と食い違う IDAT（zip bomb 型を含む）が展開後サイズに際限のない巨大配列確保・
-        // OOM を引き起こしうる。8K の 16bit RGBA（7680x4320x8 ≈ 265MB）は通し、それを大きく超える
-        // 入力だけ展開前に拒否する。
         const long MaxRawBytes = 512L * 1024 * 1024;
         var expectedLength = (long)height * (1 + ((long)width * pixelBytes));
         if (expectedLength <= 0 || expectedLength > MaxRawBytes)
@@ -186,7 +181,6 @@ internal static class PngRotationService
             return false;
         }
 
-        // 期待より長いデータは使わないが、上限を超えないかは最後まで確かめる。
         var buffer = new byte[81920];
         long total = output.Length;
         int read;
@@ -327,7 +321,6 @@ internal static class PngRotationService
         {
             for (var x = 0; x < width; x++)
             {
-                // 右回りなら (x, y) は右上へ、左回りなら左下へ移る。
                 var destinationX = clockwise ? height - 1 - y : y;
                 var destinationY = clockwise ? x : width - 1 - x;
 
@@ -359,7 +352,6 @@ internal static class PngRotationService
                     WriteChunk(output, "IHDR", newHeader);
                     break;
                 case "IDAT":
-                    // 元が複数 IDAT でも、作り直したデータは 1 つにまとめて先頭の位置へ置く。
                     if (!idatWritten)
                     {
                         WriteChunk(output, "IDAT", body);
@@ -368,7 +360,6 @@ internal static class PngRotationService
 
                     break;
                 case "pHYs":
-                    // 物理解像度は縦横が入れ替わるので、x と y を交換して整合を保つ。
                     WriteChunk(output, "pHYs", SwapPhysicalSize(chunk.Data));
                     break;
                 default:

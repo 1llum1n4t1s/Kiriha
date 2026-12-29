@@ -44,9 +44,6 @@ public sealed class TabViewModelDisplayTests
 
     private static TabViewModel NewSettingsTab() => new("", new ShellOptions(), isSettingsTab: true);
 
-    // ---- 並べ替え ----
-
-    // 各キーで順序が異なる 3 件。フォルダーは常に先頭へ来る。
     private static List<FileSystemEntry> SortSamples() =>
     [
         Entry("b.ccc", modified: 3, created: 1, size: 10, location: @"C:\z"),
@@ -102,8 +99,6 @@ public sealed class TabViewModelDisplayTests
             tab.Detach();
         }
     }
-
-    // ---- フォルダー別の表示設定の適用 ----
 
     [Theory]
     [InlineData(24, 24)]
@@ -207,8 +202,6 @@ public sealed class TabViewModelDisplayTests
             tab.Detach();
         }
     }
-
-    // ---- プレビュー ----
 
     private static async Task<TabViewModel> OpenPreviewTabAsync(string root)
     {
@@ -434,8 +427,6 @@ public sealed class TabViewModelDisplayTests
         finally { tab.Detach(); }
     }
 
-    // ---- ギャラリーのメタ情報 ----
-
     [Fact]
     public Task UpdateGalleryMetadata_ギャラリーで選んだファイルの情報を一覧へ反映すること() => OnUiThread(メタ情報反映);
 
@@ -495,8 +486,6 @@ public sealed class TabViewModelDisplayTests
         finally { tab.Detach(); }
     }
 
-    // ---- ギャラリーの拡大の基準点 ----
-
     [Fact]
     public Task SetGalleryViewport_領域が変わったら拡大の基準点を新しい中心へ移すこと() => OnUiThread(基準点移動);
 
@@ -520,8 +509,6 @@ public sealed class TabViewModelDisplayTests
         }
     }
 
-    // ---- ギャラリーの回転 ----
-
     [Fact]
     public Task GalleryDisplayRotation_回転した後に最初のフレームが届いたら領域へ収め直すこと() => OnUiThread(回転後の収め直し);
 
@@ -535,7 +522,6 @@ public sealed class TabViewModelDisplayTests
 
             tab.Video.VideoFrame = new VideoFrame(new PixelSize(1920, 1080));
 
-            // 横長の映像を縦にすると、右端の中央は表示領域の下端の中央へ来る
             var bottom = tab.GalleryImageTransform.Value.Transform(new Point(800, 225));
             Assert.Equal(400, bottom.X, 3);
             Assert.Equal(450, bottom.Y, 3);

@@ -50,8 +50,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         Changes = changes,
     };
 
-    // ---- 履歴つきの移動（NavigateToCoreAsync / NavigateHistoryAsync） ----
-
     [Fact]
     public async Task 移動を記録すると戻るで元のフォルダーへ戻り進むで再び移動先へ進む()
     {
@@ -264,16 +262,12 @@ public sealed class TabViewModelNavigationTests : IDisposable
         public int GetHashCode(TabNavigationRequest obj) => obj.Path.GetHashCode();
     }
 
-    // ---- 移動後のパスの追跡（ResolveMovedCurrentPath の移動しない経路） ----
-
     [Theory]
     [InlineData(@"C:\photos", @"C:\photos", @"D:\archive", false)]
     [InlineData(@"C:\photos", @"C:\other", @"D:\archive", true)]
     [InlineData(@"C:\photos", FileSystemService.ComputerPath, @"D:\archive", true)]
     public void 追跡しない場合はnullを返すこと(string source, string currentPath, string destination, bool move)
         => Assert.Null(TabViewModel.ResolveMovedCurrentPath([source], currentPath, destination, move));
-
-    // ---- 先頭一致ジャンプ（TypeAheadSelect） ----
 
     [Fact]
     public async Task 打った文字列の先頭一致の行を選択する()
@@ -337,8 +331,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         Assert.False(tab.TypeAheadSelect("a"));
     }
 
-    // ---- 選択の表示（SetSelection / SumFolderSizesAsync） ----
-
     [Fact]
     public void 選択が空ならステータスの選択表示を消す()
     {
@@ -362,10 +354,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
             + " " + LocalizationService.Text("Text.Status.Breakdown", 1, 2);
         Assert.Equal((expected, ""), (tab.SelectionText, tab.SelectionModifiedText));
     }
-
-    // フォルダーの集計結果は Dispatcher.UIThread へ投稿されるため、Avalonia.Headless がないテストでは検証しない。
-
-    // ---- フォルダー監視の差分反映（ApplyDirectoryChangeBatchAsync） ----
 
     [Fact]
     public async Task 外部で追加されたファイルは一覧へ加わる()
@@ -480,7 +468,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         using var temp = new TempDirectory("watch-mark");
         temp.CreateFile("keep.txt");
         var tab = await OpenAsync(temp.Root);
-        // 列挙の後・一覧の差し替え前に呼ばれる通知を、列挙中に届いた変更の代わりに使う
         void Mark(TabViewModel target)
         {
             if (!ReferenceEquals(target, tab)) return;
@@ -605,7 +592,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
             temp.CreateFile("added.txt");
             tab.HasSkippedChanges = true;
 
-            // 名前に使えない文字を含む場所は、PC への切り替えではなく移動の失敗になる
             var move = tab.NavigateToAsync(temp.Combine("bad|name"));
             tab.SearchText = "";
             await move;
@@ -644,10 +630,8 @@ public sealed class TabViewModelNavigationTests : IDisposable
         using var temp = new TempDirectory("watch-stale-list");
         temp.CreateFile("keep.txt");
         var tab = await OpenAsync(temp.Root);
-        // 列挙の後・一覧の差し替え前に差分が届き、差し替えより先に反映し終えた状況を作る
         void Arrive(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            // 列挙の完了後、一覧を差し替える前にアドレスバーの編集が終わる。
             if (e.PropertyName != nameof(TabViewModel.IsEditingPath) || tab.IsEditingPath) return;
             var added = temp.CreateFile("added.txt");
             var context = SynchronizationContext.Current;
@@ -744,7 +728,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
-    // 移動が操作後の読み直しを打ち切る順序でも、固定が履歴の移動を打ち切る場合でも、消えた項目を残さない。
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -790,7 +773,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
-    // 読み込み中のタブを固定しても、開けなかったのは別のフォルダーなので、いまの一覧は正しい。
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -841,7 +823,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
-    // 操作の後の読み直しは移動先を変えないので、利用者が始めた移動を打ち消さない。
     [Fact]
     public Task 操作後の読み直しは読み込み中の移動を打ち消さない() => UiThread.Instance.Run(async () =>
     {
@@ -860,7 +841,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
-    // 監視を作り直すと、配信待ちの変更と作り直す間の変更が捨てられる。
     [Fact]
     public Task 更新で監視を作り直す間の変更も一覧へ出て直後の選択は残る() => UiThread.Instance.Run(async () =>
     {
@@ -882,7 +862,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
             await tab.NavigateToAsync(temp.Root, record: false, forceRefresh: true);
             SelectOnly(tab, tab.Entries.Single(e => e.Name == "b.txt"));
 
-            // 監視の通知は Dispatcher.UIThread へ投稿されるので、回しながら待つ。
             await WaitUntilAsync(() =>
             {
                 Avalonia.Threading.Dispatcher.UIThread.RunJobs();
@@ -923,7 +902,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
-    // 読み直しの完了時に開始時の選択へ戻すと、続く削除などが利用者の選んでいない項目へ向く。
     [Theory]
     [InlineData(false, "b.txt")]
     [InlineData(false, null)]
@@ -955,7 +933,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
-    // ListBox はアンカーの行が消えると 1 件だけを選び直すので、残りは View へ渡し直す必要がある。
     [Fact]
     public Task 複数選択のアンカーが消えた読み直しは残りの選択の復元を依頼する() => UiThread.Instance.Run(async () =>
     {
@@ -994,7 +971,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
     private static Task WatcherReadyAsync(TabViewModel tab)
         => WaitUntilAsync(() => !tab.NeedsShellRefreshBackup, "監視の開始");
 
-    // 監視を作り直すと、その監視の配信待ちの変更は捨てられる。同じ監視のままなら失われない。
     [Fact]
     public Task 読み直しは同じフォルダーの監視を張り替えない() => UiThread.Instance.Run(async () =>
     {
@@ -1047,7 +1023,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         var link = temp.Combine("link");
         TestJunction.Create(link, oldTarget);
         var tab = await OpenAsync(link);
-        // 同じ監視元を共有する別のタブがあっても、更新したタブに合わせて作り直す
         var other = await OpenAsync(link);
         var delivered = new System.Collections.Concurrent.ConcurrentQueue<string>();
         try
@@ -1060,12 +1035,10 @@ public sealed class TabViewModelNavigationTests : IDisposable
             await tab.NavigateToAsync(link, record: false, forceRefresh: true);
             await WatcherReadyAsync(tab);
 
-            // 同じパスの購読はタブの監視に相乗りするので、タブが何を見ているかが分かる
             using var probe = DirectoryObservationService.Subscribe(link, batch =>
             {
                 foreach (var change in batch.Changes) delivered.Enqueue(Path.GetFileName(change.FullPath));
             });
-            // 監視元の作り直しは背景で進むので、届くまで書き直す
             var written = 0;
             await WaitUntilAsync(() =>
             {
@@ -1109,7 +1082,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         tab.IsEditingPath = true;
         tab.PathText = input;
         var confirm = tab.NavigateToPathTextAsync();
-        // 入力欄は Enter で編集を終える
         tab.IsEditingPath = false;
         try { await whileWaiting(); }
         finally { release.Set(); }
@@ -1257,15 +1229,12 @@ public sealed class TabViewModelNavigationTests : IDisposable
             tab.IsEditingPath = true;
             await WaitUntilAsync(() => tab.Entries.Count == 2, "2 件の作成");
             await WaitUntilAsync(() => requested >= expected, "名前入力の依頼");
-            // 期待より多くの依頼が出ないことの確認
             await Task.Delay(200);
 
             Assert.Equal(expected, requested);
         }
         finally { tab.Detach(); }
     });
-
-    // ---- 表示言語の切り替え ----
 
     /// <summary>Application の無いテストでは言語を切り替えても通知が出ないので、ハンドラーを直接呼ぶ。</summary>
     private static void RaiseLocalizationChanged(TabViewModel tab)
@@ -1326,8 +1295,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         }
         finally { tab.Detach(); }
     }
-
-    // ---- 絞り込みと再帰検索 ----
 
     [Fact]
     public async Task 検索語は名前の部分一致で一覧を絞り込み空へ戻すと元に戻る()
@@ -1414,8 +1381,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         }
         finally { tab.Detach(); }
     }
-
-    // ---- アドレスバーからの検索 ----
 
     [Fact]
     public async Task アドレスバーへ入力した語は再帰検索になり解除で元の表記へ戻る()
@@ -1546,8 +1511,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     }
 
-    // ---- 名前の変更（CommitRenameAsync） ----
-
     [Fact]
     public async Task 名前を変更すると新しいパスを返す()
     {
@@ -1582,7 +1545,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     }
 
-    // 完了時に選択を動かすと、続く削除などが利用者の選び直した項目以外へ向く。
     [Theory]
     [InlineData(null, "new.txt")]
     [InlineData("b.txt", "b.txt")]
@@ -1623,7 +1585,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
-    // NUL の完全削除は Shell の UI を出さず、確認を待つ間に選び直せる。空文字は選択を外す操作。
     [Theory]
     [InlineData(null, "b.txt")]
     [InlineData("a.txt", "a.txt")]
@@ -1670,7 +1631,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
 
     public enum GalleryInterruption { None, PickFirstDuringReload, ExternalReload, ExternalReloadTwice, ExternalReloadAndSort, BackgroundSort, PressAutoSelected, EnterGalleryMidway, MoveFolder }
 
-    // ギャラリーの読み直しは先頭を自動で選ぶので、利用者が選んだ先頭と取り違えない。
     [Theory]
     [InlineData(GalleryInterruption.None, "z.png")]
     [InlineData(GalleryInterruption.PickFirstDuringReload, "a.png")]
@@ -1714,14 +1674,12 @@ public sealed class TabViewModelNavigationTests : IDisposable
                 }
                 else if (interruption == GalleryInterruption.ExternalReloadAndSort)
                 {
-                    // 実際の画面では ListBox が選択を反映する。
                     tab.SetSelection([tab.SelectedEntry!]);
                     tab.SetSort(SortKeys.Name, ascending: false);
                     tab.SetSort(SortKeys.Name, ascending: true);
                 }
                 else if (interruption == GalleryInterruption.BackgroundSort)
                 {
-                    // 選択中でないタブには ListBox が無く、選択は SelectedEntry だけに残る。
                     tab.SetSort(SortKeys.Name, ascending: false);
                     tab.SetSort(SortKeys.Name, ascending: true);
                 }
@@ -1736,7 +1694,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
 
         void PickDuringReload(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
         {
-            // CanCreateNew は読み込みの開始時に通知される。
             if (interruption != GalleryInterruption.PickFirstDuringReload || picked
                 || e.PropertyName != nameof(TabViewModel.CanCreateNew) || File.Exists(nul)) return;
             picked = true;
@@ -1880,8 +1837,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
             (renamed, Listing(temp.Root)));
     }
 
-    // ---- 新規フォルダー（CreateNewFolder） ----
-
     [Fact]
     public async Task 新規フォルダーを作ると選択して名前入力を依頼する()
     {
@@ -1934,13 +1889,11 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     }
 
-    // ---- 新規ファイル（CreateNewFile） ----
-
     private static NewFileChoice TextChoice { get; } =
         new("テキスト ドキュメント", ".txt", "Text.New.TextDocumentName", NewFileContent.Empty, false, null);
 
     [Fact]
-    public async Task 利用者項目の新規ファイルは新しい表示名の名前で空のファイルを作り重複には番号を付ける()
+    public async Task 利用者項目の新規ファイルは新規を付けた表示名の名前で空のファイルを作り重複には番号を付ける()
     {
         using var storage = new AppStorageScope();
         using var temp = new TempDirectory("new-file-user");
@@ -2079,8 +2032,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         }
         finally { tab.Detach(); }
     }
-
-    // ---- ドロップ（DropFilesAsync / DropShortcutsAsync） ----
 
     [Fact]
     public async Task コピーのドロップは元を残して移動先へ複製する()

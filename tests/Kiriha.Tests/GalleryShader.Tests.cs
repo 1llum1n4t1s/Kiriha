@@ -49,7 +49,6 @@ public sealed class GalleryShaderTests
     [InlineData(0.5)]
     public void ガンマ補正の結果がCPU実装と一致する(double gamma)
     {
-        // 鮮鋭化を切って、ガンマだけを突き合わせる。
         ContrastAdaptiveSharpenService.Enabled = false;
         GammaAdjustService.Gamma = gamma;
 
@@ -90,7 +89,7 @@ public sealed class GalleryShaderTests
                 byte b = (byte)(x + y < size ? 40 : 210);
                 if (x is > 6 and < 12 && y is > 6 and < 12)
                 {
-                    r = g = b = 128; // 平坦な面
+                    r = g = b = 128;
                 }
 
                 pixels[(y * size) + x] = 0xFF000000u | ((uint)r << 16) | ((uint)g << 8) | b;

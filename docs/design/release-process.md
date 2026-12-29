@@ -6,7 +6,7 @@
 
 1. `UpdateService` が `kiriha.kagayoi.com` のVelopack manifestを確認します。
 2. リリース（通常は版タグ `v<x.y.z>` の push で起動する `release.yml` がGitHub Actionsで `release-local.ps1` を実行し、ローカルでも同じ手順で動く）はx64／ARM64をNative AOT publishし、Velopackで署名・パッケージ化します。署名済みのVelopack SetupをNative AOTの `Kiriha.Setup` に埋め込み、データ保全を先に行うSetupとして外側のラッパーを署名します。署名はSigiluneがCertumのクラウド鍵で行い、同一ファイルへの入れ子署名は使いません。
-3. 公開前に検証した成果物をR2へ置き、固定URLのキャッシュを全件パージします。公開はR2書込みの受付成功で判定し、パージ失敗は警告して続行します。公開後の配信内容取得・ハッシュ再照合・CDN伝播待ちは行いません。旧版清掃では全公開manifestを取得し、参照中の成果物を保護します。
+3. 公開前に検証した成果物をR2へ置き、固定URLのキャッシュを全件パージします。R2上の実体は成果物ごとにS3 APIで全文を取得してサイズとSHA-256を照合し、不一致や取得失敗なら止めます。パージ失敗は警告して続行します。公開URLからの再取得とCDNの反映待ちは行いません。旧版清掃では全公開manifestを取得し、参照中の成果物を保護します。
 4. `../vps-web/deploy/lp-gateways/kiriha/worker.js` がlanding pageとR2成果物を同一ホストで配信します。
 
 Native AOT publishは `UseOptimizedPublish=false` で通常のBuild経路を使います。.NET 11の最適化経路ではAvaloniaのリソース登録より先にリソース準備が終わり、XAMLが実行ファイルから欠落するためです。署名前には中間アセンブリのAvaloniaリソースとコンパイル済みXAMLを検査し、欠落していれば配信を止めます。

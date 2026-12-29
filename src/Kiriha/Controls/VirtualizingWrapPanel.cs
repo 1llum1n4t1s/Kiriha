@@ -328,7 +328,6 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
             }
         }
 
-        // 生存する行は切り離さず、両方向の索引を揃えてから選択・キーボード操作へ通知する。
         _realized.Clear();
         _indices.Clear();
         foreach (var change in changes)
@@ -515,7 +514,6 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
             or NavigationDirection.Left or NavigationDirection.Right;
         if (isArrow && (target < 0 || target >= count))
         {
-            // 端を越える矢印移動は留まる。ただし次の行があるのに短くて真下が無いときは、最後の項目へ移る。
             return target >= count && current / lineLength < (count - 1) / lineLength ? count - 1 : current;
         }
 
@@ -659,7 +657,6 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
     {
         _verticalColumnCount = columnCount;
 
-        // 列数が変わらない限り配列は使い回す。
         if (_verticalColumnOffsets.Length != columnCount + 1)
         {
             _verticalColumnOffsets = new double[columnCount + 1];
@@ -680,8 +677,6 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
             return 0;
         }
 
-        // オフセットは単調増加なので、水平方向（FindHorizontalRow）と同じく二分探索でよい。
-        // 列数は項目数に比例するため、線形走査だと大量ファイルのスクロールで効いてくる。
         var offsetIndex = Array.BinarySearch(_verticalColumnOffsets, 0, _verticalColumnCount + 1, offset);
         var column = offsetIndex >= 0 ? offsetIndex : ~offsetIndex - 1;
         return Math.Clamp(column, 0, _verticalColumnCount - 1);

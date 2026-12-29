@@ -403,7 +403,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Date de modification : {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Taille : {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Type : {0}</x:String>
-  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">La super-résolution est en cours. Quitter interrompra le traitement. Quitter ?</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Un traitement IA (super-résolution ou amélioration vidéo) est en cours. Quitter l’interrompra. Quitter ?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">Quitter</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Ouvrir Kiriha</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>
@@ -439,6 +439,8 @@
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Mise à jour du logiciel</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">Vous utilisez la dernière version</x:String>
   <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">La recherche de mises à jour est indisponible car cette copie n'a pas été installée avec Velopack.</x:String>
+  <x:String x:Key="Text.Update.Processing" xml:space="preserve">Un traitement IA (super-résolution ou amélioration vidéo) est en cours. La mise à jour redémarre Kiriha et l’interromprait. Réessayez une fois le traitement terminé.</x:String>
+  <x:String x:Key="Text.Update.WaitingForProcessing" xml:space="preserve">La mise à jour commencera à la fin du traitement IA</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Affichage compact</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Détails</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Très grandes icônes</x:String>
@@ -476,6 +478,9 @@
   <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Agrandir l’image sélectionnée 4 fois et l’enregistrer dans un PNG distinct du même dossier</x:String>
   <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Modèle de super-résolution ML</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN : À essayer en premier. Rapide, pour agrandir photos et images web</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN : Fidèle à l’original. Pour les portraits et les photos à conserver (plusieurs fois plus long)</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper : Contours et textures plus nets. Pour les paysages et les images floues (plusieurs fois plus long)</x:String>
   <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Conserve l’image d’origine et enregistre un PNG distinct. Les modèles téléchargés sont conservés après désactivation.</x:String>
   <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Téléchargement du modèle {0}… {1:P0}</x:String>
   <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Agrandissement avec {0}… {1}/{2}</x:String>
@@ -488,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configurer les fonctions utilisant l’apprentissage automatique.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Agrandissement d’image</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Utiliser l’agrandissement ML</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Les images sont traitées sur cet appareil. L’activation télécharge le modèle sélectionné.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Les images sont traitées sur ce PC ou sur le PC choisi. Pour un traitement sur ce PC, l’activation télécharge le modèle sélectionné.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Taille du téléchargement</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Désactivé</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Activé</x:String>
@@ -503,6 +508,79 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Faible</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Standard</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Élevée</x:String>
+  <x:String x:Key="Text.Status.MlConnecting" xml:space="preserve">Connexion à {0}…</x:String>
+  <x:String x:Key="Text.Status.MlQueued" xml:space="preserve">En attente de {0}… position {1}</x:String>
+  <x:String x:Key="Text.Status.MlSending" xml:space="preserve">Envoi de l’image à {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteDownloading" xml:space="preserve">{0} télécharge le modèle {1}… {2:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteProcessing" xml:space="preserve">{0} agrandit avec {1}… {2}/{3}</x:String>
+  <x:String x:Key="Text.Status.MlReceiving" xml:space="preserve">Réception de l’image depuis {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessingFallback" xml:space="preserve">Impossible de joindre {0}, agrandissement sur ce PC… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">L’image est trop grande. L’agrandissement prend en charge jusqu’à environ {0} mégapixels</x:String>
+  <x:String x:Key="Text.MlRemote.Unreachable" xml:space="preserve">Impossible de joindre {0}. Vérifiez que le prêt du GPU est activé dans Kiriha sur ce PC-là</x:String>
+  <x:String x:Key="Text.MlRemote.Disconnected" xml:space="preserve">La connexion à {0} a été perdue</x:String>
+  <x:String x:Key="Text.MlRemote.NotPaired" xml:space="preserve">{0} n’a pas autorisé ce PC. Ajoutez de nouveau le PC dans les paramètres</x:String>
+  <x:String x:Key="Text.MlRemote.IdentityMismatch" xml:space="preserve">{0} ne correspond pas au PC enregistré. Ajoutez de nouveau le PC dans les paramètres</x:String>
+  <x:String x:Key="Text.MlRemote.Version" xml:space="preserve">La version de Kiriha sur {0} est incompatible. Mettez les deux PC à jour vers la dernière version</x:String>
+  <x:String x:Key="Text.MlRemote.Refused" xml:space="preserve">{0} n’a pas autorisé la connexion</x:String>
+  <x:String x:Key="Text.MlRemote.Busy" xml:space="preserve">{0} est occupé. Réessayez plus tard</x:String>
+  <x:String x:Key="Text.MlRemote.Failed" xml:space="preserve">Le traitement sur {0} a échoué : {1}</x:String>
+  <x:String x:Key="Text.Settings.MlComputer" xml:space="preserve">PC chargé du calcul</x:String>
+  <x:String x:Key="Text.Settings.MlThisPc" xml:space="preserve">Ce PC</x:String>
+  <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Ajouter un PC…</x:String>
+  <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Retirer</x:String>
+  <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Traiter sur ce PC si l’autre PC est injoignable</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Lorsqu’un autre PC est sélectionné, l’image d’origine lui est envoyée chiffrée et l’image terminée est renvoyée. L’utilisation de la mémoire GPU suit le réglage de ce PC-là.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Amélioration vidéo</x:String>
+  <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Améliorer</x:String>
+  <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Agrandit la vidéo 2x, double la fréquence d’images si elle est de 30 ips ou moins et enregistre un fichier séparé</x:String>
+  <x:String x:Key="Text.VideoEnhance.Preparing" xml:space="preserve">Préparation…</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonRunning" xml:space="preserve">Amélioration {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Downloading" xml:space="preserve">Téléchargement des fichiers nécessaires… {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Processing" xml:space="preserve">Amélioration de {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ProcessingRemaining" xml:space="preserve">Amélioration de {0}… {1:P0} (environ {2} restantes)</x:String>
+  <x:String x:Key="Text.VideoEnhance.CancelTip" xml:space="preserve">Appuyez à nouveau pour annuler</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadConfirm" xml:space="preserve">Première utilisation : ffmpeg et les modèles d’IA (environ {0} Mo au total) seront téléchargés depuis GitHub et Hugging Face. Continuer ?</x:String>
+  <x:String x:Key="Text.VideoEnhance.Confirm" xml:space="preserve">{0}
+{1} → {2}
+Type de vidéo : {3}
+Taille estimée : environ {4} (libre : {5})
+
+L’original est conservé et le résultat est enregistré dans le même dossier avec une compression sans perte (FFV1 en MKV). Kiriha et les lecteurs standard de Windows ne peuvent pas le lire ; ouvrez-le avec VLC, par exemple. Les longues vidéos prennent de nombreuses heures.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">L’espace libre risque d’être insuffisant.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Enregistré : {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Échec de l’amélioration : {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Ce format vidéo n’est pas pris en charge (les vidéos HDR ou avec transparence ne peuvent pas être converties).</x:String>
+  <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">La vidéo est trop grande. La limite est la 4K.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Cette vidéo a déjà une résolution et une fluidité suffisantes.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Une autre vidéo est en cours d’amélioration.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Arrêté car l’espace libre est insuffisant.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">L’original n’a peut-être pas été lu jusqu’au bout. Vérifiez la durée avant de supprimer l’original.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">Impossible de lire la vidéo. Le fichier est peut-être endommagé.</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">Un fichier téléchargé n’était pas valide. Réessayez plus tard.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">Certaines pistes audio ou de sous-titres ne peuvent pas être enregistrées en MKV et seront omises.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">Démarrer</x:String>
+  <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Type de vidéo</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Prise de vue réelle / général</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / illustration</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Ouvrez une vidéo dans la galerie ou la visionneuse, puis appuyez sur « Améliorer ». Le calcul se fait toujours sur ce PC. L’image n’est jamais recompressée avec perte et le son est copié tel quel.</x:String>
+  <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Prêt du GPU</x:String>
+  <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Prêter le GPU de ce PC à d’autres PC</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Agrandit les images des PC que vous autorisez tant que Kiriha est en cours d’exécution. Les images reçues ne sont pas enregistrées dans des fichiers. Si le Pare-feu Windows le demande, autorisez l’accès.</x:String>
+  <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">En attente de demandes (nom de ce PC : {0})</x:String>
+  <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Impossible de commencer à accepter les demandes : {0}</x:String>
+  <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">PC autorisés</x:String>
+  <x:String x:Key="Text.MlPair.Title" xml:space="preserve">Ajouter un PC</x:String>
+  <x:String x:Key="Text.MlPair.Searching" xml:space="preserve">Recherche de PC sur le même réseau…</x:String>
+  <x:String x:Key="Text.MlPair.SearchDone" xml:space="preserve">Activez le prêt du GPU dans Kiriha sur l’autre PC, puis choisissez-le dans la liste ou saisissez son nom.</x:String>
+  <x:String x:Key="Text.MlPair.Address" xml:space="preserve">Nom du PC ou adresse IP</x:String>
+  <x:String x:Key="Text.MlPair.Connect" xml:space="preserve">Se connecter</x:String>
+  <x:String x:Key="Text.MlPair.Compare" xml:space="preserve">Vérifiez que {0} affiche le même numéro, puis autorisez la connexion sur les deux PC.</x:String>
+  <x:String x:Key="Text.MlPair.Waiting" xml:space="preserve">En attente de l’autorisation de {0}…</x:String>
+  <x:String x:Key="Text.MlPair.RequestTitle" xml:space="preserve">Autoriser l’utilisation du GPU ?</x:String>
+  <x:String x:Key="Text.MlPair.RequestMessage" xml:space="preserve">{0} veut utiliser le GPU de ce PC. Autorisez-le si l’autre écran affiche le même numéro.
+
+{1}</x:String>
+  <x:String x:Key="Text.MlPair.Allow" xml:space="preserve">Autoriser</x:String>
   <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Document texte</x:String>
   <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Document Markdown</x:String>
   <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">Fichier {0}</x:String>

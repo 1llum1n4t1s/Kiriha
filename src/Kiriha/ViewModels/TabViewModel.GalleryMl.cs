@@ -1,7 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Kiriha.Services;
-using LlmChamber.SuperResolution;
 
 namespace Kiriha.ViewModels;
 
@@ -24,13 +23,11 @@ public partial class TabViewModel
         var modelName = GalleryMlService.ModelDisplayName(model);
         IsMlProcessing = true;
         SetStatus("Text.Status.MlPreparing");
-        var progress = new Progress<SuperResolutionProgress>(value =>
+        var progress = new Progress<GalleryMlProgress>(value =>
         {
             if (_isDetached || !IsMlProcessing) return;
-            if (value.Stage == SuperResolutionStage.DownloadingModel)
-                SetStatus("Text.Status.MlDownloading", modelName, value.DownloadFraction);
-            else
-                SetStatus("Text.Status.MlProcessing", modelName, value.CompletedTiles, value.TotalTiles);
+            var (key, arguments) = GalleryMlService.StatusText(modelName, value);
+            SetStatus(key, arguments);
         });
         try
         {

@@ -288,6 +288,11 @@
           "bblanchon.PDFium.macOS": "160.0.8193"
         }
       },
+      "SharpCompress": {
+        "type": "Transitive",
+        "resolved": "0.50.12",
+        "contentHash": "mWQN8nU4VTF0LMJSQsKLpMScgWzVuF9OE17r9y/kiXb6ssW2JIgWaCjWeNmD1Jt6N5u6Hs1aksJoRdLbb7jTcw=="
+      },
       "SkiaSharp": {
         "type": "Transitive",
         "resolved": "4.159.0",
@@ -442,6 +447,7 @@
           "LlmChamber.SuperResolution": "[1.1.0, )",
           "Microsoft.AI.DirectML": "[1.15.4, )",
           "PDFtoImage": "[6.1.0, )",
+          "SharpCompress": "[0.50.12, )",
           "SuperLightLogger": "[1.0.24, )",
           "VelopackUpdateDialog.Avalonia": "[1.0.29, )"
         }

@@ -26,7 +26,6 @@ internal sealed class NameSortKey : IComparable<NameSortKey>
     {
         if (other is null) return 1;
         var result = SortKey.Compare(_natural, other._natural);
-        // 先頭の 0 だけが違う名前などは、元の順に依存しないよう文字として比べる。
         return result != 0 ? result : SortKey.Compare(Plain, other.Plain);
     }
 

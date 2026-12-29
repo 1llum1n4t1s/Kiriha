@@ -75,7 +75,21 @@ public partial class FolderTreeNode : ObservableObject
 
     /// <summary>展開矢印を出すためのプレースホルダー。実際の子は展開時に置き換える。</summary>
     public void AddPlaceholder()
-        => Children.Add(new FolderTreeNode { Name = LocalizationService.Text("Text.Tree.Loading"), Path = "", Icon = "" });
+        => Children.Add(_placeholder = CreatePlaceholder());
+
+    private FolderTreeNode? _placeholder;
+
+    private static FolderTreeNode CreatePlaceholder()
+        => new() { Name = LocalizationService.Text("Text.Tree.Loading"), Path = "", Icon = "" };
+
+    partial void OnIsExpandedChanging(bool value)
+    {
+        if (value && _placeholder is { } old && Children.IndexOf(old) is var index and >= 0
+            && old.Name != LocalizationService.Text("Text.Tree.Loading"))
+        {
+            Children[index] = _placeholder = CreatePlaceholder();
+        }
+    }
 
     /// <summary>子の列挙を開始し、完了を待てるようにする（初回のみ実列挙、以降は同じ Task を返す）。
     /// UI スレッドから呼ぶこと。</summary>
@@ -119,14 +133,11 @@ public partial class FolderTreeNode : ObservableObject
 
         await RunOnUi(() =>
         {
-            // より新しい再列挙が始まっていれば、この結果は古い。遅い UNC の旧結果で
-            // 新しい Children を巻き戻さないよう、最新世代だけを反映する。
             if (generation != _loadGeneration)
             {
                 return;
             }
 
-            // 入力中の行は残す（外すと入力欄がフォーカスを失い、入力が取り消される）
             var inputs = Children.TakeWhile(child => child is NewTreeItemNode).Count();
             var removed = Children.Skip(inputs).ToArray();
             if (inputs == 0)
@@ -148,7 +159,6 @@ public partial class FolderTreeNode : ObservableObject
                 child.IsDiscarded = IsDiscarded;
             }
 
-            // 追加の通知を 1 回にする（子が多いフォルダーで 1 件ずつ行を作り直さない）
             Children.AddRange(children);
         });
     }
@@ -186,7 +196,6 @@ public partial class FolderTreeNode : ObservableObject
             }
             catch (Exception ex)
             {
-                // 準備状態の確認後に切断されても、ほかのドライブの子ノードは残す。
                 Logger.LogException($"ドライブをツリーに追加できませんでした: {drive.Name}", ex);
             }
         }
@@ -205,7 +214,6 @@ public partial class FolderTreeNode : ObservableObject
             return children;
         }
 
-        // 認証を拒否した共有は例外にし、同じ共有の残りのノードも試さない（呼び出し元がログに残す）
         NetworkAuthenticationError.ThrowIfDenied(path, automatic: true);
         if (!Directory.Exists(path))
         {

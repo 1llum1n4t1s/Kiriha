@@ -27,7 +27,6 @@ internal static partial class ShellContextMenuService
             return PropertiesRoute.DriveRoots;
         }
 
-        // 仮想項目（::{GUID} 等）は絶対パスでなく、親を文字列から判定できないので除く。
         return paths.All(Path.IsPathFullyQualified) && WindowsPathIdentity.HaveSameParentDirectory(paths)
             ? PropertiesRoute.SameParent
             : PropertiesRoute.DesktopDataObject;
@@ -160,7 +159,6 @@ internal static partial class ShellContextMenuService
                 return LogPropertiesFailure("SHGetKnownFolderIDList", result);
             }
 
-            // デスクトップは名前空間の起点なので、絶対 PIDL をそのまま子として渡せる。
             var items = pidls.ToArray();
             fixed (nint* pItems = items)
             {

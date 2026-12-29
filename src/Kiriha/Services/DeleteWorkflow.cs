@@ -33,7 +33,6 @@ internal static class DeleteWorkflow
     /// <summary>ファイル操作エラーを「エラー 206: パスが長すぎます」の形式に整形する（説明が無いコードは生数値のみ）。</summary>
     internal static string FormatOpError(int code)
     {
-        // HRESULT（負の値）は 10 進だと -2144927705 のようになり調べられないため 16 進で出す
         var shown = FileOperationService.FormatHResult(code);
         var desc = FileOperationService.DescribeError(code);
         return desc.Length > 0
@@ -52,12 +51,10 @@ internal static class DeleteWorkflow
             return;
         }
 
-        // 対象名は、失敗したパス（項目別の失敗、無ければ FailedPath）から作る。選んだ対象の先頭とは限らないため。
         IReadOnlyList<string> failedPaths = result.ItemFailurePaths is { Count: > 0 } items
             ? items
             : result.FailedPath is { Length: > 0 } failedPath ? [failedPath] : targets;
         var subject = failedPaths.Count == 0 ? string.Empty : DescribeDeleteSubject(failedPaths);
-        // 完全削除で消せなかった項目があるときは、残ったパスと項目別のエラーを出す。
         var message = result.FailureDetail is { Length: > 0 } detail
             ? LocalizationService.Text("Text.Op.PermanentDeleteFailedMessage", detail)
             : LocalizationService.Text("Text.Op.DeleteFailedMessage", subject, FormatOpError(result.NativeErrorCode));
@@ -118,7 +115,6 @@ internal static class DeleteWorkflow
         Func<IReadOnlyList<string>, bool, List<RecycledItem>, FileOperationResult>? retryDelete = null,
         Func<string, bool>? isProtected = null)
     {
-        // 認証が拒否される共有は、事前の列挙を含めて何も試さない。
         if (await Task.Run(() => FileOperationService.CheckShareAuthentication(targets)) is { } denied)
         {
             return (denied, 0);
@@ -127,7 +123,6 @@ internal static class DeleteWorkflow
         var scan = await Task.Run(() => ExtendedPathDeleter.FindNulLeaves(targets));
         if (scan.LimitReached)
         {
-            // NUL の有無にかかわらず残す。NUL が見つかった場合も、上限より先の NUL は見つかっていない。
             Logger.Log("NUL の事前の列挙が上限に達しました。上限より先の NUL は Shell の失敗として扱います", LogLevel.Warning);
         }
 
@@ -155,7 +150,6 @@ internal static class DeleteWorkflow
 
             if (answer == NulConfirmation.Unavailable)
             {
-                // 確認先が無い・確認が失敗したときは、何も消さず（Shell にも渡さず）失敗として返す。
                 return (new FileOperationResult(FileOperationOutcome.Failed, PermanentDeleteFlow.NulNotDeletedCode, candidates[0]), 0);
             }
 
@@ -165,7 +159,6 @@ internal static class DeleteWorkflow
             failedNuls = [.. blocked, .. outcome.StillThere];
         }
 
-        // NUL を消した後、選んだ対象のうち残っているものを従来の流れ（ごみ箱・確認つき）へ渡す。
         var rest = await ExistingPathsAsync(PermanentDeleteFlow.TargetsForShell(targets, failedNuls));
         var conventional = rest.Count > 0
             ? await DeleteConventionallyAsync(rest, permanent, recycled, firstPass, retryDelete)
@@ -212,7 +205,6 @@ internal static class DeleteWorkflow
             return cancelled;
         }
 
-        // 成功を返した結果は続行の対象にならないため、残ったことを失敗として渡す。
         var failure = pass.First.IsSuccess
             ? new FileOperationResult(FileOperationOutcome.Failed, PermanentDeleteFlow.RemainedAfterSuccessCode, pass.Remaining[0])
             : pass.First;
@@ -369,8 +361,6 @@ internal static class DeleteWorkflow
             return failure;
         }
 
-        // 選択したパスに加え、実際に使用中で失敗した項目でも問い合わせる。フォルダーを削除したときは
-        // 配下の実行中 exe などが失敗元になるが、Restart Manager はフォルダーのパスでは使用元を 0 件で返す。
         var lookupPaths = targets.ToList();
         if (failure.FailedPath is { Length: > 0 } failedPath
             && !lookupPaths.Contains(failedPath, WindowsPathIdentity.Instance))
@@ -386,19 +376,11 @@ internal static class DeleteWorkflow
 
         if (!await handler(lockingProcesses))
         {
-            // ロック元を名指しした確認で利用者が「閉じない」を選んだ。エクスプローラーの「使用中」ダイアログで
-            // キャンセルした場合と同じく取消として扱い、続けてシェルの使用中ダイアログを重ねて出さない。
             return new FileOperationResult(FileOperationOutcome.Cancelled, 0);
         }
 
         await ProcessLockService.TerminateLockingProcessesAsync(lockingProcesses);
 
-        // 再試行は「まだ残っているパス」だけにする。FOFX_EARLYFAILURE の中断までに消えた項目を
-        // そのまま渡すと、FileOperationService が IShellItem を作る時点で ERROR_FILE_NOT_FOUND を投げ、
-        // キューを積み切る前に失敗する ―― つまりロックを解除した本命のファイルへ到達しないまま
-        // 再試行全体が無駄になる（消えた項目が先頭に並んでいるケースで必ず起きる）。
-        // 終了通知後も Windows がファイルハンドルを数百 ms 保持する場合がある。
-        // 固定待ちにせず、共有違反が実際に続く間だけ、残存パスを再評価して有限再試行する。
         var retryWindow = Stopwatch.StartNew();
         var retryLimit = TimeSpan.FromSeconds(1);
         while (true)
@@ -406,8 +388,6 @@ internal static class DeleteWorkflow
             var remaining = await ExistingPathsAsync(targets);
             if (remaining.Count == 0)
             {
-                // 結果的に全部消えている。呼び出し側が部分成功分の後始末（Undo 登録・一覧更新）へ
-                // 進めるよう成功として返す。
                 return new FileOperationResult(FileOperationOutcome.Success, 0);
             }
 
@@ -418,8 +398,6 @@ internal static class DeleteWorkflow
 
             try
             {
-                // 通常経路は Shell の IFileOperation を使う。テストでは確認ダイアログやごみ箱を開かず、
-                // ロック解除後に再試行へ到達した契約だけを実ファイルで検証できるよう処理を差し替える。
                 var retryResult = await Task.Run(() => retryDelete is null
                     ? FileOperationService.DeleteToRecycleBin(remaining, permanent, recycled)
                     : retryDelete(remaining, permanent, recycled));
@@ -431,12 +409,6 @@ internal static class DeleteWorkflow
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                // 例外のまま上げると呼び出し側の削除処理ごと落ち、部分的にごみ箱へ入った分の Undo 登録と
-                // 一覧の再読み込みも飛ぶ。共有違反が上限内なら待って再試行し、それ以外（残存確認の後に対象が
-                // 消えた等）や上限到達では失敗として返し、ContinueDeleteWithShellUiAsync が残存を再評価して
-                // シェル標準のダイアログへ判断を委ねる。
-                // HRESULT_FROM_WIN32 形式だけを Win32 番号へ戻す（汎用 IOException の 0x80131620 等を
-                // 下位16ビットだけ切り出すと無意味な番号を表示してしまうため）。
                 var code = FileOperationService.ToErrorCode(ex.HResult);
                 if (!FileOperationService.IsSharingViolation(code) || retryWindow.Elapsed >= retryLimit)
                 {
@@ -468,16 +440,12 @@ internal static class DeleteWorkflow
             return failure;
         }
 
-        // 1 回目で消えた項目を渡すと IShellItem の生成で ERROR_FILE_NOT_FOUND になり、残りへ到達できない。
-        // リンク切れのジャンクションも Directory.Exists は true を返すため、残ったリンク自体は対象に残る。
         var remaining = await ExistingPathsAsync(targets);
         if (remaining.Count == 0)
         {
-            // 選択した項目はすべて消えている。止まった原因は配下の既に無いパス等で、結果的に削除は完了している。
             return new FileOperationResult(FileOperationOutcome.Success, 0);
         }
 
-        // 認証が拒否された共有へは、標準 UI でも試し直さない。
         if (IsAuthenticationDenial(failure.NativeErrorCode) || remaining.Any(NetworkAuthenticationError.HasRecentAccessDenial))
         {
             return failure;
@@ -494,7 +462,6 @@ internal static class DeleteWorkflow
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // 列挙後に消えた等で IShellItem を作れない場合も、1 回目の失敗を表示へ戻す。
             Logger.LogException("削除の続行を開始できませんでした", ex);
             return failure;
         }

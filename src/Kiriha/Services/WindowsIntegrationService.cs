@@ -20,24 +20,18 @@ public static partial class WindowsIntegrationService
     private const int ShcneAssocChanged = 0x08000000;
     private const uint ShcnfIdList = 0x0000;
 
-    // HKCU 配下のキーパスはすべて AppStoragePaths で解決する（テストが実ユーザーのスタートアップ登録・
-    // エクスプローラー関連付けを壊さず、退避先のキー配下だけで検証できるようにするため）。
     private static string RunKeyPath => AppStoragePaths.RegistryPath(@"Software\Microsoft\Windows\CurrentVersion\Run");
     private static string AssociationBackupPath => AppStoragePaths.RegistryPath(@"Software\Kiriha\ExplorerAssociationBackup");
 
     /// <summary>フォルダー内の空白（背景）の右クリックを表すシェルクラス。</summary>
     private const string BackgroundClassName = @"Directory\Background";
 
-    // フォルダー本体の右クリックと、フォルダー内の空白（背景）の右クリックの両方に登録する。
-    // 先頭の Directory\shell は既定フォルダーアプリと共有する（下の「エクスプローラー統合」の節を参照）。
     private static string[] ShellRoots => [ShellClassPath("Directory"), ShellClassPath(BackgroundClassName)];
 
     /// <summary>シェルクラス（Directory / Directory\Background / Drive）の shell キーパス。</summary>
     private static string ShellClassPath(string className)
         => AppStoragePaths.RegistryPath($@"Software\Classes\{className}\shell");
 
-    // 実ファイルシステムのフォルダーとドライブだけを対象にする。
-    // Folder クラスはコントロールパネル等の仮想シェル項目にも使われるため変更しない。
     private static readonly string[] DefaultOpenClasses = ["Directory", "Drive"];
 
     /// <summary>
@@ -52,8 +46,6 @@ public static partial class WindowsIntegrationService
 
     /// <summary>現在の実行ファイルのフルパス（Velopack 配置でも current 配下で安定）。</summary>
     private static string? ExePath => Environment.ProcessPath;
-
-    // ===== スタートアップ登録 =====
 
     /// <summary>Windows のスタートアップ（HKCU Run キー）に登録済みかどうか。</summary>
     public static bool IsStartupEnabled()
@@ -94,27 +86,9 @@ public static partial class WindowsIntegrationService
         }
         catch (Exception ex)
         {
-            // グループポリシー / セキュリティソフト等で HKCU 書き込みが拒否されると設定が反映されない。
-            // 致命的ではないがログには残す（SetDefaultFolderAppEnabled と方針を揃える）。
             Logger.LogException($"スタートアップ登録の変更に失敗しました (enabled={enabled})", ex);
         }
     }
-
-    // ===== エクスプローラー統合（右クリックメニュー / 既定フォルダーアプリ）=====
-    //
-    // この 2 つの設定は Directory\shell\Kiriha という同じ verb キーを共有する。
-    //   Directory\Background\shell\Kiriha       … 右クリックメニュー専用（フォルダー内の空白の右クリック）
-    //   Directory\shell\Kiriha                  … 両方が使う（共有）
-    //   Drive\shell\Kiriha                      … 既定フォルダーアプリ専用
-    //   Directory\shell と Drive\shell の既定値 … 既定フォルダーアプリ専用
-    //
-    // 以前は片方の設定を切り替えるときに共有キーを無条件で作り直す / 消していたため、こう壊れた。
-    //   ・既定アプリ ON のまま右クリックメニューを OFF → 既定値は Kiriha を指したまま command が消え、
-    //     どのアプリから「フォルダーを開く」を実行しても無反応になる
-    //   ・右クリックメニュー ON のまま既定アプリを OFF → 右クリックメニューの項目まで消える
-    //   ・command の展開子が後から書いた側（%V / %1）で上書きされ、切り替え順で中身が変わる
-    // verb キーの生死と内容は必ず両方の状態から一度に決める。レジストリへの書き込み口は
-    // ApplyShellRegistration ただ 1 つに保つこと。
 
     /// <summary>エクスプローラーの右クリックメニューに「Kiriha で開く」を登録済みかどうか。</summary>
     /// <remarks>
@@ -198,7 +172,6 @@ public static partial class WindowsIntegrationService
             using var currentUser = OpenCurrentUser();
             var missing = new List<string>();
 
-            // 既定 open verb が Kiriha を指しているのに、その verb が実行できない。
             foreach (var className in DefaultOpenClasses)
             {
                 var shellPath = ShellClassPath(className);
@@ -208,7 +181,6 @@ public static partial class WindowsIntegrationService
                 }
             }
 
-            // 背景の verb は残っているのに共有キーだけ消えている＝右クリックメニューの片側が失われた状態。
             var directoryShell = ShellClassPath("Directory");
             if (HasVerbCommand(currentUser, ShellClassPath(BackgroundClassName))
                 && !HasVerbCommand(currentUser, directoryShell)
@@ -243,7 +215,6 @@ public static partial class WindowsIntegrationService
     /// shell の既定値と未登録のキーには触れない。</summary>
     internal static Task RefreshMenuLabelAsync()
     {
-        // 表示名と書き込み先は呼び出した時点で決める（背景では言語の辞書を読めない）。
         var label = MenuLabel;
         string[] shellPaths = [.. ShellRoots, ShellClassPath("Drive")];
         return Task.Run(() =>
@@ -278,7 +249,6 @@ public static partial class WindowsIntegrationService
         {
             ApplyShellRegistration(contextMenu, defaultApp);
 
-            // 片方の変更がもう片方を壊していないことまで確かめる（相互破壊の再発をここで捕まえる）。
             if (IsExplorerMenuEnabled() != contextMenu || IsDefaultFolderAppEnabled() != defaultApp)
             {
                 throw new IOException("エクスプローラー統合の検証結果が要求状態と一致しません");
@@ -288,7 +258,6 @@ public static partial class WindowsIntegrationService
         }
         catch (Exception ex)
         {
-            // シェル拡張の登録は EDR / セキュリティソフトにブロックされることがある。ログには残す。
             Logger.LogException(failureMessage, ex);
             TryRollbackShellRegistration(previousMenu, previousDefault);
             return false;
@@ -304,12 +273,10 @@ public static partial class WindowsIntegrationService
 
         using var currentUser = OpenCurrentUser();
 
-        // Directory\shell\Kiriha は共有なので、どちらかが ON の間は残す。
         WriteVerb(currentUser, ShellClassPath("Directory"), contextMenu || defaultApp, exe);
         WriteVerb(currentUser, ShellClassPath(BackgroundClassName), contextMenu, exe);
         WriteVerb(currentUser, ShellClassPath("Drive"), defaultApp, exe);
 
-        // 既定値は verb を作った後に向ける（存在しない verb を指す瞬間を作らない）。
         foreach (var className in DefaultOpenClasses)
         {
             WriteDefaultVerb(currentUser, className, defaultApp);
@@ -360,12 +327,10 @@ public static partial class WindowsIntegrationService
         var shellPath = ShellClassPath(className);
         if (!enabled)
         {
-            // 無効化のためだけに shell キーを作らない（未登録の環境に空キーを残さない）。
             using var existing = currentUser.OpenSubKey(shellPath, writable: true);
             if (existing is not null
                 && string.Equals(existing.GetValue(null) as string, AppName, StringComparison.OrdinalIgnoreCase))
             {
-                // ユーザーが別のアプリへ変更した後は、その選択を上書きしない。
                 RestoreOriginalDefault(currentUser, className, existing);
             }
 

@@ -51,9 +51,6 @@ public sealed class FolderTreeList : ListBox
     static FolderTreeList()
     {
         ItemsPanelProperty.OverrideDefaultValue<FolderTreeList>(new FuncTemplate<Panel?>(() => new FolderTreePanel()));
-        // 仮想化パネルは TabOnceActiveElement の行だけを画面外でも残し、値が別へ移った瞬間に回収する。
-        // 値は選択の変更や上の行の増減でも書き換わる（後で戻しても間に合わない）ため、フォーカスのある行を
-        // 強制値にする。一覧の外へフォーカスが出ても、戻り先（メニューを閉じたときや Shift+Tab）として保つ。
         KeyboardNavigation.TabOnceActiveElementProperty.OverrideMetadata<FolderTreeList>(
             new StyledPropertyMetadata<IInputElement?>(
                 coerce: (o, value) => o is FolderTreeList { _focusedRow: { } row } ? row : value));
@@ -62,14 +59,11 @@ public sealed class FolderTreeList : ListBox
     public FolderTreeList()
     {
         Classes.Add("foldertree");
-        // 標準の自動スクロールは、選択より上の行が増減して位置がずれるたびに選択行へ戻る。
-        // TreeView と同じく、選ぶノードが変わったときと表示したときだけ自分で見える位置へ移す
         AutoScrollToSelectedItem = false;
         ItemsView.CollectionChanged += Rows_CollectionChanged;
         SelectionChanged += (_, e) =>
         {
             _automation?.SelectionChanged(e.RemovedItems, e.AddedItems);
-            // 選び直し（RestoreSelection）はノードが変わらないので、表示範囲を動かさない
             if (e.AddedItems.Count > 0 && !_isRestoringSelection)
             {
                 ScrollToSelection();
@@ -163,7 +157,6 @@ public sealed class FolderTreeList : ListBox
         base.OnGotFocus(e);
         if (row is not null)
         {
-            // 基底は入力欄などフォーカスのある部品そのものを指すので、回収の対象になる行へ付け替える
             KeyboardNavigation.SetTabOnceActiveElement(this, row);
         }
     }
@@ -171,7 +164,6 @@ public sealed class FolderTreeList : ListBox
     protected override void OnApplyTemplate(Avalonia.Controls.Primitives.TemplateAppliedEventArgs e)
     {
         base.OnApplyTemplate(e);
-        // テンプレートの適用は視覚上の子を作り直すので、ここで足し直す
         if (!VisualChildren.Contains(_peerAnchor))
         {
             VisualChildren.Add(_peerAnchor);
@@ -180,7 +172,6 @@ public sealed class FolderTreeList : ListBox
 
     protected override bool NeedsContainerOverride(object? item, int index, out object? recycleKey)
     {
-        // 入力行は専用のプールにして、通常の行へ転用されないようにする
         recycleKey = item is NewTreeItemNode ? "input" : "row";
         return item is not FolderTreeRow;
     }
@@ -214,9 +205,7 @@ public sealed class FolderTreeList : ListBox
             row.Detach();
             if (row == _focusedRow)
             {
-                // ノードが一覧から無くなった。再利用される行を指したままにしない
                 _focusedRow = null;
-                // 仮想化パネルが行を回収している最中なので、値の変更（パネルが回収を始める）は後にする
                 Dispatcher.UIThread.Post(ResetTabStop);
             }
         }
@@ -233,7 +222,6 @@ public sealed class FolderTreeList : ListBox
         }
         else if (change.Property == IsVisibleProperty && IsVisible && _isScrollPending)
         {
-            // 隠れている間に選ぶノードが変わった分は、表示されてから移す
             Dispatcher.UIThread.Post(ScrollToSelection, DispatcherPriority.Loaded);
         }
     }
@@ -241,7 +229,6 @@ public sealed class FolderTreeList : ListBox
     protected override void OnLoaded(Avalonia.Interactivity.RoutedEventArgs e)
     {
         base.OnLoaded(e);
-        // 生成した一覧（タブの切り替えを含む）は、保持している選択を表示して見える位置へ移す
         _isScrollPending = true;
         PostSelectionRestore();
     }
@@ -263,7 +250,6 @@ public sealed class FolderTreeList : ListBox
         }
 
         _isRestorePosted = true;
-        // 一覧の通知の処理中は選択を変えないので後で行う。破棄した一覧では何もしない
         Dispatcher.UIThread.Post(
             () =>
             {
@@ -297,7 +283,6 @@ public sealed class FolderTreeList : ListBox
 
     private void RequestAllIcons()
     {
-        // GetRealizedContainers は画面外に残した行を含まないので、パネルの子をたどる
         var rows = ItemsPanelRoot?.Children.OfType<FolderTreeRow>().ToArray() ?? [];
         foreach (var node in rows.Select(row => row.Node).OfType<FolderTreeNode>())
         {
@@ -344,8 +329,6 @@ public sealed class FolderTreeList : ListBox
 
     private void Rows_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        // 画面外に入った入力行は実体化されず入力欄がフォーカスを取れないので、追加されたら見える位置へ移す。
-        // 通知の処理中は一覧を変えられないため後で行う。
         if (e.NewItems?.OfType<NewTreeItemNode>().FirstOrDefault() is { } input)
         {
             Dispatcher.UIThread.Post(() => ScrollIntoView(input), DispatcherPriority.Loaded);
@@ -371,8 +354,6 @@ public sealed class FolderTreePanel : VirtualizingStackPanel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var size = base.ArrangeOverride(finalSize);
-        // 基底が配置のたびに行を基準の候補へ登録するので外す。基準があると、行を作り直す向きによって
-        // 位置が 1 行ずれる（読み込み中の行が画面より上で消えたときなど）
         if (this.FindAncestorOfType<IScrollAnchorProvider>() is { } anchors)
         {
             foreach (var row in Children)

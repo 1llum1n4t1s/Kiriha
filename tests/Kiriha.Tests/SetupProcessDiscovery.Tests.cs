@@ -16,7 +16,6 @@ public sealed class SetupProcessDiscoveryTests
         File.WriteAllText(target, "target");
         File.WriteAllText(foreign, "other");
 
-        // 補助プロセスは標準入力で正常終了させ、応答しなければ強制終了する（FileLockHolder.Dispose）。
         using var other = FileLockHolder.Start(foreign);
         var targetUsers = RestartManagerProcesses.Find([target]);
         Assert.DoesNotContain(targetUsers, process => process.ProcessId == other.Id);

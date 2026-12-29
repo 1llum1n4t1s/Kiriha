@@ -42,7 +42,6 @@ internal sealed class FolderViewSettingsService : IDisposable
 {
     private const int MaxEntries = 4096;
     private static readonly TimeSpan SaveDelay = TimeSpan.FromMilliseconds(750);
-    // 置き場は AppStoragePaths が正本（テストが実ユーザーの設定を壊さないよう差し替え可能）。
     private static string SettingsDirectory => AppStoragePaths.Directory;
     private static string SettingsPath => Path.Combine(SettingsDirectory, "folder-views.json");
     private static string BackupPath => SettingsPath + ".bak";
@@ -99,8 +98,6 @@ internal sealed class FolderViewSettingsService : IDisposable
 
         lock (_gate)
         {
-            // 破棄後は記憶を変更しない。Dispose で書き切った後に遅れて Set / Clear が届いても
-            // 保存済みの内容を上書きしないようにする（終了処理の順序に依存しないため）。
             if (_disposed)
             {
                 return;
@@ -130,7 +127,6 @@ internal sealed class FolderViewSettingsService : IDisposable
     {
         lock (_gate)
         {
-            // Set と同じ理由で、破棄後の全消去は保存済みの内容へ反映しない。
             if (_disposed)
             {
                 return;
@@ -207,7 +203,6 @@ internal sealed class FolderViewSettingsService : IDisposable
             _saveTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
         }
 
-        // タイマー停止後に保留分を書き切る（_gate の外で行い、SavePending 内の lock と競合させない）。
         SavePending();
         _saveTimer.Dispose();
     }
@@ -220,8 +215,6 @@ internal sealed class FolderViewSettingsService : IDisposable
             return;
         }
 
-        // v1.0.71 で列幅の保存形式を更新したため、旧世代のフォルダー別設定は
-        // 個別変換せず全件切り捨てる。空の現行世代を書き戻し、旧バックアップからの復活も防ぐ。
         if (store.SchemaVersion < FolderViewSettingsStore.CurrentSchemaVersion)
         {
             _dirty = true;
@@ -236,14 +229,9 @@ internal sealed class FolderViewSettingsService : IDisposable
                 continue;
             }
 
-            // 正規化で複数エントリが同じキーへ畳まれることがある（区切り文字統一の強化以前に
-            // C:/work と C:\work の両方が記録されていた場合など）。保存は新しい順に並べるため
-            // 素朴に代入すると後から来る古いエントリが新しい設定を上書きしてしまう。
-            // 最も新しい更新日時のものを残す。
             if (_settings.TryGetValue(normalizedPath, out var existing)
                 && existing.UpdatedUtcTicks >= entry.UpdatedUtcTicks)
             {
-                // 重複を1件に畳んだ結果はファイルへ書き戻す必要がある。
                 _dirty = true;
                 continue;
             }
@@ -286,8 +274,6 @@ internal sealed class FolderViewSettingsService : IDisposable
                 throw new JsonException("Folders が null のフォルダー別表示設定は読み込めません。");
             }
 
-            // 旧世代は Load で全件破棄する。現行世代の壊れた項目は本体全体の読込失敗とし、
-            // 辞書へ取り込む前にバックアップの読込へ戻せるようにする。
             if (store.SchemaVersion >= FolderViewSettingsStore.CurrentSchemaVersion
                 && store.Folders.Any(entry => entry is null || string.IsNullOrWhiteSpace(entry.Path)))
             {
@@ -320,9 +306,6 @@ internal sealed class FolderViewSettingsService : IDisposable
                     return;
                 }
 
-                // 破棄済みなら Change は ObjectDisposedException を投げる。
-                // Dispose 後でも保存失敗により _dirty が戻る場合があるため、
-                // 破棄済みではタイマー操作を飛ばして書き出しだけ行う。
                 if (!_disposed)
                 {
                     _saveTimer.Change(Timeout.InfiniteTimeSpan, Timeout.InfiniteTimeSpan);
@@ -365,8 +348,6 @@ internal sealed class FolderViewSettingsService : IDisposable
                 _unpreserved.Remove(path);
             }
 
-            // 書き込みは AtomicFile に任せる（設定 JSON と同じ契約。置き換えできない
-            // ファイルシステムでは移動で退避するので、保存が黙って落ちない）
             var json = JsonSerializer.SerializeToUtf8Bytes(
                 store,
                 FolderViewSettingsJsonContext.Default.FolderViewSettingsStore);
@@ -414,7 +395,6 @@ internal sealed class FolderViewSettingsService : IDisposable
             IconSize = source.IconSize,
             SortKey = source.SortKey,
             SortAscending = source.SortAscending,
-            // 旧形式（列幅を持たない）や手書きの null を読み込んでも落ちないよう空辞書へ寄せる。
             ColumnWidths = source.ColumnWidths is null ? [] : new Dictionary<string, double>(source.ColumnWidths),
             UpdatedUtcTicks = source.UpdatedUtcTicks,
         };

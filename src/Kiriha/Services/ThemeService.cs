@@ -39,8 +39,6 @@ public static class ThemeService
             platformSettings.ColorValuesChanged += (_, _) => ScheduleApply(app);
         }
 
-        // Win32 クラシックメニュー（シェルコンテキストメニュー等）もアプリの実効テーマへ追従させる。
-        // システム設定時は ActualThemeVariant が OS 設定に解決されるため、その結果に合わせる。
         ApplyClassicMenuTheme(app);
         app.ActualThemeVariantChanged += (_, _) => ApplyClassicMenuTheme(app);
     }
@@ -92,7 +90,7 @@ public static class ThemeService
         }
         catch
         {
-            return; // 取得できなければ Fluent 既定色のまま
+            return;
         }
 
         var variant = app.ActualThemeVariant;
@@ -107,7 +105,6 @@ public static class ThemeService
         _lastAppliedVariant = variant;
         _lastAppliedAcrylic = _acrylicEnabled;
 
-        // Fluent テーマの選択色・チェック色・フォーカスリングなどがアクセントカラーになる
         app.Resources["SystemAccentColor"] = accent;
         app.Resources["SystemAccentColorDark1"] = Shade(accent, 0.82);
         app.Resources["SystemAccentColorDark2"] = Shade(accent, 0.66);
@@ -116,7 +113,6 @@ public static class ThemeService
         app.Resources["SystemAccentColorLight2"] = Tint(accent, 0.36);
         app.Resources["SystemAccentColorLight3"] = Tint(accent, 0.54);
 
-        // 自前スタイル用
         app.Resources["AccentBrush"] = new SolidColorBrush(accent);
         app.Resources["AccentSelectionBrush"] = new SolidColorBrush(Color.FromArgb(0x38, accent.R, accent.G, accent.B));
         app.Resources["AccentHoverBrush"] = new SolidColorBrush(Color.FromArgb(0x20, accent.R, accent.G, accent.B));
@@ -135,24 +131,16 @@ public static class ThemeService
             (byte)(c.G + (255 - c.G) * amount),
             (byte)(c.B + (255 - c.B) * amount));
 
-    // App.axaml の Light/Dark ThemeDictionaries と同じ基準色（アクリル有効時にこの値へアルファを付けて上書きする）。
     private static readonly Color LightTabStripBg = Color.Parse("#DEE1E6");
     private static readonly Color LightContentBg = Color.Parse("#FFFFFF");
     private static readonly Color LightSidebarBg = Color.Parse("#F8F9FA");
-    // ライトだけは帯（TabActiveBg）が白なので、明るくすると逆に埋もれる。
-    // 暗い系と同じ分離感を出すため、白から離す向き（少し沈める向き）へ同じくらい動かす。
     private static readonly Color LightOmniboxBg = Color.Parse("#E6E9EC");
     private static readonly Color LightStatusBg = Color.Parse("#F8F9FA");
-    // アドレスバー帯 / お気に入りバー / タブのドラッグゴーストが共有する面。
-    // ライトだけ TabStripBg（#DEE1E6）と別色なので、流用せず個別に持つ。
     private static readonly Color LightTabActiveBg = Color.Parse("#FFFFFF");
 
     private static readonly Color DarkTabStripBg = Color.Parse("#202124");
     private static readonly Color DarkContentBg = Color.Parse("#2B2C2F");
     private static readonly Color DarkSidebarBg = Color.Parse("#2B2C2F");
-    // アドレスバーの入力欄。帯（TabActiveBg）の上に乗る面なので、
-    // 本文と同色だと沈んで見える。Dim と同じ「帯からの差（+36/+36/+39）」だけ明るくして、
-    // どのテーマでも同じ分離感にそろえる（絶対値をそろえると各テーマの色味が壊れる）。
     private static readonly Color DarkOmniboxBg = Color.Parse("#44454B");
     private static readonly Color DarkStatusBg = Color.Parse("#2B2C2F");
     private static readonly Color DarkTabActiveBg = Color.Parse("#202124");
@@ -168,8 +156,6 @@ public static class ThemeService
     /// 拾うとただのくすんだ灰色に見えてしまう。青をわずかに足して、沈んでも淡い青白に見えるようにする。</summary>
     private static readonly Color LightAcrylicBase = Color.Parse("#E4EEFC");
 
-    // 設定タブの地色。App.axaml の SettingsPageBg と同じ基準色（暗い系は NeutralBase）。
-    // ContentBg と同じアルファを掛けないと、アクリル有効時に設定タブだけ不透明で浮く。
     private static readonly Color LightSettingsPageBg = Color.Parse("#F3F6FA");
     private static readonly Color DarkSettingsPageBg = Color.Parse("#202124");
     private static readonly Color OneDarkSettingsPageBg = Color.Parse("#21252B");
@@ -181,12 +167,6 @@ public static class ThemeService
     private static readonly Color DimOmniboxBg = Color.Parse("#394452");
     private static readonly Color DimStatusBg = Color.Parse("#1E2732");
     private static readonly Color DimTabActiveBg = Color.Parse("#15202B");
-
-    // アクリル時の不透明度。ぼかしの質感は残しつつ、透ける部分が壁紙の色に染まって
-    // 不透明な面から浮かないよう、全体に濃いめへ寄せてある。
-    // （ExperimentalAcrylicMaterial の MaterialOpacity / TintOpacity は Win32 の
-    //  ACCENT_ENABLE_ACRYLICBLURBEHIND 経路ではほとんど効かない。0.85→0.97 に上げても
-    //  実測で 1 段しか変わらなかったため、濃さの調整はこちらのアルファで行う。）
 
     /// <summary>コンテンツ部の不透明度（文字を読む面なので最も濃い）。</summary>
     private const byte ContentAlpha = 0x99;
@@ -223,33 +203,18 @@ public static class ThemeService
                     ? (DarkTabStripBg, DarkContentBg, DarkSidebarBg, DarkOmniboxBg, DarkStatusBg, DarkTabActiveBg)
                     : (LightTabStripBg, LightContentBg, LightSidebarBg, LightOmniboxBg, LightStatusBg, LightTabActiveBg);
 
-        // ライトのアクリルだけは地色を淡い青白へ寄せる（LightAcrylicBase の説明を参照）。
-        // 暗い系テーマはぼかしを拾っても色味が保たれるので、そのままテーマの地色を使う。
         var isDark = variant == ThemeVariant.Dark || variant == OneDark || variant == Dim;
         var acrylicBase = acrylicEnabled && !isDark ? LightAcrylicBase : tabStrip;
 
-        // ExperimentalAcrylicMaterial.TintColor は Color 型（Brush ではない）なので専用キーで持つ。
-        // TabStripBg 自体は下で透明にすることがあるため、素の基準色はこちらに常時反映する。
         resources["AcrylicTintColor"] = acrylicBase;
 
-        // ウィンドウ自体の背景（Window.Background）はアクリル有効時のみ透明にし、
-        // ExperimentalAcrylicBorder のぼかしをそのまま見せる。無効時は従来どおり不透明。
         resources["TabStripBg"] = new SolidColorBrush(acrylicEnabled ? Colors.Transparent : tabStrip);
 
-        // ぼかしの上に敷くテーマ色の膜（MainWindow.axaml の Border が使う）。
-        // アクリル部分が壁紙の色に染まって不透明な面から浮くのを防ぐ。
         resources["AcrylicScrimBrush"] = new SolidColorBrush(
             acrylicEnabled ? WithAlpha(acrylicBase, ScrimAlpha) : Colors.Transparent);
-        // 垂直タブはタイトルバーと同じウィンドウ背景を共有する。OFF時も Window 自体が
-        // 不透明な TabStripBg を持つため、ここへ別の面を重ねず質感を連続させる。
         resources["VerticalTabsSurfaceBg"] = new SolidColorBrush(Colors.Transparent);
         resources["ContentBg"] = new SolidColorBrush(WithAlpha(content, acrylicEnabled ? ContentAlpha : (byte)0xFF));
-        // 一時通知トースト（「コピーしました」など）の地色は、アクリル有効時も透かさない。
-        // ContentBg を共有すると本文の面の上にもう一枚 0x99 を重ねるだけになり、
-        // 背後のファイル名が透けて 1.8 秒で消える文言が読み切れなかった。
         resources["ToastBg"] = new SolidColorBrush(content);
-        // 設定タブもファイル一覧と同じ「本文の面」。App.axaml の静的な不透明ブラシのままだと
-        // アクリル有効時にここだけ濃さが揃わず、コンテンツ島から浮いて見える。
         var settingsPage = variant == OneDark
             ? OneDarkSettingsPageBg
             : variant == Dim
@@ -259,16 +224,8 @@ public static class ThemeService
                     : LightSettingsPageBg;
         resources["SettingsPageBg"] = new SolidColorBrush(
             WithAlpha(settingsPage, acrylicEnabled ? ContentAlpha : (byte)0xFF));
-        // 独自コンテキストメニューの地色。ContentBg をそのまま使うと、メニューは別ウィンドウ
-        // （PopupRoot）なので背後にぼかし面が無く、半透明がただの素通しになって文字が読めない。
-        // メニュー自身がアクリルを敷いたうえで、本文より濃いこの膜を重ねる。
         resources["MenuBg"] = new SolidColorBrush(WithAlpha(content, acrylicEnabled ? MenuAlpha : (byte)0xFF));
-        // メニューのぼかし面の表示切替。ポップアップは View から手が届かないので、
-        // DynamicResource の bool を IsVisible に直接バインドして切り替える。
         resources["MenuAcrylicVisible"] = acrylicEnabled;
-        // アドレスバー帯・お気に入りバー・タブのドラッグゴーストが共有する面。役割としては
-        // サイドバーやステータスバーと同じクロムなので、同じ ChromeAlpha でそろえる。
-        // ここを静的な不透明色のままにすると、他を薄くしたときにこの帯だけ 100% で残って浮く。
         resources["TabActiveBg"] = new SolidColorBrush(WithAlpha(tabActive, acrylicEnabled ? ChromeAlpha : (byte)0xFF));
         resources["SidebarBg"] = new SolidColorBrush(WithAlpha(sidebar, acrylicEnabled ? ChromeAlpha : (byte)0xFF));
         resources["OmniboxBg"] = new SolidColorBrush(WithAlpha(omnibox, acrylicEnabled ? ChromeAlpha : (byte)0xFF));

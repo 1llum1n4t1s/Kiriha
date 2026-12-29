@@ -9,8 +9,6 @@ namespace Kiriha.Tests;
 [Collection(AppStorageCollection.Name)]
 public sealed class DirectoryObservationRecoveryTests : IDisposable
 {
-    // 再試行の待ち（既定 2/4/8/16/30 秒）を 1/10 に縮め、待つ時間もそれに合わせる。
-    // 静的なので AppStorageCollection の直列実行内に限り、テストごとに元へ戻す。
     private readonly int[] _originalRestartDelays = DirectoryObservationService.RestartDelaysMilliseconds;
 
     public DirectoryObservationRecoveryTests()
@@ -67,7 +65,6 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
             using (gate.EnterScope())
             {
                 fail!(new IOException("瞬断"));
-                // 再試行側がロックを待つところまで進める。
                 Thread.Sleep(500);
                 DirectoryObservationService.Rebuild(subscription);
             }
@@ -116,7 +113,6 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         var errors = new List<Exception>();
         var firstReloads = 0;
         var secondReloads = 0;
-        // 監視はボリューム全体を見るため無関係な実イベントも届く。合成イベントはこのスレッドへ同期配信される。
         var testThread = Environment.CurrentManagedThreadId;
         bool IsSynthetic() => Environment.CurrentManagedThreadId == testThread;
         using var first = DirectoryChangeSource.Subscribe(firstPath, (kind, path) => { if (IsSynthetic()) changes.Add((kind, path)); },
@@ -155,7 +151,6 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         var secondReload = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var createdFile = Path.Combine(firstPath, "after-overflow.txt");
-        // 無関係な実イベントの再列挙が先に届くことがあるため、合成した溢れ以降の束だけを受け付ける。
         var beforeOverflow = DateTime.MaxValue;
         var lastReloadTicks = 0L;
         using var first = DirectoryObservationService.Subscribe(firstPath, batch =>
@@ -185,8 +180,6 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         await WriteUntilDeliveredAsync(createdFile, "溢れ後の変更", changed.Task, () => Volatile.Read(ref lastReloadTicks));
     }
 
-    // 書き込みと同じ束に再列挙の依頼が入ると差分は配られない。書き込み以降の再列挙が届いたときだけ書き直し、
-    // それ以外では書き直さない（最初の変更通知の欠落を後続の更新通知で隠さないため）。
     private static async Task WriteUntilDeliveredAsync(string path, string content, Task delivered, Func<long> lastReloadTicks)
     {
         var elapsed = Stopwatch.StartNew();
@@ -237,7 +230,6 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         var source = GetObservationSource(watched);
         var watcher = GetWatcher(source);
 
-        // 親の削除通知だけを失った状態を作り、復帰後の実際の作成通知を受け取る。
         watcher.EnableRaisingEvents = false;
         Directory.Delete(Path.GetDirectoryName(watched)!, recursive: true);
         watcher.EnableRaisingEvents = true;
@@ -256,7 +248,6 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         Directory.CreateDirectory(watched);
         using var log = new WatcherLog(watched);
         var notifications = new ConcurrentQueue<DirectoryChangeBatch>();
-        // 解除前には無関係な実イベントの再列挙が届き得るため、解除後の通知だけを記録する。
         var unsubscribed = false;
         using var subscription = DirectoryObservationService.Subscribe(watched, batch =>
         {
@@ -300,7 +291,6 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         Assert.NotNull(first);
         Assert.NotNull(second);
 
-        // 実際の Windows 監視から削除エラーを受け取り、2 回の再試行を跨いで確認する。
         Directory.Delete(watched);
         await log.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
         await Task.Delay(TimeSpan.FromMilliseconds(700));

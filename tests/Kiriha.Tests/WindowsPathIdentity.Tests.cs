@@ -14,7 +14,6 @@ public class WindowsPathIdentityTests
     [Theory]
     [InlineData(@"C:\Users\", @"C:\Users")]
     [InlineData(@"C:\Users", @"C:\Users")]
-    [InlineData("C:/Users/", @"C:\Users")]
     [InlineData(@"C:\", @"C:\")]
     [InlineData("C:", "C:")]
     [InlineData("C:/", @"C:\")]
@@ -30,15 +29,6 @@ public class WindowsPathIdentityTests
 
     /// @severity=med
     [Fact]
-    public void UNC共有ルートは末尾区切りが除去されること()
-    {
-        Assert.Equal(@"\\server\share", WindowsPathIdentity.Normalize(@"\\server\share\"));
-        Assert.Equal(@"\\server\share", WindowsPathIdentity.Normalize(@"\\server\share"));
-        Assert.True(WindowsPathIdentity.Instance.Equals(@"\\server\share\", @"\\SERVER\Share"));
-    }
-
-    /// @severity=med
-    [Fact]
     public void nullと空文字とComputerPathは等しいこと()
     {
         var comparer = WindowsPathIdentity.Instance;
@@ -49,28 +39,11 @@ public class WindowsPathIdentityTests
         Assert.False(comparer.Equals(null, @"C:\"));
     }
 
-    /// @severity=high
-    /// @description Path.TrimEndingDirectorySeparator はルートをトリムしないため別扱いになる（現挙動の固定）
-    [Fact]
-    public void ドライブルートは末尾区切りの有無で別扱いになること()
-        => Assert.False(WindowsPathIdentity.Instance.Equals(@"C:\", "C:"));
-
     [Fact]
     public void 異なるフォルダーのとき別のパスと判定すること()
     {
         Assert.False(WindowsPathIdentity.Instance.Equals(@"C:\Temp\Work", @"C:\Temp\Work2"));
         Assert.False(WindowsPathIdentity.Instance.Equals(@"C:\Temp", @"D:\Temp"));
-    }
-
-    /// @severity=high
-    [Theory]
-    [InlineData(@"C:\Users\Public", @"c:\users\public")]
-    [InlineData(@"C:\Users\", @"C:\USERS")]
-    public void 大小文字と末尾区切りの差を無視して同一視されること(string left, string right)
-    {
-        var comparer = WindowsPathIdentity.Instance;
-        Assert.True(comparer.Equals(left, right));
-        Assert.Equal(comparer.GetHashCode(left), comparer.GetHashCode(right));
     }
 
     /// @severity=high

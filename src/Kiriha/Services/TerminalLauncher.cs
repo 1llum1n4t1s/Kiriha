@@ -43,22 +43,17 @@ internal static class TerminalLauncher
             return null;
         }
 
-        // Windows Terminal。-d は開始ディレクトリの指定で、エクスプローラーの「ターミナルで開く」と同じ。
         try
         {
-            // wt は引数内の「;」もコマンドの区切りにするので、「\\;」にしてパスの一部として渡す。
             start("wt.exe", ["-d", folderPath.Replace(";", "\\;")], folderPath, admin);
             return null;
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
         {
-            // 昇格を断られた。ここで cmd.exe へ落ちると UAC をもう一度出すことになるので何もしない。
             return null;
         }
         catch (Exception ex)
         {
-            // 未インストール（TrustedProcessLauncher が固定パスを見つけられず FileNotFoundException）が主。
-            // 昇格に失敗した場合もここへ来るので、どちらでも標準のシェルで代替する。
             Logger.Log($"Windows Terminal を起動できませんでした（標準のシェルで開きます）: {ex.Message}", LogLevel.Debug);
         }
 
@@ -66,8 +61,6 @@ internal static class TerminalLauncher
         {
             if (folderPath.StartsWith(@"\\", StringComparison.Ordinal))
             {
-                // cmd は UNC を開始位置にできない。パスを単一引用符内のリテラルにし、
-                // エンコードして渡すことで、シェルの引数や変数として解釈させない。
                 var command = "Set-Location -LiteralPath '" + folderPath.Replace("'", "''") + "'";
                 var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));
                 start("powershell.exe",

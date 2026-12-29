@@ -28,7 +28,6 @@ public sealed class TrustedProcessLauncherResolveExecutableTests
 
         var error = Record.Exception(() => TrustedProcessLauncher.ResolveExecutable("wt.exe", temp.Root, null));
 
-        // 未インストールなら例外、導入済みなら固定パス。どちらでも PATH 上の偽物は採用されない。
         Assert.True(
             error is FileNotFoundException || (error is null && File.Exists(installed)),
             $"fake={fake}, error={error}");
@@ -69,7 +68,6 @@ public sealed class TrustedProcessLauncherResolveExecutableTests
         using var temp = new TempDirectory("trusted-default-ext");
         temp.CreateFile("tool.bat");
 
-        // 既定の拡張子一覧は大文字なので、返る名前も大文字の拡張子になる。
         Assert.Equal(temp.Combine("tool.BAT"), TrustedProcessLauncher.ResolveExecutable("tool", temp.Root, null));
     }
 

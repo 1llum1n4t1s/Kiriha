@@ -52,7 +52,6 @@ public sealed class ThumbnailViewportOwnershipTests
         finally { tab.Detach(); }
     }
 
-    // ワーカーが利用する可視集合を観測し、参照数の実装自体には依存しない。
     private static bool IsVisibleToThumbnailWorker(TabViewModel tab, FileSystemEntry entry)
     {
         var field = typeof(TabViewModel).GetField("_thumbnailVisibleEntries", BindingFlags.Instance | BindingFlags.NonPublic)!;

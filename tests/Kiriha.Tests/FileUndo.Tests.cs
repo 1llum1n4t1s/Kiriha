@@ -169,7 +169,6 @@ public class FileUndoTests
         Reset();
         FileUndoService.RecordCreated([@"C:\src\a.txt"]);
         var transaction = Assert.IsType<FileHistoryTransaction>(FileUndoService.TakeUndo());
-        // 取り出した後に履歴が空のまま版だけ進む（積まれた新操作の数が履歴の件数を超える）。
         FileUndoService.ClearForTests();
 
         FileUndoService.CompleteUndo(
@@ -193,7 +192,6 @@ public class FileUndoTests
 
         var taken = Assert.IsType<FileHistoryTransaction>(FileUndoService.TakeUndo());
         FileUndoService.RecordCreated([@"C:\src\new.txt"]);
-        // 上限ちょうどの履歴へ未処理分を戻すと、最も古い p0 が押し出される。
         FileUndoService.CompleteUndo(taken, remainingUndo: FileHistoryEntry.Created([@"C:\src\p31.txt"]), redo: null);
 
         var drained = new List<string>();

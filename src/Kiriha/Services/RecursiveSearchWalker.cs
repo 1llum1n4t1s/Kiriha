@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Threading.Channels;
 using Kiriha.Models;
 using SysEntry = System.IO.Enumeration.FileSystemEntry;
@@ -63,12 +64,10 @@ internal static class RecursiveSearchWalker
             SingleWriter = false,
         });
         var completion = Task.Run(
-            // 既定値の判定はドライブの種類を問い合わせるので、呼び出し元（UI スレッド）では行わない。
             () => RunAsync(root, query, showHidden, factory,
                 Math.Max(1, workerCount ?? DefaultWorkerCount(root)), channel.Writer, token),
             CancellationToken.None);
 
-        // 読み取り側が結果の通路で失敗を受け取って終わるとき、Completion の例外が誰にも観測されないままにならないようにする。
         _ = completion.ContinueWith(
             static t => _ = t.Exception,
             CancellationToken.None,
@@ -87,6 +86,62 @@ internal static class RecursiveSearchWalker
 
         /// <summary>上限に達して打ち切ったか（0 / 1）。</summary>
         public int Truncated;
+
+        private readonly Lock _rootGate = new();
+        private long? _rootCheckedAt;
+        private bool _uncheckedFailure;
+
+        /// <summary>
+        /// フォルダーを読めなかった後に、ルートがまだあるかを確かめる。読めないフォルダーが続いても確認を
+        /// 重ねないよう、直前の確認から間もないときは後に回し、走査の終わりに <see cref="CheckRootAtEnd"/> で確かめる。
+        /// </summary>
+        public void CheckRootAfterFailure(string root)
+        {
+            lock (_rootGate)
+            {
+                if (_rootCheckedAt is { } at && Stopwatch.GetElapsedTime(at) < RootCheckInterval)
+                {
+                    _uncheckedFailure = true;
+                    return;
+                }
+
+                CheckRoot(root);
+            }
+        }
+
+        public void CheckRootAtEnd(string root)
+        {
+            lock (_rootGate)
+            {
+                if (_uncheckedFailure) CheckRoot(root);
+            }
+        }
+
+        private void CheckRoot(string root)
+        {
+            EnsureRootExists(root);
+            _rootCheckedAt = Stopwatch.GetTimestamp();
+            _uncheckedFailure = false;
+        }
+    }
+
+    private static readonly TimeSpan RootCheckInterval = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>ルートが無い・切断されているときは、無言で 0 件や欠けた結果にせず失敗として伝える。
+    /// 認証の拒否は「無い」に変えず、控えたうえで理由のまま伝える。</summary>
+    private static void EnsureRootExists(string root)
+    {
+        try
+        {
+            if (!NetworkAuthenticationError.DirectoryExists(root))
+            {
+                throw new DirectoryNotFoundException(root);
+            }
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.RecordDenial(root, ex))
+        {
+            throw;
+        }
     }
 
     private static async Task<bool> RunAsync(
@@ -102,12 +157,7 @@ internal static class RecursiveSearchWalker
         var state = new State { PendingDirectories = 1 };
         try
         {
-            // ルートが無い・切断されているときは、無言で 0 件にせず失敗として伝える。
-            // 認証の拒否は「無い」に変えず、理由のまま伝える。
-            if (!NetworkAuthenticationError.DirectoryExists(root))
-            {
-                throw new DirectoryNotFoundException(root);
-            }
+            EnsureRootExists(root);
 
             var directories = Channel.CreateUnbounded<string>();
             directories.Writer.TryWrite(root);
@@ -123,18 +173,18 @@ internal static class RecursiveSearchWalker
             for (var i = 0; i < workers.Length; i++)
             {
                 workers[i] = Task.Run(
-                    () => WorkAsync(directories, state, query, factory, options, output, stop),
+                    () => WorkAsync(root, directories, state, query, factory, options, output, stop),
                     CancellationToken.None);
             }
 
             await Task.WhenAll(workers).ConfigureAwait(false);
             token.ThrowIfCancellationRequested();
+            state.CheckRootAtEnd(root);
             output.TryComplete();
             return Volatile.Read(ref state.Truncated) == 1;
         }
         catch (OperationCanceledException) when (!token.IsCancellationRequested && Volatile.Read(ref state.Truncated) == 1)
         {
-            // 上限に達して自分で止めた場合。呼び出し側の取り消しとは区別する。
             output.TryComplete();
             return true;
         }
@@ -146,6 +196,7 @@ internal static class RecursiveSearchWalker
     }
 
     private static async Task WorkAsync(
+        string root,
         Channel<string> directories,
         State state,
         string query,
@@ -159,11 +210,10 @@ internal static class RecursiveSearchWalker
         {
             try
             {
-                ScanDirectory(directory, directories.Writer, state, query, factory, options, output, stop);
+                ScanDirectory(root, directory, directories.Writer, state, query, factory, options, output, stop);
             }
             finally
             {
-                // 子フォルダーの積み込み（ScanDirectory 内）は、自分の完了より先に数えてある。
                 if (Interlocked.Decrement(ref state.PendingDirectories) == 0)
                 {
                     directories.Writer.TryComplete();
@@ -173,6 +223,7 @@ internal static class RecursiveSearchWalker
     }
 
     private static void ScanDirectory(
+        string root,
         string directory,
         ChannelWriter<string> directories,
         State state,
@@ -186,9 +237,6 @@ internal static class RecursiveSearchWalker
         var matcher = new SearchNameMatcher(query);
         try
         {
-            // SysEntry は FindNextFile 由来のメタデータをそのまま返すので、FileInfo / DirectoryInfo の
-            // プロパティアクセスと違って追加の I/O を伴わず、途中で消えたファイルでも例外になりにくい。
-            // 名前が一致しない通常ファイルは、ここで除外して文字列も行も作らない。
             var entries = new System.IO.Enumeration.FileSystemEnumerable<(FileSystemEntry? Hit, string? Child)>(
                 directory,
                 (ref SysEntry e) =>
@@ -221,7 +269,6 @@ internal static class RecursiveSearchWalker
 
                 if (Interlocked.Increment(ref state.Found) > MaxResults)
                 {
-                    // ちょうど上限件数の完全走査を「打ち切り」と誤表示しないよう、超える 1 件を見た時点で打ち切る。
                     Volatile.Write(ref state.Truncated, 1);
                     stop.Cancel();
                     return;
@@ -236,13 +283,29 @@ internal static class RecursiveSearchWalker
         }
         catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
         {
-            // 残りのフォルダーでも認証を繰り返すとアカウントがロックされ得るため、検索ごと止める。
+            stop.Cancel();
+            NetworkAuthenticationError.RecordDenial(directory, ex);
+            throw;
+        }
+        catch (IOException ex) when (NetworkAuthenticationError.IsDisconnection(ex))
+        {
             stop.Cancel();
             throw;
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        catch (IOException)
         {
-            // 走査の途中で消えた・読めなくなったフォルダーは、その配下だけ飛ばして続ける。
+            try
+            {
+                state.CheckRootAfterFailure(root);
+            }
+            catch
+            {
+                stop.Cancel();
+                throw;
+            }
+        }
+        catch (UnauthorizedAccessException)
+        {
         }
     }
 

@@ -60,7 +60,6 @@ public sealed class Locale
 
         var lang = culture.TwoLetterISOLanguageName;
 
-        // 中国語は簡体 / 繁体の判定が地域コードとスクリプトの両方に散るため個別に見る。
         if (lang == "zh")
         {
             var name = culture.Name;
@@ -71,13 +70,11 @@ public sealed class Locale
             return traditional ? "zh_TW" : "zh_CN";
         }
 
-        // フィリピン語は fil / tl の両方の表記が使われる。
         if (lang is "fil" or "tl")
         {
             return "fil_PH";
         }
 
-        // 2 文字キーのロケール（sa / la）は言語コードだけで一致する。
         if (IsSupported(lang))
         {
             return lang;

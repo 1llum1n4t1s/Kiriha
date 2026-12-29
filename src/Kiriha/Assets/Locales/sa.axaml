@@ -403,7 +403,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">परिवर्तनदिनाङ्कः: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">परिमाणम्: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">प्रकारः: {0}</x:String>
-  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">अतिसूक्ष्मविभेदनप्रक्रिया प्रचलति। निर्गमने सा स्थगिता भविष्यति। निर्गच्छामः किम्?</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">AI प्रक्रिया (अतिसूक्ष्मविभेदनं चलचित्रोत्कर्षणं वा) प्रचलति। निर्गमने सा स्थगिता भविष्यति। निर्गच्छामः किम्?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">निर्गमः</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Kiriha उद्घाटय</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>
@@ -439,6 +439,8 @@
   <x:String x:Key="Text.Update.Title" xml:space="preserve">क्रमादेशनवीकरणम्</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">भवतः संस्करणम् नवीनतमम् अस्ति</x:String>
   <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">इदं प्रतिरूपं Velopack द्वारा न संस्थापितम् अतः अद्यतनपरीक्षा न शक्यते।</x:String>
+  <x:String x:Key="Text.Update.Processing" xml:space="preserve">AI प्रक्रिया (अतिसूक्ष्मविभेदनं चलचित्रोत्कर्षणं वा) प्रचलति। अद्यतनेन Kiriha पुनः आरभ्यते सा च स्थगिता भवेत्। समाप्तौ पुनः परीक्ष्यताम्।</x:String>
+  <x:String x:Key="Text.Update.WaitingForProcessing" xml:space="preserve">AI प्रक्रियायाः समाप्तौ अद्यतनम् आरप्स्यते</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">संक्षिप्तदृश्यम्</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">विस्तारः</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">अतिबृहत्प्रतीकानि</x:String>
@@ -476,6 +478,9 @@
   <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">चितं चित्रं चतुर्गुणं वर्धयित्वा तस्मिन्नेव सञ्चये पृथक् PNG रूपेण रक्षतु</x:String>
   <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML उच्चविभेदनप्रतिमानम्</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: इतः आरभ्यताम्। शीघ्रम्, छायाचित्राणां जालचित्राणां च वर्धनाय</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: मूलचित्रस्य अनुरूपम्। जनानां चित्रेभ्यः रक्षणीयचित्रेभ्यः च (बहुगुणः समयः अपेक्षितः)</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: स्पष्टतराः रेखाः पृष्ठरचनाः च। भूदृश्येभ्यः अस्पष्टचित्रेभ्यः च (बहुगुणः समयः अपेक्षितः)</x:String>
   <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">मूलचित्रं रक्ष्य पृथक् PNG स्थाप्यते। निष्क्रियकरणे अपि अवतारितप्रतिमानानि रक्ष्यन्ते।</x:String>
   <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">{0} प्रतिमानम् अवतार्यते… {1:P0}</x:String>
   <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">{0} द्वारा चित्रं वर्ध्यते… {1}/{2}</x:String>
@@ -488,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">यन्त्राधिगमयुक्ताः सुविधाः विन्यस्यन्ताम्।</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">चित्रस्य उच्चविभेदनम्</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML चित्रवर्धनं प्रयोजयतु</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">चित्राणि अस्मिन्नेव उपकरणे संसाध्यन्ते। सक्रियकरणे चितं प्रतिमानम् अवतार्यते।</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">चित्राणि अस्मिन् PC मध्ये अथवा चिते PC मध्ये संसाध्यन्ते। अस्मिन् PC मध्ये संसाधने सति सक्रियकरणे चितं प्रतिमानम् अवतार्यते।</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">अवतरणपरिमाणम्</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">निष्क्रियम्</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">सक्रियम्</x:String>
@@ -503,6 +508,79 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">अल्पः</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">सामान्यः</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">अधिकः</x:String>
+  <x:String x:Key="Text.Status.MlConnecting" xml:space="preserve">{0} इत्यनेन सह संयुज्यते…</x:String>
+  <x:String x:Key="Text.Status.MlQueued" xml:space="preserve">{0} इत्यत्र क्रमः प्रतीक्ष्यते… स्थानम् {1}</x:String>
+  <x:String x:Key="Text.Status.MlSending" xml:space="preserve">{0} प्रति चित्रं प्रेष्यते… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteDownloading" xml:space="preserve">{0} {1} प्रतिमानम् अवतारयति… {2:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteProcessing" xml:space="preserve">{0} {1} द्वारा चित्रं वर्धयति… {2}/{3}</x:String>
+  <x:String x:Key="Text.Status.MlReceiving" xml:space="preserve">{0} इत्यस्मात् चित्रं गृह्यते… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessingFallback" xml:space="preserve">{0} इत्यनेन सम्पर्कः न शक्यः, अस्मिन् PC मध्ये चित्रं वर्ध्यते… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">चित्रम् अतिविशालम् अस्ति। प्रायः {0} मेगापिक्सेल-पर्यन्तम् एव वर्धयितुं शक्यते</x:String>
+  <x:String x:Key="Text.MlRemote.Unreachable" xml:space="preserve">{0} इत्यनेन सम्पर्कः न शक्यः। तस्मिन् PC मध्ये Kiriha इत्यत्र GPU-दानं सक्रियम् अस्ति वा इति परीक्षताम्</x:String>
+  <x:String x:Key="Text.MlRemote.Disconnected" xml:space="preserve">{0} इत्यनेन सह सम्बन्धः भग्नः</x:String>
+  <x:String x:Key="Text.MlRemote.NotPaired" xml:space="preserve">{0} अस्य PC इत्यस्य अनुमतिं न दत्तवान्। विन्यासेषु PC पुनः योजयतु</x:String>
+  <x:String x:Key="Text.MlRemote.IdentityMismatch" xml:space="preserve">{0} पञ्जीकृतेन PC इत्यनेन सह न मेलति। विन्यासेषु PC पुनः योजयतु</x:String>
+  <x:String x:Key="Text.MlRemote.Version" xml:space="preserve">{0} इत्यस्य Kiriha-संस्करणम् असङ्गतम् अस्ति। उभौ PC नवीनतमसंस्करणं प्रति अद्यतनीकरोतु</x:String>
+  <x:String x:Key="Text.MlRemote.Refused" xml:space="preserve">{0} सम्बन्धस्य अनुमतिं न दत्तवान्</x:String>
+  <x:String x:Key="Text.MlRemote.Busy" xml:space="preserve">{0} व्यस्तम् अस्ति। पश्चात् पुनः प्रयतताम्</x:String>
+  <x:String x:Key="Text.MlRemote.Failed" xml:space="preserve">{0} इत्यत्र संसाधनं विफलम्: {1}</x:String>
+  <x:String x:Key="Text.Settings.MlComputer" xml:space="preserve">संसाधनं कुर्वत् PC</x:String>
+  <x:String x:Key="Text.Settings.MlThisPc" xml:space="preserve">इदं PC</x:String>
+  <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">PC योजयतु…</x:String>
+  <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">अपनयतु</x:String>
+  <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">अन्येन PC इत्यनेन सम्पर्कः न शक्यश्चेत् अस्मिन् PC मध्ये संसाधयतु</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">अन्यस्मिन् PC चिते मूलचित्रं गूढीकृत्य तस्मै प्रेष्यते, निर्मितं चित्रं च प्रत्यागच्छति। GPU स्मृतिप्रयोगः तस्य PC इत्यस्य विन्यासम् अनुसरति।</x:String>
+  <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">चलचित्रस्य उत्कर्षणम्</x:String>
+  <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">उत्कर्षयतु</x:String>
+  <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">चलचित्रं द्विगुणं वर्धयति, 30 fps यावत् चेत् चित्राणि द्विगुणीकरोति, पृथक् सञ्चिकायां रक्षति च</x:String>
+  <x:String x:Key="Text.VideoEnhance.Preparing" xml:space="preserve">सज्जीक्रियते…</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonRunning" xml:space="preserve">उत्कर्षणम् {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Downloading" xml:space="preserve">आवश्यकसञ्चिकाः अवतार्यन्ते… {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Processing" xml:space="preserve">{0} उत्कृष्यते… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ProcessingRemaining" xml:space="preserve">{0} उत्कृष्यते… {1:P0} (शेषः प्रायः {2})</x:String>
+  <x:String x:Key="Text.VideoEnhance.CancelTip" xml:space="preserve">निरोद्धुं पुनः नुदतु</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadConfirm" xml:space="preserve">प्रथमप्रयोगः: ffmpeg तथा AI प्रतिमानानि (आहत्य प्रायः {0} MB) GitHub तथा Hugging Face इत्यतः अवतारयिष्यन्ते। अग्रे गच्छेम किम्?</x:String>
+  <x:String x:Key="Text.VideoEnhance.Confirm" xml:space="preserve">{0}
+{1} → {2}
+चलचित्रप्रकारः: {3}
+अनुमितं परिमाणम्: प्रायः {4} (रिक्तम्: {5})
+
+मूलं रक्ष्यते, फलं तस्मिन् एव पुटे हानिरहितसङ्कोचनेन (FFV1, MKV) रक्ष्यते। Kiriha तथा Windows इत्यस्य सामान्यवादकाः एतत् वादयितुं न शक्नुवन्ति, अतः VLC इत्यादिना उद्घाटयतु। दीर्घचलचित्राणि बहून् होरान् अपेक्षन्ते।</x:String>
+  <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">रिक्तस्थानम् अपर्याप्तं भवेत्।</x:String>
+  <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">रक्षितम्: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">उत्कर्षणं विफलम्: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">एतत् चलचित्ररूपं न समर्थितम् (HDR तथा पारदर्शकचलचित्राणि परिवर्तयितुं न शक्यन्ते)।</x:String>
+  <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">चलचित्रम् अतिविशालम्। 4K यावत् एव शक्यते।</x:String>
+  <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">एतत् चलचित्रं पूर्वमेव पर्याप्तं स्पष्टं सुगमं च।</x:String>
+  <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">अन्यत् चलचित्रम् उत्कृष्यते।</x:String>
+  <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">रिक्तस्थानस्य अभावात् स्थगितम्।</x:String>
+  <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">मूलचलचित्रम् अन्तपर्यन्तं न पठितं स्यात्। दैर्घ्यं परीक्ष्य एव मूलम् अपाकरोतु।</x:String>
+  <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">चलचित्रं पठितुं न शक्यते। सञ्चिका दूषिता स्यात्।</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">अवतारिता सञ्चिका अमान्या आसीत्। पश्चात् पुनः यततु।</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">केचन ध्वनयः उपशीर्षकाः वा MKV मध्ये रक्षितुं न शक्यन्ते, अतः त्यज्यन्ते।</x:String>
+  <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">आरभताम्</x:String>
+  <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">चलचित्रप्रकारः</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">वास्तविकम् / सामान्यम्</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">एनिमे / चित्रणम्</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">चित्रशालायां दर्शके वा चलचित्रम् उद्घाट्य “उत्कर्षयतु” इति नुदतु। गणना सर्वदा अस्मिन् सङ्गणके भवति। चित्रं हानिसहितं पुनः न सङ्कोच्यते, ध्वनिः यथावत् प्रतिलिख्यते।</x:String>
+  <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU-दानम्</x:String>
+  <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">अस्य PC इत्यस्य GPU अन्येभ्यः PC इत्येभ्यः ददातु</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha चलति तावत् अनुमतानां PC इत्येषां चित्राणि वर्धयति। प्राप्तानि चित्राणि सञ्चिकासु न रक्ष्यन्ते। Windows Firewall पृच्छति चेत् प्रवेशम् अनुमन्यताम्।</x:String>
+  <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">अनुरोधाः स्वीक्रियन्ते (अस्य PC इत्यस्य नाम: {0})</x:String>
+  <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">अनुरोधस्वीकारः आरब्धुं न शक्तः: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">अनुमतानि PC</x:String>
+  <x:String x:Key="Text.MlPair.Title" xml:space="preserve">PC योजयतु</x:String>
+  <x:String x:Key="Text.MlPair.Searching" xml:space="preserve">तस्मिन्नेव जाले PC अन्विष्यन्ते…</x:String>
+  <x:String x:Key="Text.MlPair.SearchDone" xml:space="preserve">अन्यस्मिन् PC मध्ये Kiriha इत्यत्र GPU-दानं सक्रियं कृत्वा, सूच्याः तत् चिनोतु अथवा तस्य नाम लिखतु।</x:String>
+  <x:String x:Key="Text.MlPair.Address" xml:space="preserve">PC-नाम अथवा IP-सङ्केतः</x:String>
+  <x:String x:Key="Text.MlPair.Connect" xml:space="preserve">संयोजयतु</x:String>
+  <x:String x:Key="Text.MlPair.Compare" xml:space="preserve">{0} इत्यत्र सैव सङ्ख्या दृश्यते इति निश्चित्य उभयोः PC अनुमतिं ददातु।</x:String>
+  <x:String x:Key="Text.MlPair.Waiting" xml:space="preserve">{0} इत्यत्र अनुमतिः प्रतीक्ष्यते…</x:String>
+  <x:String x:Key="Text.MlPair.RequestTitle" xml:space="preserve">GPU-प्रयोगम् अनुमन्यते वा?</x:String>
+  <x:String x:Key="Text.MlPair.RequestMessage" xml:space="preserve">{0} अस्य PC इत्यस्य GPU प्रयोक्तुम् इच्छति। अन्यस्मिन् पटले अपि सैव सङ्ख्या दृश्यते चेत् अनुमन्यताम्।
+
+{1}</x:String>
+  <x:String x:Key="Text.MlPair.Allow" xml:space="preserve">अनुमन्यताम्</x:String>
   <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">पाठ्यपत्रम्</x:String>
   <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown पत्रम्</x:String>
   <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} सञ्चिका</x:String>

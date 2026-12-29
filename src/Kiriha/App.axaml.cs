@@ -26,23 +26,17 @@ public partial class App : Application
     {
         AvaloniaXamlLoader.Load(this);
 
-        // App.axaml の TopLevel スタイルが参照する既定フォント。OS の UI フォント名は実行時にしか
-        // 分からないので、XAML 側は DynamicResource で受け、ここで実際の値を入れる。
         Resources["AppFontFamily"] = new Avalonia.Media.FontFamily(Services.SystemUiFontService.FamilyName);
     }
 
     public override void OnFrameworkInitializationCompleted()
     {
-        // UI スレッドの async void ハンドラで漏れた例外は既定ではプロセスを落とす。ログに残した上で
-        // 続行扱いにし、単発の操作失敗でアプリ全体が落ちないようにする（AppDomain 側と合わせて多重防御）。
         Dispatcher.UIThread.UnhandledException += (_, e) =>
         {
             Services.Logger.LogException("UI スレッドの未処理例外", e.Exception);
             e.Handled = true;
         };
 
-        // アイコン解決のテーマ判定を UI スレッドで取り込む。ファイル列挙はバックグラウンドで走るため、
-        // ここで拾っておかないと列挙側が Avalonia のプロパティを別スレッドから読んで例外になる。
         Services.MaterialIconService.AttachThemeWatch();
 
         if (ApplicationLifetime is IClassicDesktopStyleApplicationLifetime desktop)
@@ -52,9 +46,21 @@ public partial class App : Application
             var mainWindow = new MainWindow { DataContext = viewModel };
             mainWindow.ApplySavedWindowPlacementBeforeShow();
             desktop.MainWindow = mainWindow;
-            Program.RegisterActivationHandler(args => Dispatcher.UIThread.Post(() =>
+            desktop.Exit += (_, _) => Program.StopAcceptingActivation();
+            var mainWindowClosed = false;
+            mainWindow.Closed += (_, _) =>
             {
-                viewModel.OpenShellPaths(args);
+                mainWindowClosed = true;
+                Program.StopAcceptingActivation();
+                foreach (var dialog in desktop.Windows.OfType<VelopackUpdateDialog.UpdateDialogWindow>().ToArray())
+                {
+                    dialog.Close();
+                }
+            };
+            Program.RegisterActivationHandler(request => Dispatcher.UIThread.Post(() =>
+            {
+                if (!request.TryStart()) return;
+                viewModel.OpenShellPaths(request.Args);
                 mainWindow.RestoreFromTray();
             }));
 
@@ -87,8 +93,6 @@ public partial class App : Application
             };
             viewModel.PropertyChanged += onViewModelPropertyChanged;
 
-            // プロセス終了時にフォルダー別表示設定の遅延保存タイマーを止め、保留分を書き切る。
-            // 終了確認でキャンセルされた場合には破棄しない。実際のプロセス終了時に保存する。
             desktop.Exit += (_, _) =>
             {
                 viewModel.PropertyChanged -= onViewModelPropertyChanged;
@@ -96,53 +100,35 @@ public partial class App : Application
                 _steamScreenshotExplorerBridge = null;
                 viewModel.Shutdown();
             };
+            AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+            {
+                SaveSessionBeforeForcedExit(mainWindow, () => mainWindowClosed);
+                Services.VideoEnhanceService.Shutdown();
+            };
 
-            // Opened はトレイ格納からの Show() 復元でも再発火するため、起動時1回だけ行うべき
-            // 更新チェック・トレイ格納開始は購読解除して多重実行を防ぐ（Lhamiel と同方式）。
             EventHandler? onFirstOpened = null;
             onFirstOpened = (_, _) =>
             {
                 mainWindow.Opened -= onFirstOpened;
 
-                // 右クリックメニューの先読み。プロセス内で最初の QueryContextMenu だけ
-                // 「ターミナルで開く」等の Windows 11 系ハンドラーが抜けるため、ユーザーが
-                // 実際に右クリックする前に捨て呼び出しを済ませておく（詳細は WarmUp のコメント）。
                 Services.ShellMenuSession.WarmUp();
 
-                // 「新規ファイル作成」の一覧に出す、この PC の ShellNew 登録の走査。レジストリを大量に読むため
-                // UI スレッドでは行わず背景で始める（メニューは手元の結果で即表示し、古ければ開くたびに再走査する）。
                 viewModel.NewFileCatalog.StartRefresh();
 
-                // 右クリックメニューと既定フォルダーアプリの登録が崩れていれば直す。
-                // メニュー名の解決に Application.Resources を使うため、言語が確定するこの時点で行う
-                // （崩れていなければレジストリを読むだけで何も書かない）。
                 Services.WindowsIntegrationService.RepairShellRegistration();
 
-                // 「起動時にタスクトレイに格納する」ON: 開いた直後に隠す（Discord 相当）。
-                // 引数の実在確認は切断中ネットワークで UI を止めるため行わない。
-                // 引数が1つでもあれば、利用者がウィンドウを開く意図で起動したものとして扱う。
                 var startingMinimizedToTray = viewModel.OptStartMinimizedToTray && Program.StartupArgs.Length == 0;
                 if (startingMinimizedToTray)
                 {
                     mainWindow.Hide();
                 }
 
-                // 更新ダイアログは非表示ウィンドウをオーナーにすると ShowDialog が例外になるため、
-                // トレイ格納起動時は owner を渡さず（ライブラリ側が独立ウィンドウとして表示する）。
-                // 「Windows スタートアップ + 起動時トレイ格納」の組み合わせは実質“常駐専用”の使い方であり、
-                // ここで自動チェック自体を丸ごとスキップすると、ユーザーが手動でアプリを再起動しない限り
-                // 永久に更新が来なくなる（実際に報告された不具合）。owner なしでも更新が見つかった時だけ
-                // ダイアログが独立して表示されるので、チェック自体は常に行う。
                 if (viewModel.Settings.CheckUpdatesOnStartup)
                 {
                     Services.UpdateService.Check4Update(
                         startingMinimizedToTray ? null : mainWindow, viewModel.Settings, manually: false);
                 }
 
-                // 起動時チェックだけだと、スリープ運用等でアプリを何日も再起動しないユーザーは
-                // それ以降ずっと更新を取りこぼす。長時間起動しっぱなしのセッションでも定期的に
-                // 再チェックする（mainWindow がトレイ格納で非表示中なら、同じ理由で owner を渡さない）。
-                // 設定は起動後にも切り替えられるので、タイマーは常に動かして実行のたびに見る。
                 _periodicUpdateCheckTimer = new DispatcherTimer { Interval = PeriodicUpdateCheckInterval };
                 _periodicUpdateCheckTimer.Tick += (_, _) =>
                 {
@@ -160,6 +146,31 @@ public partial class App : Application
         }
 
         base.OnFrameworkInitializationCompleted();
+    }
+
+    /// <summary>
+    /// 更新の再起動は、ウィンドウを閉じずに別スレッドからプロセスを終わらせる。その場合だけ、開いているタブと
+    /// ウィンドウの位置を UI スレッドで保存する。UI スレッドが応じなければ待つのをやめて終了を優先する。
+    /// </summary>
+    private static void SaveSessionBeforeForcedExit(MainWindow mainWindow, Func<bool> isClosed)
+    {
+        if (Dispatcher.UIThread.CheckAccess()) return;
+
+        try
+        {
+            var saving = Dispatcher.UIThread.InvokeAsync(() =>
+            {
+                if (!isClosed()) mainWindow.SaveSession();
+            }).GetTask();
+            if (!saving.Wait(TimeSpan.FromSeconds(5)))
+            {
+                Services.Logger.Log("終了までに開いているタブを保存できませんでした", Services.LogLevel.Warning);
+            }
+        }
+        catch (Exception ex)
+        {
+            Services.Logger.LogException("終了時に開いているタブを保存できませんでした", ex);
+        }
     }
 
     /// <summary>タスクトレイアイコンを構築する。表示条件は「最小化時にトレイへ格納」「起動時にトレイへ格納」の

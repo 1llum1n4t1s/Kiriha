@@ -56,7 +56,6 @@ internal static class FolderAccessGrant
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
         {
-            // 調べる間にフォルダーが消えた・読めなくなった場合は、対象外として従来の失敗表示へ。
             return false;
         }
     }
@@ -90,7 +89,6 @@ internal static class FolderAccessGrant
         }
         catch (Win32Exception ex) when (ex.NativeErrorCode == ErrorCancelled)
         {
-            // UAC の取消。利用者の意思なので再試行せず終える。
             return FolderAccessGrantResult.Cancelled;
         }
         catch (Exception ex)

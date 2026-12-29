@@ -14,8 +14,6 @@ internal static class TestJunction
 
     public static void Create(string link, string target)
     {
-        // ArgumentList は引用符を付け直して mklink の解釈が変わるので、コマンド行をそのまま渡す。
-        // 遅延展開は切り、パス中の「!」を変数として読ませない。
         var start = new System.Diagnostics.ProcessStartInfo("cmd.exe")
         {
             UseShellExecute = false,
@@ -27,7 +25,6 @@ internal static class TestJunction
         using var process = System.Diagnostics.Process.Start(start)!;
         if (!process.WaitForExit(Timeout))
         {
-            // 無期限に待つと、固まったプロセスが CI をジョブ上限まで止めるので、失敗として返す。
             process.Kill(entireProcessTree: true);
             Assert.Fail($"ジャンクションの作成が {Timeout.TotalSeconds} 秒以内に終わりませんでした: {link}");
         }

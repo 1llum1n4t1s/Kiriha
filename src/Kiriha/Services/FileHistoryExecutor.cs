@@ -37,7 +37,6 @@ internal static class FileHistoryExecutor
         }
         catch
         {
-            // 取り出した履歴を失わないように戻す。
             Complete(transaction, undo, transaction.Entry, null);
             throw;
         }
@@ -94,6 +93,18 @@ internal static class FileHistoryExecutor
         var runnable = new List<T>();
         var gone = new HashSet<T>();
         var blocked = 0;
+        var parents = new Dictionary<string, bool>(StringComparer.Ordinal);
+        bool Exists(string folder)
+        {
+            if (!parents.TryGetValue(folder, out var exists))
+            {
+                exists = NetworkAuthenticationError.DirectoryExists(folder);
+                parents.Add(folder, exists);
+            }
+
+            return exists;
+        }
+
         foreach (var item in items)
         {
             var path = destination(item);
@@ -110,10 +121,9 @@ internal static class FileHistoryExecutor
                 {
                     gone.Add(item);
                 }
-                // 同じフォルダーの中での改名は、項目があれば親もある。
                 else if (staysInFolder?.Invoke(item) != true
                          && Path.GetDirectoryName(path) is { Length: > 0 } parent
-                         && !NetworkAuthenticationError.DirectoryExists(parent))
+                         && !Exists(parent))
                 {
                     blocked++;
                 }
@@ -196,9 +206,6 @@ internal static class FileHistoryExecutor
             else
             {
                 restoredCount++;
-                // 復元先に別項目が既にあり、ユーザーが置換を選んだ場合は、その別項目の
-                // 内容をスナップショットしていない。Redo で復元済み項目を消すと置換前を戻せないため、
-                // 自動リネームされた別パスだけを安全に Redo へ残す。
                 if (IsSafeToRedoRestore(item, transfer, existingBeforeRestore))
                 {
                     restoredPaths.Add(transfer.DestinationPath);
@@ -240,7 +247,6 @@ internal static class FileHistoryExecutor
         result = RequireTrackedCompletion(result, remaining.Length, entry.ItemCount);
         return new HistoryExecutionResult(
             remaining.Length > 0 ? FileHistoryEntry.Created(remaining) : null,
-            // やり直し（Ctrl+Y）でごみ箱から戻せるのは、実際にごみ箱へ入った項目だけ。
             recycled.Count > 0 ? FileHistoryEntry.Deleted(recycled) : null,
             result,
             entry.CreatedPaths.Count - remaining.Length);
@@ -278,7 +284,6 @@ internal static class FileHistoryExecutor
     /// </summary>
     internal static bool IsConfirmedAbsent(string path)
     {
-        // 認証が拒否された共有は、項目ごとに試さない。
         if (NetworkAuthenticationError.HasRecentAccessDenial(path))
         {
             return false;
@@ -286,20 +291,17 @@ internal static class FileHistoryExecutor
 
         try
         {
-            // 末尾が「.」や空白の名前・NUL を、別の名前として調べないように \\?\ の形で渡す。
             _ = NetworkAuthenticationError.ReadAttributes(ExtendedPathDeleter.ToExtendedPath(path) ?? path);
-            return false; // 実在する（ファイルでもフォルダーでも）
+            return false;
         }
         catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
         {
-            // 親フォルダーが無い場合も DirectoryNotFoundException になる。ドライブ文字ごと外れた場合も
-            // 同じ例外になり得るので、ルートへ到達できることを確かめてから不在と判断する。
             return IsRootReachable(path);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
             NetworkAuthenticationError.RecordAccessDenial(path, ex);
-            return false; // 確認できない
+            return false;
         }
     }
 
@@ -366,10 +368,11 @@ internal static class FileHistoryExecutor
             completedBySource.TryAdd(transfer.SourcePath, transfer);
         }
 
+        var goneSources = triage.Gone.Select(gone => gone.SourcePath).ToHashSet(StringComparer.Ordinal);
         foreach (var transfer in entry.Transfers)
         {
             var requestedSource = undo ? transfer.DestinationPath : transfer.SourcePath;
-            if (triage.Gone.Any(gone => gone.SourcePath == requestedSource))
+            if (goneSources.Contains(requestedSource))
             {
                 continue;
             }
@@ -380,7 +383,6 @@ internal static class FileHistoryExecutor
                 continue;
             }
 
-            // 競合ダイアログでユーザーが選んだ実際の出力名を次の反対操作の入力にする。
             counterpart.Add(undo
                 ? new FileOperationTransfer(actual.DestinationPath, transfer.DestinationPath)
                 : new FileOperationTransfer(transfer.SourcePath, actual.DestinationPath));
@@ -400,8 +402,6 @@ internal static class FileHistoryExecutor
         int remainingCount,
         int requestedCount)
     {
-        // 成功結果なのに項目別完了通知が揃わない場合は、推測で履歴状態を進めない。
-        // 0 は「追跡すべき項目がない」ため成功のままにする。
         return result.IsSuccess && requestedCount > 0 && remainingCount > 0
             ? new FileOperationResult(FileOperationOutcome.Failed, 0)
             : result;

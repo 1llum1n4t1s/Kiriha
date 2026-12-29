@@ -29,8 +29,6 @@ public partial class DetailColumnViewModel : ObservableObject
 
     public bool IsName => Key == SortKeys.Name;
     public bool IsModified => Key == SortKeys.Modified;
-    public bool IsType => Key == SortKeys.Type;
-    public bool IsSize => Key == SortKeys.Size;
 
     /// <summary>ユーザー操作で縮められる最小幅。</summary>
     public double MinimumWidth => IsName ? 50 : 60;

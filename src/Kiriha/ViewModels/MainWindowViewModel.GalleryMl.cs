@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using Kiriha.Services;
 using LlmChamber.SuperResolution;
 
@@ -40,6 +41,21 @@ public partial class MainWindowViewModel
         }
     }
 
+    /// <summary>高画質化する動画の種類（General / Anime）。向いているモデルが違う。</summary>
+    public string OptVideoEnhanceKind
+    {
+        get => _settings.VideoEnhanceKind == "Anime" ? "Anime" : "General";
+        set
+        {
+            var normalized = value == "Anime" ? "Anime" : "General";
+            if (OptVideoEnhanceKind == normalized) return;
+            _settings.VideoEnhanceKind = normalized;
+            VideoEnhanceViewModel.Shared.Anime = normalized == "Anime";
+            SaveSettings();
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>スイッチの要求状態。取得が完了するまでは実行を許可しない。</summary>
     public bool OptGalleryMlEnabled
     {
@@ -57,6 +73,7 @@ public partial class MainWindowViewModel
             else
             {
                 StopMlPreparation();
+                VideoEnhanceViewModel.Shared.Cancel();
                 SetGalleryMlReady(false);
                 _settings.GalleryMlEnabled = false;
                 SaveSettings();
@@ -66,6 +83,14 @@ public partial class MainWindowViewModel
     }
 
     public bool IsGalleryMlReady => GalleryMlService.Enabled;
+
+    /// <summary>動画の高画質化のボタンを出せるか。AI機能の準備中や切替中も、進行中の変換は中止できるようにする。</summary>
+    public bool IsVideoEnhanceVisible => IsGalleryMlReady || VideoEnhanceViewModel.Shared.IsBusy;
+
+    private void OnVideoEnhanceChanged(object? sender, PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(VideoEnhanceViewModel.IsBusy)) OnPropertyChanged(nameof(IsVideoEnhanceVisible));
+    }
     public bool IsMlModelDownloading { get; private set; }
     public double MlModelDownloadFraction { get; private set; }
     public bool IsMlModelDownloadIndeterminate => !_mlDownloadReported;
@@ -93,7 +118,11 @@ public partial class MainWindowViewModel
         GalleryMlService.Model = OptGalleryMlModel;
         GalleryMlService.StrengthPercent = (int)OptGalleryMlStrengthPercent;
         GalleryMlService.MemoryMode = OptGalleryMlMemoryMode;
+        VideoEnhanceViewModel.Shared.Anime = OptVideoEnhanceKind == "Anime";
+        VideoEnhanceViewModel.Shared.PropertyChanged += OnVideoEnhanceChanged;
+        _ = Task.Run(VideoEnhanceService.CleanLeftover);
         _mlEnableRequested = _settings.GalleryMlEnabled;
+        InitializeRemoteMl();
         // 起動時には取得しない。保存済みONは、前回の準備成功時にだけ記録されている。
         GalleryMlService.Enabled = _settings.GalleryMlEnabled;
     }
@@ -109,6 +138,18 @@ public partial class MainWindowViewModel
     internal async Task PrepareGalleryMlAsync()
     {
         StopMlPreparation();
+        // 別の PC に任せるなら手元のモデルは要らない（つながらずこの PC で演算するときは、その場で取得する）。
+        // 準備を待たないので、実行中の超解像も止めない。
+        if (IsMlRemoteSelected)
+        {
+            _mlPreparationError = null;
+            _settings.GalleryMlEnabled = true;
+            SaveSettings();
+            SetGalleryMlReady(true);
+            NotifyMlPreparationState();
+            return;
+        }
+
         var generation = _mlPreparationGeneration;
         using var cancellation = new CancellationTokenSource();
         _mlPreparation = cancellation;
@@ -147,6 +188,8 @@ public partial class MainWindowViewModel
             _settings.GalleryMlEnabled = false;
             SaveSettings();
             SetGalleryMlReady(false);
+            // スイッチが OFF へ戻るので、利用者が OFF にしたときと同じく動画の高画質化も中止する。
+            VideoEnhanceViewModel.Shared.Cancel();
             OnPropertyChanged(nameof(OptGalleryMlEnabled));
             Logger.LogException("MLモデルを準備できませんでした", ex);
         }
@@ -173,6 +216,7 @@ public partial class MainWindowViewModel
     {
         GalleryMlService.Enabled = ready;
         OnPropertyChanged(nameof(IsGalleryMlReady));
+        OnPropertyChanged(nameof(IsVideoEnhanceVisible));
         foreach (var tab in Tabs) tab.RunGalleryMlCommand.NotifyCanExecuteChanged();
     }
 

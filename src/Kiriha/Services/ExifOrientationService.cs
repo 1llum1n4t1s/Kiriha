@@ -60,14 +60,10 @@ internal static class ExifOrientationService
             {
                 var next = Advance(location.Value, clockwise);
                 WriteOrientationValue(bytes, location.ValueOffset, location.BigEndian, next);
-                // メモリ上で 2 バイトを書き換えた全体を原子的に置き換える（InsertOrientationApp1 と同じ
-                // 契約）。読み取ったバイト列に対してオフセットを計算しているので、ファイルへ直接
-                // in-place 書き込みするより、読み取り後の外部変更に対して安全。
                 AtomicFile.WriteAllBytes(path, bytes);
                 return true;
             }
 
-            // Exif が無い JPEG には Orientation だけの APP1 を差し込む（圧縮データは書き換えない）。
             if (!HasExifSegment(bytes) && IsJpeg(bytes))
             {
                 var next = Advance(1, clockwise);
@@ -110,26 +106,22 @@ internal static class ExifOrientationService
     /// <summary>Orientation だけを持つ最小の Exif APP1 を SOI 直後へ挿入して書き戻す。</summary>
     private static void InsertOrientationApp1(string path, byte[] bytes, int value)
     {
-        // APP1 の中身: "Exif\0\0" + TIFF ヘッダー(8) + IFD エントリー数(2) + エントリー(12) + 次 IFD(4)
         var segment = new byte[]
         {
-            0xFF, 0xE1, 0x00, 0x22,                         // APP1、長さ = 34（長さ自身の 2 バイトを含む）
-            0x45, 0x78, 0x69, 0x66, 0x00, 0x00,             // "Exif\0\0"
-            0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00, // TIFF ヘッダー（リトルエンディアン、IFD0 は +8）
-            0x01, 0x00,                                     // IFD0 のエントリー数 = 1
-            0x12, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00, // タグ 0x0112 / SHORT / 個数 1
-            (byte)value, 0x00, 0x00, 0x00,                  // 値（SHORT は先頭 2 バイト）
-            0x00, 0x00, 0x00, 0x00,                         // 次 IFD なし
+            0xFF, 0xE1, 0x00, 0x22,
+            0x45, 0x78, 0x69, 0x66, 0x00, 0x00,
+            0x49, 0x49, 0x2A, 0x00, 0x08, 0x00, 0x00, 0x00,
+            0x01, 0x00,
+            0x12, 0x01, 0x03, 0x00, 0x01, 0x00, 0x00, 0x00,
+            (byte)value, 0x00, 0x00, 0x00,
+            0x00, 0x00, 0x00, 0x00,
         };
 
         var output = new byte[bytes.Length + segment.Length];
-        // SOI（2 バイト）→ 差し込む APP1 → 元のデータ本体、の順に並べ替えるだけ。
         Buffer.BlockCopy(bytes, 0, output, 0, 2);
         Buffer.BlockCopy(segment, 0, output, 2, segment.Length);
         Buffer.BlockCopy(bytes, 2, output, 2 + segment.Length, bytes.Length - 2);
 
-        // ファイル全体を書き直す経路なので、途中で落ちても元画像が残るよう原子的に置き換える
-        // （直書きは失敗が即データ損失になる）。
         AtomicFile.WriteAllBytes(path, output);
     }
 
@@ -168,7 +160,6 @@ internal static class ExifOrientationService
             return false;
         }
 
-        // JPEG のマーカーを SOS まで順に辿り、Exif の APP1 を探す。
         var pos = 2;
         while (pos + 4 <= bytes.Length)
         {
@@ -179,21 +170,18 @@ internal static class ExifOrientationService
 
             var marker = bytes[pos + 1];
 
-            // 埋め草の 0xFF。次のバイトからマーカーを読み直す。
             if (marker == 0xFF)
             {
                 pos++;
                 continue;
             }
 
-            // 長さを持たない単独マーカー。
             if (marker == 0x01 || marker is >= 0xD0 and <= 0xD8)
             {
                 pos += 2;
                 continue;
             }
 
-            // SOS 以降は圧縮データなので、そこまでに見つからなければ Exif は無い。
             if (marker is 0xDA or 0xD9)
             {
                 return false;
@@ -271,7 +259,6 @@ internal static class ExifOrientationService
                 return false;
             }
 
-            // SHORT 1 個は値フィールドの先頭 2 バイトに直接入る（オフセット参照にはならない）。
             var valueOffset = entry + 8;
             var value = ReadUInt16(bytes, valueOffset, bigEndian);
             location = new OrientationLocation(valueOffset, bigEndian, value is >= 1 and <= 8 ? value : 1);

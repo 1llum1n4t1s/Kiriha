@@ -97,7 +97,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
 
     partial void OnVideoFrameChanged(VideoFrame? oldValue, VideoFrame? newValue)
     {
-        // 毎フレーム呼ばれるので、映像の大きさが変わったときだけ知らせる
         if ((oldValue?.Size ?? default) != (newValue?.Size ?? default))
         {
             FrameSizeChanged?.Invoke(this, EventArgs.Empty);
@@ -251,7 +250,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         }
         else
         {
-            // 末尾で止まっているときは頭出ししてから再生する
             if (VideoDurationSeconds > 0 && VideoPositionSeconds >= VideoDurationSeconds - 0.05)
             {
                 _session.Seek(0);
@@ -288,7 +286,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     /// <summary>一時停止中のコマ送り。<paramref name="direction"/> は -1 で戻る、+1 で進む。</summary>
     public void StepVideoFrame(int direction)
     {
-        // 再生し終えた動画はシークで再生が再開し得る。
         _session?.Pause();
         SeekVideoBy(direction * FrameStepSeconds);
     }
@@ -309,7 +306,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         SharedPreferenceChanged -= OnSharedPreferenceChanged;
         SharedPreferenceChanged += OnSharedPreferenceChanged;
 
-        // 購読していない間にもう一方の画面で変わった値を、操作部へ映し直す
         OnPropertyChanged(nameof(VideoVolume));
         OnPropertyChanged(nameof(IsVideoMuted));
         OnPropertyChanged(nameof(IsVideoLooping));
@@ -319,8 +315,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
 
     private void Open(string path)
     {
-        // セッション（＝Media Engine）は作り直さず、ソースだけ差し替える。
-        // 作り直すと前の engine の解放と競合して映像が出ないことがある（VideoPlaybackSession.Open 参照）。
         var session = _session;
         if (session is not null)
         {
@@ -331,7 +325,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
                 return;
             }
 
-            // 開き直しに失敗したセッションは畳んで作り直す
             Stop();
         }
 
@@ -370,7 +363,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     {
         SharedPreferenceChanged -= OnSharedPreferenceChanged;
 
-        // 世代を進めて、予約済みのコールバックも無効にする（同じフレーム内で再開しても並走させない）
         _pumpActive = false;
         _pumpGeneration++;
 
@@ -430,7 +422,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
 
     private void OnAnimationFrame(int generation)
     {
-        // 古い世代のコールバックは何もせず捨てる（新しいループの状態は触らない）
         if (generation != _pumpGeneration)
         {
             return;
@@ -447,7 +438,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
             VideoFrame = _session.CurrentFrame;
         }
 
-        // 再生位置は毎フレーム書き戻すとスライダーの再レイアウトが描画と競合するので 10Hz に間引く
         var now = Stopwatch.GetTimestamp();
         if (now - _lastUiSync >= Stopwatch.Frequency / 10)
         {
@@ -463,7 +453,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     {
         if (_session is null) return;
 
-        // スライダーへ書き戻すだけなので、シーク扱いにしない
         _suppressSeek = true;
         VideoPositionSeconds = _session.Position;
         _suppressSeek = false;

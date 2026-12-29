@@ -16,7 +16,7 @@ public sealed class DetailColumnLayoutTests
         {
             tab.SetDetailContentWidth(1000);
             var name = Assert.Single(tab.DetailColumns, column => column.IsName);
-            var size = Assert.Single(tab.DetailColumns, column => column.IsSize);
+            var size = Assert.Single(tab.DetailColumns, column => column.Key == SortKeys.Size);
             Assert.Equal(640, name.DisplayWidth);
 
             tab.ResizeDetailColumn(name, -200);
@@ -40,7 +40,7 @@ public sealed class DetailColumnLayoutTests
         {
             tab.SetDetailContentWidth(1000);
             var name = Assert.Single(tab.DetailColumns, column => column.IsName);
-            var size = Assert.Single(tab.DetailColumns, column => column.IsSize);
+            var size = Assert.Single(tab.DetailColumns, column => column.Key == SortKeys.Size);
 
             tab.ResizeDetailColumn(name, -1000);
 
@@ -70,7 +70,7 @@ public sealed class DetailColumnLayoutTests
         {
             tab.SetDetailContentWidth(1000);
             var name = Assert.Single(tab.DetailColumns, column => column.IsName);
-            var size = Assert.Single(tab.DetailColumns, column => column.IsSize);
+            var size = Assert.Single(tab.DetailColumns, column => column.Key == SortKeys.Size);
             tab.MoveDetailColumn(name, size);
             var originalWidth = name.DisplayWidth;
 
@@ -93,7 +93,7 @@ public sealed class DetailColumnLayoutTests
             tab.SetDetailContentWidth(1000);
             var name = Assert.Single(tab.DetailColumns, column => column.IsName);
             var modified = Assert.Single(tab.DetailColumns, column => column.IsModified);
-            var type = Assert.Single(tab.DetailColumns, column => column.IsType);
+            var type = Assert.Single(tab.DetailColumns, column => column.Key == SortKeys.Type);
             var originalBoundary = name.DisplayWidth + modified.DisplayWidth;
 
             tab.ResizeDetailColumn(modified, 40);
@@ -118,7 +118,7 @@ public sealed class DetailColumnLayoutTests
         {
             tab.SetDetailContentWidth(1000);
             var name = Assert.Single(tab.DetailColumns, column => column.IsName);
-            var type = Assert.Single(tab.DetailColumns, column => column.IsType);
+            var type = Assert.Single(tab.DetailColumns, column => column.Key == SortKeys.Type);
 
             tab.ResizeDetailColumn(type, 40);
 
@@ -148,7 +148,7 @@ public sealed class DetailColumnLayoutTests
         {
             tab.SetDetailContentWidth(300);
             var name = Assert.Single(tab.DetailColumns, column => column.IsName);
-            var type = Assert.Single(tab.DetailColumns, column => column.IsType);
+            var type = Assert.Single(tab.DetailColumns, column => column.Key == SortKeys.Type);
 
             tab.ResizeDetailColumn(type, 40);
             tab.CompleteDetailColumnResize();
@@ -172,7 +172,7 @@ public sealed class DetailColumnLayoutTests
         try
         {
             tab.SetDetailContentWidth(1000);
-            var size = Assert.Single(tab.DetailColumns, column => column.IsSize);
+            var size = Assert.Single(tab.DetailColumns, column => column.Key == SortKeys.Size);
             size.Width = 120;
 
             tab.ResizeDetailColumn(size, -40);
@@ -193,7 +193,7 @@ public sealed class DetailColumnLayoutTests
         {
             tab.SetDetailContentWidth(1000);
             var name = Assert.Single(tab.DetailColumns, column => column.IsName);
-            var type = Assert.Single(tab.DetailColumns, column => column.IsType);
+            var type = Assert.Single(tab.DetailColumns, column => column.Key == SortKeys.Type);
             tab.ResizeDetailColumn(type, 40);
             Assert.Equal(640, name.DisplayWidth);
 

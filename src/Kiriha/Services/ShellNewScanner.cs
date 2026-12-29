@@ -128,7 +128,6 @@ internal static class ShellNewScanner
             return null;
         }
 
-        // 最初に見つかった ShellNew で決める。除外に当たっても、別の候補へは進まない。
         var (shellNew, progId) = FindShellNewKey(extensionKey);
         if (shellNew is null)
         {
@@ -193,7 +192,6 @@ internal static class ShellNewScanner
         }
         catch (ArgumentException)
         {
-            // 255 文字を超えるなど、キー名として使えない既定値。
             return null;
         }
     }
@@ -204,7 +202,6 @@ internal static class ShellNewScanner
         var values = new HashSet<string>(shellNew.GetValueNames(), StringComparer.OrdinalIgnoreCase);
         var subKeys = new HashSet<string>(shellNew.GetSubKeyNames(), StringComparer.OrdinalIgnoreCase);
 
-        // Handler は外部のコードが作る。Config の IsFolder / NoExtension は「ファイルではない」項目。
         if (values.Contains("Handler") || subKeys.Contains("Handler"))
         {
             return null;
@@ -221,7 +218,6 @@ internal static class ShellNewScanner
             }
         }
 
-        // 優先順位は FileName → Command → Data → NullFile。Command は外部のコードを呼ぶので除外する。
         if (values.Contains("FileName"))
         {
             return ReadFileName(shellNew, environment);
@@ -271,7 +267,6 @@ internal static class ShellNewScanner
             return environment.FileExists(text) ? NewFileContent.FromTemplate(text) : null;
         }
 
-        // 名前だけ以外（"\foo"・"C:foo"・"sub\foo"）は、どこを指すか曖昧なので出さない。
         if (text.IndexOfAny(['\\', '/', ':']) >= 0 || text.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
             return null;
@@ -306,7 +301,6 @@ internal static class ShellNewScanner
                     return null;
                 }
 
-                // 終端の NUL は付けない（Explorer が書き出すのは文字列そのもの）。
                 data = Encoding.ASCII.GetBytes(text);
                 break;
             default:

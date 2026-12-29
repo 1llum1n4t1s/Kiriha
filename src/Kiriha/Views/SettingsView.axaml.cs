@@ -70,6 +70,19 @@ public partial class SettingsView : UserControl
         UpdateService.Check4Update(window, vm.Settings, manually: true);
     }
 
+    private async void AddMlComputer_Click(object? sender, RoutedEventArgs e)
+    {
+        if (this.FindLogicalAncestorOfType<Window>() is not { } window
+            || window.DataContext is not MainWindowViewModel vm)
+        {
+            Logger.Log("超解像を任せる PC の登録: 所有ウィンドウを特定できませんでした", LogLevel.Warning);
+            return;
+        }
+
+        var dialog = new AddMlComputerDialog(vm.OptUseAcrylicBackground, GalleryMlService.GetRemoteIdentity);
+        if (await dialog.ShowDialog<RemoteMlPeer?>(window) is { } peer) vm.AddMlComputer(peer);
+    }
+
     private async void OpenSupport_Click(object? sender, RoutedEventArgs e)
     {
         if (this.FindLogicalAncestorOfType<Window>() is not { } window

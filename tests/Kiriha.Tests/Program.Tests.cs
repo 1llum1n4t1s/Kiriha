@@ -5,8 +5,7 @@ namespace Kiriha.Tests;
 
 /// <summary>
 /// 多重起動の通知（<see cref="Program.ReadActivationLineAsync"/>）。
-/// cccc 判定: ReadActivationLineAsync=18 はテストを書く。ListenForActivationAsync（13）は受信と配送を
-/// ReadActivationArgumentsAsync（3）・DispatchActivation（2）へ取り出して 5 になったため、いずれも低いのでテストを書かない。
+/// cccc 判定: ReadActivationLineAsync=18 はテストを書く。受領と渡し直しは <see cref="ActivationTests"/>。
 /// </summary>
 public sealed class ProgramTests
 {

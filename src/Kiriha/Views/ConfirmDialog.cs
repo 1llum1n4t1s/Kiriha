@@ -76,8 +76,6 @@ internal static class ConfirmDialog
         cancel.Click += (_, _) => dialog.Close();
         if (cancelByDefault && showCancel)
         {
-            // IsDefault は Enter の既定だけで、初期フォーカスは先頭の OK に付く。Space で破壊的な操作が
-            // 押されないよう、開いた時点でキャンセルへフォーカスを移す。
             dialog.Opened += (_, _) => cancel.Focus();
         }
 

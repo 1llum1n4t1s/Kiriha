@@ -46,7 +46,6 @@ public static class MaterialIconService
         }
         catch
         {
-            // マニフェストが読めない場合は既定アイコン (file/folder) のみのフォールバック
             return new MaterialIconManifest();
         }
     }
@@ -149,8 +148,6 @@ public static class MaterialIconService
             return cached;
         }
 
-        // GetOrAdd の valueFactory は競合時に複数回実行されうる（ConcurrentDictionary の仕様）。
-        // 敗者側が生成した Bitmap が未解放のまま捨てられないよう、生成→追加→敗者破棄を明示する。
         var created = LoadImage(iconKey);
         var image = ImageCache.GetOrAdd(iconKey, created);
         if (!ReferenceEquals(image, created) && created is Bitmap loser)
@@ -160,7 +157,6 @@ public static class MaterialIconService
         ImageCacheOrder.Enqueue(iconKey);
         while (ImageCache.Count > ImageCacheLimit && ImageCacheOrder.TryDequeue(out var oldest))
         {
-            // 表示中のImageを破棄しないため、強参照だけを外してGCへ所有権を戻す。
             ImageCache.TryRemove(oldest, out _);
         }
         return image;
@@ -168,17 +164,12 @@ public static class MaterialIconService
 
     private static IImage? LoadImage(string key)
     {
-        // 上流アイコンセット内で同名 SVG が重複していたものは、ラスタライズ時に
-        // 「.clone」付きで保存されている。マニフェストは元のキーを指すため、
-        // 通常名が無い場合だけ clone 版を試す。
         var image = TryLoadImage(key) ?? TryLoadImage($"{key}.clone");
         if (image is not null)
         {
             return image;
         }
 
-        // 壊れた／不足した個別マッピングがあっても透明表示にはせず、
-        // フォルダーとファイルの汎用アイコンへフォールバックする。
         var fallbackKey = key.StartsWith("folder-", StringComparison.Ordinal)
             ? Manifest.DefaultFolder
             : Manifest.DefaultFile;

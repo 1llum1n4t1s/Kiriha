@@ -131,7 +131,6 @@ public sealed class FileOperationServiceTests
         [Fact]
         public void AdvancesOnEveryStartEvenWhenTheOperationFails()
         {
-            // 失敗する操作でも開始時点で番号が進むこと（エラー表示より新しい操作の判定に使う）。
             using var temp = new TempDirectory("operation-sequence");
             var before = FileOperationService.OperationSequence;
 
@@ -169,7 +168,6 @@ public sealed class FileOperationServiceTests
 
             var result = FileOperationService.Rename(source, temp.Combine("after.txt"), renamed);
 
-            // 項目を作れず例外になった失敗も、Win32 の「パスが見つかりません」(2) の失敗として返す。
             Assert.Equal(new FileOperationResult(FileOperationOutcome.Failed, 2), result);
             Assert.Empty(renamed);
             Assert.False(File.Exists(temp.Combine("after.txt")));
@@ -212,6 +210,22 @@ public sealed class FileOperationServiceTests
         }
 
         [Fact]
+        public void SeveralTransfersIntoTheSameFolderAreAllMoved()
+        {
+            using var temp = new TempDirectory("move-to-paths-same-folder");
+            var folder = temp.CreateSubDirectory("dest");
+            var transfers = new[] { "a.txt", "b.txt" }
+                .Select(name => new FileOperationTransfer(temp.CreateFile(name), Path.Combine(folder, name)))
+                .ToArray();
+            var completed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.MoveToPaths(transfers, completed);
+
+            Assert.Equal(new FileOperationResult(FileOperationOutcome.Success, 0), result);
+            Assert.Equal(transfers, completed);
+        }
+
+        [Fact]
         public void ADestinationWithoutAFolderIsRejectedAsAnInvalidArgument()
         {
             using var temp = new TempDirectory("move-to-paths-invalid");
@@ -220,7 +234,6 @@ public sealed class FileOperationServiceTests
 
             var result = FileOperationService.MoveToPaths([new FileOperationTransfer(source, "bare.txt")], completed);
 
-            // E_INVALIDARG (0x80070057) は Win32 の 87 として返る。
             Assert.Equal(new FileOperationResult(FileOperationOutcome.Failed, 87), result);
             Assert.True(File.Exists(source));
             Assert.Empty(completed);
@@ -229,7 +242,6 @@ public sealed class FileOperationServiceTests
         [Fact]
         public void AMissingSecondSourceLeavesTheFirstItemUntouched()
         {
-            // キューへ積む時点で失敗すると、PerformOperations まで進まず何も動かさない。
             using var temp = new TempDirectory("move-to-paths-missing");
             var first = temp.CreateFile("first.txt");
             var completed = new List<FileOperationTransfer>();
@@ -298,6 +310,58 @@ public sealed class FileOperationServiceTests
             Assert.Empty(Directory.GetFileSystemEntries(folder));
             Assert.Empty(completed);
         }
+
+        [Theory]
+        [InlineData(false, "missing.txt")]
+        [InlineData(true, "missing.txt")]
+        [InlineData(false, @"no-folder\missing.txt")]
+        [InlineData(true, @"no-folder\missing.txt")]
+        public void AMissingItemAmongOthersDoesNotStopTheRest(bool move, string missingName)
+        {
+            using var temp = new TempDirectory("copy-partly-missing");
+            var first = temp.CreateFile("a.txt");
+            var second = temp.CreateFile("b.txt");
+            var missing = temp.Combine(missingName);
+            var folder = temp.CreateSubDirectory("dest");
+            var completed = new List<FileOperationTransfer>();
+
+            var result = FileOperationService.CopyOrMove([first, missing, second], folder, move, completed: completed);
+
+            Assert.Equal(FileOperationOutcome.Failed, result.Outcome);
+            Assert.Equal(2, result.NativeErrorCode);
+            Assert.Equal(missing, result.FailedPath);
+            Assert.Equal([missing], result.ItemFailurePaths);
+            Assert.True(File.Exists(Path.Combine(folder, "a.txt")));
+            Assert.True(File.Exists(Path.Combine(folder, "b.txt")));
+            Assert.Equal(!move, File.Exists(first));
+            Assert.Equal(
+                [new(first, Path.Combine(folder, "a.txt")), new FileOperationTransfer(second, Path.Combine(folder, "b.txt"))],
+                completed);
+        }
+    }
+
+    public sealed class MixedSkippedItems
+    {
+        [Fact]
+        public void 名前を指せない項目と無い項目が混ざると両方を返して残りを実行する()
+        {
+            using var temp = new TempDirectory("copy-mixed-skip");
+            var first = temp.CreateFile("a.txt");
+            var missing = temp.Combine("missing.txt");
+            var ambiguous = @"\\?\" + temp.Combine("dot.");
+            File.WriteAllText(ambiguous, "x");
+            try
+            {
+                var folder = temp.CreateSubDirectory("dest");
+
+                var result = FileOperationService.CopyOrMove([first, missing, temp.Combine("dot.")], folder, move: false);
+
+                Assert.Equal(123, result.NativeErrorCode);
+                Assert.Equal([temp.Combine("dot."), missing], result.ItemFailurePaths!.Order(StringComparer.Ordinal));
+                Assert.True(File.Exists(Path.Combine(folder, "a.txt")));
+            }
+            finally { File.Delete(ambiguous); }
+        }
     }
 
     public sealed class RecycleBinRoundTrip
@@ -305,7 +369,6 @@ public sealed class FileOperationServiceTests
         [Fact]
         public void ARecycledFileComesBackToItsOriginalPath()
         {
-            // 一時フォルダーのファイル 1 件だけをごみ箱へ入れて、すぐ元へ戻す（UI を出さないフラグ）。
             using var temp = new TempDirectory("recycle-restore");
             var path = temp.CreateFile("recycled.txt", size: 4);
             var recycled = new List<RecycledItem>();
@@ -313,7 +376,6 @@ public sealed class FileOperationServiceTests
             var deleted = FileOperationService.Delete([path], SilentShellFlags.For(permanent: false), "削除", recycled);
             Assert.Equal(new FileOperationResult(FileOperationOutcome.Success, 0), deleted);
             Assert.False(File.Exists(path));
-            // ごみ箱が使えない環境（無効化・ポリシー）では完全削除になり、記録が空のままになる。
             Assert.SkipWhen(recycled.Count == 0, "この環境ではごみ箱へ入らず完全削除された（ごみ箱が無効）。");
             var item = Assert.Single(recycled);
             Assert.Equal(path, item.OriginalPath);
@@ -329,7 +391,6 @@ public sealed class FileOperationServiceTests
         [Fact]
         public void AnEntryWithoutAFolderQueuesNothingAndFailsTheEmptyOperation()
         {
-            // 元のパスにフォルダーが無い項目は積まれない。何も積まれていない Perform は失敗で返り、記録は増えない。
             var restored = new List<FileOperationTransfer>();
 
             var result = FileOperationService.RestoreFromRecycleBin([new RecycledItem("bare.txt", "unused")], restored);

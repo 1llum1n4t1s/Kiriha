@@ -89,8 +89,6 @@ public static partial class FileSystemService
             var free = drive.AvailableFreeSpace;
             var total = drive.TotalSize;
             return (
-                // 単位付きの数値はエクスプローラーと同じ丸め（180 GB / 0.98 TB）にしたいので
-                // Windows の StrFormatByteSize に任せる。FormatSize は GB 止まりで桁も違う。
                 LocalizationService.Text(
                     "Text.Drive.FreeOfTotal",
                     ShellDisplayService.FormatByteSize(free),
@@ -140,7 +138,6 @@ public static partial class FileSystemService
             }
             catch (Exception ex)
             {
-                // 切断されたネットワークドライブなど。その 1 台だけ諦めて残りを表示する
                 Logger.LogException($"ドライブの状態を取得できませんでした: {drive.Name}", ex);
             }
         }
@@ -167,7 +164,7 @@ public static partial class FileSystemService
                         FullPath = drive.RootDirectory.FullName,
                         IsDirectory = true,
                         IsDrive = true,
-                        MaterialIconKey = "", // MaterialIcon は IsDrive で常に null になるため未使用
+                        MaterialIconKey = "",
                         SizeTextOverride = sizeText,
                         DriveFormat = TryGetDriveFormat(drive),
                         DriveUsedPercent = usedPercent,
@@ -182,7 +179,6 @@ public static partial class FileSystemService
             return drives;
         }
 
-        // テーマ判定は列挙全体で 1 回だけ（行ごとに問い合わせない）
         var useMaterialIcons = options.IconSet == FileIconSet.Material;
         var preferLight = useMaterialIcons && MaterialIconService.IsLightTheme();
 
@@ -190,13 +186,6 @@ public static partial class FileSystemService
         var entries = new List<FileSystemEntry>();
         var files = new List<FileSystemEntry>();
 
-        // ここは既定の列挙（EnumerationOptions.Compatible）のままにする。
-        // EnumerationOptions を自前で渡すと、既定の AttributesToSkip が Hidden|System のため
-        // 「隠しファイルを表示」が効かなくなる（実測: C:\ 直下が 15 件 → 9 件）。
-        // IgnoreInaccessible = true も足さない。非再帰の列挙では読めない子があっても例外にならず
-        // （実測: System Volume Information を含む C:\ は正常に列挙できる）、効くのは
-        // 「対象フォルダー自体が拒否」のときで、そこは例外のまま NavigateToAsync に
-        // 「開けませんでした」を出させるのが正しい（true にすると空フォルダーに見えてしまう）。
         foreach (var item in info.EnumerateFileSystemInfos())
         {
             if (item is DirectoryInfo dir && CreateEntry(dir, options, useMaterialIcons, preferLight) is { } directoryEntry)
@@ -217,7 +206,6 @@ public static partial class FileSystemService
     /// </summary>
     public static List<FileSystemEntry> GetFolders(string path, ShellOptions options)
     {
-        // PC はドライブだけなので、そのまま返せる
         if (path == ComputerPath)
         {
             return GetEntries(path, options);
@@ -227,7 +215,6 @@ public static partial class FileSystemService
         var preferLight = useMaterialIcons && MaterialIconService.IsLightTheme();
         var folders = new List<FileSystemEntry>();
 
-        // 列挙の指定は GetEntries と同じく既定のままにする（理由は GetEntries を参照）
         foreach (var dir in new DirectoryInfo(path).EnumerateDirectories())
         {
             if (CreateEntry(dir, options, useMaterialIcons, preferLight) is { } entry)
@@ -243,9 +230,19 @@ public static partial class FileSystemService
     /// 変更通知で届いた 1 パスぶんの行を作る（フォルダー監視からのピンポイント更新用）。
     /// 実体が無い・アクセスできない・表示対象外（隠し / 保護された OS 項目）なら null を返す。
     /// 返す内容は <see cref="GetEntries"/> の 1 行と同じでなければならないため、生成は共通化してある。
+    /// 共有の認証の拒否だけは null にせず例外で返し、同じ項目を続けて試さない。
     /// </summary>
     public static FileSystemEntry? TryCreateEntry(string fullPath, ShellOptions options)
     {
+        try
+        {
+            _ = NetworkAuthenticationError.ReadAttributes(fullPath);
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is null)
+        {
+            return null;
+        }
+
         var useMaterialIcons = options.IconSet == FileIconSet.Material;
         var preferLight = useMaterialIcons && MaterialIconService.IsLightTheme();
         try
@@ -261,7 +258,6 @@ public static partial class FileSystemService
         }
         catch (Exception ex)
         {
-            // 変更直後に消える一時ファイルなど、この経路では珍しくない。行を作らないだけで続行する。
             Logger.Log($"変更のあった項目を取得できませんでした: {fullPath}: {ex.GetType().Name}", LogLevel.Warning);
             return null;
         }
@@ -277,8 +273,6 @@ public static partial class FileSystemService
             return null;
         }
 
-        // Explorer パリティ: Hidden+System 両方付き（保護された OS 項目。Documents 配下の
-        // My Music 等の互換ジャンクションなど）は「隠しファイルを表示」ON でも表示しない。
         if (hidden && (attributes & FileAttributes.System) != 0)
         {
             return null;
@@ -311,7 +305,6 @@ public static partial class FileSystemService
             return null;
         }
 
-        // Explorer パリティ: Hidden+System 両方付き（desktop.ini 等）は常に非表示。
         if (hidden && (attributes & FileAttributes.System) != 0)
         {
             return null;

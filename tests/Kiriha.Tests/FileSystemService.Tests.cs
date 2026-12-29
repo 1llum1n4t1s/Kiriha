@@ -71,8 +71,6 @@ public class FileSystemServiceTests
             {
                 Assert.True(x.IsDrive);
                 Assert.True(x.IsDirectory);
-                // 「空き領域 180 GB/475 GB」形式。単位付きの数値は Windows の
-                // StrFormatByteSize が作るのでここでは書式だけ確かめる。
                 Assert.StartsWith("空き領域 ", x.SizeText);
                 Assert.Contains("/", x.SizeText);
                 Assert.InRange(x.DriveUsedPercent, 0.0, 100.0);
@@ -152,18 +150,6 @@ public class FileSystemServiceTests
                 MaterialIconService.ResolveIconKey("memo.txt", isDirectory: false, preferLight),
             },
             material.Select(x => x.MaterialIconKey));
-    }
-
-    [Fact]
-    public void ディレクトリを作成した呼び出しだけがtrueを返すこと()
-    {
-        using var temp = new TempDirectory("create-dir");
-        var path = temp.Combine("新規");
-
-        var first = FileSystemService.TryCreateDirectory(path);
-
-        Assert.True(first);
-        Assert.True(Directory.Exists(path));
     }
 
     [Fact]

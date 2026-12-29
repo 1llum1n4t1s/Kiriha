@@ -120,7 +120,6 @@ public sealed class TrailingNamePathTests : IDisposable
         var bad = PathOf(folder + @"\f");
         Directory.CreateDirectory(Extended(PathOf(folder)));
         File.WriteAllText(Extended(bad), "対象");
-        // null は、隣がフォルダーでなくファイルの場合。
         if (sibling is null) Create("d");
         if (sibling is true)
         {
@@ -167,7 +166,6 @@ public sealed class TrailingNamePathTests : IDisposable
         var restored = new List<FileOperationTransfer>();
         var completed = new List<FileOperationTransfer>();
 
-        // ごみ箱の項目の代わりに、一時フォルダーのファイルを戻す元に使う。
         var restore = FileOperationService.RestoreFromRecycleBin(
             [new RecycledItem(bad, files[0]), new RecycledItem(PathOf("restored"), files[1])], restored);
         var history = FileOperationService.MoveToPaths(
@@ -225,7 +223,6 @@ public sealed class TrailingNamePathTests : IDisposable
         }
         else if (folder.EndsWith('.'))
         {
-            // Shell はこの形のフォルダーの中を指せないので、失敗して何も動かさない。
             Assert.False(moved.IsSuccess);
             Assert.False(deleted.IsSuccess);
             Assert.Equal("対象", File.ReadAllText(Extended(PathOf(folder + @"\f"))));

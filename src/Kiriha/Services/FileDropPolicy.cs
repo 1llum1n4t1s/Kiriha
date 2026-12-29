@@ -21,7 +21,6 @@ internal static class FileDropPolicy
         }
         catch
         {
-            // 外部のデータ提供元が任意形式を取得できなくても、許可された操作から選べる。
             return DragDropEffects.None;
         }
     }
@@ -42,7 +41,6 @@ internal static class FileDropPolicy
                     : DragDropEffects.None;
         if (requested != DragDropEffects.None)
         {
-            // 明示した操作が禁止されている場合は、別の操作へすり替えない。
             return requested & allowedEffects;
         }
 
@@ -57,7 +55,6 @@ internal static class FileDropPolicy
             return defaultEffect;
         }
 
-        // 同一ドライブでも、スタートメニュー等が Link だけを許すなら移動を返さない。
         return allowedEffects.HasFlag(DragDropEffects.Copy)
             ? DragDropEffects.Copy
             : allowedEffects.HasFlag(DragDropEffects.Move)

@@ -233,6 +233,30 @@ public sealed class AppSettings
     /// <summary>ML推論の分割サイズ（Low / Normal / High）。</summary>
     public string GalleryMlMemoryMode { get; set; } = "Normal";
 
+    /// <summary>高画質化する動画の種類（General / Anime）。</summary>
+    public string VideoEnhanceKind { get; set; } = "General";
+
+    /// <summary>超解像の演算を任せる PC の識別子（<see cref="GalleryMlHosts"/> の Id）。空ならこの PC で演算する。</summary>
+    public string GalleryMlRemoteId { get; set; } = "";
+
+    /// <summary>任せる PC につながらないとき、この PC で演算する。</summary>
+    public bool GalleryMlFallbackToLocal { get; set; } = true;
+
+    /// <summary>演算を任せられるように登録した PC。</summary>
+    public List<RemoteMlPeer> GalleryMlHosts { get; set; } = new();
+
+    /// <summary>
+    /// 登録した住所でつながらず、探して見つけた住所（<see cref="GalleryMlHosts"/> の Id ごと。無ければ項目なし）。
+    /// 入力した住所は上書きしない。
+    /// </summary>
+    public Dictionary<string, string> GalleryMlFoundAddresses { get; set; } = new();
+
+    /// <summary>許可した PC からの超解像を、この PC で演算する。</summary>
+    public bool GalleryMlLend { get; set; }
+
+    /// <summary>この PC の GPU を使うことを許可した PC。</summary>
+    public List<RemoteMlPeer> GalleryMlClients { get; set; } = new();
+
     /// <summary>動画の早送り・巻き戻し 1 回あたりの秒数（既定 1 秒）。</summary>
     public double VideoSeekSeconds { get; set; } = 1.0;
 
@@ -446,7 +470,25 @@ public static class SettingsService
         NormalizeBookmarkChildren(settings.Bookmarks);
         settings.QuickAccessOrder = settings.QuickAccessOrder?.OfType<string>().ToList() ?? [];
         settings.NewFileItems = NewFileItemRules.Normalize(settings.NewFileItems);
+        settings.GalleryMlRemoteId ??= "";
+        settings.GalleryMlHosts = NormalizePeers(settings.GalleryMlHosts);
+        settings.GalleryMlClients = NormalizePeers(settings.GalleryMlClients);
+        settings.GalleryMlFoundAddresses = settings.GalleryMlFoundAddresses?
+            .Where(pair => !string.IsNullOrEmpty(pair.Value)).ToDictionary() ?? [];
         return settings;
+    }
+
+    /// <summary>識別子の無い項目と重複を除く。</summary>
+    private static List<RemoteMlPeer> NormalizePeers(List<RemoteMlPeer>? peers)
+    {
+        var result = peers?.OfType<RemoteMlPeer>().Where(peer => !string.IsNullOrEmpty(peer.Id)).DistinctBy(peer => peer.Id).ToList() ?? [];
+        foreach (var peer in result)
+        {
+            peer.Name ??= "";
+            peer.Address ??= "";
+        }
+
+        return result;
     }
 
     private static void NormalizeBookmarkChildren(List<Kiriha.Models.BookmarkNode> bookmarks)

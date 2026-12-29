@@ -103,8 +103,6 @@ internal sealed class VideoFrameView : Control
             return;
         }
 
-        // 画素の複製は UI スレッド側で済ませる。SKImage は不変になるので、
-        // 描画スレッドがこれを使っている間に次のフレームが上書きされても壊れない。
         var image = CreateImage(frame);
         if (image is null)
         {
@@ -163,8 +161,6 @@ internal sealed class VideoFrameView : Control
             var canvas = lease.SkCanvas;
             var destination = SKRect.Create((float)bounds.Width, (float)bounds.Height);
 
-            // 縮小して出すときだけ Mitchell（従来の HighQuality 相当）にする。
-            // 等倍〜拡大では線形補間で十分で、シェーダーは 1 画素につき最大 9 回サンプリングするため。
             var sampling = bounds.Width < source.Width
                 ? new SKSamplingOptions(SKCubicResampler.Mitchell)
                 : new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.None);
@@ -182,8 +178,6 @@ internal sealed class VideoFrameView : Control
             using var imageShader = image.ToShader(
                 SKShaderTileMode.Clamp, SKShaderTileMode.Clamp, sampling, localMatrix);
 
-            // 隣接画素までの距離。出力の 1 画素ぶんを基本にしつつ、元画素より細かくは見ない
-            // （ズーム中に元素材に無い細かさで平均を取っても効かなくなるだけなので）。
             var matrix = canvas.TotalMatrix;
             var determinant = Math.Abs((matrix.ScaleX * matrix.ScaleY) - (matrix.SkewX * matrix.SkewY));
             var deviceScale = determinant > 0 ? Math.Sqrt(determinant) : 1.0;

@@ -49,7 +49,6 @@ internal sealed partial class BackgroundMemoryTrimmer : IDisposable
             return;
         }
 
-        // 再開で待ち時間を測り直す
         _timer.Stop();
         _timer.Start();
     }
@@ -84,14 +83,12 @@ internal sealed partial class BackgroundMemoryTrimmer : IDisposable
             return;
         }
 
-        // 一度止める。見送るときだけ下で再び動かす（UI スレッド上の処理なので、取り消しと競合しない）。
         _timer.Stop();
 
         try
         {
             if (_isAppForeground() || _isBusy())
             {
-                // ビューアーなど別ウィンドウを操作中、または動画再生中は整理しない。もう少し待って見直す。
                 _timer.Start();
                 return;
             }
@@ -109,7 +106,6 @@ internal sealed partial class BackgroundMemoryTrimmer : IDisposable
                 }
                 catch (Exception ex)
                 {
-                    // 整理に失敗しても動作には影響しない。
                     Logger.LogException("バックグラウンドのメモリ整理に失敗しました", ex);
                 }
                 finally

@@ -33,7 +33,6 @@ internal static class AtomicFile
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
             {
                 stream.Write(bytes, 0, bytes.Length);
-                // 置き換え前にディスクまで送っておく（電源断で「置き換えは済んだが中身は空」を避ける）
                 stream.Flush(flushToDisk: true);
             }
 
@@ -41,7 +40,6 @@ internal static class AtomicFile
         }
         finally
         {
-            // 置き換えに成功していれば既に無い。失敗経路でゴミを残さないための後始末。
             try
             {
                 File.Delete(temporary);
@@ -64,20 +62,12 @@ internal static class AtomicFile
 
         try
         {
-            // File.Replace は元ファイルの属性・ACL・作成日時を引き継ぐ（写真の書き戻しではこちらが望ましい）。
             File.Replace(temporary, destination, backupPath, ignoreMetadataErrors: true);
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
         {
-            // ReplaceFile を実装しないファイルシステム（クラウド同期ドライブなど）向けの退避路。
-            // MoveFileEx 相当なので、こちらも「置き換わるか元のまま」のどちらかで中途半端にはならない。
             Logger.Log($"置き換えに失敗したため移動で差し替えます: {destination}（{ex.GetType().Name}）", LogLevel.Debug);
 
-            // File.Replace は backupPath へ旧内容を残すが、この経路は素の Move なので明示的にコピー
-            // しないと退避されない。設定 JSON のように呼び出し側が backupPath を「壊れたとき読み戻す
-            // 先」として当てにしているため、ここで欠けると復旧できなくなる。destination の入れ替えより
-            // 前にコピーし、退避自体が失敗しても本処理は続行する（バックアップの欠落は本体の書き込み
-            // 失敗より軽い）。
             if (backupPath is not null)
             {
                 try

@@ -68,6 +68,24 @@ public sealed class FileHistoryExecutorTests : IDisposable
     }
 
     [Fact]
+    public async Task 大文字と小文字だけの改名を元に戻してやり直せること()
+    {
+        var source = _temp.CreateFile("memo.txt");
+        var renamed = new List<FileOperationTransfer>();
+        Assert.True(FileOperationService.Rename(source, _temp.Combine("MEMO.txt"), renamed).IsSuccess);
+
+        var undone = await FileHistoryExecutor.ExecuteAsync(FileHistoryEntry.Moved(renamed), undo: true);
+
+        Assert.True(undone.OperationResult.IsSuccess, $"{undone.OperationResult}");
+        Assert.Equal("memo.txt", Path.GetFileName(Assert.Single(Directory.GetFiles(_temp.Root))));
+
+        var redone = await FileHistoryExecutor.ExecuteAsync(undone.Counterpart!, undo: false);
+
+        Assert.True(redone.OperationResult.IsSuccess, $"{redone.OperationResult}");
+        Assert.Equal("MEMO.txt", Path.GetFileName(Assert.Single(Directory.GetFiles(_temp.Root))));
+    }
+
+    [Fact]
     public async Task 戻し先のフォルダーが無い項目は残して他を移動すること()
     {
         _temp.CreateFile("after.txt");

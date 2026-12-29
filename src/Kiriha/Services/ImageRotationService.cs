@@ -37,7 +37,6 @@ internal static class ImageRotationService
             : ExifOrientationService.TryRotate(path, clockwise);
         if (!rotated)
         {
-            // 非対応の内容や読み込み失敗は例外にならず、各方式の側では記録されないことがある。
             Logger.Log($"画像を回転できませんでした: {path}", LogLevel.Warning);
         }
 

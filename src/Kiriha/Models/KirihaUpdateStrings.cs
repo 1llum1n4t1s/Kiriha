@@ -25,7 +25,20 @@ public sealed class KirihaUpdateStrings : IUpdateDialogStrings, INotifyPropertyC
 
     public string Title => LocalizationService.Text("Text.Update.Title");
 
-    public string AvailableHeader => LocalizationService.Text("Text.Update.AvailableHeader");
+    /// <summary>更新の適用が AI の処理の終わりを待っているか。待つ間は見出しで理由を伝える（UI スレッドで設定する）。</summary>
+    internal bool IsWaitingForProcessing
+    {
+        get;
+        set
+        {
+            if (field == value) return;
+            field = value;
+            NotifyLocaleChanged();
+        }
+    }
+
+    public string AvailableHeader => LocalizationService.Text(
+        IsWaitingForProcessing ? "Text.Update.WaitingForProcessing" : "Text.Update.AvailableHeader");
 
     public string DownloadAndInstall => LocalizationService.Text("Text.Update.DownloadAndInstall");
 

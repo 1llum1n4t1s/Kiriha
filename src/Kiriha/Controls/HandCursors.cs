@@ -46,17 +46,16 @@ internal static class HandCursors
             }
         }
 
-        // ホットスポットは手のひらの中心。掴んだ位置がそのまま動くように見える。
         return new Cursor(bitmap, new PixelPoint(15, 16));
     }
 
     /// <summary>開いた手（指 4 本 + 親指 + 手のひら）。</summary>
     private static void DrawOpen(DrawingContext ctx)
     {
-        Capsule(ctx, 9.0, 6.0, 4.4, 13.0);   // 人差し指
-        Capsule(ctx, 13.8, 4.0, 4.4, 15.0);  // 中指
-        Capsule(ctx, 18.6, 5.4, 4.4, 13.6);  // 薬指
-        Capsule(ctx, 23.2, 8.0, 4.2, 11.0);  // 小指
+        Capsule(ctx, 9.0, 6.0, 4.4, 13.0);
+        Capsule(ctx, 13.8, 4.0, 4.4, 15.0);
+        Capsule(ctx, 18.6, 5.4, 4.4, 13.6);
+        Capsule(ctx, 23.2, 8.0, 4.2, 11.0);
         Thumb(ctx, -32);
         Palm(ctx, 8.6, 14.0, 19.0, 12.0, 5.5);
     }

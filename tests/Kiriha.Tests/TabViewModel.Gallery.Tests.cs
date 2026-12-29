@@ -139,19 +139,16 @@ public sealed class TabViewModelGalleryTests
                 attempts++;
                 throw new IOException("認証の拒否", unchecked((int)0x8007052E));
             };
-            // フォルダーを開くときの確認でリンクを覚える
             NetworkAuthenticationError.ThrowIfDenied(link, automatic: true);
             deny = true;
 
             foreach (var name in new[] { "a", "b", "c" })
                 Assert.True(Check("IsAccessDenied", scope, Path.Combine(link, name)));
             NetworkAuthenticationError.ClearDenial(share);
-            // 控えの期限が切れた後も、この世代では兄弟の項目を試さない
             Assert.True(Check("IsAccessDenied", scope, Path.Combine(link, "d")));
             Assert.Equal(1, attempts);
             Assert.False(Check("IsAccessDenied", scope, temp.Combine(@"link2\a")));
 
-            // 参照先が変わったら古い対応を残さない
             target = temp.Combine("real");
             deny = false;
             NetworkAuthenticationError.ThrowIfDenied(link, automatic: false);
@@ -175,7 +172,6 @@ public sealed class TabViewModelGalleryTests
         var attempts = 0;
         var originalRead = NetworkAuthenticationError.ReadAttributes;
         var originalLink = NetworkAuthenticationError.ReadLinkTarget;
-        // 控えが残っていると事前の判定でリンクを読むので、控えの無い状態から始める。
         ((System.Collections.IDictionary)typeof(NetworkAuthenticationError)
             .GetField("Denials", Hidden)!.GetValue(null)!).Clear();
         try
@@ -267,7 +263,6 @@ public sealed class TabViewModelGalleryTests
         {
             var entry = Find(tab, "a.png");
             tab.SetThumbnailViewport(entry, entry, true);
-            // 画面と同じく、可視登録の作り直しを求められたら行を登録して要求し直す。
             tab.ThumbnailViewportResetRequested += (_, _) =>
             {
                 tab.SetThumbnailViewport(entry, entry, true);

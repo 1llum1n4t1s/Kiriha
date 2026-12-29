@@ -543,7 +543,19 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         var name = input.Trim();
-        var exists = await Task.Run(() => !IsShareDenied(parentPath) && NewTreeItemExists(parentPath, name));
+        var exists = await Task.Run(() =>
+        {
+            try
+            {
+                return !IsShareDenied(parentPath) && NewTreeItemExists(parentPath, name);
+            }
+            catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
+            {
+                // 入力中の確認なので表示はせず、拒否を控えて以後の自動の確認を止める
+                NetworkAuthenticationError.RecordDenial(parentPath, ex);
+                return false;
+            }
+        });
         if (exists && generation == _treeValidationGeneration && ReferenceEquals(node, _treeInputNode))
         {
             node.ValidationError = LocalizationService.Text("Text.Tree.NewItemExists", name);
@@ -610,13 +622,13 @@ public partial class MainWindowViewModel : ObservableObject
                 {
                     // 確定は利用者の操作なので、直前の拒否があっても一度は試す
                     NetworkAuthenticationError.ThrowIfDenied(parent.Path, automatic: false);
+                    return ((string?)null, NewTreeItemExists(parent.Path, name));
                 }
-                catch (IOException ex)
+                catch (Exception ex) when (ex is IOException || NetworkAuthenticationError.GetCode(ex) is not null)
                 {
+                    NetworkAuthenticationError.RecordDenial(parent.Path, ex);
                     return (ex.Message, false);
                 }
-
-                return ((string?)null, NewTreeItemExists(parent.Path, name));
             });
             // 待つ間に取り消されたか、別の入力が始まっていれば何も作らない
             if (!ReferenceEquals(node, _treeInputNode))
@@ -685,7 +697,7 @@ public partial class MainWindowViewModel : ObservableObject
                 if (firstCreatedDirectory is not null)
                 {
                     FileUndoService.RecordCreated([firstCreatedDirectory]);
-                    await ReloadNodeRecursivelyAsync(parent, parent);
+                    await ReloadTreeNodeAsync(parent);
                     ReselectTreeNodeByPath(SidebarTreeRoots[0]);
                 }
 
@@ -695,8 +707,7 @@ public partial class MainWindowViewModel : ObservableObject
             // 成功: 入力行を外し、親を再列挙して作成したフォルダーを選択状態で見せる
             // （ファイル自体はツリーに出ないため、フォルダー階層ぶんだけ辿る）
             RemoveTreeInput(node);
-            await parent.ReloadChildrenAsync();
-            var current = parent;
+            var current = await ReloadTreeNodeAsync(parent);
             var walked = parent.Path;
             Models.FolderTreeNode? reveal = null;
             var folderDepth = isFile ? segments.Length - 1 : segments.Length;
@@ -743,28 +754,15 @@ public partial class MainWindowViewModel : ObservableObject
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
 
-    /// <summary>VSCode と同じ観点の名前検証（空 / 無効文字 / 予約名 / 既存）。問題なければ null。</summary>
-    internal static string? ValidateNewTreeItemName(string parentPath, string input)
-    {
-        if (ValidateNewTreeItemFormat(input) is { } formatError)
-        {
-            return formatError;
-        }
-
-        var name = input.Trim();
-        return NewTreeItemExists(parentPath, name)
-            ? LocalizationService.Text("Text.Tree.NewItemExists", name)
-            : null;
-    }
-
-    private static bool NewTreeItemExists(string parentPath, string name)
+    /// <summary>作成先に同じ名前の項目があるか。認証の拒否は「無い」に変えず例外のまま返す。</summary>
+    internal static bool NewTreeItemExists(string parentPath, string name)
     {
         var fullPath = Path.Combine([parentPath, .. name.Split(TreeInputSeparators, StringSplitOptions.RemoveEmptyEntries)]);
-        return File.Exists(fullPath) || Directory.Exists(fullPath);
+        return NetworkAuthenticationError.ItemExists(fullPath);
     }
 
-    /// <summary>名前の形式だけの検査（ディスクを読まない）。</summary>
-    private static string? ValidateNewTreeItemFormat(string input)
+    /// <summary>名前の形式だけの検査（VSCode と同じ観点の空 / 無効文字 / 予約名。ディスクを読まない）。問題なければ null。</summary>
+    internal static string? ValidateNewTreeItemFormat(string input)
     {
         var name = input.Trim();
         if (name.Length == 0)
@@ -797,31 +795,81 @@ public partial class MainWindowViewModel : ObservableObject
     /// ツリーを再列挙する（「最新の情報に更新」）。展開状態と選択パスは可能な範囲で引き継ぐ。
     /// ツリーはファイルシステムの監視を持たないため、これが唯一の内容更新経路。
     /// </summary>
-    public async Task RefreshSidebarTreeAsync()
+    public Task RefreshSidebarTreeAsync()
     {
         if (SidebarTreeRoots.Count == 0)
         {
-            return;
+            return Task.CompletedTask;
         }
 
         CancelNewTreeItem();
-        // Windows のフォルダー画像の変化も拾う
-        RefreshTreeIcons();
-        try
+        // 更新中の要求は 1 本にまとめ、今の回が終わってから 1 回だけやり直す
+        _treeRefreshRequested = true;
+        if (_treeRefreshTask is not { IsCompleted: false })
         {
-            var root = SidebarTreeRoots[0];
-            await ReloadNodeRecursivelyAsync(root, root);
-            // 待つ間に利用者が選び直していれば、そのパスを引き継ぐ
-            ReselectTreeNodeByPath(root);
+            _treeRefreshTask = RunTreeRefreshAsync();
         }
-        catch (Exception ex)
+
+        return _treeRefreshTask;
+    }
+
+    /// <summary>
+    /// 1 つのノードを、開いている階層を保って列挙し直す。全体の更新と重ならないよう 1 本ずつ行い、
+    /// 今のツリーにある同じ場所のノードを返す。
+    /// </summary>
+    private async Task<Models.FolderTreeNode> ReloadTreeNodeAsync(Models.FolderTreeNode node)
+    {
+        while (_treeRefreshTask is { IsCompleted: false } running) await running;
+        node = Live(node);
+        await (_treeRefreshTask = ReloadAsync(node));
+        return Live(node);
+
+        Models.FolderTreeNode Live(Models.FolderTreeNode target)
+            => target.IsDiscarded ? FindLoadedNodeByPath(SidebarTreeRoots[0], target.Path) ?? target : target;
+
+        async Task ReloadAsync(Models.FolderTreeNode target)
         {
-            Logger.LogException("ツリーの再列挙に失敗しました", ex);
+            try
+            {
+                await ReloadNodeRecursivelyAsync(target, target);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogException($"ツリーの再列挙に失敗しました: {target.Path}", ex);
+            }
+
+            // 待つ間に届いた全体の更新
+            await RunTreeRefreshAsync();
+        }
+    }
+
+    private Task? _treeRefreshTask;
+    private bool _treeRefreshRequested;
+
+    private async Task RunTreeRefreshAsync()
+    {
+        while (_treeRefreshRequested)
+        {
+            _treeRefreshRequested = false;
+            try
+            {
+                // Windows のフォルダー画像の変化も拾う
+                RefreshTreeIcons();
+                var root = SidebarTreeRoots[0];
+                await ReloadNodeRecursivelyAsync(root, root);
+                // 待つ間に利用者が選び直していれば、そのパスを引き継ぐ
+                ReselectTreeNodeByPath(root);
+            }
+            catch (Exception ex)
+            {
+                Logger.LogException("ツリーの再列挙に失敗しました", ex);
+            }
         }
     }
 
     /// <summary>fresh の子を列挙し直し、previous（再列挙前の同じパスのノード）の展開状態を
-    /// 同じパスの新しい子へ引き継ぐ。列挙済みだった子は同様に再帰で列挙し直す。</summary>
+    /// 同じパスの新しい子へ引き継ぐ。列挙済みだった子は同様に再帰で列挙し直す。
+    /// 兄弟は、認証を拒否する共有へ同時に試さないよう 1 つずつ処理する。</summary>
     internal static async Task ReloadNodeRecursivelyAsync(
         Models.FolderTreeNode fresh, Models.FolderTreeNode previous)
     {
@@ -839,20 +887,29 @@ public partial class MainWindowViewModel : ObservableObject
             }
         }
 
-        await fresh.ReloadChildrenAsync();
-        foreach (var child in fresh.Children)
+        // 新しい子が列挙済みなら、更新中に利用者が開いたもの。結果は新しいので列挙し直さない
+        await (ReferenceEquals(fresh, previous) || !fresh.HasLoadedChildren
+            ? fresh.ReloadChildrenAsync()
+            : fresh.EnsureChildrenAsync());
+
+        // 待つ間に Children が変わっても列挙が壊れないように控える
+        foreach (var child in fresh.Children.ToArray())
         {
             if (ReloadKeyOf(child) is not { } key || !old.TryGetValue(key, out var prev))
             {
                 continue;
             }
 
-            if (prev.HasLoadedChildren)
+            // 利用者が先に開いた（その後畳んだ）ノードは、展開状態を変えない
+            var openedByUser = child.HasLoadedChildren;
+            // 列挙を始めてから展開する（展開は始まった列挙を使うので、二重に列挙しない）
+            var reload = ReloadNodeRecursivelyAsync(child, prev);
+            if (prev.IsExpanded && !openedByUser)
             {
-                await ReloadNodeRecursivelyAsync(child, prev);
+                child.IsExpanded = true;
             }
 
-            child.IsExpanded = prev.IsExpanded;
+            await reload;
         }
     }
 
@@ -1364,6 +1421,11 @@ public partial class MainWindowViewModel : ObservableObject
         OptGalleryMlModel = defaults.GalleryMlModel;
         OptGalleryMlStrengthPercent = defaults.GalleryMlStrengthPercent;
         OptGalleryMlMemoryMode = defaults.GalleryMlMemoryMode;
+        OptVideoEnhanceKind = defaults.VideoEnhanceKind;
+        // 登録・許可した PC は残す（消すと、両方の PC で番号の確認からやり直しになる）。
+        SelectMlComputer(defaults.GalleryMlRemoteId);
+        OptGalleryMlFallbackToLocal = defaults.GalleryMlFallbackToLocal;
+        OptGalleryMlLend = defaults.GalleryMlLend;
 
         // 鮮鋭化は切り替えるたびに全タブのプレビューを読み直すので、違うときだけ戻す。
         if (OptSharpenGallery != defaults.SharpenGallery) OptSharpenGallery = defaults.SharpenGallery;
@@ -1942,6 +2004,7 @@ public partial class MainWindowViewModel : ObservableObject
         Tabs.Add(tab);
         tab.CloseRequested += (_, _) => CloseTab(tab);
         tab.PinnedNavigationRequested += OpenPinnedNavigationInNewTab;
+        tab.RenamedByHistory += Tab_RenamedByHistory;
         tab.PropertyChanged += Tab_PropertyChanged;
         if (pinned)
         {
@@ -1986,9 +2049,18 @@ public partial class MainWindowViewModel : ObservableObject
         };
         Tabs.Add(tab);
         tab.CloseRequested += (_, _) => CloseTab(tab);
+        tab.RenamedByHistory += Tab_RenamedByHistory;
         tab.PropertyChanged += Tab_PropertyChanged;
         tab.SetPreviewEnabled(false);
         return tab;
+    }
+
+    /// <summary>元に戻す・やり直しでの改名にも、通常の改名と同じ追従をする。</summary>
+    private void Tab_RenamedByHistory(string oldPath, string newPath)
+    {
+        FollowRename(oldPath, newPath);
+        // 大文字・小文字だけの変更はツリーの表記が変わらないので、読み直す
+        if (RenameWorkflow.IsCaseOnly(oldPath, newPath)) _ = RefreshSidebarTreeAsync();
     }
 
     private void Tab_PropertyChanged(object? sender, PropertyChangedEventArgs e)
@@ -2034,13 +2106,19 @@ public partial class MainWindowViewModel : ObservableObject
                  or nameof(TabViewModel.ColCreatedWidth) or nameof(TabViewModel.ColTypeWidth) or nameof(TabViewModel.ColSizeWidth)
                  or nameof(TabViewModel.ColLocationWidth))
         {
-            // Thumb ドラッグ中に高頻度で発火するため、SidebarWidth と同様に即時保存はせず終了時にまとめて保存する
-            _settings.ColNameWidth = tab.ColNameWidth;
-            _settings.ColModifiedWidth = tab.ColModifiedWidth;
-            _settings.ColCreatedWidth = tab.ColCreatedWidth;
-            _settings.ColTypeWidth = tab.ColTypeWidth;
-            _settings.ColSizeWidth = tab.ColSizeWidth;
-            _settings.ColLocationWidth = tab.ColLocationWidth;
+            // フォルダーに覚えた幅の適用は、全体の既定へ写さない
+            if (tab.IsApplyingFolderViewSettings) return;
+            // Thumb ドラッグ中に高頻度で発火するため、SidebarWidth と同様に即時保存はせず終了時にまとめて保存する。
+            // 変わった列だけを写し、このフォルダーの他の列の幅を既定へ持ち込まない
+            switch (e.PropertyName)
+            {
+                case nameof(TabViewModel.ColNameWidth): _settings.ColNameWidth = tab.ColNameWidth; break;
+                case nameof(TabViewModel.ColModifiedWidth): _settings.ColModifiedWidth = tab.ColModifiedWidth; break;
+                case nameof(TabViewModel.ColCreatedWidth): _settings.ColCreatedWidth = tab.ColCreatedWidth; break;
+                case nameof(TabViewModel.ColTypeWidth): _settings.ColTypeWidth = tab.ColTypeWidth; break;
+                case nameof(TabViewModel.ColSizeWidth): _settings.ColSizeWidth = tab.ColSizeWidth; break;
+                case nameof(TabViewModel.ColLocationWidth): _settings.ColLocationWidth = tab.ColLocationWidth; break;
+            }
         }
         else if (e.PropertyName == nameof(TabViewModel.CurrentPath))
         {
@@ -2365,7 +2443,7 @@ public partial class MainWindowViewModel : ObservableObject
         bool preferLight)
         => iconSet switch
         {
-            FileIconSet.Windows => ShellThumbnailService.TryGetIcon(path, 32),
+            FileIconSet.Windows => ShellThumbnailService.TryGetIcon(path, 32, isDirectory),
             FileIconSet.Material => MaterialIconService.ResolveIconKey(name, isDirectory, preferLight) is { Length: > 0 } key
                 ? MaterialIconService.GetImage(key)
                 : null,
@@ -2777,10 +2855,26 @@ public partial class MainWindowViewModel : ObservableObject
             : null;
     }
 
+    /// <summary>改名したフォルダーがクイックアクセスの末尾へ移らないよう、保存した並び順のパスを付け替える。</summary>
+    private void UpdateQuickAccessOrder(string oldPath, string newPath)
+    {
+        var changed = false;
+        var order = _settings.QuickAccessOrder;
+        for (var i = 0; i < order.Count; i++)
+        {
+            if (RebasePath(order[i], oldPath, newPath) is not { } path) continue;
+            order[i] = path;
+            changed = true;
+        }
+
+        if (changed) SaveSettings();
+    }
+
     /// <summary>アプリ内の改名のあと、元のパスを持つ表示を新しいパスへ追従させる。</summary>
     public void FollowRename(string oldPath, string newPath)
     {
         UpdateBookmarkPaths(oldPath, newPath);
+        UpdateQuickAccessOrder(oldPath, newPath);
 
         // 大文字・小文字だけの変更は同じ場所とみなされ、監視や読み直しでは表記が変わらないので、ここで付け替える。
         if (!RenameWorkflow.IsCaseOnly(oldPath, newPath))
@@ -2790,10 +2884,10 @@ public partial class MainWindowViewModel : ObservableObject
 
         foreach (var tab in Tabs.Where(tab => !tab.IsSettingsTab).ToList())
         {
+            tab.FollowEntryFolderCase(newPath);
             if (RebasePath(tab.CurrentPath, oldPath, newPath) is { } path)
             {
-                // 同じ場所の読み直しはパンくずを作り直さないので、明示更新で読み直す。
-                _ = tab.NavigateToAsync(path, record: false, allowPinnedPathUpdate: true, forceRefresh: true);
+                _ = tab.FollowCaseRenameAsync(path);
             }
         }
 
@@ -2907,6 +3001,8 @@ public partial class MainWindowViewModel : ObservableObject
         if (_settingsSaveTimer is { IsEnabled: true }) SaveSettings();
         StopMlPreparation();
         GalleryMlService.Enabled = false;
+        VideoEnhanceService.Shutdown();
+        ShutdownRemoteMl();
         LocalizationService.Changed -= OnLocalizationChanged;
         MaterialIconService.ThemeChanged -= OnIconThemeChanged;
         ShutdownNewFileItems();
@@ -3269,6 +3365,8 @@ public partial class MainWindowViewModel : ObservableObject
     private void OnLocalizationChanged(object? sender, EventArgs e)
     {
         OnPropertyChanged(nameof(MlModelStatusText));
+        OnPropertyChanged(nameof(MlLendStatusText));
+        RefreshMlComputers();
         OnPropertyChanged(nameof(OptDefaultFolderAppStatus));
         RefreshNewFileItemsLocale();
         FolderViewResetMessage = "";
@@ -3735,7 +3833,7 @@ public partial class MainWindowViewModel : ObservableObject
             Avalonia.Media.IImage? image;
             if (iconSet == FileIconSet.Windows)
             {
-                image = IsShareDenied(path) ? null : ShellThumbnailService.TryGetIcon(path, 32);
+                image = IsShareDenied(path) ? null : ShellThumbnailService.TryGetIcon(path, 32, isDirectory);
             }
             else
             {

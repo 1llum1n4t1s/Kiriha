@@ -5,7 +5,6 @@ internal static class DirectoryPollingSource
 {
     public static IDisposable Subscribe(string path, Action<DirectoryChangeKind, string> changed, Action<Exception> error)
     {
-        // 初回の存在・権限確認に失敗した場合は、通常の購読失敗として呼び出し元へ返す。
         var snapshot = ReadSnapshot(path, CancellationToken.None);
         return new Subscription(path, snapshot, changed, error);
     }
@@ -18,7 +17,6 @@ internal static class DirectoryPollingSource
     {
         var snapshot = new Dictionary<string, EntryState>(StringComparer.Ordinal);
         cancellationToken.ThrowIfCancellationRequested();
-        // foreach の終了・例外・取消ですべて列挙子を閉じ、待機中はハンドルを残さない。
         foreach (var entry in new DirectoryInfo(path).EnumerateFileSystemInfos())
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -74,7 +72,6 @@ internal static class DirectoryPollingSource
             }
             catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
-                // 購読解除による終了は正常終了。
             }
             catch (Exception exception)
             {
@@ -101,7 +98,6 @@ internal static class DirectoryPollingSource
         {
             lock (_gate)
             {
-                // Dispose が戻った後には、取得済みの差分も通知しない。
                 if (!_stopped) _changed(kind, Path.Combine(_path, name));
             }
         }

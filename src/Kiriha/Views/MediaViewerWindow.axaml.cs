@@ -4,6 +4,7 @@ using Avalonia.Controls;
 using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
+using Avalonia.LogicalTree;
 using Avalonia.Threading;
 using Avalonia.VisualTree;
 using Kiriha.Controls;
@@ -42,7 +43,6 @@ internal sealed partial class MediaViewerWindow : Window
     private Point? _panOrigin;
     private Point? _videoClickOrigin;
 
-    // 直近の「通常状態」のサイズ・位置・最大化（最大化・全画面・最小化で閉じても通常サイズを失わないため）
     private double _normalWidth;
     private double _normalHeight;
     private int _normalX = int.MinValue;
@@ -131,7 +131,6 @@ internal sealed partial class MediaViewerWindow : Window
         StopSlideshow();
         _viewModel.Load(items, index);
 
-        // 操作の終わりを待って閉じるところだったら、取りやめて出し直す
         if (_viewModel.IsClosePending)
         {
             _viewModel.CancelPendingClose();
@@ -150,8 +149,6 @@ internal sealed partial class MediaViewerWindow : Window
 
         ImageArea.Focus();
     }
-
-    // ===== ウィンドウ状態の記憶 =====
 
     private void OnWindowOpened(object? sender, EventArgs e)
     {
@@ -172,7 +169,6 @@ internal sealed partial class MediaViewerWindow : Window
 
         if (change.Property == WindowStateProperty && change.NewValue is WindowState state)
         {
-            // 全画面と最小化は状態として保存しない（直前の通常・最大化を覚えておく）
             if (state == WindowState.Normal)
             {
                 _wasMaximized = false;
@@ -188,9 +184,6 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void OnWindowResized(object? sender, WindowResizedEventArgs e)
     {
-        // Win32 は WM_SIZE で Resized を先に出し、WindowState の更新はその後になる。
-        // この時点で状態を見ると、利用者が最大化した直後の大きさを通常サイズと取り違えるため、
-        // 状態が確定してから判定する。
         var size = e.ClientSize;
         if (size.Width <= 0 || size.Height <= 0)
         {
@@ -209,8 +202,6 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void OnWindowPositionChanged(object? sender, PixelPointEventArgs e)
     {
-        // 最小化中は Win32 が位置をセンチネル値 (-32000, -32000) で返すので控えない。
-        // 状態の更新は位置通知より後になるため、リサイズと同じく確定を待ってから判定する。
         var point = e.Point;
         if (point.X <= -30000 || point.Y <= -30000)
         {
@@ -227,9 +218,9 @@ internal sealed partial class MediaViewerWindow : Window
         });
     }
 
-    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    /// <summary>閉じずに、いまの位置と大きさだけを保存する。</summary>
+    public void SavePlacement()
     {
-        // 通常状態で閉じるときは、控えより今の値のほうが新しい
         if (WindowState == WindowState.Normal && IsVisible && Position.X > -30000)
         {
             _normalWidth = Width;
@@ -242,9 +233,11 @@ internal sealed partial class MediaViewerWindow : Window
         {
             _saveBounds(_normalWidth, _normalHeight, _normalX, _normalY, _wasMaximized);
         }
+    }
 
-        // 操作中に閉じると、このウィンドウを所有者にした進行状況や確認の画面まで消えてしまう。
-        // 隠しておき、操作が終わってから閉じる（アプリの終了は待たせない）
+    private void OnWindowClosing(object? sender, WindowClosingEventArgs e)
+    {
+        SavePlacement();
         if (_viewModel.IsFileBusy && !_closeNow
             && e.CloseReason is not (WindowCloseReason.ApplicationShutdown or WindowCloseReason.OSShutdown))
         {
@@ -295,18 +288,19 @@ internal sealed partial class MediaViewerWindow : Window
         _viewModel.Dispose();
     }
 
-    // ===== キー操作 =====
-    //
-    // フォトに合わせる: ←→ / PageUp・PageDown で前後（動画の ←→ は早送り・巻き戻しとコマ送り）、Home・End で先頭・末尾、Ctrl+ホイール以外のホイールは拡大縮小、
-    // Ctrl+(+/-/0/1) で拡大縮小・収める・実寸、Ctrl+R で右回転（Shift 付きで左）、Delete で削除（Shift 付きで完全に削除）、
-    // Ctrl+C でコピー（Shift 付きでパスのコピー）、Ctrl+X で切り取り、Ctrl+Z / Ctrl+Y で元に戻す・やり直す、F2 で名前の変更、
-    // Alt+Enter でプロパティ、メニューキー・Shift+F10 でシェルのメニュー、
-    // ↑↓ でガンマ、Ctrl+I で画像情報、F5 でスライドショー、F11 で全画面、Esc でスライドショー・全画面の解除（なければ閉じる）。
+    /// <summary>開いているドロップダウン（動画の速度など）へのキー入力か。開くとフォーカスはリストの項目へ
+    /// 移るので、キーの発生元とフォーカス要素の両方から論理ツリーを上へたどる。ウィンドウ側のショートカットは
+    /// true のとき何もせず、そのリストへ任せる。</summary>
+    internal static bool IsForOpenDropDown(object? source, object? focused)
+        => IsInOpenDropDown(source) || IsInOpenDropDown(focused);
+
+    private static bool IsInOpenDropDown(object? element)
+        => element is ILogical logical
+           && logical.GetSelfAndLogicalAncestors().OfType<ComboBox>().Any(combo => combo.IsDropDownOpen);
 
     private void OnWindowKeyDown(object? sender, KeyEventArgs e)
     {
-        // 速度ドロップダウンを開いているときのキーは、そのリストへ任せる
-        if (TopLevel.GetTopLevel(this)?.FocusManager?.GetFocusedElement() is ComboBox { IsDropDownOpen: true })
+        if (IsForOpenDropDown(e.Source, FocusManager?.GetFocusedElement()))
         {
             return;
         }
@@ -347,7 +341,6 @@ internal sealed partial class MediaViewerWindow : Window
                 if (!_viewModel.Video.IsVideoPreview) return;
                 _viewModel.Video.SeekVideoBy(VideoPlayerViewModel.SeekStepSeconds);
                 break;
-            // 動画の ← / → は、再生中なら早送り・巻き戻し、止まっていればコマ送り（ファイル送りは Ctrl+← / →、PageUp / PageDown、ナビボタンで行う）
             case Key.Left when !ctrl && _viewModel.TryHandleVideoArrow(-1):
             case Key.Right when !ctrl && _viewModel.TryHandleVideoArrow(1):
                 break;
@@ -359,7 +352,6 @@ internal sealed partial class MediaViewerWindow : Window
             case Key.PageDown:
                 _viewModel.Move(1);
                 break;
-            // ↑ / ↓ はギャラリーと同じくガンマの調整
             case Key.Up when e.KeyModifiers == KeyModifiers.None:
                 _viewModel.AdjustGamma(1);
                 break;
@@ -439,7 +431,6 @@ internal sealed partial class MediaViewerWindow : Window
         _viewModel.IsFilmstripVisible = !_viewModel.IsFilmstripVisible;
         if (_viewModel.IsFilmstripVisible && _viewModel.Index >= 0)
         {
-            // 出した直後はまだ並んでいないので、レイアウト後に選択中のコマへ寄せる
             Dispatcher.UIThread.Post(() => Filmstrip.ScrollIntoView(_viewModel.Index), DispatcherPriority.Loaded);
         }
     }
@@ -456,8 +447,6 @@ internal sealed partial class MediaViewerWindow : Window
             WindowState = WindowState.FullScreen;
         }
     }
-
-    // ===== スライドショー =====
 
     private void Slideshow_Click(object? sender, RoutedEventArgs e) => ToggleSlideshow();
 
@@ -488,13 +477,11 @@ internal sealed partial class MediaViewerWindow : Window
             ToggleFullScreen();
         }
 
-        // 画面いっぱいに作品だけを見せるため、情報パネルとフィルムストリップは終えるまで畳む
         _slideshowHadInfo = _viewModel.IsInfoVisible;
         _slideshowHadFilmstrip = _viewModel.IsFilmstripVisible;
         _viewModel.IsInfoVisible = false;
         _viewModel.IsFilmstripVisible = false;
 
-        // 末尾で止まっている・一時停止中の動画は、頭から再生し直さないと終了通知が来ず先へ進めない
         if (_viewModel.Video is { IsVideoPreview: true, IsVideoUnavailable: false, IsVideoPlaying: false })
         {
             _viewModel.Video.ToggleVideoPlayback();
@@ -516,7 +503,6 @@ internal sealed partial class MediaViewerWindow : Window
         _viewModel.IsInfoVisible = _slideshowHadInfo;
         _viewModel.IsFilmstripVisible = _slideshowHadFilmstrip;
 
-        // 始める前が全画面でなかったなら、全画面を解いて元の状態へ戻す
         if (WindowState == WindowState.FullScreen && _preSlideshowState != WindowState.FullScreen)
         {
             ToggleFullScreen();
@@ -532,14 +518,12 @@ internal sealed partial class MediaViewerWindow : Window
             return;
         }
 
-        // 削除などで 1 件だけになったら、進める先が無いので終える
         if (_viewModel.Count < 2)
         {
             StopSlideshow();
             return;
         }
 
-        // ループ再生の動画は終了通知が来ないので、画像と同じ時間で先へ進める
         if (!_viewModel.Video.IsVideoPreview || _viewModel.Video.IsVideoUnavailable || _viewModel.Video.IsVideoLooping)
         {
             _slideshowTimer.Start();
@@ -548,7 +532,6 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void OnVideoPropertyChanged(object? sender, PropertyChangedEventArgs e)
     {
-        // 開いたあとに再生できないと分かった動画でも、スライドショーが止まらないようにする
         if (e.PropertyName is nameof(VideoPlayerViewModel.IsVideoUnavailable) or nameof(VideoPlayerViewModel.IsVideoLooping))
         {
             ArmSlideshow();
@@ -569,7 +552,6 @@ internal sealed partial class MediaViewerWindow : Window
             return;
         }
 
-        // 削除の確認などを出している間は、確認の対象を画面に残しておく
         if (_viewModel.IsFileBusy)
         {
             _slideshowTimer.Start();
@@ -578,7 +560,6 @@ internal sealed partial class MediaViewerWindow : Window
 
         var current = _viewModel.Current;
         var allowed = await _viewModel.CanAutoAdvanceAsync();
-        // 待っている間に送られた・止められたら、そちらを優先する
         if (!_viewModel.IsSlideshow || !ReferenceEquals(_viewModel.Current, current))
         {
             return;
@@ -602,7 +583,6 @@ internal sealed partial class MediaViewerWindow : Window
     {
         ArmSlideshow();
 
-        // フィルムストリップの選択中のコマを見える位置へ寄せる
         if (_viewModel.Index >= 0 && Filmstrip.IsVisible)
         {
             Filmstrip.ScrollIntoView(_viewModel.Index);
@@ -611,7 +591,6 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void OnViewModelVideoEnded(object? sender, EventArgs e)
     {
-        // ループ再生中は終わらないので、ここへ来るのはループ OFF のときだけ
         if (_viewModel.IsSlideshow && _viewModel.Video.IsVideoPreview && !_viewModel.Video.IsVideoLooping)
         {
             _ = AdvanceSlideshowAsync();
@@ -622,8 +601,6 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void OnViewModelBecameEmpty(object? sender, EventArgs e) => Close();
 
-    // ===== フィルムストリップ =====
-
     private void FilmstripItem_DataContextChanged(object? sender, EventArgs e)
     {
         if (sender is not Control container)
@@ -631,7 +608,6 @@ internal sealed partial class MediaViewerWindow : Window
             return;
         }
 
-        // コンテナーが別のコマへ使い回されたら、前のコマは画面の外へ出たので、順番待ちの取得を取りやめさせる
         var current = container.DataContext as ViewerThumb;
         if (container.Tag is ViewerThumb previous && !ReferenceEquals(previous, current))
         {
@@ -646,12 +622,10 @@ internal sealed partial class MediaViewerWindow : Window
     }
 
     private void FilmstripThumb_DragDelta(object? sender, VectorEventArgs e)
-        // フィルムストリップは下側なので、上へのドラッグで広げる
         => _viewModel.FilmstripHeight -= e.Vector.Y;
 
     private void Filmstrip_PointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        // 縦のホイールで横へ送る
         if (Filmstrip.GetVisualDescendants().OfType<ScrollViewer>().FirstOrDefault() is { } scroller)
         {
             scroller.Offset = scroller.Offset.WithX(scroller.Offset.X - e.Delta.Y * 80);
@@ -661,7 +635,6 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void Filmstrip_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        // 右ボタンを押した時点でそのコマが選ばれているので、表示中のファイルのメニューを出せばよい
         if (e.InitialPressMouseButton == MouseButton.Right
             && e.Source is Visual visual && visual.FindAncestorOfType<ListBoxItem>(includeSelf: true) is { IsSelected: true })
         {
@@ -669,8 +642,6 @@ internal sealed partial class MediaViewerWindow : Window
             e.Handled = true;
         }
     }
-
-    // ===== 名前の変更・パスのコピー =====
 
     private async Task RenameCurrentAsync()
     {
@@ -720,13 +691,10 @@ internal sealed partial class MediaViewerWindow : Window
         }
         catch (Exception ex)
         {
-            // 他プロセスがクリップボードを掴んでいる場合など
             Logger.LogException("パスのコピーに失敗しました", ex);
             _viewModel.ShowNotice(LocalizationService.Text("Text.Clipboard.CopyFailed"));
         }
     }
-
-    // ===== シェルのメニュー（フォトの「…」・右クリックに当たる）=====
 
     private void More_Click(object? sender, RoutedEventArgs e)
     {
@@ -748,9 +716,7 @@ internal sealed partial class MediaViewerWindow : Window
             return;
         }
 
-        // メニューを出したまま次の画像へ進むと、見えているものと違うファイルを操作してしまう
         StopSlideshow();
-        // 再生中の動画はファイルを掴むので、メニューの削除・名前変更が通るよう先に止める
         var releasedVideo = _viewModel.ReleaseVideoForExternalOperation();
         ShellContextMenuService.Show(handle, entry.FullPath, screenPoint.X, screenPoint.Y);
         await _viewModel.RemoveIfMissingAsync(entry);
@@ -761,8 +727,6 @@ internal sealed partial class MediaViewerWindow : Window
 
         _afterFileChange?.Invoke();
     }
-
-    // ===== ポインター操作 =====
 
     private void ImageArea_SizeChanged(object? sender, SizeChangedEventArgs e)
     {
@@ -783,8 +747,6 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void ImageArea_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        // オーバーレイ（バー・前後ボタン）上の押下は、そのコントロールの操作。
-        // ここでパンを始めると、拡大中にスライダーを掴んだだけで画像が動いてしまう。
         if (IsOverlaySource(e.Source))
         {
             return;
@@ -793,7 +755,6 @@ internal sealed partial class MediaViewerWindow : Window
         ImageArea.Focus();
         var properties = e.GetCurrentPoint(this).Properties;
 
-        // スライドショー中のクリックは、フォトと同じく終了の合図
         if (_viewModel.IsSlideshow)
         {
             StopSlideshow();
@@ -801,7 +762,6 @@ internal sealed partial class MediaViewerWindow : Window
             return;
         }
 
-        // マウスの戻る・進むボタンで前後へ送る
         if (properties.IsXButton1Pressed || properties.IsXButton2Pressed)
         {
             _viewModel.Move(properties.IsXButton1Pressed ? -1 : 1);
@@ -813,7 +773,6 @@ internal sealed partial class MediaViewerWindow : Window
         var leftPressed = properties.IsLeftButtonPressed;
         var position = e.GetPosition(this);
 
-        // ダブルクリック: 静止画は収めた状態 ⇔ 実寸（クリックした所を基点に拡大）、動画は全画面の切り替え
         if (leftPressed && e.ClickCount == 2)
         {
             _panOrigin = null;
@@ -832,7 +791,6 @@ internal sealed partial class MediaViewerWindow : Window
             return;
         }
 
-        // 動画は「クリックで再生 / 一時停止」を優先する（手のひらドラッグは始めない）
         _panOrigin = leftPressed && !_viewModel.Video.IsVideoPreview && _viewModel.IsZoomed ? position : null;
         _videoClickOrigin = leftPressed && _viewModel.Video.IsVideoPreview ? position : null;
         UpdateCursor();
@@ -854,7 +812,6 @@ internal sealed partial class MediaViewerWindow : Window
             }
         }
 
-        // 手のひらカーソルは領域へ入った時点で出す（ドラッグを始めなくても操作方法が分かるように）
         UpdateCursor();
         ShowOverlay();
     }
@@ -863,7 +820,6 @@ internal sealed partial class MediaViewerWindow : Window
     {
         _panOrigin = null;
 
-        // 右クリックはシェルのメニュー（フォトの右クリックメニューに当たる）
         if (e.InitialPressMouseButton == MouseButton.Right && !IsOverlaySource(e.Source))
         {
             _videoClickOrigin = null;
@@ -888,7 +844,6 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void ImageArea_PointerExited(object? sender, PointerEventArgs e)
     {
-        // PointerExited はバブルするので、領域そのものから出たとき（Source が領域自身）だけ畳む
         if (ReferenceEquals(e.Source, sender))
         {
             _viewModel.IsOverlayVisible = false;
@@ -897,7 +852,6 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void ImageArea_PointerWheelChanged(object? sender, PointerWheelEventArgs e)
     {
-        // バー上のスライダーやドロップダウンのホイールは、そのコントロールの操作
         if (IsOverlaySource(e.Source))
         {
             return;
@@ -905,7 +859,6 @@ internal sealed partial class MediaViewerWindow : Window
 
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control))
         {
-            // Ctrl+ホイールは前後送り（上で前、下で次）
             if (e.Delta.Y != 0)
             {
                 _viewModel.Move(e.Delta.Y > 0 ? -1 : 1);
@@ -913,7 +866,6 @@ internal sealed partial class MediaViewerWindow : Window
         }
         else
         {
-            // ホイールはカーソルの指す所を基点に拡大縮小する
             _viewModel.ZoomAt(_viewModel.Zoom * Math.Pow(1.15, e.Delta.Y), e.GetPosition(ImageArea));
         }
 
@@ -927,8 +879,6 @@ internal sealed partial class MediaViewerWindow : Window
             ? Cursor.Default
             : _panOrigin is null ? HandCursors.Open : HandCursors.Grabbing;
 
-    // ===== オーバーレイ =====
-
     private void ShowOverlay()
     {
         _viewModel.IsOverlayVisible = true;
@@ -940,7 +890,6 @@ internal sealed partial class MediaViewerWindow : Window
     {
         _overlayTimer.Stop();
 
-        // オーバーレイを操作している最中（その上でカーソルが止まった、スライダーを掴んだまま動かしていない）なら消さない
         if (ImageArea.GetVisualDescendants().OfType<Control>().Any(c => IsOverlayControl(c) && c.IsPointerOver))
         {
             _overlayTimer.Start();

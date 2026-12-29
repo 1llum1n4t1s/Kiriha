@@ -12,7 +12,6 @@ namespace Kiriha.Services;
 /// 中身は UI スレッドだけが書き換える。バインディングに変化を気付かせるため、
 /// <see cref="VideoPlaybackSession"/> は 2 枚を交互に差し替えて必ず別インスタンスを見せる。
 /// </summary>
-// TabViewModel の public なプロパティで公開するため public にしている。
 public sealed class VideoFrame
 {
     public VideoFrame(PixelSize size)

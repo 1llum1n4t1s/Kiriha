@@ -212,6 +212,10 @@ public partial class MainWindow : Window
             if (ViewModel is { } vm)
             {
                 ApplyAcrylicTransparency(vm.OptUseAcrylicBackground);
+                vm.ApproveMlPairing = ApproveMlPairingAsync;
+                VideoEnhanceViewModel.Shared.ConfirmRequested = (title, message) => ConfirmAsync(
+                    title, message, LocalizationService.Text("Text.VideoEnhance.Start"));
+                VideoEnhanceViewModel.Shared.NoticeRequested = (title, message) => ConfirmAsync(title, message, showCancel: false);
                 vm.PropertyChanged += (_, args) =>
                 {
                     if (args.PropertyName == nameof(MainWindowViewModel.OptUseAcrylicBackground))
@@ -485,6 +489,17 @@ public partial class MainWindow : Window
         // ビューアーが残るとプロセスが終わらない（ShutdownMode が既定のため）ので、
         // 終了が確定したここで閉じる。ビューアー自身の保存は Closing で走る。
         _mediaViewer?.CloseNow();
+        SaveSession();
+        base.OnClosing(e);
+    }
+
+    /// <summary>
+    /// ウィンドウの位置と開いているタブを保存する。更新の再起動は <see cref="OnClosing"/> を通らないので、終了処理からも呼ぶ。
+    /// そのときは描画のスレッドが止まっていて、閉じると描画を待ち続けるため、ここではどのウィンドウも閉じない。
+    /// </summary>
+    internal void SaveSession()
+    {
+        _mediaViewer?.SavePlacement();
 
         var monitor = Screens.ScreenFromWindow(this)?.WorkingArea;
         var monitorWorkingArea = monitor is { } wa
@@ -513,8 +528,21 @@ public partial class MainWindow : Window
             ViewModel?.SaveWindowBounds(Width, Height, Position.X, Position.Y,
                 WindowState == WindowState.Maximized, monitorWorkingArea);
         }
+    }
 
-        base.OnClosing(e);
+    /// <summary>別の PC がこの PC の GPU を使ってよいか、番号を見せて尋ねる。相手がやめたら閉じる。</summary>
+    private async Task<bool> ApproveMlPairingAsync(string computer, string code, CancellationToken cancellationToken)
+    {
+        if (cancellationToken.IsCancellationRequested) return false;
+        var parts = ConfirmDialog.Build(
+            LocalizationService.Text("Text.MlPair.RequestTitle"),
+            LocalizationService.Text("Text.MlPair.RequestMessage", computer, code),
+            ViewModel?.OptUseAcrylicBackground ?? false,
+            LocalizationService.Text("Text.MlPair.Allow"), cancelByDefault: true);
+        EnsureVisibleForDialog();
+        using var registration = cancellationToken.Register(() => Dispatcher.UIThread.Post(parts.Dialog.Close));
+        await parts.Dialog.ShowDialog(this);
+        return parts.Confirmed && !cancellationToken.IsCancellationRequested;
     }
 
     private async Task ConfirmMlExitAsync()
@@ -557,7 +585,9 @@ public partial class MainWindow : Window
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        if (ViewModel is not { } vm)
+        // 開いたドロップダウンが使わなかったキー（Delete など）も、背後のファイル操作へ回さない
+        if (ViewModel is not { } vm
+            || MediaViewerWindow.IsForOpenDropDown(e.Source, FocusManager?.GetFocusedElement()))
         {
             base.OnKeyDown(e);
             return;
@@ -3049,17 +3079,38 @@ public partial class MainWindow : Window
         _columnDragActive = true;
         _columnDrag.IsDragging = true;
 
-        var target = (this.InputHitTest(point) as Visual)?.FindAncestorOfType<Button>()?.DataContext as DetailColumnViewModel;
-        if (target is null || target == _columnDrag) return;
+        var target = ColumnDropTargetAt(point);
+        SetColumnDropTarget(target);
+        if (target is not null) e.Handled = true;
+    }
+
+    /// <summary>指定位置へ離したときの移動先。見出し（右端の幅つまみを含む）の上だけで、自分の列、
+    /// 見出し行の外、別の一覧の見出しは移動先にしない。</summary>
+    private DetailColumnViewModel? ColumnDropTargetAt(Point point)
+    {
+        var target = (this.InputHitTest(point) as Visual)?.GetSelfAndVisualAncestors()
+            .OfType<Border>()
+            .FirstOrDefault(border => border.Classes.Contains("detailcolumn"))
+            ?.DataContext as DetailColumnViewModel;
+        return target is not null && target != _columnDrag && target.Owner == _columnDrag?.Owner ? target : null;
+    }
+
+    private void SetColumnDropTarget(DetailColumnViewModel? target)
+    {
         if (_columnDropTarget is not null) _columnDropTarget.IsDropTarget = false;
         _columnDropTarget = target;
-        target.IsDropTarget = true;
-        e.Handled = true;
+        if (target is not null) target.IsDropTarget = true;
     }
 
     private void DetailColumn_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        if (_columnDragActive) e.Handled = true;
+        if (_columnDragActive)
+        {
+            e.Handled = true;
+            // 最後の移動通知のあとに位置が変わることがあるので、離した位置で決め直す
+            SetColumnDropTarget(ColumnDropTargetAt(e.GetPosition(this)));
+        }
+
         if (_columnDrag is not null && _columnDropTarget is not null)
             _columnDrag.Owner.MoveDetailColumn(_columnDrag, _columnDropTarget);
         EndColumnDrag();
@@ -3190,6 +3241,7 @@ public partial class MainWindow : Window
 
         viewer = new MediaViewerWindow(vm.SaveMediaViewerBounds);
         _mediaViewer = viewer;
+        viewer.ViewModel.RenamedByHistory += FollowRename;
         viewer.Closed += (_, _) =>
         {
             if (ReferenceEquals(_mediaViewer, viewer))
@@ -3306,7 +3358,8 @@ public partial class MainWindow : Window
     {
         if (e.Key != Key.Escape
             || ViewModel is not { SelectedTab: { IsGalleryView: true, IsEditingPath: false } tab } vm
-            || FocusManager?.GetFocusedElement() is TextBox)
+            || FocusManager?.GetFocusedElement() is TextBox
+            || MediaViewerWindow.IsForOpenDropDown(e.Source, FocusManager?.GetFocusedElement()))
         {
             return;
         }
@@ -3335,7 +3388,8 @@ public partial class MainWindow : Window
     {
         if (ViewModel is not { SelectedTab: { IsGalleryView: true, IsEditingPath: false } tab }
             || FocusManager?.GetFocusedElement() is TextBox
-            || e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+            || e.KeyModifiers.HasFlag(KeyModifiers.Alt)
+            || MediaViewerWindow.IsForOpenDropDown(e.Source, FocusManager?.GetFocusedElement()))
         {
             return;
         }
@@ -4219,6 +4273,9 @@ public partial class MainWindow : Window
     {
         var revision = ++_actionToastRevision;
         ActionToastLabel.Text = label;
+        // 読み上げは文字が変わったときに通知されるので、同じ文言が続いても読まれるよう一度空にする
+        ActionToastAnnouncement.Text = null;
+        ActionToastAnnouncement.Text = message;
         ActionToastText.Text = message;
         ActionToast.IsVisible = true;
         ActionToast.Opacity = 1;
@@ -4234,6 +4291,7 @@ public partial class MainWindow : Window
             {
                 if (revision == _actionToastRevision)
                 {
+                    ActionToastAnnouncement.Text = null;
                     ActionToast.IsVisible = false;
                 }
             }, TimeSpan.FromMilliseconds(200));

@@ -36,7 +36,6 @@ public sealed class MainWindowViewModelSidebarTests
 
         await host.ViewModel.RefreshBookmarkIconsAsync();
 
-        // 設定は保存・読み込みを経るため、ノードは仮想マシンが持つ側から取る
         var roots = host.ViewModel.Settings.Bookmarks;
         var pc = roots[0];
         var file = roots[1];

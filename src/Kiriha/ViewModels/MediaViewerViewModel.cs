@@ -47,8 +47,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     /// <summary>読み込みの世代。ファイルを切り替えるたびに作り直し、古い結果を捨てる。</summary>
     private CancellationTokenSource? _loadCts;
 
-    // 「中心へ寄せる → 拡大 → 戻す＋パン」の順に組む（TabViewModel.ApplyGalleryTransform と同じ形）
-    // 動画の表示だけの回転は「中心へ寄せる」の直後に挟む（中心まわりに回してから拡大する）
     private readonly TranslateTransform _center = new();
     private readonly RotateTransform _rotate = new();
     private readonly ScaleTransform _scale = new();
@@ -90,8 +88,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             _ = LoadMetadataAsync();
         }
     }
-
-    // ===== 表示対象と前後送り =====
 
     /// <summary>
     /// 開いた時点の一覧から、ビューアーで送れる項目（フォルダーを除く画像・動画）を表示順のまま作る。
@@ -262,19 +258,16 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         OnPropertyChanged(nameof(CanMovePrevious));
         OnPropertyChanged(nameof(CanMoveNext));
 
-        // ファイルが変わったらズーム・パン・動画の表示状態を初期化する
         ResetZoom();
         IsCannotDisplay = false;
 
         _loadCts?.Cancel();
         var cts = new CancellationTokenSource();
         _loadCts = cts;
-        // 表示する 1 枚を優先するため、前のファイルの先読みは打ち切る
         _prefetchCts?.Cancel();
         NotifyMlState();
 
         var isVideo = TabViewModel.IsGalleryVideo(entry.FullPath);
-        // 静止画は無劣化回転（保存あり）、動画は表示だけの回転。どちらもボタンは同じ。
         CanRotate = isVideo || ImageRotationService.CanRotate(Path.GetExtension(entry.FullPath), entry.Size);
 
         if (isVideo)
@@ -298,8 +291,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         Navigated?.Invoke(this, EventArgs.Empty);
     }
 
-    // ===== 静止画 =====
-
     /// <summary>表示中の静止画。デコードできなかったら null。</summary>
     [ObservableProperty]
     private Bitmap? _previewBitmap;
@@ -310,7 +301,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
     partial void OnPreviewBitmapChanged(Bitmap? value)
     {
-        // 実寸に対する割合は画像の大きさで決まる。はみ出し量の上限も変わるので変換を掛け直す
         ApplyTransform();
         OnPropertyChanged(nameof(ZoomText));
     }
@@ -341,14 +331,11 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             oldPreview?.Dispose();
         }
 
-        // 背景で読んでいる最中の元画像は、読み終わった側（RenderGammaAsync）が破棄する
         if (!ReferenceEquals(oldSource, source) && !ReferenceEquals(oldSource, _gammaInput))
         {
             oldSource?.Dispose();
         }
     }
-
-    // ===== ガンマ補正 =====
 
     /// <summary>ビューアー専用のガンマ値。ギャラリーの値とは別で、アプリを終えるまで開き直しても保つ。</summary>
     private static double s_gamma = GammaAdjustService.Neutral;
@@ -405,7 +392,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             var adjusted = await Task.Run(() => GammaAdjustService.CreateAdjusted(source, gamma));
             _gammaInput = null;
 
-            // 待っている間に別の画像へ移った・閉じられた場合は、結果と読み終えた元画像を捨てる
             if (!ReferenceEquals(_sourceBitmap, source))
             {
                 adjusted?.Dispose();
@@ -426,7 +412,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         _prefetched.Remove(entry.FullPath, out var prefetched);
         try
         {
-            // 補正前の明るさが一瞬見えないよう、出す前にガンマまで掛けておく
             (bitmap, adjusted) = await Task.Run(() =>
             {
                 var decoded = prefetched is null ? DecodeImage(entry, token) : UsePrefetched(prefetched, entry, token);
@@ -439,7 +424,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             bitmap = null;
         }
 
-        // 待っている間にファイルが変わった・閉じられた場合は、古い結果を捨てる
         if (_disposed || token.IsCancellationRequested || !ReferenceEquals(_loadCts, cts))
         {
             adjusted?.Dispose();
@@ -450,18 +434,14 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         SetImage(bitmap, adjusted, gamma);
         IsCannotDisplay = bitmap is null;
 
-        // 読み込み中にガンマが動いていたら、最新の値で掛け直す
         _ = RenderGammaAsync();
 
-        // 読めなかったときは隣も読みに行かない（共有の認証が拒否されているとき、試行を重ねないため）
         if (bitmap is not null)
         {
             RetryDeniedThumbs(entry.FullPath);
             _ = PrefetchNeighborsAsync();
         }
     }
-
-    // ===== 先読み =====
 
     /// <summary>先読みした 1 枚（鮮鋭化まで済み、ガンマは未適用）と、読んだ時点のファイルの状態。</summary>
     private sealed record PrefetchedImage(Bitmap Bitmap, DateTime ModifiedUtc, long Length);
@@ -495,7 +475,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         _prefetchCts = cts;
         var token = cts.Token;
 
-        // 次へ送ることのほうが多いので、次を先に読む
         var targets = new[] { _index + 1, _index - 1 }
             .Where(i => i >= 0 && i < _items.Count)
             .Select(i => _items[i])
@@ -527,7 +506,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
                 return;
             }
 
-            // 待っている間に送った・閉じられた・設定が変わった場合は捨てる
             if (_disposed || token.IsCancellationRequested)
             {
                 image?.Bitmap.Dispose();
@@ -619,7 +597,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         Bitmap? bitmap;
         if (TabViewModel.IsShellDecodedImage(Path.GetExtension(path).ToLowerInvariant()))
         {
-            // シェル呼び出しはキャンセルを受け付けないので、戻ってから世代を確認して捨てる
             bitmap = ShellThumbnailService.WaitForThumbnail(path, ShellDecodeSize, token);
             if (token.IsCancellationRequested)
             {
@@ -641,8 +618,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         return ContrastAdaptiveSharpenService.Enabled ? ContrastAdaptiveSharpenService.Apply(bitmap) : bitmap;
     }
 
-    // ===== 拡大縮小・パン =====
-
     /// <summary>画像へ掛ける拡大・平行移動。RenderTransform は DataContext を継承しないので、
     /// Transform をまるごと公開してバインドする。</summary>
     public Transform ImageTransform { get; }
@@ -659,7 +634,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             return;
         }
 
-        // 縮小側へ戻したら、はみ出しを見るための移動量は意味を失うので戻す
         if (clamped <= 1.0)
         {
             _panX = 0;
@@ -730,7 +704,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             return;
         }
 
-        // 変換は p → (p - c) * z + c + pan。anchor の下の画素 u が新しい倍率でも anchor に残るよう pan を解く。
         var qx = anchor.X - _viewport.Width / 2;
         var qy = anchor.Y - _viewport.Height / 2;
         var ratio = newZoom / old;
@@ -838,12 +811,10 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         var centerX = _viewport.Width / 2;
         var centerY = _viewport.Height / 2;
 
-        // 画像が領域からはみ出した分より遠くへは動かさない（画像を画面の外へ放り出さない）
         var content = ContentSize;
         if (content.Width > 0 && content.Height > 0)
         {
             var fit = FitScale();
-            // 90 度・270 度回っているときは、画面上の縦横が入れ替わる
             var shownWidth = IsQuarterTurned ? content.Height : content.Width;
             var shownHeight = IsQuarterTurned ? content.Width : content.Height;
             var maxX = Math.Max(0, (shownWidth * fit * Zoom - _viewport.Width) / 2);
@@ -862,8 +833,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         _pan.Y = centerY + _panY;
     }
 
-    // ===== ウィンドウ状態 =====
-
     /// <summary>全画面表示中（ボタンの表示切替用。実際の切替はウィンドウが行う）。</summary>
     [ObservableProperty]
     private bool _isFullScreen;
@@ -872,8 +841,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     /// マウスを動かしたときに起こし、止まったら引っ込める（タイマーはウィンドウが持つ）。</summary>
     [ObservableProperty]
     private bool _isOverlayVisible;
-
-    // ===== 通知 =====
 
     private CancellationTokenSource? _noticeCts;
 
@@ -912,8 +879,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             Notice = "";
         }
     }
-
-    // ===== 回転・削除・コピー =====
 
     /// <summary>表示中の静止画を無劣化で回転できるか（回転ボタンの活性制御）。</summary>
     [ObservableProperty]
@@ -954,7 +919,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             return;
         }
 
-        // 動画は無劣化での回転保存ができない（再エンコードになる）ので、見た目だけ回す。
         if (TabViewModel.IsGalleryVideo(entry.FullPath))
         {
             DisplayRotation = (DisplayRotation + (clockwise ? 90 : 270)) % 360;
@@ -996,8 +960,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
         FilesChanged?.Invoke(this, EventArgs.Empty);
 
-        // 回している間に別のファイルへ移っていたら、いま出ている画像は触らない
-        // フィルムストリップの縮小画像は、移っていても古い向きのまま残さないよう取り直す
         Thumbs.FirstOrDefault(t => ReferenceEquals(t.Entry, entry))?.Reset();
         if (ReferenceEquals(Current, entry))
         {
@@ -1005,7 +967,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
         else
         {
-            // 隣へ移っていると、回す前の向きで先読みしているかもしれない
             ClearPrefetched();
             _ = PrefetchNeighborsAsync();
         }
@@ -1045,7 +1006,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
                 return;
             }
 
-            // 届かない場所は「無い」と区別する。共有は遅いことがあるので背景で調べる。
             var gone = result.IsSuccess || await Task.Run(() => FileHistoryExecutor.IsConfirmedAbsent(path));
             if (_disposed)
             {
@@ -1063,7 +1023,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
                 return;
             }
 
-            // 消せなかった・取り消した。止めた動画は頭から出し直す
             if (wasVideo && ReferenceEquals(Current, entry))
             {
                 ShowCurrent();
@@ -1118,8 +1077,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             return;
         }
 
-        // フィルムストリップは項目が減った時点で選択位置を書き戻すので、先に位置を合わせておく
-        // （後から合わせると、二重にずれて別のファイルへ移ってしまう）
         var beforeCurrent = position < _index;
         _items.RemoveAt(position);
         if (beforeCurrent)
@@ -1145,7 +1102,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             return;
         }
 
-        // 待っている間に別のファイルへ移っていたら、いま見ているファイルは動かさない
         if (position != _index || beforeCurrent)
         {
             OnPropertyChanged(nameof(Index));
@@ -1155,7 +1111,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             return;
         }
 
-        // 消した位置にあとのファイルが繰り上がる。末尾を消したときは 1 つ前を出す
         _index = Math.Min(position, _items.Count - 1);
         ShowCurrent();
     }
@@ -1173,8 +1128,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             ? LocalizationService.Text("Text.Op.Copied", 1)
             : LocalizationService.Text("Text.Clipboard.WriteFailed"));
     }
-
-    // ===== 画像情報 =====
 
     /// <summary>右側の画像情報パネルの項目（Exif・寸法・サイズなど。ギャラリーと同じ <see cref="ImageMetadataService"/>）。</summary>
     public ObservableCollection<GalleryMetadataItem> Metadata { get; } = [];
@@ -1230,7 +1183,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
             return;
         }
 
-        // 取得中にファイルが変わった・閉じられた場合は捨てる
         if (_disposed || cts.IsCancellationRequested || !ReferenceEquals(_metadataCts, cts))
         {
             return;
@@ -1243,8 +1195,6 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
         MetadataEmpty = Metadata.Count == 0;
     }
-
-    // ===== フィルムストリップ =====
 
     /// <summary>下に並べるサムネイル（<see cref="Index"/> と同じ並び）。</summary>
     public ObservableCollection<ViewerThumb> Thumbs { get; } = [];
@@ -1309,15 +1259,9 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
     }
 
-    // ===== スライドショー =====
-
     /// <summary>スライドショー中（待ち時間のタイマーと全画面はウィンドウが持つ）。</summary>
     [ObservableProperty]
     private bool _isSlideshow;
-
-    // ===== 動画 =====
-    //
-    // 再生と操作部の状態は VideoPlayerViewModel が持つ。ここにはビューアー固有の扱いだけを置く。
 
     /// <summary>ビューアーで使う動画再生。</summary>
     public VideoPlayerViewModel Video { get; }
@@ -1351,12 +1295,9 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
 
     private void OnVideoFrameSizeChanged(object? sender, EventArgs e)
     {
-        // 倍率の文字と収め倍率は映像の大きさで決まる
         ApplyTransform();
         OnPropertyChanged(nameof(ZoomText));
     }
-
-    // ===== 後始末 =====
 
     /// <summary>
     /// ウィンドウを閉じるときの後始末。順序は、フレーム取得ループの停止 → イベント解除 →
@@ -1437,7 +1378,6 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
     /// <summary>まだ取っていなければ取りに行く（コマが実体化されたときに呼ぶ）。</summary>
     public async Task EnsureLoadedAsync()
     {
-        // 順番待ちの最中に再び出たときは、そのまま取得を続けさせる
         _offscreen = false;
         if (_requested || _disposed)
         {
@@ -1462,7 +1402,6 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
 
                     if (_offscreen)
                     {
-                        // 順番待ちの間に画面の外へ出た。通り過ぎたコマの取得で止まったコマを待たせないよう取らず、次に出たときに取り直す。
                         _requested = false;
                         return;
                     }
@@ -1496,10 +1435,8 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
                     break;
                 }
 
-                // OneDrive などが取り寄せている間は、同時に取りに行く枠を空けて待ってから取り直す。
                 if (ShellThumbnailService.GetPendingThumbnailRetryDelay(attempt) is not { } delay)
                 {
-                    // 待っても準備中のままなら、次に出たときに取り直す。
                     if (generation == _generation)
                     {
                         _requested = false;

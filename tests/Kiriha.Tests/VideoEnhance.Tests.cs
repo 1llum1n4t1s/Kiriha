@@ -1,0 +1,407 @@
+using Kiriha.Services;
+using Kiriha.ViewModels;
+using Xunit;
+
+namespace Kiriha.Tests;
+
+/// <summary>動画の高画質化: 動画の情報の読み取り、変換の計画、画素の変換、書きかけの片付け、開始前の確認。</summary>
+[Collection(AppStorageCollection.Name)]
+public sealed class VideoEnhanceTests : IDisposable
+{
+    private readonly string _root = Directory.CreateTempSubdirectory("kiriha-video-").FullName;
+
+    public VideoEnhanceTests() => VideoEnhanceFiles.DirectoryOverride = _root;
+
+    public void Dispose()
+    {
+        VideoEnhanceFiles.DirectoryOverride = null;
+        GalleryMlService.Enabled = false;
+        Directory.Delete(_root, recursive: true);
+    }
+
+    private static string Probe(string video, string others = "", string format = "\"duration\":\"12.5\"")
+        => """{"streams":[""" + others
+            + """{"index":0,"codec_type":"video","width":1920,"height":1080,"r_frame_rate":"30/1","avg_frame_rate":"30/1",""" + video
+            + """}],"format":{""" + format + "}}";
+
+    [Theory]
+    [InlineData("yuv420p", 8)]
+    [InlineData("yuv420p10le", 10)]
+    [InlineData("p010le", 10)]
+    [InlineData("yuv422p12le", 12)]
+    [InlineData("rgb48le", 16)]
+    [InlineData("rgb565le", 8)]
+    public void 色の深さは画素の形式から決まる(string format, int bits)
+        => Assert.Equal(bits, VideoEnhanceService.ParseProbe(Probe($"\"pix_fmt\":\"{format}\"")).BitDepth);
+
+    [Theory]
+    [InlineData("smpte170m", "bt601")]
+    [InlineData("bt470bg", "bt601")]
+    [InlineData("bt2020nc", "bt2020")]
+    [InlineData("bt709", "bt709")]
+    [InlineData("unknown", "bt709")]
+    public void 色の規格は書かれた値か大きさから決まる(string space, string expected)
+        => Assert.Equal(expected, VideoEnhanceService.ParseProbe(Probe($"\"pix_fmt\":\"yuv420p\",\"color_space\":\"{space}\"")).Matrix);
+
+    [Fact]
+    public void 小さい動画の色の規格は書かれていなければSDの規格になる()
+        => Assert.Equal("bt601", VideoEnhanceService.ParseProbe(
+            """{"streams":[{"index":0,"codec_type":"video","width":640,"height":480,"pix_fmt":"yuv420p","r_frame_rate":"25/1","avg_frame_rate":"25/1"}]}""").Matrix);
+
+    [Theory]
+    [InlineData("\"pix_fmt\":\"yuv420p10le\",\"color_transfer\":\"smpte2084\"", true)]
+    [InlineData("\"pix_fmt\":\"yuv420p10le\",\"color_transfer\":\"arib-std-b67\"", true)]
+    [InlineData("\"pix_fmt\":\"yuva420p\"", true)]
+    [InlineData("\"pix_fmt\":\"yuv420p\",\"tags\":{\"ALPHA_MODE\":\"1\"}", true)]
+    [InlineData("\"pix_fmt\":\"yuv420p\",\"color_space\":\"ycgco\"", true)]
+    [InlineData("\"pix_fmt\":\"gbrp\",\"color_space\":\"gbr\"", false)]
+    [InlineData("\"pix_fmt\":\"yuv420p\",\"side_data_list\":[{\"side_data_type\":\"DOVI configuration record\"}]", true)]
+    [InlineData("\"pix_fmt\":\"yuv420p\",\"color_transfer\":\"bt709\"", false)]
+    public void 情報を失う動画は対応外と判定する(string video, bool unsupported)
+        => Assert.Equal(unsupported, VideoEnhanceService.ParseProbe(Probe(video)).IsUnsupported);
+
+    [Fact]
+    public void 回転した動画は縦横と画素の比率を入れ替える()
+    {
+        var info = VideoEnhanceService.ParseProbe(Probe(
+            "\"pix_fmt\":\"yuv420p\",\"sample_aspect_ratio\":\"4:3\",\"side_data_list\":[{\"rotation\":-90}]"));
+
+        Assert.Equal((1080, 1920), (info.Width, info.Height));
+        Assert.Equal(new VideoRational(3, 4), info.SampleAspect);
+    }
+
+    [Fact]
+    public void 容器の切り抜きは回転より前に寸法へ反映する()
+    {
+        var info = VideoEnhanceService.ParseProbe(Probe(
+            "\"pix_fmt\":\"yuv420p\",\"side_data_list\":[{\"rotation\":90},{\"crop_top\":4,\"crop_bottom\":4,\"crop_left\":10,\"crop_right\":0}]"));
+
+        Assert.Equal((1072, 1910), (info.Width, info.Height));
+    }
+
+    [Theory]
+    [InlineData("mpegts", true)]
+    [InlineData("matroska,webm", false)]
+    public void TSとPSだけは読む側と保存する側で同じ組を読む(string format, bool aligned)
+    {
+        var info = VideoEnhanceService.ParseProbe(Probe("\"pix_fmt\":\"yuv420p\"",
+            others: "{\"index\":1,\"codec_type\":\"audio\",\"codec_name\":\"aac\"},{\"index\":2,\"codec_type\":\"subtitle\",\"codec_name\":\"ttml\"},",
+            format: $"\"duration\":\"5\",\"format_name\":\"{format}\""));
+        info = info with { Extras = [info.Extras[0], info.Extras[1] with { Encoder = null }] };
+        var plan = VideoEnhanceService.CreatePlan(@"C:\v\a.ts", info, anime: false, -1);
+
+        Assert.Equal(aligned ? ["-map", "0:0", "-map", "0:1", "-c", "copy", "-f", "null", "NUL"] : [],
+            VideoEnhanceService.DecodeArguments(plan).SkipWhile(argument => argument != "pipe:1").Skip(1));
+        Assert.Equal(aligned ? ["-map", "1:0", "-map", "1:1", "-c", "copy", "-f", "null", "NUL"] : [],
+            VideoEnhanceService.EncodeArguments(plan, @"C:\v\out.tmp").SkipWhile(argument => argument != @"file:C:\v\out.tmp").Skip(1));
+    }
+
+    [Fact]
+    public void つなぎ合わせたTSの長さは時刻の飛びを除いて数える()
+    {
+        var info = VideoEnhanceService.ParseProbe(Probe("\"pix_fmt\":\"yuv420p\",\"r_frame_rate\":\"25/1\",\"avg_frame_rate\":\"25/1\"",
+            format: "\"duration\":\"100\",\"start_time\":\"1\",\"format_name\":\"mpegts\""));
+
+        // 1.04 から 3 コマ、100 秒先から 2 コマ、戻って 2 コマ。
+        var measured = VideoEnhanceService.MeasureTiming(info, "1.04,1.00\r\n1.12,1.04\r\n1.08,1.08\r\n101.0,101.0\r\n101.04,101.04\r\n1.0,N/A\r\n1.04,1.04\r\n");
+
+        Assert.Equal(0.04 + (7 * 0.04), measured.Duration, 6);
+    }
+
+    [Fact]
+    public void 途中から始まるMKVの長さは使わず数えさせる()
+        => Assert.Equal(0, VideoEnhanceService.ParseProbe(Probe("\"pix_fmt\":\"yuv420p\",\"tags\":{\"DURATION\":\"00:00:11.000\"}",
+            format: "\"start_time\":\"5\",\"format_name\":\"matroska,webm\"")).Duration, 6);
+
+    [Fact]
+    public void 長さの書かれていない動画はコマの時刻から決める()
+    {
+        var info = VideoEnhanceService.ParseProbe(Probe("\"pix_fmt\":\"yuv420p\",\"r_frame_rate\":\"1000/1\",\"avg_frame_rate\":\"1000/1\"", format: ""));
+        Assert.Equal(0, info.Duration);
+
+        var measured = VideoEnhanceService.MeasureTiming(info, "0.000,\r\n0.040\r\nN/A\r\n0.120\r\n0.080\r\n");
+
+        Assert.Equal("25/1", measured.Rate.ToString());
+        Assert.Equal(0.16, measured.Duration, 6);
+        Assert.Throws<VideoEnhanceException>(() => VideoEnhanceService.MeasureTiming(info, "0.000\r\n"));
+    }
+
+    [Theory]
+    [InlineData(149, 300, true)]
+    [InlineData(250, 300, false)]
+    [InlineData(17500, 18000, true)]
+    [InlineData(301, 300, false)]
+    public void 最後まで読めなかったかをコマの数で見分ける(long frames, long expected, bool incomplete)
+        => Assert.Equal(incomplete, VideoEnhanceService.IsIncomplete(frames, expected, 30));
+
+    [Fact]
+    public void ジャケット画像を飛ばして動画を選び字幕と長さも読む()
+    {
+        var info = VideoEnhanceService.ParseProbe(Probe("\"pix_fmt\":\"yuv420p\",\"field_order\":\"tt\"",
+            """{"index":3,"codec_type":"video","width":500,"height":500,"disposition":{"attached_pic":1}},{"index":4,"codec_type":"subtitle","codec_name":"mov_text"},"""));
+
+        Assert.Equal((0, 1920), (info.StreamIndex, info.Width));
+        Assert.Equal([(4, false, "srt")], info.Extras.Select(extra => (extra.Index, extra.IsAudio, extra.Encoder)));
+        Assert.Equal(12.5, info.Duration);
+        Assert.True(info.Interlaced);
+    }
+
+    [Fact]
+    public void ffmpegが受け付けない色の名前は引き継がない()
+    {
+        var info = VideoEnhanceService.ParseProbe(Probe(
+            "\"pix_fmt\":\"yuv420p\",\"color_primaries\":\"bt709\",\"color_transfer\":\"bt1361\""));
+
+        Assert.Equal("bt709", info.Primaries);
+        Assert.Null(info.Transfer);
+    }
+
+    [Fact]
+    public void 動画の無いファイルは対応外として断る()
+    {
+        var error = Assert.Throws<VideoEnhanceException>(() => VideoEnhanceService.ParseProbe("""{"streams":[{"index":0,"codec_type":"audio"}]}"""));
+
+        Assert.Equal("Text.VideoEnhance.Unsupported", error.Key);
+    }
+
+    [Theory]
+    [InlineData("30000/1001", "30000/1001", false, "30000/1001")]
+    [InlineData("30/1", "28/1", false, "30/1")]
+    [InlineData("90000/1", "2997/100", false, "30000/1001")]
+    [InlineData("60/1", "2391/100", false, "24000/1001")]
+    [InlineData("50/1", "25/1", true, "25/1")]
+    [InlineData("0/0", "120/1", false, "120/1")]
+    public void 一定のコマ数はコマを捨てない値になる(string real, string average, bool interlaced, string expected)
+        => Assert.Equal(expected, VideoEnhanceService.ChooseRate(VideoRational.Parse(real), VideoRational.Parse(average), interlaced).ToString());
+
+    [Fact]
+    public void コマ数が分からない動画は断る()
+        => Assert.Throws<VideoEnhanceException>(() => VideoEnhanceService.ChooseRate(default, default, false));
+
+    [Theory]
+    [InlineData("yuv420p", "bgr0")]
+    [InlineData("yuv420p10le", "gbrp10le")]
+    public void 保存は可逆で音声と字幕を写しMP4の字幕だけ置き換える(string format, string stored)
+    {
+        var info = VideoEnhanceService.ParseProbe(Probe($"\"pix_fmt\":\"{format}\"",
+            """{"index":1,"codec_type":"subtitle","codec_name":"ass"},{"index":2,"codec_type":"subtitle","codec_name":"mov_text"},{"index":3,"codec_type":"audio","codec_name":"pcm_bluray","sample_fmt":"s32"},"""));
+        // 写せない字幕は除き、写せない音声は同じ音の PCM にした後の状態。
+        info = info with { Extras = [info.Extras[0] with { Encoder = null }, info.Extras[1], info.Extras[2] with { Encoder = info.Extras[2].LosslessEncoder }] };
+        var plan = VideoEnhanceService.CreatePlan(@"C:\v\a b.mp4", info, anime: false, -1);
+
+        var arguments = VideoEnhanceService.EncodeArguments(plan, @"C:\v\out.tmp");
+
+        Assert.Equal("ffv1", ValueOf("-c:v"));
+        Assert.Equal("copy", ValueOf("-c"));
+        Assert.Equal(stored, ValueOf("-pix_fmt"));
+        Assert.Equal("60/1", ValueOf("-framerate"));
+        Assert.Equal("srt", ValueOf("-c:1"));
+        Assert.Equal("pcm_s24le", ValueOf("-c:2"));
+        Assert.Contains("1:2", arguments);
+        Assert.DoesNotContain("1:1", arguments);
+        Assert.Contains(@"file:C:\v\a b.mp4", arguments);
+        Assert.Equal(@"file:C:\v\out.tmp", arguments[^1]);
+
+        string ValueOf(string name) => arguments[Array.IndexOf(arguments, name) + 1];
+    }
+
+    [Theory]
+    [InlineData(8)]
+    [InlineData(10)]
+    [InlineData(16)]
+    public void 画素は数値にして戻しても変わらない(int bits)
+    {
+        const int width = 37, height = 21;
+        var raw = new byte[width * height * 3 * (bits == 8 ? 1 : 2)];
+        new Random(1).NextBytes(raw);
+        if (bits == 10)
+            for (var i = 1; i < raw.Length; i += 2) raw[i] &= 3;
+        var layout = VideoFrameLayout.Create(width, height, align: true);
+        var frame = new float[layout.PlaneSize * 3];
+        var result = new byte[raw.Length];
+
+        VideoFrameMath.Load(raw, width, height, bits, frame, layout);
+        VideoFrameMath.Store(frame, layout, bits, result);
+
+        Assert.Equal(raw, result);
+    }
+
+    [Fact]
+    public void 広げた部分は端の画素で埋まる()
+    {
+        var layout = new VideoFrameLayout(2, 2, 4, 3);
+        var frame = new float[layout.PlaneSize * 3];
+        for (var channel = 0; channel < 3; channel++)
+        {
+            var plane = channel * layout.PlaneSize;
+            (frame[plane], frame[plane + 1], frame[plane + 4], frame[plane + 5]) = (1, 2, 3, 4 + channel);
+        }
+
+        VideoFrameMath.FillPadding(frame, layout);
+
+        Assert.Equal([1, 2, 2, 2, 3, 4, 4, 4, 3, 4, 4, 4], frame[..12]);
+        Assert.Equal([3, 6, 6, 6], frame[^4..]);
+    }
+
+    [Fact]
+    public void 別の絵への切り替わりだけを場面の切り替わりとみなす()
+    {
+        var layout = VideoFrameLayout.Create(128, 96, align: false);
+        var first = Thumbnail((x, y) => MathF.Sin(x * 0.1f) * 0.4f + 0.5f);
+        var moved = Thumbnail((x, y) => MathF.Sin((x + 2) * 0.1f) * 0.4f + 0.5f);
+        var other = Thumbnail((x, y) => MathF.Sin(y * 0.23f) * 0.4f + 0.5f);
+
+        Assert.Equal(1, VideoFrameMath.Similarity(first, first), 6);
+        Assert.False(VideoFrameMath.IsSceneChange(first, moved));
+        Assert.True(VideoFrameMath.IsSceneChange(first, other));
+
+        float[] Thumbnail(Func<int, int, float> pixel)
+        {
+            var frame = new float[layout.PlaneSize * 3];
+            for (var i = 0; i < frame.Length; i++)
+            {
+                var index = i % layout.PlaneSize;
+                frame[i] = pixel(index % layout.Width, index / layout.Width);
+            }
+
+            return VideoFrameMath.Thumbnail(frame, layout);
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void 強制終了で残った書きかけだけを消す(bool ours)
+    {
+        var path = ours ? GalleryMlService.TemporaryPath(Path.Combine(_root, "a.mp4")) : Path.Combine(_root, "大事.mp4");
+        var pending = Path.Combine(_root, "pending.txt");
+        File.WriteAllText(path, "x");
+        File.WriteAllText(pending, path);
+
+        VideoEnhanceService.CleanLeftover();
+        VideoEnhanceService.CleanLeftover();
+
+        Assert.Equal(!ours, File.Exists(path));
+        Assert.False(File.Exists(pending));
+    }
+
+    [Fact]
+    public void 消せない書きかけの控えは残しほかは片付ける()
+    {
+        var locked = GalleryMlService.TemporaryPath(Path.Combine(_root, "a.mp4"));
+        var free = GalleryMlService.TemporaryPath(Path.Combine(_root, "b.mp4"));
+        var gone = GalleryMlService.TemporaryPath(Path.Combine(_root, "無いフォルダー", "c.mp4"));
+        var pending = Path.Combine(_root, "pending.txt");
+        var serial = VideoEnhanceService.VolumeSerial(_root) + "|";
+        Assert.NotEqual("|", serial);
+        var elsewhere = "00000001|" + free;
+        File.WriteAllLines(pending, [serial + locked, elsewhere, serial + free, serial + gone]);
+        File.WriteAllText(free, "x");
+        using (new FileStream(locked, FileMode.Create, FileAccess.Write, FileShare.None))
+        {
+            VideoEnhanceService.CleanLeftover();
+
+            Assert.Equal([serial + locked, elsewhere], File.ReadAllLines(pending));
+            Assert.False(File.Exists(free));
+        }
+
+        VideoEnhanceService.CleanLeftover();
+
+        Assert.False(File.Exists(locked));
+        Assert.Equal([elsewhere], File.ReadAllLines(pending));
+    }
+
+    [Fact]
+    public async Task 動画の情報の読み取りも中止と実行中の判定の対象になる()
+    {
+        var read = VideoEnhanceService.ReadProbeAsync;
+        VideoEnhanceService.ReadProbeAsync = async (_, _, token) =>
+        {
+            await Task.Delay(Timeout.Infinite, token);
+            return "";
+        };
+        using var safety = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        try
+        {
+            var planning = VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, safety.Token);
+            Assert.True(VideoEnhanceService.IsRunning);
+
+            VideoEnhanceService.Cancel();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => planning);
+            Assert.False(safety.IsCancellationRequested);
+            Assert.False(VideoEnhanceService.IsRunning);
+        }
+        finally
+        {
+            safety.Cancel();
+            VideoEnhanceService.ReadProbeAsync = read;
+        }
+    }
+
+    [Theory]
+    [InlineData(8192, 4320, "30/1", "Text.VideoEnhance.TooLarge")]
+    [InlineData(4096, 2160, "60/1", "Text.VideoEnhance.NotNeeded")]
+    public async Task 断る動画は音声の試し保存より前に断る(int width, int height, string rate, string key)
+    {
+        var read = VideoEnhanceService.ReadProbeAsync;
+        // ffmpeg は置いていないので、試し保存へ進むと起動の失敗になる。
+        VideoEnhanceService.ReadProbeAsync = (_, _, _) => Task.FromResult(
+            $$$"""{"streams":[{"index":0,"codec_type":"video","width":{{{width}}},"height":{{{height}}},"pix_fmt":"yuv420p","r_frame_rate":"{{{rate}}}","avg_frame_rate":"{{{rate}}}"},{"index":1,"codec_type":"audio","codec_name":"aac","sample_fmt":"fltp"}],"format":{"duration":"5"}}""");
+        try
+        {
+            var error = await Assert.ThrowsAsync<VideoEnhanceException>(
+                () => VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, CancellationToken.None));
+
+            Assert.Equal(key, error.Key);
+        }
+        finally
+        {
+            VideoEnhanceService.ReadProbeAsync = read;
+        }
+    }
+
+    [Fact]
+    public void ffmpegは親の終了と一緒に終わらせる()
+        => Assert.True(TrustedProcessLauncher.CreatePipedStartInfo(
+            Path.Combine(_root, "a.exe"), [], _root, redirectInput: false, redirectOutput: false).KillOnParentExit);
+
+    [Fact]
+    public async Task ダウンロードを断ると何もせず元に戻る()
+    {
+        GalleryMlService.Enabled = true;
+        var asked = new List<string>();
+        var viewModel = new VideoEnhanceViewModel
+        {
+            ConfirmRequested = (_, message) =>
+            {
+                asked.Add(message);
+                return Task.FromResult(false);
+            },
+            NoticeRequested = (_, _) => throw new InvalidOperationException("知らせることは無い"),
+        };
+
+        await viewModel.ToggleCommand.ExecuteAsync(Path.Combine(_root, "a.mp4"));
+
+        Assert.Single(asked);
+        Assert.False(viewModel.IsBusy);
+        Assert.Empty(Directory.GetFileSystemEntries(_root));
+    }
+
+    [Fact]
+    public async Task 確認の表示中にもう一度押すと中止になり始まらない()
+    {
+        GalleryMlService.Enabled = true;
+        var answer = new TaskCompletionSource<bool>();
+        var viewModel = new VideoEnhanceViewModel { ConfirmRequested = (_, _) => answer.Task };
+        var first = viewModel.ToggleCommand.ExecuteAsync(Path.Combine(_root, "a.mp4"));
+        Assert.True(viewModel.IsBusy);
+
+        await viewModel.ToggleCommand.ExecuteAsync(Path.Combine(_root, "b.mp4"));
+        answer.SetResult(true);
+        await first;
+
+        Assert.False(viewModel.IsBusy);
+        Assert.Empty(Directory.GetFiles(_root, "*.exe"));
+    }
+}

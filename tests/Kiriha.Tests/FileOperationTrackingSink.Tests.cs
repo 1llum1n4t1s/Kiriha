@@ -68,7 +68,6 @@ public sealed partial class FileOperationTrackingSinkTests
     [Fact]
     public void ASuccessOfTheSameItemClearsItsEarlierFailure()
     {
-        // 昇格前の REQUIRES_ELEVATION に続いて、同じ項目の成功が通知される。
         using var temp = new TempDirectory("sink-cleared");
         using var item = ShellItemPointer.Create(temp.CreateFile("a.txt"));
         var sink = new FileOperationTrackingSink();

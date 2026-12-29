@@ -106,7 +106,6 @@ internal static partial class ShellThumbnailService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // 読めない理由は、後に続く読み込み側が扱う。
             return false;
         }
     }
@@ -122,23 +121,21 @@ internal static partial class ShellThumbnailService
     /// <summary>Shell が項目に割り当てた Windows 標準アイコンを取得する。
     /// サムネイルと違って代わりに出せる絵が無く、取れなければ空欄になってしまうため、
     /// 一時的な失敗（E_PENDING）はここで取り切る。</summary>
-    public static Bitmap? TryGetIcon(string path, int requestedSize)
+    /// <param name="isDirectory">呼び出し側が分かっている場合のフォルダーかどうか。true なら属性の照会を省く。</param>
+    public static Bitmap? TryGetIcon(string path, int requestedSize, bool? isDirectory = null)
     {
-        // 実行ファイル・ショートカット・アイコン類は項目自身が絵を持つ。ImageFactory はその絵を
-        // 要求サイズいっぱいで返す一方、jumbo system list では小さい絵が 256 px の中央に置かれる
-        // 形式もあるため、この種類だけは従来経路を先にする。
         if (UsesPerItemIcon(Path.GetExtension(path)))
         {
             return TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount, out _)
-                ?? TryGetSystemImageListIcon(path, requestedSize);
+                ?? TryGetSystemImageListIcon(path, requestedSize, isDirectory: isDirectory);
         }
 
-        return TryGetSystemImageListIcon(path, requestedSize)
+        return TryGetSystemImageListIcon(path, requestedSize, isDirectory: isDirectory)
             ?? TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount, out _);
     }
 
     /// <summary>
-    /// 一覧用の <see cref="TryGetIcon(string, int)"/>。システムイメージ一覧の番号が同じ項目には
+    /// 一覧用の <see cref="TryGetIcon(string, int, bool?)"/>。システムイメージ一覧の番号が同じ項目には
     /// <paramref name="sharedByIndex"/> の画像を共有して返す。<paramref name="isShared"/> が true の画像は
     /// 呼び出し側で解放しないこと。項目固有のアイコンを持つ形式と一覧から取れない項目は、従来どおり
     /// 呼び出し側が所有する画像を返す。
@@ -150,7 +147,7 @@ internal static partial class ShellThumbnailService
         isShared = false;
         if (UsesPerItemIcon(Path.GetExtension(path)))
         {
-            return TryGetIcon(path, requestedSize);
+            return TryGetIcon(path, requestedSize, isDirectory);
         }
 
         if (TryGetSystemImageListIcon(path, requestedSize, sharedByIndex, isDirectory) is { } shared)
@@ -207,17 +204,16 @@ internal static partial class ShellThumbnailService
     }
 
     /// <summary>
-    /// フォルダーツリー用の <see cref="TryGetIcon"/>。システムイメージ一覧の番号が同じフォルダーには
+    /// フォルダーツリー用の <see cref="TryGetIcon(string, int, bool?)"/>。システムイメージ一覧の番号が同じフォルダーには
     /// <paramref name="sharedByIndex"/> の画像を共有して返す（呼び出し側は解放しないこと）。
     /// desktop.ini などの固有アイコンは番号が異なるため、別の画像になる。
     /// 辞書の参照と追加は辞書自体を lock するので、1 つの辞書を並行する呼び出しで共有できる。
     /// </summary>
     public static Bitmap? TryGetFolderIcon(string path, int requestedSize, Dictionary<int, Bitmap> sharedByIndex)
     {
-        // 「x.exe」のような名前のフォルダーは、一覧と同じ経路（項目ごとの画像）にそろえる。
         if (UsesPerItemIcon(Path.GetExtension(path)))
         {
-            return TryGetIcon(path, requestedSize);
+            return TryGetIcon(path, requestedSize, isDirectory: true);
         }
 
         var initializeResult = ComApartment.Initialize(ComApartment.Multithreaded, out var shouldUninitialize);
@@ -228,8 +224,6 @@ internal static partial class ShellThumbnailService
 
         try
         {
-            // 対象はフォルダーと分かっているので属性を問い合わせない。SHGFI_ATTRIBUTES を付けると
-            // 1 フォルダーあたり約 23ms かかり、番号だけなら約 2ms で済む（実測）。
             if (TryGetSystemIconIndex(path, 0, 0, out var index, out _, out var imageList))
             {
                 if (GetOrAddSharedIcon(sharedByIndex, index, requestedSize, imageList) is { } shared)
@@ -250,14 +244,13 @@ internal static partial class ShellThumbnailService
             }
         }
 
-        return TryGetIcon(path, requestedSize);
+        return TryGetIcon(path, requestedSize, isDirectory: true);
     }
 
     /// <summary>番号に対応する共有画像を返し、無ければ作って表へ加える。</summary>
     private static Bitmap? GetOrAddSharedIcon(
         Dictionary<int, Bitmap> sharedByIndex, int index, int requestedSize, nint imageList)
     {
-        // 応答の遅い呼び出しで他の場所を待たせないよう、lock は表の参照と追加だけにする
         lock (sharedByIndex)
         {
             if (sharedByIndex.TryGetValue(index, out var existing))
@@ -278,7 +271,6 @@ internal static partial class ShellThumbnailService
                 return created;
             }
 
-            // 並行する呼び出しが先に追加した。作った画像は誰にも渡していないので解放する
             created.Dispose();
             return sharedByIndex[index];
         }
@@ -308,12 +300,10 @@ internal static partial class ShellThumbnailService
             var hasActualIndex = TryGetSystemIconIndex(
                 path,
                 0,
-                ShgfiAttributes,
+                isDirectory == true ? 0 : ShgfiAttributes,
                 out var actualIndex,
                 out var shellAttributes,
                 out var actualImageList);
-            // ZIP などは Shell 上で FOLDER と STREAM を両方持つ。拡張子に関連付けられた
-            // ファイルアイコンを使うべき項目なので、実ファイル属性が Directory の場合だけ加える。
             var isFolderOrDrive = (hasActualIndex && IsShellFolder(shellAttributes))
                 || (isDirectory ?? IsDirectoryOrDrive(path));
             var extension = isFolderOrDrive ? string.Empty : Path.GetExtension(path);
@@ -368,7 +358,6 @@ internal static partial class ShellThumbnailService
         }
         catch (Exception ex)
         {
-            // システムイメージ一覧が利用できない環境でも、従来の ImageFactory 経路を残す。
             Logger.LogException($"システムアイコン一覧から読み込めませんでした: {path}", ex);
             return null;
         }
@@ -444,8 +433,6 @@ internal static partial class ShellThumbnailService
         var buffer = Marshal.AllocHGlobal(ShellFileInfoSize);
         try
         {
-            // 初回の型別アイコン照会を並行すると、Shell の初期化が終わるまで 0 が返ることがある。
-            // 実ファイルへの照会は再試行せず、ファイルへ触れない拡張子照会だけ短時間取り直す。
             var retryCount = (additionalFlags & ShgfiUseFileAttributes) != 0 ? PendingRetryCount : 0;
             for (var attempt = 0; ; attempt++)
             {
@@ -480,9 +467,6 @@ internal static partial class ShellThumbnailService
         if (SHGetImageList(SelectImageListSize(requestedSize), IidIImageList, out var imageListPointer) >= 0
             && imageListPointer != 0)
         {
-            // 共有 RCW は FinalRelease の対象にならないため、呼び出しごとの COM 参照を確実に
-            // 解放できる固有ラッパーを作る（Wrap は SHGetImageList が返した生ポインターの参照も落とす）。
-            // システム一覧そのものの所有権は Windows 側にある。
             var imageList = ComRelease.Wrap<IImageList>(imageListPointer);
 
             try
@@ -508,9 +492,6 @@ internal static partial class ShellThumbnailService
             }
         }
 
-        // Common Controls v6 の activation context がないホストでは、SHGetFileInfo と
-        // SHGetImageList が別世代の一覧を返して番号が一致しない。SHGetFileInfo が返した
-        // 読み取り専用 HIMAGELIST から同じ番号を取れば、少なくとも既定の大アイコンは表示できる。
         if (fallbackImageList == 0)
         {
             return null;
@@ -569,8 +550,6 @@ internal static partial class ShellThumbnailService
 
         try
         {
-            // DIB の初期内容は保証されないため 0 で埋める。以前は同サイズの managed 配列（320px で約 400KB、
-            // LOH 行き）を毎回確保して Marshal.Copy していたが、アンマネージド領域を直接クリアすれば十分。
             FillUnmanaged(bits, checked(requestedSize * requestedSize * 4), 0);
             var deviceContext = CreateCompatibleDC(0);
             if (deviceContext == 0)
@@ -676,7 +655,6 @@ internal static partial class ShellThumbnailService
 
         try
         {
-            // AND mask 描画前の白地。managed 配列を経由せず DIB を直接 0xFF で埋める。
             FillUnmanaged(maskBits, checked(requestedSize * requestedSize * 4), byte.MaxValue);
 
             var deviceContext = CreateCompatibleDC(0);
@@ -763,7 +741,6 @@ internal static partial class ShellThumbnailService
                 return null;
             }
 
-            // UniqueInstance で包まないと、下の ComRelease.Release が COM 参照を落とせない。
             var factory = ComRelease.Wrap<IShellItemImageFactory>(factoryPointer);
 
             try
@@ -785,8 +762,6 @@ internal static partial class ShellThumbnailService
             }
             finally
             {
-                // 1 ファイルにつき 2 回（低解像度→高解像度）通る最頻経路。ここを放置すると
-                // シェルのサムネイルハンドラーが GC まで生き残る。
                 ComRelease.Release(factory);
             }
         }
@@ -826,8 +801,6 @@ internal static partial class ShellThumbnailService
                 return false;
             }
 
-            // 抽出が終わるのを待つ。呼び出し元は専用スレッド（Task.Run）なので UI は止まらない。
-            // 間隔を伸ばしていくのは、初回生成に時間がかかる項目でも取り切れるようにするため。
             Thread.Sleep(PendingRetryDelay * (attempt + 1));
         }
     }

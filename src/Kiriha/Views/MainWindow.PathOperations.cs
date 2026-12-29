@@ -48,7 +48,6 @@ public partial class MainWindow
             return;
         }
 
-        // 貼り付けの活性状態は各タブが持っているので、まとめて再評価させる
         foreach (var tab in vm.Tabs)
         {
             tab.NotifyClipboardChanged();
@@ -90,8 +89,6 @@ public partial class MainWindow
 
         if (virtualPaste == VirtualPasteInvocationResult.Invoked)
         {
-            // Shell の貼り付けは非同期で完了する。該当フォルダーのタブは監視または既存の
-            // 時限再読み込みへ任せ、監視を持たないツリーは時間差で再列挙する。
             foreach (var tab in vm.Tabs.Where(tab =>
                          !tab.IsSettingsTab && WindowsPathIdentity.Instance.Equals(tab.CurrentPath, dest)))
             {
@@ -123,8 +120,6 @@ public partial class MainWindow
         FileUndoService.RecordCompletedTransfers(completed, isCut);
         if (!result.IsSuccess)
         {
-            // 反映を先に行い、その後にエラーを出す（削除と同じ順序で、表示の上書きを避ける）。
-            // 完了の報告が無くても、途中まで書かれた項目が残り得る。
             await AfterPathMutationAsync(vm);
 
             if (!result.IsCancelled)
@@ -176,7 +171,6 @@ public partial class MainWindow
         }
 
         var newName = await PromptTextAsync(LocalizationService.Text("Text.Command.Rename"), oldName);
-        // 前後に空白を持つ実在の名前を、未編集の確定で改名しない。
         if (newName is null || newName == oldName)
         {
             return;
@@ -196,7 +190,6 @@ public partial class MainWindow
         }
 
         var newPath = Path.Combine(dir, newName);
-        // 大文字・小文字だけの変更は、移動先の存在確認が自分自身に一致する。
         if (!RenameWorkflow.IsCaseOnly(path, newPath))
         {
             bool exists;
@@ -255,22 +248,16 @@ public partial class MainWindow
 
         var recycled = new List<RecycledItem>();
         var targets = paths.ToList();
-        // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じ流れ（選択中のタブには依存しない）。
         var (result, permanentlyDeleted) = await DeleteWorkflow.DeleteWithPermanentFallbackAsync(
             targets, permanent: false, recycled);
 
-        // 一覧の削除（TabViewModel.DeleteCoreAsync）と同じく、失敗時でも部分成功分は Ctrl+Z で戻せるように
-        // 積んでおく（複数指定の一部だけ消えて中断した分も実際に戻せるようにする）。
         FileUndoService.RecordDeleted(recycled);
 
         if (!result.IsSuccess)
         {
-            // 失敗・取消でもフォルダー配下の一部は消えている可能性があるため、先にツリーと一覧へ反映する。
-            // 反映後にエラーを出すことで、再読み込みの件数表示にエラーが上書きされない。
             await AfterPathMutationAsync(vm);
             if (!result.IsCancelled)
             {
-                // 完全削除した分がある（元に戻せない）ときは、失敗と件数を 1 つのエラー文にまとめる。
                 if (permanentlyDeleted > 0)
                 {
                     SetPathErrorStatus(vm, "Text.Op.PermanentDeletedPartial", permanentlyDeleted, result.NativeErrorCode);
@@ -280,12 +267,10 @@ public partial class MainWindow
                     SetPathErrorStatus(vm, "Text.Op.DeleteFailed", result.NativeErrorCode);
                 }
 
-                // ステータスバーは設定タブ選択中などで見えないため、ウィンドウ単位のダイアログでも知らせる
                 await DeleteWorkflow.ReportDeleteFailureAsync(targets, result);
             }
             else if (permanentlyDeleted > 0)
             {
-                // 取消でも、承認して完全削除した分は消えている。件数を残す。
                 SetPathStatus(vm, "Text.Op.PermanentDeleted", permanentlyDeleted);
             }
 

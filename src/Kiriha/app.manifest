@@ -8,7 +8,6 @@
       </requestedPrivileges>
     </security>
   </trustInfo>
-  <!-- システムアイコン一覧の IImageList は Common Controls v6 を必要とする。 -->
   <dependency>
     <dependentAssembly>
       <assemblyIdentity type="win32" name="Microsoft.Windows.Common-Controls"

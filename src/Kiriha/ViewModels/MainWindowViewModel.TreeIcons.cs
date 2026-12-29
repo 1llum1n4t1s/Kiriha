@@ -16,7 +16,6 @@ public partial class MainWindowViewModel
 
     private FolderTreeIconQueue TreeIconQueue => _treeIconQueue ??= new FolderTreeIconQueue(
         TreeIconBatchSize,
-        // レイアウトと描画の後に実行し、1 回の描画で実体化した行をまとめる
         drain => Dispatcher.UIThread.Post(() => _ = drain(), DispatcherPriority.Background),
         ApplyTreeIconsAsync);
 
@@ -106,7 +105,6 @@ public partial class MainWindowViewModel
         Dictionary<int, Bitmap> windowsIcons)
         => iconSet switch
         {
-            // Shell は拒否を控えられないので、引く直前に確かめる
             FileIconSet.Windows => IsShareDenied(node.Path)
                 ? null
                 : ShellThumbnailService.TryGetFolderIcon(node.Path, 32, windowsIcons),

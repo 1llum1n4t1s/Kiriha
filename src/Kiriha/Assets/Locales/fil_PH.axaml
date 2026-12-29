@@ -403,7 +403,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Petsa ng pagbabago: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Laki: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Uri: {0}</x:String>
-  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Kasalukuyang tumatakbo ang super-resolution. Maaantala ito kapag lumabas. Lumabas?</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">May tumatakbong pagproseso ng AI (super-resolution o pagpapaganda ng video). Maaantala ito kapag lumabas. Lumabas?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">Lumabas</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Buksan ang Kiriha</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>
@@ -439,6 +439,8 @@
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Update ng software</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">Nasa pinakabagong bersyon ka na</x:String>
   <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">Hindi masuri ang mga update dahil hindi na-install sa Velopack ang kopyang ito.</x:String>
+  <x:String x:Key="Text.Update.Processing" xml:space="preserve">May tumatakbong pagproseso ng AI (super-resolution o pagpapaganda ng video). Magre-restart ang Kiriha kapag nag-update at maaantala ito, kaya suriin muli kapag tapos na.</x:String>
+  <x:String x:Key="Text.Update.WaitingForProcessing" xml:space="preserve">Magsisimula ang update kapag natapos ang pagproseso ng AI</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Compact view</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Mga detalye</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Sobrang laking icon</x:String>
@@ -476,6 +478,9 @@
   <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Palakihin nang 4 na beses ang napiling larawan at i-save bilang hiwalay na PNG sa parehong folder</x:String>
   <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML super-resolution na modelo</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Magsimula rito. Mabilis, para sa mga larawan at imahe mula sa web</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Tapat sa orihinal. Para sa mga larawan ng tao at larawang gusto mong itago (ilang beses na mas matagal)</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Mas malinaw na gilid at tekstura. Para sa tanawin at malabong larawan (ilang beses na mas matagal)</x:String>
   <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Mananatili ang orihinal at ise-save ang hiwalay na PNG. Mananatili ang mga na-download na modelo kapag naka-off.</x:String>
   <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Dina-download ang modelong {0}… {1:P0}</x:String>
   <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Pinapalaki gamit ang {0}… {1}/{2}</x:String>
@@ -488,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">I-configure ang mga feature na gumagamit ng machine learning.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Pagpapalaki ng larawan</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Gamitin ang ML na pagpapalaki</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Sa device na ito pinoproseso ang mga larawan. Kapag binuksan, ida-download ang napiling modelo.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Pinoproseso ang mga larawan sa PC na ito o sa piniling PC. Kung sa PC na ito magpoproseso, ida-download ang napiling modelo kapag binuksan.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Laki ng download</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Naka-off</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Naka-on</x:String>
@@ -503,6 +508,79 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Mababa</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Karaniwan</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Mataas</x:String>
+  <x:String x:Key="Text.Status.MlConnecting" xml:space="preserve">Kumokonekta sa {0}…</x:String>
+  <x:String x:Key="Text.Status.MlQueued" xml:space="preserve">Naghihintay sa {0}… ika-{1} sa pila</x:String>
+  <x:String x:Key="Text.Status.MlSending" xml:space="preserve">Ipinapadala ang larawan sa {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteDownloading" xml:space="preserve">Dina-download ng {0} ang modelong {1}… {2:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteProcessing" xml:space="preserve">Pinapalaki ng {0} gamit ang {1}… {2}/{3}</x:String>
+  <x:String x:Key="Text.Status.MlReceiving" xml:space="preserve">Tinatanggap ang larawan mula sa {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessingFallback" xml:space="preserve">Hindi makakonekta sa {0}, pinapalaki sa PC na ito… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Masyadong malaki ang larawan. Hanggang humigit-kumulang {0} megapixel lang ang kayang i-upscale</x:String>
+  <x:String x:Key="Text.MlRemote.Unreachable" xml:space="preserve">Hindi makakonekta sa {0}. Tiyaking naka-on ang pagpapahiram ng GPU sa Kiriha sa PC na iyon</x:String>
+  <x:String x:Key="Text.MlRemote.Disconnected" xml:space="preserve">Naputol ang koneksyon sa {0}</x:String>
+  <x:String x:Key="Text.MlRemote.NotPaired" xml:space="preserve">Hindi pa pinapayagan ng {0} ang PC na ito. Idagdag muli ang PC sa Mga Setting</x:String>
+  <x:String x:Key="Text.MlRemote.IdentityMismatch" xml:space="preserve">Hindi tumutugma ang {0} sa nakarehistrong PC. Idagdag muli ang PC sa Mga Setting</x:String>
+  <x:String x:Key="Text.MlRemote.Version" xml:space="preserve">Hindi magkatugma ang bersyon ng Kiriha sa {0}. I-update ang dalawang PC sa pinakabagong bersyon</x:String>
+  <x:String x:Key="Text.MlRemote.Refused" xml:space="preserve">Hindi pinayagan ng {0} ang koneksyon</x:String>
+  <x:String x:Key="Text.MlRemote.Busy" xml:space="preserve">Abala ang {0}. Subukan muli mamaya</x:String>
+  <x:String x:Key="Text.MlRemote.Failed" xml:space="preserve">Nabigo ang pagproseso sa {0}: {1}</x:String>
+  <x:String x:Key="Text.Settings.MlComputer" xml:space="preserve">PC na magpoproseso</x:String>
+  <x:String x:Key="Text.Settings.MlThisPc" xml:space="preserve">PC na ito</x:String>
+  <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Magdagdag ng PC…</x:String>
+  <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Alisin</x:String>
+  <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Iproseso sa PC na ito kapag hindi makakonekta sa kabilang PC</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Kapag ibang PC ang pinili, ipinapadala rito nang naka-encrypt ang orihinal na larawan at ibinabalik ang natapos na larawan. Sumusunod ang paggamit ng memory ng GPU sa setting ng PC na iyon.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Pagpapaganda ng video</x:String>
+  <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Pagandahin</x:String>
+  <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Palakihin ang video nang 2x, doblehin ang frame rate kung 30 fps pababa, at i-save sa hiwalay na file</x:String>
+  <x:String x:Key="Text.VideoEnhance.Preparing" xml:space="preserve">Inihahanda…</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonRunning" xml:space="preserve">Pinapaganda {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Downloading" xml:space="preserve">Dina-download ang mga kailangang file… {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Processing" xml:space="preserve">Pinapaganda ang {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ProcessingRemaining" xml:space="preserve">Pinapaganda ang {0}… {1:P0} (mga {2} pa)</x:String>
+  <x:String x:Key="Text.VideoEnhance.CancelTip" xml:space="preserve">Pindutin muli para kanselahin</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadConfirm" xml:space="preserve">Unang paggamit: ida-download ang ffmpeg at mga AI model (mga {0} MB lahat) mula sa GitHub at Hugging Face. Magpatuloy?</x:String>
+  <x:String x:Key="Text.VideoEnhance.Confirm" xml:space="preserve">{0}
+{1} → {2}
+Uri ng video: {3}
+Tinatayang laki: mga {4} (libre: {5})
+
+Mananatili ang orihinal, at ise-save ang resulta sa parehong folder nang walang nawawalang kalidad (FFV1 sa MKV). Hindi ito mape-play ng Kiriha at ng karaniwang player ng Windows, kaya buksan sa VLC o katulad. Inaabot ng maraming oras ang mahahabang video.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Maaaring kulang ang libreng espasyo.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Na-save: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Hindi napaganda ang video: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Hindi suportado ang format ng video na ito (hindi mako-convert ang HDR at mga video na may transparency).</x:String>
+  <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">Masyadong malaki ang video. Hanggang 4K lang ang kaya.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Sapat na ang resolution at frame rate ng video na ito.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">May ibang video na pinapaganda.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Itinigil dahil kulang ang libreng espasyo.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Maaaring hindi nabasa hanggang dulo ang orihinal. Suriin ang haba bago burahin ang orihinal.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">Hindi mabasa ang video. Maaaring sira ang file.</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">May na-download na file na hindi wasto. Subukan muli mamaya.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">May mga audio o subtitle track na hindi maisisilid sa MKV at hindi mase-save.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">Simulan</x:String>
+  <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Uri ng video</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Totoong kuha / pangkalahatan</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / ilustrasyon</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Magbukas ng video sa gallery o viewer at pindutin ang “Pagandahin”. Laging sa PC na ito ang pagproseso. Hindi nire-recompress nang may bawas ang larawan, at kinokopya ang audio nang walang pagbabago.</x:String>
+  <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Pagpapahiram ng GPU</x:String>
+  <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Ipahiram ang GPU ng PC na ito sa ibang PC</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Nagpapalaki ng mga larawan para sa mga PC na pinayagan mo habang tumatakbo ang Kiriha. Hindi sine-save sa file ang mga natanggap na larawan. Kung magtanong ang Windows Firewall, payagan ang access.</x:String>
+  <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">Tumatanggap ng mga kahilingan (pangalan ng PC na ito: {0})</x:String>
+  <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Hindi masimulan ang pagtanggap ng mga kahilingan: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">Mga pinayagang PC</x:String>
+  <x:String x:Key="Text.MlPair.Title" xml:space="preserve">Magdagdag ng PC</x:String>
+  <x:String x:Key="Text.MlPair.Searching" xml:space="preserve">Naghahanap ng mga PC sa parehong network…</x:String>
+  <x:String x:Key="Text.MlPair.SearchDone" xml:space="preserve">I-on ang pagpapahiram ng GPU sa Kiriha sa kabilang PC, pagkatapos ay piliin ito sa listahan o ilagay ang pangalan nito.</x:String>
+  <x:String x:Key="Text.MlPair.Address" xml:space="preserve">Pangalan ng PC o IP address</x:String>
+  <x:String x:Key="Text.MlPair.Connect" xml:space="preserve">Kumonekta</x:String>
+  <x:String x:Key="Text.MlPair.Compare" xml:space="preserve">Tiyaking parehong numero ang ipinapakita ng {0}, pagkatapos ay payagan sa dalawang PC.</x:String>
+  <x:String x:Key="Text.MlPair.Waiting" xml:space="preserve">Hinihintay na payagan ng {0} ang koneksyon…</x:String>
+  <x:String x:Key="Text.MlPair.RequestTitle" xml:space="preserve">Payagan ang paggamit ng GPU?</x:String>
+  <x:String x:Key="Text.MlPair.RequestMessage" xml:space="preserve">Gustong gamitin ng {0} ang GPU ng PC na ito. Payagan kung parehong numero ang nasa kabilang screen.
+
+{1}</x:String>
+  <x:String x:Key="Text.MlPair.Allow" xml:space="preserve">Payagan</x:String>
   <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Text document</x:String>
   <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown document</x:String>
   <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} file</x:String>

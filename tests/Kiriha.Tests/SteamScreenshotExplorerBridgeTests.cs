@@ -26,6 +26,29 @@ public sealed class SteamScreenshotExplorerBridgeTests
         => Assert.False(SteamScreenshotExplorerBridge.IsSteamScreenshotPath(path));
 
     [Fact]
+    public void Steamが前面の後にKirihaが前面になったら起点を残さない()
+    {
+        var origin = SteamScreenshotExplorerBridge.SteamOrigin.OtherForeground("steam.exe")
+            .AfterUnhandledExplorer(1_000);
+        Assert.True(origin.IsActive(2_000));
+
+        origin = SteamScreenshotExplorerBridge.SteamOrigin.OtherForeground("Kiriha.exe");
+
+        Assert.False(origin.IsActive(2_000));
+        Assert.Equal(0u, SteamScreenshotExplorerBridge.ForegroundHookFlags & SteamScreenshotExplorerBridge.WineventSkipOwnProcess);
+    }
+
+    [Fact]
+    public void 直接のSteam起点は期限付きのprobeへ移る()
+    {
+        var origin = SteamScreenshotExplorerBridge.SteamOrigin.OtherForeground("steamwebhelper.exe")
+            .AfterUnhandledExplorer(1_000);
+
+        Assert.Equal((false, true, false), (origin.IsDirect, origin.IsActive(6_000), origin.IsActive(6_001)));
+        Assert.Equal(origin, origin.AfterUnhandledExplorer(5_000));
+    }
+
+    [Fact]
     public void Variantは64bitのVARIANTと同じ24バイト()
     {
         var variant = typeof(SteamScreenshotExplorerBridge)

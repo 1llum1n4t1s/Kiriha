@@ -27,9 +27,6 @@ public sealed partial class NewFileItemViewModel : ObservableObject
         _icon = icon;
     }
 
-    /// <summary>組み込み項目か（利用者の項目と同じく削除できるが、「初期の項目を戻す」で復元できる）。</summary>
-    public bool IsPreset => _preset is not null;
-
     /// <summary>一覧とメニューに出す名前。組み込み項目は現在の言語の名前。</summary>
     public string DisplayName => _preset is { } preset
         ? preset.DisplayName

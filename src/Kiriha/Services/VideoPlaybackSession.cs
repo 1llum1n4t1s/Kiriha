@@ -162,22 +162,19 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         IMFMediaEngineClassFactory? factory = null;
         IMFAttributes? attributes = null;
         VideoPlaybackSession? session = null;
-        // セッションを作れたら wicFactory の解放責任はセッション側（Dispose）へ移る
         var wicFactoryOwnedBySession = false;
         try
         {
             if (MediaEngineInterop.CoCreateInstance(
                     MediaEngineInterop.ClsidWicImagingFactory,
                     0,
-                    1 /* CLSCTX_INPROC_SERVER */,
+                    1 ,
                     MediaEngineInterop.IidIWicImagingFactory,
                     out var wicPointer) < 0 || wicPointer == 0)
             {
                 return null;
             }
 
-            // RCW はすべて UniqueInstance で作る（ComRelease.Wrap）。None で作ると finally / Dispose の
-            // ComRelease.Release が効かず、参照がファイナライザまで残る。Wrap は生ポインターも解放する。
             wicFactory = ComRelease.Wrap<IWICImagingFactory>(wicPointer);
 
             if (MediaEngineInterop.CoCreateInstance(
@@ -202,7 +199,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
                 return null;
             }
 
-            // 生ポインターの所有権は Wrap へ移る（以前のように finally で別途 Release すると二重解放になる）。
             attributes = ComRelease.Wrap<IMFAttributes>(attributesPointer);
 
             var notify = new EngineNotify();
@@ -210,7 +206,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
 
             if (attributes.SetUnknown(MediaEngineInterop.AttributeMediaEngineCallback, notifyComPointer) < 0
                 || attributes.SetUINT32(MediaEngineInterop.AttributeVideoOutputFormat, MediaEngineInterop.DxgiFormatB8G8R8A8Unorm) < 0
-                // 動画を送るたびに engine を作り直すので、前の解放が終わってから次を作れるようにする
                 || attributes.SetUINT32(MediaEngineInterop.AttributeSynchronousClose, 1) < 0)
             {
                 Marshal.Release(notifyComPointer);
@@ -232,8 +227,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
 
             session = new VideoPlaybackSession(engine, wicFactory, notify, notifyComPointer);
             wicFactoryOwnedBySession = true;
-            // ここから notify の生ポインターもセッションが所有する。Open が例外を投げた場合も
-            // catch で session.Dispose() するため、ローカル側から二重解放しない。
             notifyComPointer = 0;
             if (!session.Open(path))
             {
@@ -252,7 +245,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             }
             else
             {
-                // セッションへ所有権を渡す前に失敗した。engine と notify の生ポインターはここで手放す。
                 ComRelease.Release(engine);
                 if (notifyComPointer != 0)
                 {
@@ -263,7 +255,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         }
         finally
         {
-            // engine の生成にしか使わないので必ず手放す
             ComRelease.Release(attributes);
             ComRelease.Release(factory);
             if (!wicFactoryOwnedBySession)
@@ -287,7 +278,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             return false;
         }
 
-        // 前のファイルの状態を落とす（転送先は新しい映像サイズが分かってから作り直す）
         DisposeBuffers();
         State = VideoPlaybackState.Loading;
         Duration = 0;
@@ -298,7 +288,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         _framesRendered = 0;
         ResetSeekState();
 
-        // SetSource の後に進めると、新しいファイルの通知まで捨てる。
         Interlocked.Increment(ref _sourceGeneration);
         var url = Marshal.StringToBSTR(path);
         try
@@ -367,7 +356,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         var clamped = Duration > 0 ? Math.Clamp(seconds, 0, Duration) : Math.Max(0, seconds);
         _seekTarget = clamped;
 
-        // 完了通知が来ないまま長時間残っている場合だけは、行列に積まず新しい要求として投げ直す
         if (_seekInFlight && Stopwatch.GetTimestamp() - _seekIssuedAt < SeekWatchdogTicks)
         {
             _pendingSeek = clamped;
@@ -385,7 +373,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         _seekIssuedAt = Stopwatch.GetTimestamp();
         if (_engine.SetCurrentTime(seconds) < 0)
         {
-            // 要求自体が弾かれたときは完了通知も来ないので、その場で下ろす
             _seekInFlight = false;
         }
     }
@@ -447,9 +434,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             return false;
         }
 
-        // 転送先はイベント（LOADEDMETADATA / CANPLAY）で用意するが、その時点ではまだ
-        // HasVideo / GetNativeVideoSize が 0 を返すことがある。1 回取りこぼすと以後ずっと
-        // 映像が出ないままになるので、フレームを引く直前にも取り直す。
         if (_frameSize.Width <= 0)
         {
             PrepareBuffers();
@@ -460,7 +444,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             }
         }
 
-        // S_OK 以外（S_FALSE = まだ次のフレームが無い）は何もしない
         var forced = _forceNextFrame;
         if (!forced)
         {
@@ -491,7 +474,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         var transfer = _engine.TransferVideoFrame(_wicFramePointer, 0, destination, 0);
         if (transfer < 0 || !CopyToBackBuffer())
         {
-            // 毎フレーム出すとログが溢れるので、最初の 1 回だけ理由を残す
             if (!_transferFailureLogged)
             {
                 _transferFailureLogged = true;
@@ -503,8 +485,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             return false;
         }
 
-        // 表と裏を入れ替える。同じインスタンスを描き換えるとバインディングが変化を検知できないため、
-        // 2 枚を交互に差し替えて必ず「別のインスタンス」を見せる。
         (_frontBuffer, _backBuffer) = (_backBuffer, _frontBuffer);
         CurrentFrame = _frontBuffer;
         _framesRendered++;
@@ -557,9 +537,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             return;
         }
 
-        // 転送先は縦横とも偶数にする。YUV 4:2:0 の色差は 2x2 画素まとめなので、奇数サイズの
-        // 転送先を渡すと色変換が成立せず、フレームは届くのに中身が真っ黒になる
-        // （1920x802 の動画で 1280x535 を要求して踏んだ）。
         var width = MakeEven((int)Math.Min(nativeWidth, MaxFrameWidth));
         var height = MakeEven((int)Math.Round(width * (double)nativeHeight / nativeWidth));
         var size = new PixelSize(width, height);
@@ -586,9 +563,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             return;
         }
 
-        // 所有権: out で受けた生ポインターの参照は _wicFramePointer が持ち（TransferVideoFrame へ毎フレーム渡す）、
-        // DisposeBuffers で Marshal.Release する。RCW（CopyPixels 用）は借用版の UniqueInstance で作り、
-        // 自分が AddRef した分を DisposeBuffers の ComRelease.Release で落とす。
         IWICBitmap wicBitmap;
         try
         {
@@ -596,7 +570,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         }
         catch (Exception ex)
         {
-            // UI スレッドのイベント処理から呼ばれるため投げ返さない。転送先が無いままなら絵が出ないだけで済む。
             Logger.LogException("動画フレームの転送先ビットマップを準備できませんでした", ex);
             Marshal.Release(wicPointer);
             return;
@@ -617,7 +590,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             _wicFramePointer = 0;
         }
 
-        // 生成された RCW は ComObject で IDisposable を実装していないため、明示的に参照を落とす
         ComRelease.Release(_wicFrame);
         _wicFrame = null;
         _frontBuffer = null;
@@ -666,7 +638,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
             case MediaEngineInterop.EventDurationChange:
                 Duration = Sanitize(_engine.GetDuration());
                 break;
-            // 世代を進めた後に届く前のファイルの通知もあるので、実際の状態を確かめる。
             case MediaEngineInterop.EventEnded when _engine.IsEnded() != 0:
                 Ended?.Invoke(this, EventArgs.Empty);
                 break;
@@ -696,8 +667,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
 
         DisposeBuffers();
 
-        // engine を GC まで生かしておくと、MF_MEDIA_ENGINE_SYNCHRONOUS_CLOSE を立てた意図
-        // （前の engine の解放が終わってから次を作る）が崩れるので、ここで確定的に手放す。
         ComRelease.Release(_engine);
         ComRelease.Release(_wicFactory);
 

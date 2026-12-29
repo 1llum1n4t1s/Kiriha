@@ -17,7 +17,10 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
     private const uint EventObjectNameChange = 0x800C;
     private const int ObjIdWindow = 0;
     private const uint WineventOutOfContext = 0x0000;
-    private const uint WineventSkipOwnProcess = 0x0002;
+    internal const uint WineventSkipOwnProcess = 0x0002;
+
+    /// <summary>Kiriha 自身が前面になったことも受け取り、Steam の起点を消す。</summary>
+    internal const uint ForegroundHookFlags = WineventOutOfContext;
     private const uint WmClose = 0x0010;
     private const uint WmQuit = 0x0012;
     private const int SwHide = 0;
@@ -54,8 +57,7 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
     private nint _foregroundHook;
     private nint _objectHook;
     private uint _threadId;
-    private string? _lastForegroundProcessName;
-    private long _steamProbeDeadlineMilliseconds;
+    private SteamOrigin _origin;
     private int _disposed;
 
     public SteamScreenshotExplorerBridge(Action<string> openFolder)
@@ -152,6 +154,24 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
     internal static bool IsSteamProbeActive(long deadlineMilliseconds, long nowMilliseconds)
         => deadlineMilliseconds > 0 && nowMilliseconds <= deadlineMilliseconds;
 
+    /// <summary>
+    /// 「Steam の操作から開かれた Explorer か」を判断する起点の状態。既定値は起点なし。
+    /// </summary>
+    internal readonly record struct SteamOrigin(string? LastForegroundProcessName, long ProbeDeadlineMilliseconds)
+    {
+        public bool IsDirect => IsSteamForegroundProcess(LastForegroundProcessName);
+
+        public bool IsActive(long nowMilliseconds)
+            => IsDirect || IsSteamProbeActive(ProbeDeadlineMilliseconds, nowMilliseconds);
+
+        /// <summary>Explorer 以外が前面になった。Kiriha 自身を含め、直前の起点と probe を置き換える。</summary>
+        public static SteamOrigin OtherForeground(string? processName) => new(processName, 0);
+
+        /// <summary>Explorer が前面になったが処理しなかった。直接の Steam 起点は期限付きの probe へ移す。</summary>
+        public SteamOrigin AfterUnhandledExplorer(long nowMilliseconds)
+            => new(null, IsDirect ? nowMilliseconds + SteamProbeWindowMilliseconds : ProbeDeadlineMilliseconds);
+    }
+
     private unsafe void MonitorThread()
     {
         var initialized = ComApartment.CoInitializeEx(0, CoinitApartmentThreaded) >= 0;
@@ -160,7 +180,7 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
             _threadId = GetCurrentThreadId();
             _ = PeekMessageW(out _, 0, 0, 0, PmNoRemove);
             MonitorThreadOwners[_threadId] = new WeakReference<SteamScreenshotExplorerBridge>(this);
-            _lastForegroundProcessName = TryGetTopLevelProcessName(GetForegroundWindow());
+            _origin = SteamOrigin.OtherForeground(TryGetTopLevelProcessName(GetForegroundWindow()));
 
             _foregroundHook = SetWinEventHook(
                 EventSystemForeground,
@@ -169,7 +189,7 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
                 &WinEvent,
                 0,
                 0,
-                WineventOutOfContext | WineventSkipOwnProcess);
+                ForegroundHookFlags);
             RegisterOwnedHook(_foregroundHook);
 
             _objectHook = SetWinEventHook(
@@ -187,8 +207,6 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
                 Logger.Log("Steam スクリーンショット用 Explorer 監視の一部を登録できませんでした", LogLevel.Warning);
             }
 
-            // フックを先に登録してから初期一覧を取る。逆順だと、その隙間に作られた既存 Explorer を
-            // 見失い、後の Steam 操作で再利用された際に新規ウィンドウと誤判定してしまう。
             _enumeratingBridge = this;
             try
             {
@@ -316,15 +334,12 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
                 return;
             }
 
-            if (!HasSteamOrigin(Environment.TickCount64))
+            if (!_origin.IsActive(Environment.TickCount64))
             {
-                // Steam 起点でない時点から存在するウィンドウは、後でタブとして再利用されても閉じない。
                 _initialExplorerWindows.Add(hwnd);
                 return;
             }
 
-            // CREATE 時点ではクラス名がまだ付いていないことがあるため、最初に Explorer と確認できた
-            // イベントで、Steam 起点より前から知られていた HWND かどうかを判定する。
             if (!_initialExplorerWindows.Contains(hwnd))
             {
                 _newExplorerWindows.Add(hwnd);
@@ -332,8 +347,6 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
 
             if (TryHandleSteamExplorer(hwnd))
             {
-                // CREATE / NAMECHANGE で先に処理できた場合も、一つの Steam 操作を別の Explorer へ
-                // 使い回さないよう起点情報をここで消費する。
                 ConsumeSteamOrigin();
             }
         }
@@ -347,17 +360,12 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
     {
         if (!IsCabinetWindow(hwnd))
         {
-            _lastForegroundProcessName = TryGetTopLevelProcessName(hwnd);
-            _steamProbeDeadlineMilliseconds = 0;
+            _origin = SteamOrigin.OtherForeground(TryGetTopLevelProcessName(hwnd));
             return;
         }
 
-        // Explorer 自身を現在値へ書き込む前に、直前のトップレベルウィンドウを起点として評価する。
-        // パスがまだ ShellWindows に現れていなければ、この時点からだけ短い再試行期限を設ける。
         var now = Environment.TickCount64;
-        var directSteamOrigin = IsSteamForegroundProcess(_lastForegroundProcessName);
-        var activeProbe = IsSteamProbeActive(_steamProbeDeadlineMilliseconds, now);
-        if (directSteamOrigin || activeProbe)
+        if (_origin.IsActive(now))
         {
             if (!_initialExplorerWindows.Contains(hwnd))
             {
@@ -369,31 +377,16 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
                 ConsumeSteamOrigin();
                 return;
             }
-
-            if (directSteamOrigin)
-            {
-                _steamProbeDeadlineMilliseconds = now + SteamProbeWindowMilliseconds;
-            }
         }
         else
         {
-            // Steam 操作より前から見えていた Explorer は、後で同じ HWND が再利用されても閉じない。
             _initialExplorerWindows.Add(hwnd);
         }
 
-        // 直接の Steam 起点は期限付き probe へ移したので、以後は期限判定だけを使う。
-        _lastForegroundProcessName = null;
+        _origin = _origin.AfterUnhandledExplorer(now);
     }
 
-    private bool HasSteamOrigin(long nowMilliseconds)
-        => IsSteamForegroundProcess(_lastForegroundProcessName)
-           || IsSteamProbeActive(_steamProbeDeadlineMilliseconds, nowMilliseconds);
-
-    private void ConsumeSteamOrigin()
-    {
-        _lastForegroundProcessName = null;
-        _steamProbeDeadlineMilliseconds = 0;
-    }
+    private void ConsumeSteamOrigin() => _origin = default;
 
     private bool TryHandleSteamExplorer(nint hwnd)
     {
@@ -723,7 +716,6 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
         }
     }
 
-    // 64bit の VARIANT は 24 バイト。値渡しするため、小さいと呼び出し規約がずれる。
     [StructLayout(LayoutKind.Explicit, Size = 24)]
     private struct Variant
     {

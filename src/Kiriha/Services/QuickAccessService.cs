@@ -113,8 +113,6 @@ internal static partial class QuickAccessService
             return false;
         }
 
-        // RCW は UniqueInstance で作る（ComRelease.Wrap）。None で作ると finally の Release が効かず、
-        // 参照が STA 終了後のファイナライザまで残る。
         var root = ComRelease.Wrap<IShellItem>(rootPtr);
         IEnumShellItems? enumItems = null;
         try
@@ -139,8 +137,6 @@ internal static partial class QuickAccessService
                     return false;
                 }
 
-                // itemPtr は下の SHGetIDListFromObject でも生ポインターのまま使うため、所有権はこのループが
-                // 持ち続けて finally で Release する。RCW は借用版で作り、自分の参照だけを落とす。
                 IShellItem? item = null;
                 try
                 {
@@ -182,10 +178,6 @@ internal static partial class QuickAccessService
 
     private static Snapshot EnumerateQuickAccess()
     {
-        // クイックアクセスの namespace extension は列挙に STA を要求することがあり、
-        // Task.Run の ThreadPool（MTA）から呼ぶと SHCreateItemFromParsingName / BindToHandler が
-        // 環境・タイミング依存で失敗して「時々フォールバック 6 項目になる」という再現しづらい
-        // 不具合になる（MTA での CoInitializeEx だけでは不十分だった）。専用 STA スレッドで列挙する。
         var result = ExecuteOnStaThread(
             EnumerateQuickAccessCore,
             EnumerationTimeout,
@@ -251,11 +243,8 @@ internal static partial class QuickAccessService
             throw new COMException("クイックアクセスの Shell 項目を取得できませんでした", hr);
         }
 
-        // RCW は UniqueInstance で作る（ComRelease.Wrap）。None で作ると finally の Release が効かず、
-        // 参照が STA 終了後のファイナライザまで残る。
         var root = ComRelease.Wrap<IShellItem>(rootPtr);
 
-        // 列挙で作った RCW は、この専用 STA スレッドが生きているうちに手放す
         IEnumShellItems? enumItems = null;
         try
         {
@@ -267,7 +256,6 @@ internal static partial class QuickAccessService
 
             enumItems = ComRelease.Wrap<IEnumShellItems>(enumPtr);
 
-            // 重複排除はリスト線形照合だと O(m²) になるため HashSet で行う（フォルダーとファイルで別集合）
             var seenFolders = new HashSet<string>(WindowsPathIdentity.Instance);
             var seenRecent = new HashSet<string>(WindowsPathIdentity.Instance);
 
@@ -293,7 +281,6 @@ internal static partial class QuickAccessService
 
                 try
                 {
-                    // クイックアクセスの列挙にはフォルダーと「最近使用したファイル」が混ざる
                     var kind = GetItemKind(item);
                     if (kind == ItemKind.Unsupported)
                     {
@@ -346,8 +333,6 @@ internal static partial class QuickAccessService
             return ItemKind.Unsupported;
         }
 
-        // ZIP などは FOLDER と STREAM を同時に持つ。Kiriha のタブで直接列挙できる
-        // 実フォルダーだけをフォルダー扱いし、コンテナー型ファイルは最近使ったファイルへ回す。
         return (attributes & SfgaoFolder) != 0 && (attributes & SfgaoStream) == 0
             ? ItemKind.Folder
             : ItemKind.File;
@@ -392,7 +377,6 @@ internal static partial class QuickAccessService
             }
         }
 
-        // 認証を拒否した共有は確かめられないので、項目を残す。
         static bool Exists(string path)
         {
             try

@@ -96,7 +96,6 @@ internal static partial class ShellDisplayService
                 return null;
             }
 
-            // szTypeName は szDisplayName[260] の直後。
             var name = Marshal.PtrToStringUni(buffer + DisplayNameOffset + (260 * 2));
             return string.IsNullOrWhiteSpace(name) ? null : name;
         }
@@ -155,16 +154,11 @@ internal static partial class ShellDisplayService
         string fallbackName,
         FileAttributes? attributes = null)
     {
-        // ドライブ直下は既存の「C:\」表記を保つ。PC のドライブ一覧は GetDriveLabel が
-        // Shell のボリューム表示名を別途使っている。
         if (string.IsNullOrEmpty(path) || WindowsPathIdentity.IsRoot(path))
         {
             return fallbackName;
         }
 
-        // desktop.ini の LocalizedResourceName / IconResource は、フォルダーに ReadOnly または
-        // System 属性が付いているときだけ Explorer が解釈する。列挙で属性を取得済みなら、
-        // それ以外の通常フォルダーに SHGetFileInfo を重ねない。
         if (attributes is { } value
             && (value & (FileAttributes.ReadOnly | FileAttributes.System)) == 0)
         {
@@ -180,7 +174,6 @@ internal static partial class ShellDisplayService
     /// </summary>
     internal static string FormatByteSize(long size)
     {
-        // StrFormatByteSizeW の出力は最長でも十数文字。64 文字あれば足りる。
         const int BufferChars = 64;
         var buffer = Marshal.AllocHGlobal(BufferChars * 2);
         try

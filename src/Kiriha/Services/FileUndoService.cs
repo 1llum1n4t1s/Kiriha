@@ -59,8 +59,6 @@ internal static class FileUndoService
     private static readonly List<FileHistoryEntry> UndoEntries = [];
     private static readonly List<FileHistoryEntry> RedoEntries = [];
     private static readonly Lock Gate = new();
-    // 通常の利用者操作が 1 件記録されるごとに進める。Undo / Redo 自身では進めないため、
-    // 非同期の履歴操作中に別操作が完了したことだけを見分けられる。
     private static long NewOperationVersion;
 
     public static bool CanUndo
@@ -196,7 +194,6 @@ internal static class FileUndoService
         lock (Gate)
         {
             Push(UndoEntries, entry);
-            // 新しい利用者操作の後に古い Redo を実行すると、既に別用途へ変わったパスを壊し得る。
             RedoEntries.Clear();
             NewOperationVersion++;
         }
@@ -229,9 +226,6 @@ internal static class FileUndoService
         {
             if (expectedNewOperationVersion != NewOperationVersion)
             {
-                // Undo の途中で新しい操作が終わったとき、既に一部だけ戻せなかった項目は
-                // その新しい操作より古い位置へ残す。一方、Redo は新操作で無効になるため、
-                // 再実行途中だった項目も含めて復活させない。
                 if (keepRemainingAfterNewOperation && remainingSource is not null && remainingSource.ItemCount > 0)
                 {
                     var newEntries = Math.Min(

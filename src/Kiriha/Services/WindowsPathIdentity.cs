@@ -115,8 +115,6 @@ internal sealed class WindowsPathIdentity : IEqualityComparer<string>
                 return false;
             }
 
-            // 複数のドライブ / 共有ルートは、文字列の親フォルダーでは安全に同一性を示せない。
-            // シェル項目を省略して Kiriha 共通操作だけを残す方が、別の IShellFolder を混ぜるより安全。
             if (string.IsNullOrEmpty(currentParent))
             {
                 return false;
@@ -158,20 +156,17 @@ internal sealed class WindowsPathIdentity : IEqualityComparer<string>
     /// <summary>連続した区切りを1つへ畳む。UNC の先頭 <c>\\</c> だけは意味を持つので保持する。</summary>
     private static string CollapseSeparators(string path)
     {
-        // UNC 判定用に先頭の区切りを保ったまま、それ以降の重複だけを畳む。
         var leading = 0;
         while (leading < path.Length && path[leading] == Path.DirectorySeparatorChar)
         {
             leading++;
         }
 
-        // 正規形の入力は割り当てずにそのまま返す。
         if (leading <= 2 && path.AsSpan(leading).IndexOf(@"\\") < 0)
         {
             return path;
         }
 
-        // 先頭が区切り2つ以上なら UNC として \\ に正規化、1つならそのまま、0 なら無し。
         var prefix = leading >= 2 ? @"\\" : path[..leading];
         var builder = new System.Text.StringBuilder(path.Length);
         builder.Append(prefix);

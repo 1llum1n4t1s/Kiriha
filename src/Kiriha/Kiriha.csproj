@@ -64,6 +64,8 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="PDFtoImage" Version="6.1.0" />
+    <!-- 動画の補間モデルの配布形式（7z）を展開する。Windows 10 の tar は 7z を扱えない。 -->
+    <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="SuperLightLogger" Version="1.0.24" />
     <PackageReference Include="VelopackUpdateDialog.Avalonia" Version="1.0.29" />
   </ItemGroup>

@@ -90,11 +90,6 @@ public sealed partial class BookmarkNode : ObservableObject
     [JsonIgnore]
     public string TooltipText => Path is { Length: > 0 } path ? path : DisplayName;
 
-    // 以下は表示用で settings.json には出さない（[property: JsonIgnore]）。
-    // アイコンの解決は Directory.Exists やシェル呼び出しを伴いバックグラウンドで行うため、
-    // 後から届いた結果をツリーへ反映できるよう変更通知付きにしてある
-    // （コレクションを作り直す方式にすると、フォルダーノードの開閉状態が毎回失われる）。
-
     /// <summary>絵文字アイコンセットでの表示文字。画像アイコンが無いときの表示でもある。</summary>
     [ObservableProperty]
     [property: JsonIgnore]

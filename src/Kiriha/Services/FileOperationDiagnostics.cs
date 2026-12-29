@@ -140,7 +140,6 @@ internal static partial class FileOperationDiagnostics
         }
         catch (Exception)
         {
-            // 取れない属性は null のまま出す。
         }
 
         if (fileAttributes is { } attributes && (attributes & ReparsePointAttribute) != 0)
@@ -159,7 +158,6 @@ internal static partial class FileOperationDiagnostics
         }
         catch (Exception)
         {
-            // UNC など DriveInfo で扱えない場合は null のまま出す。
         }
 
         var volumePath = TryGetVolumePath(path);
@@ -192,7 +190,6 @@ internal static partial class FileOperationDiagnostics
                 }
             }
 
-            // 一部の属性が立っていないと S_FALSE が返るが、値自体は有効。
             uint? attributes = item.GetAttributes(SfgaoQueryMask, out var value) >= 0 ? value : null;
             return new ShellItemInfo(parsingName, attributes);
         }
@@ -251,7 +248,6 @@ internal static partial class FileOperationDiagnostics
                 guid = ExtractVolumeGuid(new string(buffer));
             }
 
-            // 読み取り専用で開く。書き込みはしない。
             int? nuke = guid is null
                 ? null
                 : ReadDword(Registry.CurrentUser, @"Software\Microsoft\Windows\CurrentVersion\Explorer\BitBucket\Volume\" + guid, "NukeOnDelete");

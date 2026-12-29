@@ -18,7 +18,7 @@ gh workflow run release.yml --repo 1llum1n4t1s/Kiriha --ref v<version> -f skip_u
 
 - 署名は Sigilune（`scripts/Sigilune.Common.ps1`、Certum のクラウド鍵を signtool の `/dlib` で使う。SimplySign Desktop は不要）。vpk がアプリと Velopack Setup に署名し、続いてスクリプトが、署名済み Setup を埋め込んだ新しい `Kiriha.Setup.exe` ラッパーに署名する。
 - x64 / ARM64 の Velopack 成果物を publish・署名し、Cloudflare R2 へアップロードし、固定 URL のキャッシュパージを要求し、不要なパッケージを削除する。
-- 完了の基準はアップロードの受理。キャッシュパージの失敗は既存の警告扱いのまま。公開ファイルのダウンロードや CDN の反映待ちはしない。
+- R2 上の実体は成果物ごとに S3 API で全文を取得してサイズと SHA-256 を照合し、不一致や取得失敗なら止める。キャッシュパージの失敗は既存の警告扱いのまま。公開 URL の再取得と CDN の反映待ちはしない。
 - Cloudflare の認証は `CLOUDFLARE_API_TOKEN`、ローカルでは `D:\Dev\Secret\secrets.json` から読む。
 - `../vps-web/deploy/lp-gateways/kiriha/worker.js` が、`kiriha.kagayoi.com` でランディングページと R2 上の更新ファイルの両方を配信する。
 
@@ -28,7 +28,7 @@ gh workflow run release.yml --repo 1llum1n4t1s/Kiriha --ref v<version> -f skip_u
 
 ```powershell
 pwsh -NoProfile -File scripts/release-local.ps1 -PreflightOnly
-if ($LASTEXITCODE -ne 0) { throw 'リリースの事前確認に失敗したよ。sigilune status での登録、ネットワーク、Cloudflare 認証、Wrangler の状態を確認してから /vava を再実行してね' }
+if ($LASTEXITCODE -ne 0) { throw 'リリースの事前確認に失敗したよ。sigilune status での登録、ネットワーク、Cloudflare 認証（R2 バケットとゾーンの読み取り）、vpk の取得を確認してから /vava を再実行してね' }
 pwsh -NoProfile -File scripts/release-local.ps1
 ```
 
@@ -43,7 +43,7 @@ pwsh -NoProfile -File scripts/release-local.ps1
 `CHANGELOG.md` は利用者向けのリリースノートで、リリースのたびに節を足す。`vava` は既存の changelog だけを更新し、新規作成はしないので、ファイルを削除しない。
 
 - 日本語で、利用者に見える変化を書く（変えたクラス名ではない）。
-- 完了済みで未リリースの作業は `## 未リリース` に置く。次のリリースがこれを版の見出しへ改名する。
+- 完了済みで未リリースの作業は `## [Unreleased]` に置く。次のリリースがこれを版の見出しへ改名する。
 - `README.md` も利用者向け（導入・機能・設定・ショートカット・トラブルシューティング）。開発者向けの事実は AGENTS.md と docs/agents/ に書く。
 
 ## 製品ページの配信

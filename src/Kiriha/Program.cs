@@ -19,25 +19,24 @@ internal static partial class Program
     private static readonly string ActivationPipeName = BuildActivationPipeName(GetCurrentSessionId());
     private const string AppUserModelId = "velopack.Kiriha";
     private const string LegacyStartMenuFolderName = "1llum1n4t1s";
-    // 起動通知の受け渡しを保護するロック。ハンドラ登録とパイプ受信の check-then-act を同一
-    // クリティカルセクションに入れ、起動直後の競合で通知が消失する（lost-wakeup）のを防ぐ。
-    private static readonly Lock ActivationGate = new();
-    private static Action<string[]>? _activationHandler;
-    /// <summary>
-    /// UI がハンドラを登録する前に届いた起動要求。単一のフィールドへ上書きしていたときは、
-    /// 登録前に 2 つ目以降の起動が来ると先着の引数が捨てられ、そのフォルダーが開かなかった。
-    /// 到着順に貯めて、登録時にまとめて配送する。
-    /// </summary>
-    private static readonly List<string[]> PendingActivationArgs = [];
+    private static readonly ActivationInbox Activations = new();
 
-    /// <summary>ハンドラが登録されないまま貯まり続けないよう上限を設ける（受信側の引数上限と同じ考え方）。</summary>
-    private const int MaxPendingActivations = 8;
+    /// <summary>受信側が UI の処理開始を待つ上限。超えたら UI が忙しいだけとみなして受領を返す。</summary>
+    private static readonly TimeSpan ActivationUiWait = TimeSpan.FromSeconds(2);
+
+    /// <summary>送信側が受領を待つ上限。受信側の <see cref="ActivationUiWait"/> より長くする。</summary>
+    private static readonly TimeSpan ActivationAckWait = TimeSpan.FromSeconds(5);
+
+    /// <summary>終了中の Kiriha がいるときなどに、送信側が起動要求を渡し直し続ける期限。</summary>
+    private static readonly TimeSpan ActivationForwardDeadline = TimeSpan.FromSeconds(30);
+
+    /// <summary>移行時の再起動へ渡す引数の長さの上限。Windows のコマンドライン上限（32767 文字）から
+    /// 実行ファイルのパスと専用オプションの分を引いた値。</summary>
+    internal const int MaxRestartArgumentsLength = 32767 - 2048;
 
     /// <summary>Windows の拡張パス上限を超える入力を起動通知へ保持しない。</summary>
     private const int MaxActivationArgumentLength = 32767;
 
-    // 起動通知パイプの整合性ラベルを「中」へ下げるための定数（TryAllowMediumIntegrityClients 参照）。
-    // ML = mandatory label / NW = no-write-up / ME = medium mandatory level。
     private const string MediumIntegritySddl = "S:(ML;;NW;;;ME)";
     private const uint SddlRevision1 = 1;
     private const int SeKernelObject = 6;
@@ -48,7 +47,31 @@ internal static partial class Program
 
     internal static string[] MigrationRestartArguments()
     {
-        lock (ActivationGate) return [.. StartupArgs, .. PendingActivationArgs.SelectMany(args => args)];
+        string[] all = [.. StartupArgs, .. Activations.PauseAndGetPending()];
+        var fitted = FitCommandLine(all, MaxRestartArgumentsLength);
+        if (fitted.Length < all.Length)
+        {
+            Logger.Log($"移行後の再起動へ渡せる長さを超えたため、{all.Length - fitted.Length} 件の起動引数を引き継ぎません", LogLevel.Warning);
+        }
+
+        return fitted;
+    }
+
+    /// <summary>引用符を付けて 1 本のコマンドラインにしても <paramref name="maxLength"/> に収まる先頭からの引数を返す。</summary>
+    internal static string[] FitCommandLine(string[] args, int maxLength)
+    {
+        var length = 0;
+        var count = 0;
+        foreach (var arg in args)
+        {
+            length += arg.Contains('"')
+                ? (arg.Length * 2) + 3
+                : arg.Length + 3 + (arg.Length - arg.TrimEnd('\\').Length);
+            if (length > maxLength) break;
+            count++;
+        }
+
+        return args[..count];
     }
 
     /// <summary>
@@ -69,9 +92,6 @@ internal static partial class Program
     {
         TrySetCurrentProcessAppUserModelId();
 
-        // グローバルな未処理例外をログに残す（多重防御）。async void ハンドラや fire-and-forget な
-        // Task で発生した例外は Main の try/catch には届かないため、ここで捕捉しないとユーザーの手元での
-        // クラッシュがログに残らず原因追跡が不能になる（Lhamiel と同方針）。
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
         {
             if (e.ExceptionObject is Exception ex) Logger.LogException("致命的なエラー（AppDomain）", ex);
@@ -82,8 +102,6 @@ internal static partial class Program
             e.SetObserved();
         };
 
-        // Velopack のブートストラップ（インストール / 更新 / アンインストール時のフック処理）。
-        // 更新適用直後の再起動などはここで処理され、通常起動時はそのまま通過する。
         VelopackApp.Build()
             .OnAfterInstallFastCallback(_ =>
             {
@@ -95,15 +113,11 @@ internal static partial class Program
             })
             .OnBeforeUninstallFastCallback(_ =>
             {
-                // アンインストール後に削除済み EXE への参照を残さないよう、
-                // Kiriha が HKCU に追加した Windows 統合を同期的に解除する。
                 WindowsIntegrationService.SetStartupEnabled(false);
                 WindowsIntegrationService.DisableShellIntegration();
             })
             .Run();
 
-        // Velopack のフック引数には触れず、通常起動のパスだけを起動元の作業ディレクトリで確定する。
-        // 初回起動と既存プロセスへの転送で、同じ絶対パスを使う。
         args = args.Select(ToAbsoluteDirectoryArgument).ToArray();
         StartupArgs = args;
         MoveCurrentDirectoryOutsideInstallTree();
@@ -119,20 +133,15 @@ internal static partial class Program
             return;
         }
 
-        // v1.0.10以前のStartMenu指定で作られたショートカットを、現在のStartMenuRootへ移す。
-        // 通常起動時にも補正し、旧版からの更新経路や既に更新済みの環境を取りこぼさない。
         MigrateLegacyStartMenuShortcut();
 
         using var instanceMutex = new Mutex(initiallyOwned: false, InstanceMutexName);
         var isFirstInstance = TryAcquireInstanceMutex(instanceMutex);
-        if (!isFirstInstance)
+        if (!isFirstInstance && !ForwardToExistingInstance(args, instanceMutex))
         {
-            AllowExistingInstanceForeground();
-            SignalExistingInstance(args);
             return;
         }
 
-        // 旧版が生存している間に不完全な状態を移さない。失敗時は設定読込みやログ作成へ進まない。
         try
         {
             AppStoragePaths.Initialize();
@@ -144,19 +153,22 @@ internal static partial class Program
             return;
         }
         Logger.Initialize();
-        // 自動更新で複数の版の記録が同じファイルに並ぶため、どの版と環境の記録かを残す。
         Logger.Log($"Kiriha {typeof(Program).Assembly.GetName().Version?.ToString(3) ?? "?"} を起動しました（{RuntimeInformation.OSDescription}、{RuntimeInformation.ProcessArchitecture}、UI言語 {System.Globalization.CultureInfo.CurrentUICulture.Name}）");
 
         _ = Task.Run(ListenForActivationAsync);
 
-        // ファイル操作やML処理を開始できる画面を作る前に引き継ぎ、移行中の強制終了を避ける。
-        // Setupはこのプロセスの終了と単一起動mutexの解放を待ってから移動する。
-        if (AutomaticStorageMigration.TryStartAsync(CancellationToken.None).GetAwaiter().GetResult()) return;
+        if (AutomaticStorageMigration.TryStartAsync(CancellationToken.None).GetAwaiter().GetResult())
+        {
+            var waiting = Stopwatch.StartNew();
+            while (!IsSetupRunning() && waiting.Elapsed < TimeSpan.FromSeconds(10)) Thread.Sleep(50);
+            return;
+        }
+
+        Activations.Resume();
 
         try
         {
             var exitCode = BuildAvaloniaApp().StartWithClassicDesktopLifetime(args);
-            // この行が無いまま次の起動が記録されていれば、強制終了かクラッシュと分かる。
             Logger.Log($"Kiriha を終了しました（終了コード {exitCode}）");
         }
         catch (Exception ex)
@@ -178,7 +190,6 @@ internal static partial class Program
 
     internal static bool TryAcquireInstanceMutex(Mutex mutex)
     {
-        // Setup 終了後にも転送中の旧プロセスがハンドルを持ち得るため、作成有無ではなく所有権で判定する。
         try { return mutex.WaitOne(0); }
         catch (AbandonedMutexException) { return true; }
     }
@@ -205,7 +216,6 @@ internal static partial class Program
         }
         catch (Exception ex)
         {
-            // 起動自体は継続する。失敗時は更新を妨げる可能性が残るため、原因をログへ残す。
             Logger.LogException("カレントディレクトリをインストール先の外へ移動できませんでした", ex);
         }
     }
@@ -249,28 +259,14 @@ internal static partial class Program
             .With(new FontManagerOptions
             {
                 DefaultFamilyName = SystemUiFontService.FamilyName,
-                // FontFallbacks は使わない。公式ドキュメントいわく「コードポイントの照合時に何より先に
-                // 適用される」ため、ここに欧文フォントを並べると ASCII が全部そちらへ取られ、
-                // 既定フォントを指定した意味が消える（実測: 先頭に Segoe UI を置くと `\` の字形に戻った）。
-                // OS のフォントに無い字は、プラットフォームのフォントフォールバックが拾う。
             });
 
-    public static void RegisterActivationHandler(Action<string[]> handler)
-    {
-        string[][] pending;
-        lock (ActivationGate)
-        {
-            _activationHandler = handler;
-            pending = [.. PendingActivationArgs];
-            PendingActivationArgs.Clear();
-        }
+    /// <summary>起動要求のハンドラを登録する。ハンドラは UI へ Post し、UI 側は
+    /// <see cref="ActivationRequest.TryStart"/> が true のときだけ処理する。</summary>
+    internal static void RegisterActivationHandler(Action<ActivationRequest> handler) => Activations.Register(handler);
 
-        // 保留中の起動要求があればロック外で処理する（ハンドラは UI へ Post するだけなので短時間）。
-        foreach (var args in pending)
-        {
-            handler(args);
-        }
-    }
+    /// <summary>終了処理の最初で呼ぶ。以後の要求と未実行の要求には受領を返さず、送信側に渡し直させる。</summary>
+    internal static void StopAcceptingActivation() => Activations.Close();
 
     /// <summary>
     /// 起動通知パイプの所有者・アクセス許可に使う SID。
@@ -310,9 +306,9 @@ internal static partial class Program
         security.AddAccessRule(new PipeAccessRule(user, PipeAccessRights.FullControl, AccessControlType.Allow));
 
         var server = NamedPipeServerStreamAcl.Create(
-            pipeName, PipeDirection.In, 1,
+            pipeName, PipeDirection.InOut, 1,
             PipeTransmissionMode.Byte, PipeOptions.Asynchronous,
-            inBufferSize: 0, outBufferSize: 0, security);
+            inBufferSize: 0, outBufferSize: 16, security);
         TryAllowMediumIntegrityClients(server.SafePipeHandle);
         return server;
     }
@@ -359,7 +355,6 @@ internal static partial class Program
         }
         catch (Exception ex)
         {
-            // ラベル調整に失敗しても、同じ整合性レベルからの起動通知は従来どおり受け取れる。
             Logger.LogException("起動通知パイプの整合性レベルを調整できませんでした", ex);
         }
     }
@@ -379,27 +374,44 @@ internal static partial class Program
 
     private static async Task ListenForActivationAsync()
     {
-        while (true)
+        var closing = Activations.Closing;
+        while (!closing.IsCancellationRequested)
         {
             try
             {
                 await using var server = CreateActivationServer();
-                await server.WaitForConnectionAsync();
-                // 接続後に書き込まないクライアントが待受を占有しないよう、読み取り全体に上限時間を設ける
-                // （正規クライアントは接続直後に AutoFlush で一括送信するため通常は瞬時に完了する）
-                using var readTimeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
-                using var reader = new StreamReader(server, leaveOpen: true);
-                var args = await ReadActivationArgumentsAsync(reader, readTimeout.Token);
-
-                Logger.Log($"起動通知を受信しました: {(args.Length == 0 ? "(引数なし)" : string.Join(" | ", args))}");
-
-                DispatchActivation(args);
+                await server.WaitForConnectionAsync(closing);
+                await ServeActivationAsync(server, Activations, ActivationUiWait);
+            }
+            catch (OperationCanceledException) when (closing.IsCancellationRequested)
+            {
             }
             catch (Exception ex)
             {
                 Logger.LogException("既存ウィンドウの起動通知を受信できませんでした", ex);
                 await Task.Delay(500);
             }
+        }
+    }
+
+    /// <summary>接続済みの 1 件を読み、受け付けられたら受領の 1 バイトを返す。</summary>
+    internal static async Task ServeActivationAsync(
+        NamedPipeServerStream server, ActivationInbox inbox, TimeSpan uiWait)
+    {
+        using var readTimeout = CancellationTokenSource.CreateLinkedTokenSource(inbox.Closing);
+        readTimeout.CancelAfter(TimeSpan.FromSeconds(5));
+        using var reader = new StreamReader(server, leaveOpen: true);
+        var args = await ReadActivationArgumentsAsync(reader, readTimeout.Token);
+
+        Logger.Log($"起動通知を受信しました: {(args.Length == 0 ? "(引数なし)" : string.Join(" | ", args))}");
+
+        if (!await inbox.DeliverAsync(args, uiWait)) return;
+        try
+        {
+            server.WriteByte(1);
+        }
+        catch (Exception ex) when (ex is IOException or InvalidOperationException)
+        {
         }
     }
 
@@ -418,22 +430,6 @@ internal static partial class Program
         }
 
         return args;
-    }
-
-    /// <summary>登録済みのハンドラへ渡す。未登録なら保留に積む（登録側が同じロック下で拾う）。</summary>
-    internal static void DispatchActivation(string[] args)
-    {
-        Action<string[]>? handler;
-        lock (ActivationGate)
-        {
-            handler = _activationHandler;
-            if (handler is null && PendingActivationArgs.Count < MaxPendingActivations)
-            {
-                PendingActivationArgs.Add(args);
-            }
-        }
-
-        handler?.Invoke(args);
     }
 
     /// <summary>改行までを上限付きで読む。同一ユーザーの異常なクライアントが巨大な1行で
@@ -457,7 +453,6 @@ internal static partial class Program
                 return result.ToString();
             }
 
-            // CRLF の CR は内容長に数えない。後続が改行以外なら行内文字として上限を適用する。
             if (pendingCarriageReturn)
             {
                 if (result.Length >= maxLength)
@@ -484,28 +479,143 @@ internal static partial class Program
         }
     }
 
-    private static void SignalExistingInstance(string[] args)
+    /// <summary>既存の Kiriha へ起動要求を渡す。相手が終了して単一起動を引き継いだときは true。</summary>
+    private static bool ForwardToExistingInstance(string[] args, Mutex instanceMutex)
     {
+        Exception? failure = null;
         try
         {
-            using var client = new NamedPipeClientStream(
-                ".", ActivationPipeName, PipeDirection.Out, PipeOptions.None);
-            client.Connect(1500);
-            EnsureActivationServerOwnedByCurrentUser(client);
-            using var writer = new StreamWriter(client) { AutoFlush = true };
-            var safeArgs = args.Take(32)
-                .Where(arg => !arg.Contains('\n') && !arg.Contains('\r'))
-                .ToArray();
-            writer.WriteLine(safeArgs.Length);
-            foreach (var arg in safeArgs) writer.WriteLine(arg);
-            Logger.Log($"既存の Kiriha へ起動通知を送信しました: {safeArgs.Length} 件");
+            var elapsed = Stopwatch.StartNew();
+            var result = ForwardActivation(
+                IsSetupRunning,
+                () => TryAcquireInstanceMutex(instanceMutex),
+                instanceMutex.ReleaseMutex,
+                () =>
+                {
+                    try
+                    {
+                        return TrySendActivation(ActivationPipeName, args, ActivationAckWait);
+                    }
+                    catch (Exception ex) when (ex is IOException or TimeoutException)
+                    {
+                        failure = ex;
+                        return false;
+                    }
+                },
+                () => elapsed.Elapsed >= ActivationForwardDeadline,
+                () => Thread.Sleep(200));
+
+            if (result is ActivationForwardResult.BecomeFirst) return true;
+            if (result is ActivationForwardResult.Delivered) return false;
+            failure ??= new IOException(result is ActivationForwardResult.SetupRunning
+                ? "セットアップの実行中のため、起動通知を渡し直しません"
+                : "起動通知の受領を期限内に確認できませんでした");
         }
         catch (Exception ex)
         {
-            // 転送だけの起動はログの初期化より前に終わる。成功は受信側が記録するので、失敗のときだけ用意する。
-            // 旧版からのデータ移行を妨げないよう、保存先がまだ無ければ作らない。
-            if (Directory.Exists(AppStoragePaths.LogsDirectory)) Logger.Initialize("KirihaForward");
-            Logger.LogException("既存のKirihaへ起動通知を送信できませんでした", ex);
+            failure = ex;
+        }
+
+        if (Directory.Exists(AppStoragePaths.LogsDirectory)) Logger.Initialize("KirihaForward");
+        Logger.LogException("既存のKirihaへ起動通知を送信できませんでした", failure!);
+        return false;
+    }
+
+    /// <summary>
+    /// 受領されるか、単一起動を引き継げるまで繰り返す。Setup の実行中は、Setup がこのプロセスの終了と
+    /// 単一起動 mutex を待つので、1 回だけ送って終える（mutex は取らない）。
+    /// </summary>
+    internal static ActivationForwardResult ForwardActivation(
+        Func<bool> isSetupRunning,
+        Func<bool> tryBecomeFirst,
+        Action releaseFirst,
+        Func<bool> trySend,
+        Func<bool> isExpired,
+        Action wait)
+    {
+        while (true)
+        {
+            if (isSetupRunning())
+            {
+                return trySend() ? ActivationForwardResult.Delivered : ActivationForwardResult.SetupRunning;
+            }
+
+            if (tryBecomeFirst())
+            {
+                if (!isSetupRunning()) return ActivationForwardResult.BecomeFirst;
+                releaseFirst();
+                return ActivationForwardResult.SetupRunning;
+            }
+
+            if (trySend()) return ActivationForwardResult.Delivered;
+            if (isExpired()) return ActivationForwardResult.Expired;
+            wait();
+        }
+    }
+
+    private static bool IsSetupRunning()
+    {
+        using var setup = new Mutex(initiallyOwned: false, "Local\\Kiriha.Setup");
+        try
+        {
+            if (!setup.WaitOne(0)) return true;
+        }
+        catch (AbandonedMutexException)
+        {
+        }
+
+        setup.ReleaseMutex();
+        return false;
+    }
+
+    /// <summary>
+    /// 起動要求を 1 回送る。受領が返るか、返事を待つ時間が切れたら（届いたが相手が忙しい）true。
+    /// 受領なしで切断されたら false。
+    /// </summary>
+    internal static bool TrySendActivation(string pipeName, string[] args, TimeSpan ackWait)
+    {
+        var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
+        var expectsAck = true;
+        try
+        {
+            try
+            {
+                client.Connect(500);
+            }
+            catch (UnauthorizedAccessException)
+            {
+                client.Dispose();
+                client = new NamedPipeClientStream(".", pipeName, PipeDirection.Out, PipeOptions.Asynchronous);
+                expectsAck = false;
+                client.Connect(500);
+            }
+
+            EnsureActivationServerOwnedByCurrentUser(client);
+            AllowExistingInstanceForeground(client.SafePipeHandle);
+            var safeArgs = args.Take(32)
+                .Where(arg => !arg.Contains('\n') && !arg.Contains('\r'))
+                .ToArray();
+            using (var writer = new StreamWriter(client, leaveOpen: true))
+            {
+                writer.WriteLine(safeArgs.Length);
+                foreach (var arg in safeArgs) writer.WriteLine(arg);
+            }
+
+            if (!expectsAck) return true;
+
+            using var timeout = new CancellationTokenSource(ackWait);
+            try
+            {
+                return client.ReadAsync(new byte[1], timeout.Token).AsTask().GetAwaiter().GetResult() == 1;
+            }
+            catch (OperationCanceledException)
+            {
+                return true;
+            }
+        }
+        finally
+        {
+            client.Dispose();
         }
     }
 
@@ -522,25 +632,33 @@ internal static partial class Program
     {
         try
         {
-            // "C:" のようなドライブ相対表記はここで直しておく。GetFullPath だけだと送信側プロセスの
-            // カレントディレクトリになり、受け取った側はエクスプローラーと違う場所を開いてしまう。
             return WindowsPathIdentity.TryNormalizeShellPath(arg, out var full) ? full : arg;
         }
         catch
         {
-            // パスとして不正な引数（将来のオプション等）はそのまま渡す
             return arg;
         }
     }
 
-    private static void AllowExistingInstanceForeground()
+    /// <summary>
+    /// 接続先のプロセスへ前面化を許可する。接続先の PID を取れないときだけ、
+    /// 同じ Windows セッションの Kiriha をプロセス名で探す。
+    /// </summary>
+    private static void AllowExistingInstanceForeground(SafePipeHandle pipe)
     {
+        if (GetNamedPipeServerProcessId(pipe, out var serverProcessId))
+        {
+            _ = AllowSetForegroundWindow((int)serverProcessId);
+            return;
+        }
+
         var current = Environment.ProcessId;
+        var session = GetCurrentSessionId();
         var processes = Process.GetProcessesByName("Kiriha");
         try
         {
-            var existing = processes.FirstOrDefault(p => p.Id != current);
-            if (existing is not null) AllowSetForegroundWindow(existing.Id);
+            var existing = processes.FirstOrDefault(p => p.Id != current && p.SessionId == session);
+            if (existing is not null) _ = AllowSetForegroundWindow(existing.Id);
         }
         finally
         {
@@ -551,7 +669,7 @@ internal static partial class Program
     private static void TrySetCurrentProcessAppUserModelId()
     {
         try { _ = SetCurrentProcessExplicitAppUserModelID(AppUserModelId); }
-        catch { /* シェル連携の失敗だけで起動を止めない */ }
+        catch { }
     }
 
     private static void MigrateLegacyStartMenuShortcut()
@@ -575,7 +693,6 @@ internal static partial class Program
                 File.Move(legacyShortcut, rootShortcut);
             }
 
-            // 同じ発行者フォルダーに別アプリが残っている場合は、そのフォルダーを維持する。
             if (!Directory.EnumerateFileSystemEntries(legacyDirectory).Any())
             {
                 Directory.Delete(legacyDirectory);
@@ -583,7 +700,6 @@ internal static partial class Program
         }
         catch
         {
-            // スタートメニューの補正失敗だけでインストール・更新・通常起動を止めない。
         }
     }
 
@@ -593,6 +709,10 @@ internal static partial class Program
     [LibraryImport("user32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool AllowSetForegroundWindow(int processId);
+
+    [LibraryImport("kernel32.dll", SetLastError = true)]
+    [return: MarshalAs(UnmanagedType.Bool)]
+    private static partial bool GetNamedPipeServerProcessId(SafePipeHandle pipe, out uint serverProcessId);
 
     [LibraryImport("advapi32.dll", EntryPoint = "ConvertStringSecurityDescriptorToSecurityDescriptorW",
         StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
@@ -611,4 +731,132 @@ internal static partial class Program
 
     [LibraryImport("kernel32.dll")]
     private static partial nint LocalFree(nint memory);
+}
+
+internal enum ActivationForwardResult
+{
+    Delivered,
+    BecomeFirst,
+    SetupRunning,
+    Expired,
+}
+
+/// <summary>受け付けた起動要求 1 件。受領を返すかと UI が実行するかを、先に決まった側にそろえる。</summary>
+internal sealed class ActivationRequest(string[] args, CancellationToken closing)
+{
+    private const int Waiting = 0;
+    private const int Running = 1;
+    private const int Abandoned = 2;
+
+    private readonly TaskCompletionSource _started = new(TaskCreationOptions.RunContinuationsAsynchronously);
+    private int _state;
+
+    public string[] Args => args;
+
+    public Task Started => _started.Task;
+
+    /// <summary>UI が処理を始めるときに呼ぶ。終了中か取り下げ済みなら false。</summary>
+    public bool TryStart()
+    {
+        if (closing.IsCancellationRequested
+            || Interlocked.CompareExchange(ref _state, Running, Waiting) != Waiting) return false;
+        _started.TrySetResult();
+        return true;
+    }
+
+    /// <summary>未実行のまま取り下げる。UI が先に始めていたら false。</summary>
+    public bool TryAbandon() => Interlocked.CompareExchange(ref _state, Abandoned, Waiting) == Waiting;
+}
+
+/// <summary>
+/// 起動要求の受け渡し。UI がハンドラを登録する前の要求は到着順に貯め、登録時にまとめて配送する。
+/// ハンドラ登録と受信の check-then-act は同じロックに入れ、起動直後の競合で要求が消えないようにする。
+/// </summary>
+internal sealed class ActivationInbox
+{
+    /// <summary>ハンドラが登録されないまま貯まり続けないようにする上限。</summary>
+    internal const int MaxPending = 64;
+
+    private readonly Lock _gate = new();
+    private readonly List<string[]> _pending = [];
+    private readonly CancellationTokenSource _closing = new();
+    private Action<ActivationRequest>? _handler;
+    private bool _paused;
+
+    public CancellationToken Closing => _closing.Token;
+
+    public void Register(Action<ActivationRequest> handler)
+    {
+        string[][] pending;
+        lock (_gate)
+        {
+            _handler = handler;
+            pending = [.. _pending];
+            _pending.Clear();
+        }
+
+        foreach (var args in pending)
+        {
+            handler(new ActivationRequest(args, Closing));
+        }
+    }
+
+    /// <summary>保留分を再起動の引数として返す。以後の要求は引き継げないので、<see cref="Resume"/> まで受領を返さない。</summary>
+    public string[] PauseAndGetPending()
+    {
+        lock (_gate)
+        {
+            _paused = true;
+            return [.. _pending.SelectMany(args => args)];
+        }
+    }
+
+    public void Resume()
+    {
+        lock (_gate) _paused = false;
+    }
+
+    /// <summary>
+    /// 要求を UI へ渡すか保留に積む。受領を返してよければ true。終了中と、保留が上限のときは false
+    /// （送信側が渡し直す）。
+    /// </summary>
+    public async Task<bool> DeliverAsync(string[] args, TimeSpan uiWait)
+    {
+        Action<ActivationRequest>? handler;
+        lock (_gate)
+        {
+            if (_paused || Closing.IsCancellationRequested) return false;
+            handler = _handler;
+            if (handler is null)
+            {
+                if (_pending.Count >= MaxPending)
+                {
+                    Logger.Log($"起動要求の保留が上限 {MaxPending} 件に達したため受け付けません", LogLevel.Warning);
+                    return false;
+                }
+
+                _pending.Add(args);
+                return true;
+            }
+        }
+
+        var request = new ActivationRequest(args, Closing);
+        handler(request);
+        try
+        {
+            await request.Started.WaitAsync(uiWait, Closing);
+            return true;
+        }
+        catch (TimeoutException)
+        {
+            return true;
+        }
+        catch (OperationCanceledException)
+        {
+            return !request.TryAbandon();
+        }
+    }
+
+    /// <summary>受付を止める。待受と、UI の実行を待っている要求の両方を打ち切る。</summary>
+    public void Close() => _closing.Cancel();
 }

@@ -52,7 +52,7 @@ public sealed class TabViewModelOperationsTests : IDisposable
             using var searching = new ManualResetEventSlim();
             NetworkAuthenticationError.ReadAttributes = path =>
             {
-                if (path == temp.Root) searching.Wait(TimeSpan.FromSeconds(15));
+                if (path == added) searching.Wait(TimeSpan.FromSeconds(15));
                 return _originalReadAttributes(path);
             };
             var apply = tab.ApplyDirectoryChangesAsync(Batch(new DirectoryChange(DirectoryChangeKind.Created, added)));
@@ -74,7 +74,6 @@ public sealed class TabViewModelOperationsTests : IDisposable
         var to = temp.CreateSubDirectory("to");
         var tab = await OpenAsync(from);
         bool? watched = null;
-        // 列挙の完了後、一覧を差し替える前にアドレスバーの編集が終わる。
         tab.IsEditingPath = true;
         tab.PropertyChanged += (_, e) =>
         {
@@ -158,7 +157,6 @@ public sealed class TabViewModelOperationsTests : IDisposable
         using var temp = new TempDirectory("refresh-once");
         var from = temp.CreateSubDirectory("from");
         var to = temp.CreateSubDirectory("to");
-        // ドライブのどこかで名前変更の通知が分断されると、設計どおり全購読先が読み直す。ここでは作り直しの影響だけを見る。
         var createSource = DirectoryObservationService.CreateSource;
         DirectoryObservationService.CreateSource = (path, changed, error, invalidated) =>
             createSource(path, changed, error, path == to ? () => { } : invalidated);
@@ -282,7 +280,6 @@ public sealed class TabViewModelOperationsTests : IDisposable
         [
             "①", "②", "1", "2", "3", "10", "01", "a", "A", "a1", "a01", "a10", "a-2", "a 2", "a_2", "-a", " a",
             "ア", "アー", "アア", "ーア", "１", "１０", "²", "Ⅳ", "三", "a\u037F",
-            // タイ・アラビア・ペルシャ・デーヴァナーガリーの数字
             "\u0E52", "\u0E51\u0E50", "\u0662", "\u0661\u0660", "\u06F2", "\u06F1\u06F0", "\u0968", "\u0967\u0966",
         ];
         var keys = names.Select(name => NameSortKey.Create(name)!).ToArray();
@@ -390,7 +387,6 @@ public sealed class TabViewModelOperationsTests : IDisposable
             tab.SetSelection([tab.Entries.Single()]);
             Assert.StartsWith("old 1", tab.SelectionText);
 
-            // テストには言語の資源が無く切り替えの通知が起きないので、通知の受け口を直接呼ぶ。
             LocalizationService.ResolverOverride = key => key == "Text.Status.ItemsSelected" ? "new {0}" : null;
             typeof(TabViewModel).GetMethod("OnLocalizationChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(tab, [null, EventArgs.Empty]);

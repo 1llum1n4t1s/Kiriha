@@ -14,7 +14,7 @@
 | ローカライズ | `LocalizationService`, `Assets/Locales/*.axaml` | 17言語の同一キー集合を実行時に切り替える |
 | 問い合わせ | `SupportDialog`, `Kagayoi.Support.Client` | Kiriha側はUIとローカライズを持ち、認証・検証・送信契約は共有クライアントを正本とする |
 | 更新・配信 | `UpdateService`, `scripts/release-local.ps1`, `../vps-web/lp/kiriha/` | Velopack更新、署名済みx64／ARM64成果物のR2配信。詳細は [release-process.md](release-process.md#更新と配信) |
-| 検証 | `tests/Kiriha.Tests` | 純粋ロジック、永続化、並行性、パス、ローカライズをxUnit 4で検証する。画面は実行中Debugビルドで補完する |
+| 検証 | `tests/Kiriha.Tests` | 純粋ロジック、永続化、並行性、パス、ローカライズをxUnit 4で検証する。画面はAvalonia.Headlessで確かめ、実画面でしか確かめられない項目は利用者の了承を得て最後に1回だけ確認する（[testing.md](../agents/testing.md#画面を占有しない確認)） |
 
 依存性注入コンテナーは使わず、`MainWindowViewModel` が共有サービスを直接構築し、各 `TabViewModel` へ渡します。Windows固有処理はServices層とViewのプラットフォーム境界へ閉じ込めます。
 

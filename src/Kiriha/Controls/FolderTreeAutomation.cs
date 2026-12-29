@@ -16,11 +16,6 @@ using Kiriha.Models;
 
 namespace Kiriha.Controls;
 
-// 読み上げの階層は行ではなくノードで組む。行は仮想化で再利用され、親の行が実体化していないこともあるため。
-//
-// 座標からの要素の取得は、一番深いコントロールの部品を返す（IsHitTestVisible は関係しない）。コントロール既定の
-// 部品は親をたどれず UI Automation の FromPoint が失敗するので、行の中の部品はすべてノードの部品を返す。
-
 /// <summary>行の中にあって、読み上げではノードそのものとして扱う部品。</summary>
 public interface IFolderTreeRowPart;
 
@@ -256,12 +251,10 @@ internal sealed class FolderTreeNodeAutomationPeer(Control anchor, FolderTreeAut
 
     protected override AutomationPeer? GetParentCore() => _parent ??= automation.FindParent(node);
 
-    // 基底は子の一覧を作り直すときに親を付け替える。親はノードから決めるので無視する
     protected override bool TrySetParent(AutomationPeer? parent) => true;
 
     protected override IReadOnlyList<AutomationPeer> GetChildrenCore()
     {
-        // 入力行の入力欄は行の子にする。そうしないと入力欄の部品が親をたどれない
         if (node is NewTreeItemNode)
         {
             return Row?.GetVisualDescendants().OfType<TextBox>().Select(CreatePeerForElement).ToArray() ?? [];

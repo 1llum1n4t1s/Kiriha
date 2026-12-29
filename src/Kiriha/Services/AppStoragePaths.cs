@@ -26,7 +26,6 @@ internal static class AppStoragePaths
     /// <summary>設定やログを開く前に旧インストール先からデータを保全する。</summary>
     internal static void Initialize()
     {
-        // テストの隔離先を使っている間は実ユーザーの旧・新データを一切読まない。
         if (_directoryOverride is not null) return;
         var localAppData = Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
         SetupUserDataBackup.Initialize(localAppData);

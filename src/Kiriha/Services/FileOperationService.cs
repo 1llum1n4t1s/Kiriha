@@ -83,26 +83,12 @@ internal static partial class FileOperationService
         bool renameOnCollision = false,
         List<FileOperationTransfer>? completed = null)
     {
-        // 認証が拒否される宛先へ項目ごとの存在確認を続けると、アカウントがロックされ得るため、最初の 1 回で止める。
-        try
-        {
-            _ = NetworkAuthenticationError.DirectoryExists(destDir);
-        }
-        catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is { } code)
-        {
-            Interlocked.Increment(ref _operationSequence);
-            Logger.Log($"宛先への認証が拒否されたため、ファイル操作を始めませんでした: code={code}, to={destDir}", LogLevel.Warning);
-            return new FileOperationResult(FileOperationOutcome.Failed, code);
-        }
-
-        // 同名の項目は移動前に 1 件ずつ調べるので、その前に移動元の共有の認証を確かめる。
-        if (CheckShareAuthentication(sources) is { } denied)
+        if ((CheckDestinationAuthentication(destDir) ?? CheckShareAuthentication(sources)) is { } denied)
         {
             return denied;
         }
 
         var sink = new FileOperationTrackingSink();
-        // 同じ名前のフォルダーは 1 つの宛先へ混ざる。移動後は調べられないので先に控える。
         List<string> sameNameFolders = move
             ? [.. sources.GroupBy(Path.GetFileName, StringComparer.OrdinalIgnoreCase)
                 .Where(group => group.Count() > 1)
@@ -110,22 +96,35 @@ internal static partial class FileOperationService
                 .Where(Directory.Exists)]
             : [];
         var sourceSet = sources.ToHashSet(WindowsPathIdentity.Instance);
-        // 既存項目を上書き・結合した場合に履歴の Undo がその項目を消してしまわないよう、
-        // 操作前から存在した出力先は履歴化しない。自動改名された出力先は別パスなので残せる。
         var existingDestinations = sources
             .Select(source => Path.Combine(destDir, Path.GetFileName(source)))
             .Where(path => File.Exists(path) || Directory.Exists(path))
             .ToHashSet(WindowsPathIdentity.Instance);
 
         var skipped = new List<string>();
+        var missing = new List<string>();
         var result = Execute(
             FofAllowUndo | (renameOnCollision ? FofRenameOnCollision : 0),
             move ? "移動" : "コピー",
             (operation, destination) =>
             {
+                var missingHResult = 0;
                 foreach (var source in sources)
                 {
-                    if (ResolveOrSkip(source, CreateShellItem, skipped) is not { } item)
+                    IShellItem? item;
+                    try
+                    {
+                        item = ResolveOrSkip(source, CreateShellItem, skipped);
+                    }
+                    catch (Exception ex) when (ex.HResult is FileNotFoundHResult or PathNotFoundHResult)
+                    {
+                        Logger.Log($"元の項目が見つからないため飛ばします: {source}", LogLevel.Warning);
+                        missing.Add(source);
+                        missingHResult = missingHResult == 0 ? ex.HResult : missingHResult;
+                        continue;
+                    }
+
+                    if (item is null)
                     {
                         continue;
                     }
@@ -139,13 +138,18 @@ internal static partial class FileOperationService
                     }
                 }
 
-                return QueueResult(skipped, sources.Count);
+                return missing.Count > 0 && missing.Count + skipped.Count == sources.Count
+                    ? missingHResult
+                    : QueueResult(skipped, sources.Count);
             },
             destDir,
             sink,
             sources.Count,
             sources.FirstOrDefault());
-        result = ReportSkipped(result, skipped, sources.Count);
+        if (missing.Count < sources.Count)
+        {
+            result = ReportSkipped(result, skipped, sources.Count, missing);
+        }
 
         if (completed is not null)
         {
@@ -154,7 +158,7 @@ internal static partial class FileOperationService
                 sourceSet.Contains(transfer.SourcePath)
                 && !existingDestinations.Contains(transfer.DestinationPath))];
             completed.AddRange(move
-                ? MarkCollidedMoves(created, [.. sameNameFolders.Except(skipped)], destDir, Directory.Exists)
+                ? MarkCollidedMoves(created, [.. sameNameFolders.Except(skipped).Except(missing)], destDir, Directory.Exists)
                 : created);
         }
 
@@ -194,6 +198,25 @@ internal static partial class FileOperationService
                 || (counts[destination] > 1 && (i != last[destination] || isDirectory(destination)));
             return collided ? transfer with { Undoable = false } : transfer;
         })];
+    }
+
+    /// <summary>
+    /// 認証が拒否される宛先ならその失敗を返す。項目ごとの存在確認を続けるとアカウントがロックされ得るため、最初の 1 回で止める。
+    /// </summary>
+    internal static FileOperationResult? CheckDestinationAuthentication(string destDir)
+    {
+        try
+        {
+            _ = NetworkAuthenticationError.DirectoryExists(destDir);
+            return null;
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is { } code)
+        {
+            NetworkAuthenticationError.RecordDenial(destDir, ex);
+            Interlocked.Increment(ref _operationSequence);
+            Logger.Log($"宛先への認証が拒否されたため、ファイル操作を始めませんでした: code={code}, to={destDir}", LogLevel.Warning);
+            return new FileOperationResult(FileOperationOutcome.Failed, code);
+        }
     }
 
     /// <summary>
@@ -260,8 +283,6 @@ internal static partial class FileOperationService
         string operationName,
         List<RecycledItem>? recycled)
     {
-        // 完全削除でも項目別の失敗 HRESULT が必要。これを拾わないと FOF_NOERRORUI 下の
-        // 共有違反を成功扱いにして、ロック元プロセスを閉じる確認へ到達できない。
         var sink = new FileOperationTrackingSink();
         var skipped = new List<string>();
         var result = Execute(
@@ -277,7 +298,6 @@ internal static partial class FileOperationService
                     }
 
                     (t_shellItems ??= []).Add(item);
-                    // 失敗時の診断用に、キューへ積む STA スレッド上で Shell 情報を控える（失敗しても削除は続ける）。
                     FileOperationDiagnostics.Track(source, item);
                     var hr = operation.DeleteItem(item, 0);
                     if (hr < 0)
@@ -294,11 +314,6 @@ internal static partial class FileOperationService
             sources.FirstOrDefault());
         result = ReportSkipped(result, skipped, sources.Count);
 
-        // 成否に関わらず回収する。FOFX_EARLYFAILURE は「最初の失敗で中断」なので、
-        // 複数選択のうち先に処理された項目は既にごみ箱へ入っている。成功時だけ受け取っていたときは、
-        // その部分成功が呼び出し側へ渡らず Ctrl+Z で戻せなかった（＝ごみ箱から手で戻すしかなかった）。
-        // シンクは deleteResult >= 0 かつごみ箱側の項目が取れたものだけを積むので、
-        // 失敗した項目が混ざることはない（FileOperationTrackingSink.PostDeleteItem 参照）。
         if (recycled is not null)
         {
             recycled.AddRange(sink.Recycled);
@@ -321,6 +336,7 @@ internal static partial class FileOperationService
             "元に戻す",
             (operation, _) =>
             {
+                var folders = new Dictionary<string, IShellItem?>(StringComparer.Ordinal);
                 foreach (var item in items)
                 {
                     if (Path.GetDirectoryName(item.OriginalPath) is not { Length: > 0 } destinationDir)
@@ -328,8 +344,7 @@ internal static partial class FileOperationService
                         continue;
                     }
 
-                    // 復元先を指せない項目だけを残し、ほかの項目は戻す。
-                    if (ResolveOrSkip(destinationDir, CreateShellItem, skipped) is not { } destination)
+                    if (ResolveFolderOnce(destinationDir, folders, skipped) is not { } destination)
                     {
                         continue;
                     }
@@ -360,7 +375,6 @@ internal static partial class FileOperationService
     /// <summary>ごみ箱を空にする（システム確認ダイアログあり）。</summary>
     public static void EmptyRecycleBin(nint hwnd)
     {
-        // 確認の取消や、すでに空の場合も失敗の HRESULT が返るため、成否を決めつけず値だけを残す。
         var hr = SHEmptyRecycleBinW(hwnd, 0, 0);
         Logger.Log($"ごみ箱を空にする操作が終わりました: hr=0x{hr:X8}");
     }
@@ -374,11 +388,29 @@ internal static partial class FileOperationService
         string newPath,
         List<FileOperationTransfer>? renamed = null)
     {
+        if (CheckShareAuthentication([source]) is { } denied)
+        {
+            return denied;
+        }
+
         var sink = new FileOperationTrackingSink();
         var result = Execute(
             FofAllowUndo,
             "名前の変更",
-            (operation, _) => operation.RenameItem(CreateShellItem(source), Path.GetFileName(newPath), 0),
+            (operation, _) =>
+            {
+                IShellItem item;
+                try
+                {
+                    item = CreateShellItem(source);
+                }
+                catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(source, ex))
+                {
+                    throw;
+                }
+
+                return operation.RenameItem(item, Path.GetFileName(newPath), 0);
+            },
             destination: null,
             sink,
             itemCount: 1,
@@ -388,8 +420,6 @@ internal static partial class FileOperationService
         return result;
     }
 
-    // 使用中エラーは独自の再試行へ返すが、Program Files 配下などの削除で必要な
-    // 権限昇格まで抑止しない。通常削除と完全削除の両方で同じ確認経路を使う。
     internal static uint GetDeleteOperationFlags(bool permanent)
         => (permanent ? 0 : FofAllowUndo | FofxRecycleOnDelete)
             | FofxEarlyFailure | FofNoErrorUi | FofxShowElevationPrompt;
@@ -429,15 +459,15 @@ internal static partial class FileOperationService
             "履歴移動",
             (operation, _) =>
             {
+                var folders = new Dictionary<string, IShellItem?>(StringComparer.Ordinal);
                 foreach (var transfer in transfers)
                 {
                     var destinationDirectory = Path.GetDirectoryName(transfer.DestinationPath);
                     if (destinationDirectory is not { Length: > 0 })
                     {
-                        return unchecked((int)0x80070057); // E_INVALIDARG
+                        return unchecked((int)0x80070057);
                     }
 
-                    // 改名の新しい名前は Shell 項目を作らないので、ここで確かめる。
                     ThrowIfPathWouldChange(transfer.DestinationPath);
                     var sameParent = WindowsPathIdentity.Instance.Equals(
                         Path.GetDirectoryName(transfer.SourcePath), destinationDirectory);
@@ -450,10 +480,9 @@ internal static partial class FileOperationService
                     int hr;
                     if (sameParent)
                     {
-                        // 改名は親を指す必要が無い。末尾が空白の親は、中の項目を指せても親そのものは指せない。
                         hr = operation.RenameItem(source, name, 0);
                     }
-                    else if (ResolveOrSkip(destinationDirectory, CreateShellItem, skipped) is { } destination)
+                    else if (ResolveFolderOnce(destinationDirectory, folders, skipped) is { } destination)
                     {
                         hr = operation.MoveItem(source, destination, name, 0);
                     }
@@ -491,7 +520,7 @@ internal static partial class FileOperationService
         var info = new ShellExecuteInfo
         {
             Size = (uint)Marshal.SizeOf<ShellExecuteInfo>(),
-            Mask = 0x0000000C, // SEE_MASK_INVOKEIDLIST（shellapi.h の 0x0C。SEE_MASK_IDLIST 0x04 を含む。プロセスハンドルは受け取らない）
+            Mask = 0x0000000C,
             Verb = Marshal.StringToHGlobalUni("properties"),
             File = Marshal.StringToHGlobalUni(path),
             Show = 1,
@@ -530,17 +559,17 @@ internal static partial class FileOperationService
         return code switch
         {
             740 or unchecked((int)0x80270002)
-                => LocalizationService.Text("Text.Error.ElevationRequired"),     // Win32 / Copy Engine の昇格要求
+                => LocalizationService.Text("Text.Error.ElevationRequired"),
             1 or unchecked((int)0x80070001)
-                => LocalizationService.Text("Text.Error.InvalidFunction"),      // ERROR_INVALID_FUNCTION / HRESULT_FROM_WIN32(1)
-            2 or 3 => LocalizationService.Text("Text.Error.PathNotFound"),      // ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND
+                => LocalizationService.Text("Text.Error.InvalidFunction"),
+            2 or 3 => LocalizationService.Text("Text.Error.PathNotFound"),
             5 or unchecked((int)0x80270021) or unchecked((int)0x80270022)
-                => LocalizationService.Text("Text.Error.AccessDenied"),         // Win32 / Copy Engine のアクセス拒否
-            19 => LocalizationService.Text("Text.Error.WriteProtected"),        // ERROR_WRITE_PROTECT
-            80 => LocalizationService.Text("Text.Error.FileExists"),            // ERROR_FILE_EXISTS
-            112 => LocalizationService.Text("Text.Error.DiskFull"),             // ERROR_DISK_FULL
-            123 => LocalizationService.Text("Text.Error.InvalidName"),          // ERROR_INVALID_NAME
-            206 => LocalizationService.Text("Text.Error.PathTooLong"),          // ERROR_FILENAME_EXCED_RANGE
+                => LocalizationService.Text("Text.Error.AccessDenied"),
+            19 => LocalizationService.Text("Text.Error.WriteProtected"),
+            80 => LocalizationService.Text("Text.Error.FileExists"),
+            112 => LocalizationService.Text("Text.Error.DiskFull"),
+            123 => LocalizationService.Text("Text.Error.InvalidName"),
+            206 => LocalizationService.Text("Text.Error.PathTooLong"),
             _ => string.Empty,
         };
     }
@@ -593,8 +622,6 @@ internal static partial class FileOperationService
             return new FileOperationResult(FileOperationOutcome.Failed, ToErrorCode(Marshal.GetHRForException(error)));
         }
 
-        // 失敗の詳細は ExecuteCore が WARN で残す。ここでは成否を問わず、いつ何をしたかを 1 操作 1 行で残す。
-        // 所要時間には、シェルの確認や競合のダイアログで待った時間も含まれる。
         Logger.Log(
             $"ファイル操作が終わりました: 操作={operationName}, 結果={result.Outcome}, 件数={itemCount}, 所要={timer.ElapsedMilliseconds}ms, 先頭={firstItem}, to={destination}");
         return result;
@@ -629,7 +656,6 @@ internal static partial class FileOperationService
                 return Fail(operationName, hr, destination);
             }
 
-            // UniqueInstance で包まないと、finally の ComRelease.Release が COM 参照を落とせない。
             operation = ComRelease.Wrap<IFileOperation>(operationPointer);
 
             hr = operation.SetOperationFlags(flags);
@@ -647,9 +673,6 @@ internal static partial class FileOperationService
                 }
             }
 
-            // シンクは操作単位で 1 回だけ登録する（項目ごとの DeleteItem に渡す必要はない）。
-            // FOF_NOERRORUI 下の個別失敗と履歴の実パスはここからしか得られないため、登録できない
-            // 操作を続行して成功扱いにはしない。
             if (sink is not null)
             {
                 hr = operation.Advise(sink, out var sinkCookie);
@@ -680,8 +703,6 @@ internal static partial class FileOperationService
                 (sink as FileOperationTrackingSink)?.FirstFailureHResult);
             if (completion.Outcome == FileOperationOutcome.Failed)
             {
-                // フォルダー削除では選択したパスではなく配下のファイルが使用中になる。
-                // Restart Manager はフォルダーを登録しても使用元を返さないため、実際に失敗した項目を持たせる。
                 var trackingSink = sink as FileOperationTrackingSink;
                 var summary = trackingSink?.Snapshot();
                 completion = completion with
@@ -693,7 +714,6 @@ internal static partial class FileOperationService
                 Logger.Log(
                     $"IFileOperation 失敗: 操作={operationName}, code={completion.NativeErrorCode}（{DescribeError(completion.NativeErrorCode)}）, perform=0x{hr:X8}, aborted={aborted}, from={trackingSink?.FirstFailurePath}, to={destination}",
                     LogLevel.Warning);
-                // 診断は削除（Track した操作）だけ。コピー・移動では項目情報が無く、項目数=不明の記録になるため出さない。
                 if (summary is not null && FileOperationDiagnostics.HasTracked)
                 {
                     LogDiagnostics(flags, ownerWindow, performTimer.ElapsedMilliseconds, summary);
@@ -704,9 +724,6 @@ internal static partial class FileOperationService
         }
         finally
         {
-            // COM オブジェクトは、この専用 STA スレッドが終わる前に手放す。
-            // 放置すると解放がファイナライザ（MTA）へ回り、生成元のアパートメントが
-            // 既に無い状態で解放されることになる。
             if (adviseCookie is { } cookie && operation is not null)
             {
                 operation.Unadvise(cookie);
@@ -747,7 +764,6 @@ internal static partial class FileOperationService
     private static FileOperationResult Fail(string operationName, int hr, string? destination)
     {
         var code = ToErrorCode(hr);
-        // StatusText は次の操作で消えるため、事後調査用にログへも必ず残す
         Logger.Log(
             $"IFileOperation 失敗: 操作={operationName}, hr=0x{hr:X8}, code={code}（{DescribeError(code)}）, to={destination}",
             LogLevel.Warning);
@@ -763,8 +779,6 @@ internal static partial class FileOperationService
         bool aborted,
         int? itemFailureHResult)
     {
-        // FOF_NOERRORUI 中は全体 HRESULT や中断フラグだけでは項目別失敗が消えることがある。
-        // ProgressSink の実操作 HRESULT を先に見ると、共有違反を Restart Manager の経路へ渡せる。
         if (itemFailureHResult is { } itemFailure)
         {
             return itemFailure is CoprocErrorCancelled or Win32ErrorCancelled
@@ -824,7 +838,6 @@ internal static partial class FileOperationService
             return true;
         }
 
-        // 「~」を含むと GetFullPath は 8.3 形式の短い名前を長い名前へ展開するので、比べられない。
         return written.Contains('~')
                || string.Equals(Path.TrimEndingDirectorySeparator(Path.GetFullPath(path)), written, StringComparison.OrdinalIgnoreCase);
     }
@@ -844,6 +857,8 @@ internal static partial class FileOperationService
         => throw new IOException($"名前が別の項目として解釈されるため操作しません: {path}", InvalidNameHResult);
 
     private const int InvalidNameHResult = unchecked((int)0x8007007B);
+    private const int FileNotFoundHResult = unchecked((int)0x80070002);
+    private const int PathNotFoundHResult = unchecked((int)0x80070003);
 
     /// <summary>複数選択のうち Shell が正しく指せない名前の項目だけを控えて null を返し、残りの操作を続ける。</summary>
     internal static IShellItem? ResolveOrSkip(string path, Func<string, IShellItem> resolve, List<string> skipped)
@@ -854,16 +869,32 @@ internal static partial class FileOperationService
         }
         catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(path, ex))
         {
-            // 後に続く存在確認や再試行も同じ共有を試さないよう、控えてから全体を止める。
             throw;
         }
         catch (Exception ex) when (ex.HResult == InvalidNameHResult || HasTrimmableFolder(path))
         {
-            // 途中の階層がその形のときは、隣の有無や種類によって「見つからない」「引数が不正」など別の失敗で現れる。
             Logger.Log(ex.Message, LogLevel.Warning);
             skipped.Add(path);
             return null;
         }
+    }
+
+    /// <summary>1 回の操作の中で、同じ戻し先フォルダーの Shell 項目を 1 度だけ作る。指せないフォルダーは、
+    /// 使うたびに飛ばした項目として数える。認証の拒否は控えずに例外のまま全体を止める。</summary>
+    private static IShellItem? ResolveFolderOnce(
+        string folder, Dictionary<string, IShellItem?> resolved, List<string> skipped)
+    {
+        if (!resolved.TryGetValue(folder, out var item))
+        {
+            item = ResolveOrSkip(folder, CreateShellItem, skipped);
+            resolved.Add(folder, item);
+        }
+        else if (item is null)
+        {
+            skipped.Add(folder);
+        }
+
+        return item;
     }
 
     /// <summary>積める項目が 1 件も無ければ、何も実行せずに名前の失敗で終える。</summary>
@@ -873,17 +904,23 @@ internal static partial class FileOperationService
     /// <summary>
     /// 飛ばした項目を失敗として知らせる。取消と、まだ利用者に見せていない残りの失敗（共有違反の再試行などが
     /// 使う）はそのまま返す。残りの失敗を Shell が表示済みなら、まだ伝えていない飛ばした項目のほうを返す。
+    /// <paramref name="skipped"/> は名前を指せない項目、<paramref name="missing"/> は見つからない項目。
+    /// 両方あるときは名前の失敗のコードで、まとめて返す。
     /// </summary>
-    internal static FileOperationResult ReportSkipped(FileOperationResult result, IReadOnlyList<string> skipped, int total)
-        => skipped.Count == 0
-           || result.IsCancelled
-           || (!result.IsSuccess && !result.ShellShowedErrorUi && skipped.Count < total)
+    internal static FileOperationResult ReportSkipped(
+        FileOperationResult result, IReadOnlyList<string> skipped, int total, IReadOnlyList<string>? missing = null)
+    {
+        IReadOnlyList<string> dropped = missing is { Count: > 0 } ? [.. skipped, .. missing] : skipped;
+        return dropped.Count == 0
+               || result.IsCancelled
+               || (!result.IsSuccess && !result.ShellShowedErrorUi && dropped.Count < total)
             ? result
             : new FileOperationResult(
                 FileOperationOutcome.Failed,
-                ToErrorCode(InvalidNameHResult),
-                skipped[0],
-                ItemFailurePaths: skipped);
+                ToErrorCode(skipped.Count > 0 ? InvalidNameHResult : FileNotFoundHResult),
+                dropped[0],
+                ItemFailurePaths: dropped);
+    }
 
     private static void ThrowIfPathWouldChange(string path)
     {
@@ -930,7 +967,6 @@ internal static partial class FileOperationService
     internal static unsafe IShellItem ResolvePhysicalShellItem(string path)
     {
         ThrowIfPathWouldChange(path);
-        // GetFullPath は途中の階層の末尾の「.」を取り除くので、その形のパスは書かれたまま解決する。
         var fullPath = HasTrimmableFolder(path) ? AsWritten(path) : Path.TrimEndingDirectorySeparator(Path.GetFullPath(path));
         var children = new Stack<(string Name, string Path)>();
         var candidate = fullPath;
@@ -956,7 +992,6 @@ internal static partial class FileOperationService
                     Marshal.Release(pointer);
                 }
 
-                // 認証の拒否は、親へ遡って試し直さず、コードを保って止める。
                 if (hr < 0
                     && Marshal.GetExceptionForHR(hr) is { } failure
                     && NetworkAuthenticationError.GetCode(failure) is not null)

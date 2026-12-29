@@ -9,7 +9,6 @@ namespace Kiriha.Tests;
 [Collection(AppStorageCollection.Name)]
 public sealed class TabViewModelTests
 {
-    // C:\Windows の並びを模した一覧（表示名の先頭一致で移動する）
     private static readonly IReadOnlyList<FileSystemEntry> TypeAheadEntries =
     [
         Folder("Fonts"), Folder("security"), Folder("ServiceProfiles"), Folder("servicing"),
@@ -27,12 +26,9 @@ public sealed class TabViewModelTests
     private static int Find(string prefix, int currentIndex)
         => TabViewModel.FindTypeAheadIndex(TypeAheadEntries, prefix, currentIndex);
 
-    // ---- 一覧で文字を打ったときの先頭一致ジャンプ（エクスプローラー互換）----
-
     [Fact]
     public void SからOと打つと先頭一致でSoftwareDistributionへ移ること()
     {
-        // S → 最初の s 始まり（security）へ移り、続けて O を打つと "so" の一致先へ進む
         var afterS = Find("s", -1);
         Assert.Equal("security", TypeAheadEntries[afterS].DisplayName);
 
@@ -43,7 +39,6 @@ public sealed class TabViewModelTests
     [Fact]
     public void 打ち足した文字列が今の行にも一致するならその場に留まること()
     {
-        // SoftwareDistribution を選んだ状態で "sof" まで打っても動かない（絞り込みの継続）
         var index = Array.FindIndex(TypeAheadEntries.ToArray(), e => e.DisplayName == "SoftwareDistribution");
         Assert.Equal(index, Find("sof", index));
     }
@@ -59,7 +54,6 @@ public sealed class TabViewModelTests
     [Fact]
     public void 一文字は常に次の候補へ進み末尾まで行くと先頭へ回り込むこと()
     {
-        // System32（最後の s 始まり）から "s" を打つと security へ戻る
         var last = Array.FindIndex(TypeAheadEntries.ToArray(), e => e.DisplayName == "System32");
         Assert.Equal("security", TypeAheadEntries[Find("s", last)].DisplayName);
     }
@@ -75,8 +69,6 @@ public sealed class TabViewModelTests
         Assert.Equal(-1, Find("", 0));
         Assert.Equal(-1, TabViewModel.FindTypeAheadIndex([], "s", -1));
     }
-
-    // ---- 表示設定・フォルダー作成・移動 ----
 
     /// @severity=high
     /// @description Enum.TryParse が受け入れる未定義の数値文字列で、一覧の全表示モードを

@@ -29,7 +29,6 @@ public sealed class FileListBox : ListBox
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        // 標準の移動は Alt 付きでも方向キーと Home を消費するので、戻る / 進む / 上へ / ホームは基底へ渡さない。
         if (e.KeyModifiers.HasFlag(KeyModifiers.Alt)
             && e.Key is Key.Left or Key.Right or Key.Up or Key.Down or Key.Home)
         {

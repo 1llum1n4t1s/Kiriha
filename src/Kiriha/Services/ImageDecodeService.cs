@@ -53,11 +53,8 @@ internal static class ImageDecodeService
     public static Bitmap? TryDecodeToWidth(string path, int width, CancellationToken token = default,
         bool fitToPixelLimit = false)
     {
-        // 一覧時の事前サイズ確認後にファイルが伸びた場合や、サイズ確認を通らない
-        // ギャラリー / プレビュー経路でも、巨大な managed 配列を作らない。
         if (TryReadAllBytesCore(path, MaxFileBytes + 1, token, out var denied) is not { } bytes)
         {
-            // 共有の認証が拒否されたときは、同じファイルを開き直して試行を重ねない
             return denied ? null : TryDecodeLargePng(path, width, token, fitToPixelLimit);
         }
 
@@ -66,12 +63,9 @@ internal static class ImageDecodeService
             var source = TryReadPixelSize(bytes);
             if (source is null && LooksLikeSupportedImage(bytes))
             {
-                // PNG / JPEG / GIF / BMP / WebP のヘッダーが壊れていて寸法を得られない場合は、
-                // コーデックへ渡して巨大な確保を試させず、通常の Try* 失敗として扱う。
                 return null;
             }
 
-            // 寸法ヘッダーを読めない形式には無制限の幅を渡さない。
             var target = fitToPixelLimit ? Math.Min(width, 2560) : width;
             if (source is { } sourceSize)
             {
@@ -88,9 +82,6 @@ internal static class ImageDecodeService
             Bitmap bitmap;
             using (var stream = new MemoryStream(bytes, writable: false))
             {
-                // 元より大きい幅を要求すると、デコード時に一度引き伸ばした上で描画時にもう一度
-                // 拡大されることになり、ぼけるだけでメモリも余計に食う（横 500px の画像を
-                // 2560 幅で持つと 1 枚 26MB）。元の幅が分かる形式では、それを超えない幅で頼む。
                 bitmap = Bitmap.DecodeToWidth(stream, target);
             }
 
@@ -107,9 +98,6 @@ internal static class ImageDecodeService
         }
         catch (Exception ex)
         {
-            // 破損画像・非対応形式などで Bitmap.DecodeToWidth が投げるデコード例外はここで止める。
-            // メソッド名が Try* である以上、呼び出し側は「失敗時は null」という契約を前提に
-            // catch を省略しうる（PdfThumbnailService.TryGetThumbnail と同じ形に揃える）。
             Logger.Log($"画像をデコードできませんでした: {path} ({ex.GetType().Name}: {ex.Message})", LogLevel.Debug);
             return null;
         }
@@ -138,8 +126,6 @@ internal static class ImageDecodeService
 
         try
         {
-            // このハンドルは Skia に渡さない。FileShare.Read で読み取り中の書換・置換を防ぎ、
-            // ネイティブストリームがヘッダー検証と同じファイルを読むことを保証する。
             using var guard = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
             Span<byte> header = stackalloc byte[24];
             if (guard.Length <= MaxFileBytes || guard.Length > MaxLargePngBytes) return null;
@@ -159,7 +145,6 @@ internal static class ImageDecodeService
                 return null;
             }
 
-            // PNG は縮小デコードをサポートしない場合がある。その場合も元画素数は上で制限済み。
             var scale = Math.Max((float)target.Width / source.Width, (float)target.Height / source.Height);
             var scaled = codec.GetScaledDimensions(scale);
             if (scaled.Width < target.Width || scaled.Height < target.Height
@@ -208,20 +193,16 @@ internal static class ImageDecodeService
     /// <summary>画像ヘッダーから元の寸法を読む。対象はプレビュー対象の主要な形式だけ。</summary>
     internal static PixelSize? TryReadPixelSize(ReadOnlySpan<byte> bytes)
     {
-        // PNG: 8 バイトの署名 + IHDR。
         if (bytes.Length >= 24 && IsPng(bytes))
         {
             return CreatePixelSize(ReadBigEndian32(bytes[16..20]), ReadBigEndian32(bytes[20..24]));
         }
 
-        // GIF: "GIF8" + 論理画面寸法（リトルエンディアン 16bit）。
         if (bytes.Length >= 10 && IsGif(bytes))
         {
             return CreatePixelSize(bytes[6] | (bytes[7] << 8), bytes[8] | (bytes[9] << 8));
         }
 
-        // BMP: "BM" の後ろの DIB ヘッダー。現行の BITMAPINFOHEADER 系は 32bit、
-        // 旧 OS/2 の BITMAPCOREHEADER は 16bit なので、ヘッダーサイズで分ける。
         if (bytes.Length >= 26 && IsBmp(bytes))
         {
             var dibHeaderSize = ReadLittleEndian32(bytes[14..18]);
@@ -270,8 +251,6 @@ internal static class ImageDecodeService
         var targetWidth = Math.Min(requestedWidth, source.Width);
         if (fitToPixelLimit)
         {
-            // 高解像度要求は、縦横比を保ったまま既存の画素数上限へ収める。
-            // 高さの切り上げも含めて、上限を越えない最大幅を探す。
             var lower = 0;
             var upper = targetWidth;
             while (lower < upper)
@@ -318,7 +297,6 @@ internal static class ImageDecodeService
                 return null;
             }
 
-            // JPEG ではマーカーの前に FF を詰めることがある。FF の連続を 1 個のプレフィックスとして扱う。
             while (offset < bytes.Length && bytes[offset] == 0xFF)
             {
                 offset++;
@@ -330,7 +308,6 @@ internal static class ImageDecodeService
             }
 
             var marker = bytes[offset++];
-            // スタンドアロンマーカー（長さを持たない）は読み飛ばす
             if (marker is 0x01 or (>= 0xD0 and <= 0xD9))
             {
                 continue;
@@ -347,7 +324,6 @@ internal static class ImageDecodeService
                 return null;
             }
 
-            // SOF0〜SOF15（DHT=C4 / JPG=C8 / DAC=CC を除く）に画素数が入っている
             if (marker is >= 0xC0 and <= 0xCF && marker is not (0xC4 or 0xC8 or 0xCC))
             {
                 if (length < 7)
@@ -372,7 +348,6 @@ internal static class ImageDecodeService
         var chunk = bytes[12..16];
         if (chunk is [(byte)'V', (byte)'P', (byte)'8', (byte)'X'])
         {
-            // キャンバスの幅・高さ - 1 が各 3 バイトのリトルエンディアンで入っている。
             return CreatePixelSize(
                 (bytes[24] | (bytes[25] << 8) | (bytes[26] << 16)) + 1,
                 (bytes[27] | (bytes[28] << 8) | (bytes[29] << 16)) + 1);
@@ -380,7 +355,6 @@ internal static class ImageDecodeService
 
         if (chunk is [(byte)'V', (byte)'P', (byte)'8', (byte)' '])
         {
-            // フレームヘッダー（3+3 バイト）の後、14bit ずつ幅・高さが入る。
             return CreatePixelSize(
                 (bytes[26] | (bytes[27] << 8)) & 0x3FFF,
                 (bytes[28] | (bytes[29] << 8)) & 0x3FFF);
@@ -388,7 +362,6 @@ internal static class ImageDecodeService
 
         if (chunk is [(byte)'V', (byte)'P', (byte)'8', (byte)'L'])
         {
-            // 署名 0x2F の後、幅 - 1 は 14bit、高さ - 1 は残りの 14bit に入る。
             if (bytes[20] != 0x2F)
             {
                 return null;
@@ -438,7 +411,6 @@ internal static class ImageDecodeService
     {
         try
         {
-            // 32bpp 以外（インデックスカラー等）は画素を 1 語として扱えないので、向きを諦めて元をそのまま出す。
             if (source.Format is not { BitsPerPixel: 32 } format)
             {
                 return source;
@@ -448,18 +420,14 @@ internal static class ImageDecodeService
             var size = source.PixelSize;
             var width = size.Width;
             var height = size.Height;
-            // 5〜8 は 90 度成分を含むので縦横が入れ替わる。
             var swap = orientation >= 5;
             var destSize = swap ? new PixelSize(height, width) : size;
 
-            // 向きの対象外なら、何も作らず元をそのまま出す。
             if (!PixelOrientation.NeedsTransform(orientation))
             {
                 return source;
             }
 
-            // 元画像の全画素を置く一時領域。大きな managed 配列は LOH に載り GC まで残るので、
-            // ネイティブメモリへ確保して使い終えたらすぐ OS へ返す。
             var pixelCount = checked(width * height);
             var byteCount = checked(pixelCount * 4);
             var pixels = (uint*)System.Runtime.InteropServices.NativeMemory.Alloc((nuint)byteCount);
@@ -497,7 +465,6 @@ internal static class ImageDecodeService
         }
         catch (Exception ex)
         {
-            // 向きの適用に失敗しても、回転していない画像を出せる方がましなので元をそのまま返す。
             Logger.Log($"Exif の向きを適用できませんでした: {ex.Message}", LogLevel.Debug);
             return source;
         }
@@ -525,7 +492,6 @@ internal static class ImageDecodeService
         }
         catch (IOException ex) when (NetworkAuthenticationError.GetCode(ex) is null)
         {
-            // 仮想ドライブの実体取得失敗は一時的なことがあるため、少し待って 1 回だけ読み直す
             Logger.Log($"画像ファイルを読み込めませんでした（再試行します）: {path} ({ex.Message})", LogLevel.Debug);
         }
         catch (Exception ex)
@@ -576,7 +542,6 @@ internal static class ImageDecodeService
 
         var bytes = GC.AllocateUninitializedArray<byte>((int)length);
         stream.ReadExactly(bytes);
-        // 長さ確認後に追記されたファイルを、確認時点の長さで切って回転しない。
         return stream.ReadByte() == -1 ? bytes : null;
     }
 }

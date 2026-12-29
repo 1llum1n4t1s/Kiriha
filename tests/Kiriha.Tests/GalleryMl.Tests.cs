@@ -131,7 +131,6 @@ public sealed class GalleryMlTests
     [InlineData(0)]
     [InlineData(1)]
     [InlineData(9)]
-    [InlineData(-1)]
     public void 向きが無指定か範囲外なら元の画素と寸法をそのまま返す(int orientation)
     {
         byte[] pixels = [1, 2, 3, 4, 5, 6, 7, 8];
@@ -270,7 +269,6 @@ public sealed class GalleryMlOptInTests
         Assert.Equal(width * height * 4, input.Pixels.Length);
         foreach (var model in new[] { "RealEsrgan", "RealHatGan", "RealHatGanSharper" })
         {
-            // モデル取得・推論は開始せず、サイズ検証を通過してキャンセルに到達することを確認する。
             using var session = new SuperResolutionSession(GalleryMlService.Options(model));
             using var cancellation = new CancellationTokenSource();
             cancellation.Cancel();

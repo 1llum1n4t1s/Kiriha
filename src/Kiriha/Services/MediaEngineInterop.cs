@@ -28,7 +28,6 @@ internal static partial class MediaEngineInterop
 
     internal const uint WicBitmapCacheOnLoad = 2;
 
-    // MF_MEDIA_ENGINE_EVENT（必要なものだけ）
     internal const uint EventError = 5;
     internal const uint EventLoadedMetadata = 10;
     internal const uint EventCanPlay = 14;
@@ -66,9 +65,6 @@ internal static partial class MediaEngineInterop
 
     [LibraryImport("mfplat.dll")]
     internal static partial int MFStartup(uint version, uint flags);
-
-    // MFShutdown は意図的に宣言しない。動画を送るたびにプラットフォームを停止・再起動すると
-    // 直後に作った Media Engine が「音は出るのに映像が出ない」状態になる（VideoPlaybackSession 参照）。
 
     [LibraryImport("mfplat.dll")]
     internal static partial int MFCreateAttributes(out nint attributes, uint initialSize);

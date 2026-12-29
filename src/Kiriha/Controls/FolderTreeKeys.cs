@@ -65,7 +65,6 @@ internal static class FolderTreeKeys
         {
             Key.Up => FolderTreeCommand.Previous,
             Key.Down => FolderTreeCommand.Next,
-            // Ctrl 付きの PageUp / PageDown は ScrollViewer のスクロールに任せる
             Key.PageUp when !control => FolderTreeCommand.PageUp,
             Key.PageDown when !control => FolderTreeCommand.PageDown,
             Key.Left or Key.Subtract => FolderTreeCommand.CollapseOrParent,

@@ -42,7 +42,6 @@ internal static partial class RestartManagerProcesses
             }
             if (status != 0) throw new Win32Exception(status, "実行ファイルの使用状況を登録できません。");
 
-            // 列挙中にプロセスが増えた場合だけ、必要なサイズを取得し直す。
             for (var attempt = 0; attempt < 4; attempt++)
             {
                 uint count = 0;

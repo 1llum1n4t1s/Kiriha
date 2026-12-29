@@ -105,7 +105,6 @@ public sealed class RecursiveSearchWalkerTests
         }
         finally
         {
-            // 後片付けで削除できるよう属性を戻す。
             File.SetAttributes(hidden, FileAttributes.Normal);
             File.SetAttributes(system, FileAttributes.Normal);
             File.SetAttributes(hiddenDir, FileAttributes.Directory);
@@ -129,7 +128,6 @@ public sealed class RecursiveSearchWalkerTests
         }
         finally
         {
-            // リンクだけを消す（再帰しない）。
             Directory.Delete(link);
         }
     }

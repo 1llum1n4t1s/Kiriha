@@ -89,8 +89,6 @@ public sealed class NulDeleteIntegrationTests
 
         var (result, deleted) = await run.ExecuteAsync([target]);
 
-        // 確認に出るのは NUL だけ。NUL を Win32 で消した後、フォルダー（ok.txt を含む）は Shell の通常削除へ渡る
-        // （NUL が残っていないので昇格の確認も出ない）。
         Assert.Single(run.Asked);
         Assert.Contains(nul, run.Asked[0], StringComparison.Ordinal);
         Assert.DoesNotContain("ok.txt", run.Asked[0], StringComparison.Ordinal);
@@ -157,7 +155,6 @@ public sealed class NulDeleteIntegrationTests
         Assert.DoesNotContain(plain, run.Asked[0], StringComparison.Ordinal);
         Assert.DoesNotContain(plain2, run.Asked[0], StringComparison.Ordinal);
         Assert.Empty(run.Conventional);
-        // NUL だけを Win32 で消した後、NUL の対象自身（消えている）を除く全てを Shell の通常削除へ渡す。
         Assert.Equal([plain, folder, plain2], run.GivenToShell);
         Assert.True(result.IsSuccess);
         Assert.Equal(2, deleted);
@@ -188,7 +185,6 @@ public sealed class NulDeleteIntegrationTests
         Assert.Single(run.Asked);
         Assert.Contains(nulDir, run.Asked[0], StringComparison.Ordinal);
         Assert.DoesNotContain(locked, run.Asked[0], StringComparison.Ordinal);
-        // 使用中のファイルは従来の流れへ回る（早期失敗で未処理の普通のファイルが一緒に残ることもある）。
         run.AssertNotGivenToShell(nulDir);
         Assert.Single(run.Conventional);
         Assert.Contains(locked, run.Conventional[0]);

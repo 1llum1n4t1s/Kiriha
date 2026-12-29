@@ -39,14 +39,12 @@ public class AtomicFileTests
         var original = new byte[] { 7, 7, 7, 7 };
         File.WriteAllBytes(path, original);
 
-        // 対象を他プロセスが排他で掴んでいる状態を作る（置き換え・移動のどちらも失敗する）
         using (new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.None))
         {
             Assert.ThrowsAny<Exception>(() => AtomicFile.WriteAllBytes(path, [1, 2]));
         }
 
         Assert.Equal(original, File.ReadAllBytes(path));
-        // 失敗しても一時ファイルは残さない
         Assert.Equal([path], Directory.GetFiles(temp.Root));
     }
 }

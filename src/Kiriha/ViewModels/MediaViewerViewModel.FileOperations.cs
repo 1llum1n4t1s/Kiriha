@@ -3,7 +3,6 @@ using Kiriha.Services;
 
 namespace Kiriha.ViewModels;
 
-// 切り取り・名前の変更・元に戻す / やり直す。処理はファイル一覧と同じサービスを使い、ここは送り先の一覧を合わせる。
 internal sealed partial class MediaViewerViewModel
 {
     /// <summary>ごみ箱へ送った項目の元の位置。元に戻したときに同じ所へ並べ直す。</summary>
@@ -26,7 +25,6 @@ internal sealed partial class MediaViewerViewModel
     /// <returns>実際に変わったときは新しいパス、そうでなければ null。</returns>
     public async Task<string?> RenameAsync(FileSystemEntry entry, string newName)
     {
-        // 前後に空白を持つ実在の名前を、未編集の確定で改名しない
         if (_disposed || IsFileBusy || newName == entry.Name || !_items.Contains(entry))
         {
             return null;
@@ -48,15 +46,32 @@ internal sealed partial class MediaViewerViewModel
         try
         {
             var newPath = Path.Combine(folder, newName);
-            // 大文字・小文字だけの変更は、変更先の存在確認が自分自身に一致する
-            if (!RenameWorkflow.IsCaseOnly(entry.FullPath, newPath)
-                && await Task.Run(() => File.Exists(newPath) || Directory.Exists(newPath)))
+            if (!RenameWorkflow.IsCaseOnly(entry.FullPath, newPath))
             {
-                ShowNotice(LocalizationService.Text("Text.Rename.AlreadyExists", newName));
-                return null;
+                bool exists;
+                try
+                {
+                    exists = await Task.Run(() =>
+                    {
+                        NetworkAuthenticationError.ThrowIfDenied(folder, automatic: false);
+                        return NetworkAuthenticationError.ItemExists(newPath);
+                    });
+                }
+                catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(newPath, ex))
+                {
+                    Logger.LogException($"名前の変更先を確認できませんでした: {newPath}", ex);
+                    ShowNotice(LocalizationService.Text(
+                        "Text.Op.RenameFailed", DeleteWorkflow.FormatOpError(NetworkAuthenticationError.GetCode(ex) ?? 0)));
+                    return null;
+                }
+
+                if (exists)
+                {
+                    ShowNotice(LocalizationService.Text("Text.Rename.AlreadyExists", newName));
+                    return null;
+                }
             }
 
-            // 再生中の動画はファイルを掴んでいるので、先に止める
             var released = ReferenceEquals(Current, entry) && ReleaseVideoForExternalOperation();
             var outcome = await RenameWorkflow.RenameAsync(entry.FullPath, newPath);
             if (outcome.Status == RenameStatus.Renamed)
@@ -105,6 +120,9 @@ internal sealed partial class MediaViewerViewModel
         }
     }
 
+    /// <summary>元に戻す・やり直すで名前が変わった（旧パス、新パス）。お気に入りや開いているタブの追従に使う。</summary>
+    public event Action<string, string>? RenamedByHistory;
+
     /// <summary>
     /// 直近のファイル操作を元に戻す（Ctrl+Z）・やり直す（Ctrl+Y）。履歴はアプリ全体で 1 本なので、
     /// 一覧で行った操作も対象になる。結果に合わせて送り先の一覧も直し、戻した画像を表示する。
@@ -121,7 +139,6 @@ internal sealed partial class MediaViewerViewModel
         await TabViewModel.FileHistoryGate.WaitAsync();
         try
         {
-            // 順番を待つ間に閉じられたら進めない（そのあと開き直されていても、閉じる前の操作は取りやめのまま）
             if (_disposed || closeRequests != _closeRequests)
             {
                 return;
@@ -130,7 +147,6 @@ internal sealed partial class MediaViewerViewModel
             FileSystemEntry? released = null;
             var run = await FileHistoryExecutor.RunLatestAsync(undo, history =>
             {
-                // 再生中の動画はファイルを掴んでいるので、対象に入っていれば先に止める
                 if (Current is { } current
                     && history.CreatedPaths
                         .Concat(history.Transfers.Select(t => undo ? t.DestinationPath : t.SourcePath))
@@ -140,7 +156,17 @@ internal sealed partial class MediaViewerViewModel
                     released = current;
                 }
             });
-            if (run is not var (history, execution) || _disposed)
+            if (run is not var (history, execution))
+            {
+                return;
+            }
+
+            foreach (var (oldPath, newPath) in TabViewModel.RenamedPairs(execution.Counterpart, undo))
+            {
+                RenamedByHistory?.Invoke(oldPath, newPath);
+            }
+
+            if (_disposed)
             {
                 return;
             }
@@ -151,7 +177,6 @@ internal sealed partial class MediaViewerViewModel
             }
             catch (IOException ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
             {
-                // 最初の拒否で残りを止める。並びは古いままでも、実在する項目は外さない
                 Logger.Log($"共有の認証が拒否されたため、ビューアーの並びの更新を止めました ({ex.Message})", LogLevel.Warning);
             }
 
@@ -160,7 +185,6 @@ internal sealed partial class MediaViewerViewModel
                 return;
             }
 
-            // 動かせなかった動画は頭から出し直す
             if (released is not null && ReferenceEquals(Current, released))
             {
                 ShowCurrent();
@@ -190,7 +214,6 @@ internal sealed partial class MediaViewerViewModel
     {
         switch (history.Kind)
         {
-            // ごみ箱から戻った: このビューアーで消したものなら元の位置へ並べ直す
             case FileHistoryOperationKind.Deleted:
                 var items = _items;
                 foreach (var path in execution.Counterpart?.CreatedPaths ?? [])
@@ -204,7 +227,6 @@ internal sealed partial class MediaViewerViewModel
                     var position = _removed[index].Position;
                     _removed.RemoveAt(index);
                     var restored = await CreateItemAsync(path);
-                    // 待っている間に別の一覧が開かれたら、そちらへは混ぜない
                     if (_disposed || !ReferenceEquals(_items, items))
                     {
                         return;
@@ -218,7 +240,6 @@ internal sealed partial class MediaViewerViewModel
 
                 break;
 
-            // 作成の取り消し・削除のやり直しで消えた
             case FileHistoryOperationKind.Created:
                 var remaining = execution.Remaining?.CreatedPaths ?? [];
                 foreach (var path in history.CreatedPaths.Except(remaining, WindowsPathIdentity.Instance))
@@ -232,7 +253,6 @@ internal sealed partial class MediaViewerViewModel
 
                 break;
 
-            // 反対操作の履歴が持つ「実際の出力先」を使う（競合で別名になることがあるため）
             case FileHistoryOperationKind.Moved:
                 foreach (var transfer in execution.Counterpart?.Transfers ?? [])
                 {
@@ -295,7 +315,6 @@ internal sealed partial class MediaViewerViewModel
     {
         position = Math.Clamp(position, 0, _items.Count);
         _items.Insert(position, entry);
-        // フィルムストリップが選択位置を書き戻す前に合わせる（RemoveEntry と同じ理由）
         if (position <= _index)
         {
             _index++;

@@ -403,7 +403,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Tanggal diubah: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Ukuran: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Jenis: {0}</x:String>
-  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Super-resolusi sedang berjalan. Keluar akan menghentikan proses. Keluar?</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Pemrosesan AI (super-resolusi atau peningkatan video) sedang berjalan. Keluar akan menghentikannya. Keluar?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">Keluar</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Buka Kiriha</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>
@@ -439,6 +439,8 @@
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Pembaruan perangkat lunak</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">Anda sudah memakai versi terbaru</x:String>
   <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">Pembaruan tidak dapat diperiksa karena salinan ini tidak dipasang dengan Velopack.</x:String>
+  <x:String x:Key="Text.Update.Processing" xml:space="preserve">Pemrosesan AI (super-resolusi atau peningkatan video) sedang berjalan. Pembaruan akan memulai ulang Kiriha dan menghentikannya, jadi periksa lagi setelah selesai.</x:String>
+  <x:String x:Key="Text.Update.WaitingForProcessing" xml:space="preserve">Pembaruan akan dimulai setelah pemrosesan AI selesai</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Tampilan ringkas</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Detail</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Ikon sangat besar</x:String>
@@ -476,6 +478,9 @@
   <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Perbesar gambar yang dipilih 4 kali dan simpan sebagai PNG terpisah di folder yang sama</x:String>
   <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Model super-resolusi ML</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Mulai dari sini. Cepat, untuk memperbesar foto dan gambar web</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Setia pada gambar asli. Untuk potret dan foto yang ingin disimpan (beberapa kali lebih lama)</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Tepi dan tekstur lebih tajam. Untuk pemandangan dan gambar buram (beberapa kali lebih lama)</x:String>
   <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Gambar asli dipertahankan dan hasil disimpan sebagai PNG terpisah. Model yang diunduh tetap disimpan saat fitur dimatikan.</x:String>
   <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Mengunduh model {0}… {1:P0}</x:String>
   <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Memperbesar dengan {0}… {1}/{2}</x:String>
@@ -488,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Atur fitur yang menggunakan pembelajaran mesin.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Pembesaran gambar</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Gunakan pembesaran ML</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Gambar diproses di perangkat ini. Mengaktifkannya akan mengunduh model yang dipilih.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Gambar diproses di PC ini atau di PC yang dipilih. Jika diproses di PC ini, mengaktifkannya akan mengunduh model yang dipilih.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Ukuran unduhan</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Mati</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Aktif</x:String>
@@ -503,6 +508,79 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Rendah</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Standar</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Tinggi</x:String>
+  <x:String x:Key="Text.Status.MlConnecting" xml:space="preserve">Menghubungkan ke {0}…</x:String>
+  <x:String x:Key="Text.Status.MlQueued" xml:space="preserve">Menunggu {0}… urutan {1}</x:String>
+  <x:String x:Key="Text.Status.MlSending" xml:space="preserve">Mengirim gambar ke {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteDownloading" xml:space="preserve">{0} sedang mengunduh model {1}… {2:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteProcessing" xml:space="preserve">{0} sedang memperbesar dengan {1}… {2}/{3}</x:String>
+  <x:String x:Key="Text.Status.MlReceiving" xml:space="preserve">Menerima gambar dari {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessingFallback" xml:space="preserve">Tidak dapat menghubungi {0}, memperbesar di PC ini… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Gambar terlalu besar. Peningkatan resolusi mendukung hingga sekitar {0} megapiksel</x:String>
+  <x:String x:Key="Text.MlRemote.Unreachable" xml:space="preserve">Tidak dapat menghubungi {0}. Pastikan peminjaman GPU aktif di Kiriha pada PC tersebut</x:String>
+  <x:String x:Key="Text.MlRemote.Disconnected" xml:space="preserve">Koneksi ke {0} terputus</x:String>
+  <x:String x:Key="Text.MlRemote.NotPaired" xml:space="preserve">{0} belum mengizinkan PC ini. Tambahkan lagi PC tersebut di Pengaturan</x:String>
+  <x:String x:Key="Text.MlRemote.IdentityMismatch" xml:space="preserve">{0} tidak cocok dengan PC yang terdaftar. Tambahkan lagi PC tersebut di Pengaturan</x:String>
+  <x:String x:Key="Text.MlRemote.Version" xml:space="preserve">Versi Kiriha di {0} tidak kompatibel. Perbarui kedua PC ke versi terbaru</x:String>
+  <x:String x:Key="Text.MlRemote.Refused" xml:space="preserve">{0} tidak mengizinkan koneksi</x:String>
+  <x:String x:Key="Text.MlRemote.Busy" xml:space="preserve">{0} sedang sibuk. Coba lagi nanti</x:String>
+  <x:String x:Key="Text.MlRemote.Failed" xml:space="preserve">Pemrosesan di {0} gagal: {1}</x:String>
+  <x:String x:Key="Text.Settings.MlComputer" xml:space="preserve">PC yang memproses</x:String>
+  <x:String x:Key="Text.Settings.MlThisPc" xml:space="preserve">PC ini</x:String>
+  <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Tambahkan PC…</x:String>
+  <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Hapus</x:String>
+  <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Proses di PC ini jika PC lain tidak dapat dihubungi</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Jika PC lain dipilih, gambar asli dikirim ke PC tersebut secara terenkripsi dan gambar jadinya dikembalikan. Penggunaan memori GPU mengikuti pengaturan di PC tersebut.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Peningkatan video</x:String>
+  <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Tingkatkan</x:String>
+  <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Perbesar video 2x, gandakan laju bingkai jika 30 fps atau kurang, dan simpan ke file terpisah</x:String>
+  <x:String x:Key="Text.VideoEnhance.Preparing" xml:space="preserve">Menyiapkan…</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonRunning" xml:space="preserve">Meningkatkan {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Downloading" xml:space="preserve">Mengunduh file yang diperlukan… {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Processing" xml:space="preserve">Meningkatkan {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ProcessingRemaining" xml:space="preserve">Meningkatkan {0}… {1:P0} (sisa sekitar {2})</x:String>
+  <x:String x:Key="Text.VideoEnhance.CancelTip" xml:space="preserve">Tekan lagi untuk membatalkan</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadConfirm" xml:space="preserve">Penggunaan pertama: ffmpeg dan model AI (total sekitar {0} MB) akan diunduh dari GitHub dan Hugging Face. Lanjutkan?</x:String>
+  <x:String x:Key="Text.VideoEnhance.Confirm" xml:space="preserve">{0}
+{1} → {2}
+Jenis video: {3}
+Perkiraan ukuran: sekitar {4} (kosong: {5})
+
+Video asli tetap ada, dan hasilnya disimpan di folder yang sama dengan kompresi tanpa kehilangan (FFV1 dalam MKV). Kiriha dan pemutar standar Windows tidak dapat memutarnya, jadi buka dengan VLC atau sejenisnya. Video panjang memerlukan waktu berjam-jam.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Ruang kosong mungkin tidak cukup.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Disimpan: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Gagal meningkatkan video: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Format video ini tidak didukung (video HDR dan video transparan tidak dapat dikonversi).</x:String>
+  <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">Video terlalu besar. Maksimal 4K.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Resolusi dan laju bingkai video ini sudah cukup tinggi.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Video lain sedang ditingkatkan.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Dihentikan karena ruang kosong tidak cukup.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Video asli mungkin tidak terbaca sampai akhir. Periksa durasinya sebelum menghapus video asli.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">Video tidak dapat dibaca. File mungkin rusak.</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">File yang diunduh tidak valid. Coba lagi nanti.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">Beberapa trek audio atau subtitel tidak dapat disimpan dalam MKV dan akan dilewati.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">Mulai</x:String>
+  <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Jenis video</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Rekaman nyata / umum</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / ilustrasi</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Buka video di galeri atau penampil, lalu tekan “Tingkatkan”. Pemrosesan selalu dilakukan di PC ini. Gambar tidak pernah dikompresi ulang dengan kehilangan, dan audio disalin apa adanya.</x:String>
+  <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Peminjaman GPU</x:String>
+  <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Pinjamkan GPU PC ini ke PC lain</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Memperbesar gambar untuk PC yang Anda izinkan selama Kiriha berjalan. Gambar yang diterima tidak disimpan ke file. Jika Windows Firewall bertanya, izinkan akses.</x:String>
+  <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">Menerima permintaan (nama PC ini: {0})</x:String>
+  <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Tidak dapat mulai menerima permintaan: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">PC yang diizinkan</x:String>
+  <x:String x:Key="Text.MlPair.Title" xml:space="preserve">Tambahkan PC</x:String>
+  <x:String x:Key="Text.MlPair.Searching" xml:space="preserve">Mencari PC di jaringan yang sama…</x:String>
+  <x:String x:Key="Text.MlPair.SearchDone" xml:space="preserve">Aktifkan peminjaman GPU di Kiriha pada PC lain, lalu pilih dari daftar atau masukkan namanya.</x:String>
+  <x:String x:Key="Text.MlPair.Address" xml:space="preserve">Nama PC atau alamat IP</x:String>
+  <x:String x:Key="Text.MlPair.Connect" xml:space="preserve">Hubungkan</x:String>
+  <x:String x:Key="Text.MlPair.Compare" xml:space="preserve">Pastikan {0} menampilkan nomor yang sama, lalu izinkan di kedua PC.</x:String>
+  <x:String x:Key="Text.MlPair.Waiting" xml:space="preserve">Menunggu {0} mengizinkan koneksi…</x:String>
+  <x:String x:Key="Text.MlPair.RequestTitle" xml:space="preserve">Izinkan penggunaan GPU?</x:String>
+  <x:String x:Key="Text.MlPair.RequestMessage" xml:space="preserve">{0} ingin menggunakan GPU PC ini. Izinkan jika layar lain menampilkan nomor yang sama.
+
+{1}</x:String>
+  <x:String x:Key="Text.MlPair.Allow" xml:space="preserve">Izinkan</x:String>
   <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Dokumen Teks</x:String>
   <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Dokumen Markdown</x:String>
   <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">File {0}</x:String>

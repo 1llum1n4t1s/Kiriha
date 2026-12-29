@@ -61,9 +61,8 @@ internal static class ContrastAdaptiveSharpenService
             _con = value switch
             {
                 SharpenStrength.Low => MathF.Pow(2f, -0.7f),
-                _ => 1f,                       // sharpness 0 = FSR の最強
+                _ => 1f,
             };
-            // 弱だけノイズ抑制を残し、標準以上は細部への効きを優先する。
             _denoise = value == SharpenStrength.Low;
             _useCas = value is SharpenStrength.High or SharpenStrength.Max;
             _casPeak = -1f / (8f - 3f * (value == SharpenStrength.Max ? 1f : 0.85f));
@@ -74,9 +73,6 @@ internal static class ContrastAdaptiveSharpenService
     private static float _con = 1f;
     private static bool _denoise;
     private static bool _useCas;
-
-    // ここから下は GPU シェーダー版（GalleryShaderService）へ同じ設定を渡すための読み出し口。
-    // アルゴリズムを 2 か所で持たないよう、係数の決め方は上の Strength だけが握る。
 
     /// <summary>0 = 鮮鋭化なし / 1 = RCAS / 2 = CAS。</summary>
     public static int ShaderMode => !Enabled ? 0 : _useCas ? 2 : 1;
@@ -159,7 +155,6 @@ internal static class ContrastAdaptiveSharpenService
         var size = source.PixelSize;
         var stride = checked(size.Width * 4);
         var byteCount = checked(stride * size.Height);
-        // 全画素の一時領域。LOH を避けるためネイティブメモリへ確保し、使い終えたらすぐ返す。
         var buffer = System.Runtime.InteropServices.NativeMemory.Alloc((nuint)byteCount);
         try
         {
@@ -192,7 +187,6 @@ internal static class ContrastAdaptiveSharpenService
         try
         {
             var size = source.PixelSize;
-            // 元画像の全画素の一時領域。LOH を避けるためネイティブメモリへ確保し、使い終えたらすぐ返す。
             var byteCount = checked(size.Width * size.Height * 4);
             var pixels = System.Runtime.InteropServices.NativeMemory.Alloc((nuint)byteCount);
             WriteableBitmap result;
@@ -226,7 +220,6 @@ internal static class ContrastAdaptiveSharpenService
         }
         catch (Exception ex)
         {
-            // 表示できることのほうが大事なので、失敗したら鮮鋭化を諦めて元をそのまま出す
             Logger.Log($"鮮鋭化に失敗したため元の画像を表示します: {ex.Message}", LogLevel.Debug);
             return source;
         }
@@ -246,7 +239,6 @@ internal static class ContrastAdaptiveSharpenService
             return;
         }
 
-        // ポインタはラムダで捕捉できないので、固定して nint で渡す。
         var handle = GCHandle.Alloc(source, GCHandleType.Pinned);
         try
         {
@@ -261,8 +253,6 @@ internal static class ContrastAdaptiveSharpenService
     /// <summary>元画素を固定済みのアドレスで受け取って鮮鋭化する。<see cref="Apply(uint[], int, int, nint, int)"/> の本体。</summary>
     private static void ApplyFromAddress(nint address, int width, int height, nint destination, int destinationStride)
     {
-        // 行ごとに Parallel.For を回すとデリゲート呼び出しと同期が行数ぶん増える。
-        // 静止画は数百〜数千行あるので、範囲で区切って渡す。
         var chunk = Math.Max(16, height / (Environment.ProcessorCount * 4));
         Parallel.ForEach(Partitioner.Create(0, height, chunk), range =>
         {
@@ -279,7 +269,6 @@ internal static class ContrastAdaptiveSharpenService
         var dst = (uint*)destination + (nint)y * destinationStride;
         var row = src + (nint)y * width;
 
-        // 上下端の行と左右端の画素は参照できる隣接が足りないので、そのまま写す。
         if (y == 0 || y == height - 1)
         {
             for (var x = 0; x < width; x++)
@@ -301,8 +290,6 @@ internal static class ContrastAdaptiveSharpenService
             return;
         }
 
-        // 横に 1 画素進むと、右の画素が中心に、中心が左になる。3 組を持ち回して
-        // 展開し直す回数を 5 → 3 に減らす（静止画でも数百万画素を通す）。
         Unpack(row[0], out var d);
         Unpack(row[1], out var e);
 
@@ -321,7 +308,6 @@ internal static class ContrastAdaptiveSharpenService
     /// 上限が緩いぶん強くしすぎると輪郭に白フチ（ハロー）が出る。</summary>
     private static unsafe void ProcessRowCas(uint* above, uint* row, uint* below, uint* dst, int width)
     {
-        // 縦 3 画素ぶんを 1 列として持ち回す（列を 1 つ進めるたびに右端の 1 列だけ展開する）。
         Unpack3(above[0], row[0], below[0], out var left);
         Unpack3(above[1], row[1], below[1], out var mid);
 
@@ -355,8 +341,6 @@ internal static class ContrastAdaptiveSharpenService
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint Sharpen(in Rgb b, in Rgb d, in Rgb e, in Rgb f, in Rgb h, uint center)
     {
-        // ノイズ検出。輝度の凹凸が周囲のレンジに対して大きいほど、掛ける量を減らす
-        // （ノイズやディザまで持ち上げて汚くしないため）。輝度は FSR と同じ 2 倍値。
         var bL = Luma(b);
         var dL = Luma(d);
         var eL = Luma(e);
@@ -372,7 +356,6 @@ internal static class ContrastAdaptiveSharpenService
             noise = 1f - 0.5f * bump;
         }
 
-        // 各色で「リンギングを起こさずに引ける量」を求め、最も厳しい色に合わせる。
         var lobe = Max(
             Lobe(b.R, d.R, f.R, h.R, e.R),
             Max(Lobe(b.G, d.G, f.G, h.G, e.G), Lobe(b.B, d.B, f.B, h.B, e.B)));
@@ -413,7 +396,6 @@ internal static class ContrastAdaptiveSharpenService
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint SharpenCas(in Column left, in Column mid, in Column right, uint center)
     {
-        // 十字（上下左右）＋中心の最小・最大
         var minR = Min(Min(Min(left.Middle.R, mid.Top.R), Min(mid.Middle.R, mid.Bottom.R)), right.Middle.R);
         var minG = Min(Min(Min(left.Middle.G, mid.Top.G), Min(mid.Middle.G, mid.Bottom.G)), right.Middle.G);
         var minB = Min(Min(Min(left.Middle.B, mid.Top.B), Min(mid.Middle.B, mid.Bottom.B)), right.Middle.B);
@@ -421,7 +403,6 @@ internal static class ContrastAdaptiveSharpenService
         var maxG = Max(Max(Max(left.Middle.G, mid.Top.G), Max(mid.Middle.G, mid.Bottom.G)), right.Middle.G);
         var maxB = Max(Max(Max(left.Middle.B, mid.Top.B), Max(mid.Middle.B, mid.Bottom.B)), right.Middle.B);
 
-        // 斜め 4 画素も含めた最小・最大を足し込む（FSR の実装どおり。値域は 0〜2 になる）
         minR += Min(Min(left.Top.R, left.Bottom.R), Min(right.Top.R, right.Bottom.R));
         minG += Min(Min(left.Top.G, left.Bottom.G), Min(right.Top.G, right.Bottom.G));
         minB += Min(Min(left.Top.B, left.Bottom.B), Min(right.Top.B, right.Bottom.B));
@@ -461,15 +442,11 @@ internal static class ContrastAdaptiveSharpenService
     {
         var min4 = Min(Min(b, d), Min(f, h));
         var max4 = Max(Max(b, d), Max(f, h));
-        // 下は黒潰れ、上は白飛びまでの余裕。分母は符号を保ったままゼロから離す。
         var hitMin = Min(min4, e) / Max(4f * max4, Epsilon);
         var hitMax = (1f - Max(max4, e)) / Min(4f * min4 - 4f, -Epsilon);
         return Max(-hitMin, hitMax);
     }
 
-    // MathF.Max / MathF.Min は JIT が maxss / minss へ落とす組み込み。
-    // 「a > b ? a : b」に書き換えると分岐になり、絵柄によっては分岐予測が外れて
-    // かえって遅くなる（ランダム画素の実測で 1 フレーム 7ms → 19ms）。ここは組み込みのまま使う。
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float Max(float a, float b) => MathF.Max(a, b);
 

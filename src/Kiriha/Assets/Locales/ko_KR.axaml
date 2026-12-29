@@ -67,7 +67,7 @@
   <x:String x:Key="Text.Command.Refresh" xml:space="preserve">새로 고침</x:String>
   <x:String x:Key="Text.Command.Rename" xml:space="preserve">이름 바꾸기</x:String>
   <x:String x:Key="Text.Command.RenameTip" xml:space="preserve">이름 바꾸기 (F2)</x:String>
-  <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">사이드바 표시/숨기기 (즐겨찾기 / 트리)</x:String>
+  <x:String x:Key="Text.Command.SidebarTip" xml:space="preserve">사이드바 표시/숨기기 (빠른 액세스 / 트리)</x:String>
   <x:String x:Key="Text.Command.Sort" xml:space="preserve">정렬</x:String>
   <x:String x:Key="Text.Command.View" xml:space="preserve">보기</x:String>
   <x:String x:Key="Text.Common.AddToBookmarks" xml:space="preserve">즐겨찾기에 추가</x:String>
@@ -81,9 +81,9 @@
   <x:String x:Key="Text.Common.OpenInNewTab" xml:space="preserve">새 탭에서 열기</x:String>
   <x:String x:Key="Text.Common.OpenInTerminal" xml:space="preserve">터미널에서 열기</x:String>
   <x:String x:Key="Text.Common.OpenInTerminalAsAdmin" xml:space="preserve">관리자 권한으로 터미널에서 열기</x:String>
-  <x:String x:Key="Text.Common.PinToQuickAccess" xml:space="preserve">즐겨찾기에 고정</x:String>
+  <x:String x:Key="Text.Common.PinToQuickAccess" xml:space="preserve">빠른 액세스에 고정</x:String>
   <x:String x:Key="Text.Common.Properties" xml:space="preserve">속성</x:String>
-  <x:String x:Key="Text.Common.UnpinFromQuickAccess" xml:space="preserve">즐겨찾기에서 고정 해제</x:String>
+  <x:String x:Key="Text.Common.UnpinFromQuickAccess" xml:space="preserve">빠른 액세스에서 고정 해제</x:String>
   <x:String x:Key="Text.Drag.Add" xml:space="preserve">추가</x:String>
   <x:String x:Key="Text.Drag.Copy" xml:space="preserve">복사</x:String>
   <x:String x:Key="Text.Drag.Dragging" xml:space="preserve">드래그 중</x:String>
@@ -262,7 +262,7 @@
   <x:String x:Key="Text.Settings.Language.Note" xml:space="preserve">기본적으로 Windows의 표시 언어에 따라 자동으로 선택됩니다.</x:String>
   <x:String x:Key="Text.Settings.Maintenance.Data" xml:space="preserve">데이터와 캐시</x:String>
   <x:String x:Key="Text.Settings.Maintenance.OpenLogFolder" xml:space="preserve">로그 폴더 열기</x:String>
-  <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">즐겨찾기 다시 불러오기</x:String>
+  <x:String x:Key="Text.Settings.Maintenance.ReloadQuickAccess" xml:space="preserve">빠른 액세스 다시 불러오기</x:String>
   <x:String x:Key="Text.Settings.Maintenance.ResetSettings" xml:space="preserve">설정 초기화</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTray" xml:space="preserve">최소화할 때 알림 영역에 넣기</x:String>
   <x:String x:Key="Text.Settings.MinimizeToTrayNote" xml:space="preserve">최소화하면 작업 표시줄에서 사라지고 알림 영역 아이콘으로 복원할 수 있습니다.</x:String>
@@ -344,7 +344,7 @@
   <x:String x:Key="Text.Settings.VideoSeekSeconds" xml:space="preserve">동영상 되감기·빨리 감기 초 수</x:String>
   <x:String x:Key="Text.Sidebar.Bookmarks" xml:space="preserve">즐겨찾기</x:String>
   <x:String x:Key="Text.Sidebar.Drives" xml:space="preserve">드라이브 목록</x:String>
-  <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">즐겨찾기</x:String>
+  <x:String x:Key="Text.Sidebar.QuickAccess" xml:space="preserve">빠른 액세스</x:String>
   <x:String x:Key="Text.Sidebar.RecentFiles" xml:space="preserve">최근 사용한 파일</x:String>
   <x:String x:Key="Text.Sidebar.RecycleBin" xml:space="preserve">휴지통</x:String>
   <x:String x:Key="Text.Sidebar.RecycleBinTip" xml:space="preserve">휴지통을 파일 탐색기에서 열기</x:String>
@@ -403,7 +403,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">수정한 날짜: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">크기: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">유형: {0}</x:String>
-  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">초해상도 처리가 진행 중입니다. 종료하면 처리가 중단됩니다. 종료하시겠습니까?</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">AI 처리(초해상도·동영상 화질 향상)가 진행 중입니다. 종료하면 처리가 중단됩니다. 종료하시겠습니까?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">종료</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Kiriha 열기</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>
@@ -439,6 +439,8 @@
   <x:String x:Key="Text.Update.Title" xml:space="preserve">소프트웨어 업데이트</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">사용 중인 버전이 최신입니다</x:String>
   <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">이 복사본은 Velopack으로 설치되지 않아 업데이트를 확인할 수 없습니다.</x:String>
+  <x:String x:Key="Text.Update.Processing" xml:space="preserve">AI 처리(초해상도·동영상 화질 향상)가 진행 중입니다. 업데이트하면 Kiriha가 다시 시작되어 처리가 중단되므로, 끝난 뒤 다시 확인해 주세요.</x:String>
+  <x:String x:Key="Text.Update.WaitingForProcessing" xml:space="preserve">AI 처리가 끝나면 업데이트합니다</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">간단히 보기</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">자세히</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">아주 큰 아이콘</x:String>
@@ -476,6 +478,9 @@
   <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">선택한 이미지를 4배 초해상도로 확대하고 같은 폴더에 별도의 PNG로 저장</x:String>
   <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML 초해상도 모델</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: 고민된다면 이것. 빠르며 사진과 웹 이미지를 간편하게 확대할 때</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: 원본에 충실합니다. 인물 사진이나 보관할 사진에 (몇 배 더 오래 걸립니다)</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: 윤곽과 질감이 더 또렷합니다. 풍경이나 흐릿한 이미지에 (몇 배 더 오래 걸립니다)</x:String>
   <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">원본 이미지를 유지하고 별도의 PNG로 저장합니다. 꺼도 다운로드한 모델은 유지됩니다.</x:String>
   <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">{0} 모델 다운로드 중… {1:P0}</x:String>
   <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">{0}로 초해상도 처리 중… {1}/{2}</x:String>
@@ -488,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">머신러닝을 사용하는 기능을 설정합니다.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">이미지 초해상도</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML 초해상도 사용</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">이미지는 이 장치에서 처리됩니다. 켜면 선택한 모델을 다운로드합니다.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">이미지는 이 PC 또는 선택한 PC에서 처리됩니다. 이 PC에서 처리하는 경우 켜면 선택한 모델을 다운로드합니다.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">다운로드 크기</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">끔</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">켬</x:String>
@@ -503,6 +508,79 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">적게</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">표준</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">많이</x:String>
+  <x:String x:Key="Text.Status.MlConnecting" xml:space="preserve">{0}에 연결 중…</x:String>
+  <x:String x:Key="Text.Status.MlQueued" xml:space="preserve">{0} 대기 중… {1}번째</x:String>
+  <x:String x:Key="Text.Status.MlSending" xml:space="preserve">{0}(으)로 이미지 보내는 중… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteDownloading" xml:space="preserve">{0}에서 {1} 모델 다운로드 중… {2:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteProcessing" xml:space="preserve">{0}에서 {1}(으)로 초해상도 처리 중… {2}/{3}</x:String>
+  <x:String x:Key="Text.Status.MlReceiving" xml:space="preserve">{0}에서 이미지 받는 중… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessingFallback" xml:space="preserve">{0}에 연결할 수 없어 이 PC에서 초해상도 처리 중… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">이미지가 너무 큽니다. 약 {0}메가픽셀까지 업스케일할 수 있습니다</x:String>
+  <x:String x:Key="Text.MlRemote.Unreachable" xml:space="preserve">{0}에 연결할 수 없습니다. 해당 PC의 Kiriha에서 GPU 대여가 켜져 있는지 확인하세요</x:String>
+  <x:String x:Key="Text.MlRemote.Disconnected" xml:space="preserve">{0}와(과)의 연결이 끊어졌습니다</x:String>
+  <x:String x:Key="Text.MlRemote.NotPaired" xml:space="preserve">{0}에서 이 PC를 허용하지 않았습니다. 설정에서 PC를 다시 추가하세요</x:String>
+  <x:String x:Key="Text.MlRemote.IdentityMismatch" xml:space="preserve">{0}이(가) 등록한 PC와 일치하지 않습니다. 설정에서 PC를 다시 추가하세요</x:String>
+  <x:String x:Key="Text.MlRemote.Version" xml:space="preserve">{0}의 Kiriha 버전이 호환되지 않습니다. 두 PC를 모두 최신 버전으로 업데이트하세요</x:String>
+  <x:String x:Key="Text.MlRemote.Refused" xml:space="preserve">{0}에서 연결을 허용하지 않았습니다</x:String>
+  <x:String x:Key="Text.MlRemote.Busy" xml:space="preserve">{0}이(가) 사용 중입니다. 잠시 후 다시 시도하세요</x:String>
+  <x:String x:Key="Text.MlRemote.Failed" xml:space="preserve">{0}에서 처리하지 못했습니다: {1}</x:String>
+  <x:String x:Key="Text.Settings.MlComputer" xml:space="preserve">연산할 PC</x:String>
+  <x:String x:Key="Text.Settings.MlThisPc" xml:space="preserve">이 PC</x:String>
+  <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">PC 추가…</x:String>
+  <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">등록 해제</x:String>
+  <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">다른 PC에 연결할 수 없으면 이 PC에서 처리</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">다른 PC를 선택하면 원본 이미지를 암호화하여 그 PC로 보내고 완성된 이미지를 받습니다. GPU 메모리 사용량은 상대 PC의 설정을 따릅니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">동영상 화질 향상</x:String>
+  <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">화질 향상</x:String>
+  <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">동영상을 2배로 확대하고, 30fps 이하이면 프레임도 2배로 늘려 별도 파일로 저장</x:String>
+  <x:String x:Key="Text.VideoEnhance.Preparing" xml:space="preserve">준비 중…</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonRunning" xml:space="preserve">화질 향상 중 {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Downloading" xml:space="preserve">필요한 파일을 다운로드 중… {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Processing" xml:space="preserve">{0} 화질 향상 중… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ProcessingRemaining" xml:space="preserve">{0} 화질 향상 중… {1:P0}(약 {2} 남음)</x:String>
+  <x:String x:Key="Text.VideoEnhance.CancelTip" xml:space="preserve">다시 누르면 중지합니다</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadConfirm" xml:space="preserve">처음 사용하므로 ffmpeg와 AI 모델(총 약 {0} MB)을 GitHub와 Hugging Face에서 다운로드합니다. 계속할까요?</x:String>
+  <x:String x:Key="Text.VideoEnhance.Confirm" xml:space="preserve">{0}
+{1} → {2}
+동영상 종류: {3}
+예상 크기: 약 {4}(여유 {5})
+
+원본은 그대로 두고, 화질 손실이 없는 압축(FFV1 MKV)으로 같은 폴더에 저장합니다. Kiriha와 Windows 기본 플레이어에서는 재생할 수 없으므로 VLC 등으로 여십시오. 긴 동영상은 몇 시간씩 걸립니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">여유 공간이 부족할 수 있습니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">저장했습니다: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">화질 향상에 실패했습니다: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">지원하지 않는 동영상 형식입니다(HDR 및 투명도가 있는 동영상은 변환할 수 없습니다).</x:String>
+  <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">동영상이 너무 큽니다. 4K까지 변환할 수 있습니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">이 동영상은 이미 해상도와 프레임 속도가 충분합니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">다른 동영상의 화질을 향상하는 중입니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">여유 공간이 부족하여 중지했습니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">원본을 끝까지 읽지 못했을 수 있습니다. 길이를 확인하기 전에는 원본을 삭제하지 마십시오.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">동영상을 읽을 수 없습니다. 파일이 손상되었을 수 있습니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">다운로드한 파일이 올바르지 않습니다. 잠시 후 다시 시도하십시오.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">일부 오디오 또는 자막은 MKV에 넣을 수 없는 형식이라 저장되지 않습니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">시작</x:String>
+  <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">동영상 종류</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">실사·일반</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">애니메이션·일러스트</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">갤러리나 뷰어에서 동영상을 열고 ‘화질 향상’을 누르면 시작합니다. 연산은 항상 이 PC에서 합니다. 화면은 손실 압축을 다시 하지 않으며, 오디오는 그대로 복사합니다.</x:String>
+  <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU 대여</x:String>
+  <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">다른 PC에 이 PC의 GPU 빌려주기</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha가 실행되는 동안 허용한 PC의 초해상도를 이 PC에서 처리합니다. 받은 이미지는 파일로 저장하지 않습니다. Windows 방화벽 확인 창이 나타나면 허용하세요.</x:String>
+  <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">요청 받는 중(이 PC의 이름: {0})</x:String>
+  <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">요청 받기를 시작할 수 없습니다: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">허용한 PC</x:String>
+  <x:String x:Key="Text.MlPair.Title" xml:space="preserve">PC 추가</x:String>
+  <x:String x:Key="Text.MlPair.Searching" xml:space="preserve">같은 네트워크의 PC를 찾는 중…</x:String>
+  <x:String x:Key="Text.MlPair.SearchDone" xml:space="preserve">상대 PC의 Kiriha에서 GPU 대여를 켠 다음 목록에서 선택하거나 이름을 입력하세요.</x:String>
+  <x:String x:Key="Text.MlPair.Address" xml:space="preserve">PC 이름 또는 IP 주소</x:String>
+  <x:String x:Key="Text.MlPair.Connect" xml:space="preserve">연결</x:String>
+  <x:String x:Key="Text.MlPair.Compare" xml:space="preserve">{0} 화면에 같은 번호가 표시되는지 확인하고 두 PC에서 모두 허용하세요.</x:String>
+  <x:String x:Key="Text.MlPair.Waiting" xml:space="preserve">{0}에서 허용하기를 기다리는 중…</x:String>
+  <x:String x:Key="Text.MlPair.RequestTitle" xml:space="preserve">GPU 사용을 허용하시겠습니까?</x:String>
+  <x:String x:Key="Text.MlPair.RequestMessage" xml:space="preserve">{0}이(가) 이 PC의 GPU를 사용하려고 합니다. 상대 화면에도 다음 번호가 표시되면 허용하세요.
+
+{1}</x:String>
+  <x:String x:Key="Text.MlPair.Allow" xml:space="preserve">허용</x:String>
   <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">텍스트 문서</x:String>
   <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown 문서</x:String>
   <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} 파일</x:String>

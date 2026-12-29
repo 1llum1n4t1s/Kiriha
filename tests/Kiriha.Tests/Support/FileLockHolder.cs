@@ -54,14 +54,11 @@ public sealed class FileLockHolder : IDisposable
             RedirectStandardInput = true,
             RedirectStandardOutput = true,
         };
-        // パスは環境変数で渡し、コマンド文字列へ連結しない（引用符やスペースを含む一時パスでも壊れない）。
         start.Environment["KIRIHA_TEST_LOCK_PATH"] = lockedPath;
         start.ArgumentList.Add("-NoLogo");
         start.ArgumentList.Add("-NoProfile");
         start.ArgumentList.Add("-NonInteractive");
         start.ArgumentList.Add("-Command");
-        // 準備完了は標準出力の 1 行で知らせる。ファイルの有無を回し見る待ち方は CPU を使い続け、
-        // 並列実行では pwsh 自身の起動をさらに遅らせていた。
         start.ArgumentList.Add(
             "$f=[IO.File]::Open($env:KIRIHA_TEST_LOCK_PATH,[IO.FileMode]::Open,[IO.FileAccess]::ReadWrite,[IO.FileShare]::None);" +
             "try{[Console]::Out.WriteLine('ready');[Console]::Out.Flush();[Console]::ReadLine()|Out-Null}finally{$f.Dispose()}");
@@ -80,7 +77,6 @@ public sealed class FileLockHolder : IDisposable
         }
         catch (AggregateException ex) when (ex.InnerException is IOException or ObjectDisposedException)
         {
-            // 合図の前に補助プロセスが終了して標準出力が閉じた場合。下で失敗として扱う。
         }
         finally
         {
@@ -104,7 +100,6 @@ public sealed class FileLockHolder : IDisposable
                 }
                 catch (IOException)
                 {
-                    // 書き込み直前に終了してパイプが閉じた場合。下の待機で終了を確認する。
                 }
 
                 if (!Process.WaitForExit(ExitLimit))

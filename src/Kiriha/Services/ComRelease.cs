@@ -39,7 +39,6 @@ internal static class ComRelease
         }
         finally
         {
-            // RCW は自分の参照を AddRef して持つので、生ポインター側の参照はここで落とす。
             Marshal.Release(pointer);
         }
 
@@ -87,7 +86,6 @@ internal static class ComRelease
         }
         catch
         {
-            // QueryInterface に失敗した RCW は誰も参照しないので、ここで COM 参照を落としてから投げる。
             Release(rcw);
             throw;
         }

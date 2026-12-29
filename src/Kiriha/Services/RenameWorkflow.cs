@@ -27,8 +27,6 @@ internal static class RenameWorkflow
     /// <summary>改名し、成功したら Ctrl+Z の履歴へ 1 件積む。</summary>
     public static async Task<RenameOutcome> RenameAsync(string path, string newPath)
     {
-        // IFileOperation は同期ブロッキングで、FileOperationService.Execute は専用 STA スレッドを
-        // Join するため、UI スレッドから直接呼ぶと確認ダイアログや低速パスの間ウィンドウ全体が固まる。
         if (!IsCaseOnly(path, newPath))
         {
             var completed = new List<FileOperationTransfer>();
@@ -42,7 +40,6 @@ internal static class RenameWorkflow
             return new(RenameStatus.Renamed, ActualPath: completed.FirstOrDefault()?.DestinationPath ?? newPath);
         }
 
-        // Windows の大文字・小文字だけの変更は同一パス扱いになるため、一時名を経由する。
         var temporary = Path.Combine(Path.GetDirectoryName(newPath)!, $".kiriha-rename-{Guid.NewGuid():N}");
         var first = await Task.Run(() => FileOperationService.Rename(path, temporary));
         if (!first.IsSuccess)
@@ -50,7 +47,6 @@ internal static class RenameWorkflow
             return Failure(first.IsCancelled, first.NativeErrorCode);
         }
 
-        // 一時名への改名は既に成功しているため、ここで失敗したら一時名のまま残ってしまう。必ず元へ戻す。
         var renamed = new List<FileOperationTransfer>();
         var second = await Task.Run(() => FileOperationService.Rename(temporary, newPath, renamed));
         if (!second.IsSuccess)
@@ -58,10 +54,9 @@ internal static class RenameWorkflow
             var rollback = await Task.Run(() => FileOperationService.Rename(temporary, path));
             return rollback.IsSuccess
                 ? new(RenameStatus.RevertedToOriginal)
-                : new(RenameStatus.StuckAsTemporary, TemporaryName: Path.GetFileName(temporary));
+                : new(RenameStatus.StuckAsTemporary, rollback.NativeErrorCode, TemporaryName: Path.GetFileName(temporary));
         }
 
-        // 一時名への中間操作は利用者の 1 回の改名に含めず、元名から最終的な実パスへの 1 履歴にまとめる。
         var actual = renamed.FirstOrDefault()?.DestinationPath;
         if (actual is not null)
         {

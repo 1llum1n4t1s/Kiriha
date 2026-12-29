@@ -98,7 +98,6 @@ public class PngRotationTests
         var path = temp.Combine("image.png");
         File.WriteAllBytes(path, BuildPng(5, 3, Coordinate));
 
-        // UI と同じ入口を通し、PNG が画素の回転へ振り分けられることも確認する。
         Assert.True(ImageRotationService.TryRotate(path, clockwise));
 
         var (width, height, pixels) = Decode(File.ReadAllBytes(path));
@@ -109,7 +108,6 @@ public class PngRotationTests
         {
             for (var x = 0; x < 5; x++)
             {
-                // 右回りなら (x, y) は (H-1-y, x) へ、左回りなら (y, W-1-x) へ移る。
                 var destinationX = clockwise ? 3 - 1 - y : y;
                 var destinationY = clockwise ? x : 5 - 1 - x;
                 Assert.Equal(Coordinate(x, y), pixels[(destinationY * width) + destinationX]);
@@ -132,7 +130,6 @@ public class PngRotationTests
 
         var before = Decode(original);
         var after = Decode(File.ReadAllBytes(path));
-        // 可逆圧縮なので、4 回回せば画素は 1 ビットも変わらずに戻る。
         Assert.Equal(before.Width, after.Width);
         Assert.Equal(before.Height, after.Height);
         Assert.Equal(before.Pixels, after.Pixels);
@@ -143,7 +140,6 @@ public class PngRotationTests
     {
         using var temp = new TempDirectory("png");
         var path = temp.Combine("image.png");
-        // pHYs: x = 2000, y = 1000, 単位 = メートル
         byte[] physical = [0x00, 0x00, 0x07, 0xD0, 0x00, 0x00, 0x03, 0xE8, 0x01];
         File.WriteAllBytes(path, BuildPng(4, 2, Coordinate, physical));
 
@@ -183,11 +179,9 @@ public class PngRotationTests
         using var temp = new TempDirectory("png");
         var path = temp.Combine("interlaced.png");
         var png = BuildPng(4, 4, Coordinate);
-        // IHDR のインターレース欄（署名 8 + 長さ 4 + 型 4 + 12 バイト目）を Adam7 にする。
         png[8 + 8 + 12] = 1;
         File.WriteAllBytes(path, png);
 
-        // CRC も合わなくなるが、いずれにせよ触らずに false を返せば良い（呼び出し側がエラー表示へ回す）。
         Assert.False(PngRotationService.TryRotate(path, clockwise: true));
     }
 
@@ -197,7 +191,6 @@ public class PngRotationTests
         using var temp = new TempDirectory("png");
         var path = temp.Combine("animated.png");
         var png = BuildPng(4, 4, Coordinate).ToList();
-        // IHDR（署名 8 + チャンク 25 バイト）の直後に acTL を差し込む（CRC は読まれない）。
         png.InsertRange(33, [0, 0, 0, 8, (byte)'a', (byte)'c', (byte)'T', (byte)'L', 0, 0, 0, 2, 0, 0, 0, 0, 0, 0, 0, 0]);
         var original = png.ToArray();
         File.WriteAllBytes(path, original);
@@ -212,7 +205,6 @@ public class PngRotationTests
     public void TryRotate_AcceptsExtraImageDataAndRejectsShortData(int declaredHeight, bool expected)
     {
         var png = BuildPng(4, 4, Coordinate);
-        // IHDR の高さ（署名 8 + 長さ 4 + 型 4 + 幅 4 の後）を、画素データより小さく・大きくする。
         BinaryPrimitives.WriteInt32BigEndian(png.AsSpan(20), declaredHeight);
 
         Assert.Equal(expected, PngRotationService.TryRotateBytes(png, clockwise: true, out _));
@@ -405,7 +397,6 @@ public class PngRotationTests
     [InlineData(4)]
     public void TryRotateBytes_ReadsRowsStoredWithEachFilterType(int filterType)
     {
-        // 行ごとに隣接画素と上の行から予測できる値を含むので、フィルターの取り違えは画素の差になる。
         var pixels = Enumerable.Range(0, 4 * 3 * 3).Select(i => (byte)((i * i) + (i * 5))).ToArray();
         var png = BuildRawPng(4, 3, 2, 8, 3, pixels, _ => filterType);
 
@@ -436,7 +427,6 @@ public class PngRotationTests
     [Fact]
     public void TryRotateBytes_RoundTripsASmoothGradientThatFavorsPredictiveFilters()
     {
-        // なだらかな勾配は None 以外のフィルターが有利になり、出力側の Filter の選択分岐を通る。
         const int width = 64, height = 48;
         var pixels = new byte[width * height * 3];
         for (var y = 0; y < height; y++)
@@ -500,7 +490,6 @@ public class PngRotationTests
     [Fact]
     public void TryRotateBytes_RejectsAPngWhoseIdatIsShorterThanTheDimensionsRequire()
     {
-        // 4x4 と申告しながら 2x2 分の画素しか持たない。
         var png = BuildRawPng(2, 2, 6, 8, 4, Pattern(16), _ => 0);
         BinaryPrimitives.WriteInt32BigEndian(png.AsSpan(16), 4);
         BinaryPrimitives.WriteInt32BigEndian(png.AsSpan(20), 4);
@@ -520,10 +509,10 @@ public class PngRotationTests
     }
 
     [Theory]
-    [InlineData(4, 6)] // ビット深度 4 は非対応
-    [InlineData(1, 6)] // ビット深度 1 は非対応
-    [InlineData(8, 9)] // 範囲外のカラータイプ
-    [InlineData(8, 1)] // カラータイプ 1 は存在しない
+    [InlineData(4, 6)]
+    [InlineData(1, 6)]
+    [InlineData(8, 9)]
+    [InlineData(8, 1)]
     public void TryRotateBytes_RejectsUnsupportedBitDepthAndColorType(int bitDepth, int colorType)
     {
         var png = BuildRawPng(2, 2, 6, 8, 4, Pattern(16), _ => 0);
@@ -562,8 +551,8 @@ public class PngRotationTests
     }
 
     [Theory]
-    [InlineData(0)] // IHDR が無い
-    [InlineData(1)] // IHDR が 13 バイトに満たない
+    [InlineData(0)]
+    [InlineData(1)]
     public void TryRotateBytes_RejectsAMissingOrShortHeader(int variant)
     {
         using var output = new MemoryStream();

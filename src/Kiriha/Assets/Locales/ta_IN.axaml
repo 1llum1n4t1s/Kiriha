@@ -403,7 +403,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">மாற்றிய தேதி: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">அளவு: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">வகை: {0}</x:String>
-  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">சூப்பர் ரெசல்யூஷன் நடைபெறுகிறது. வெளியேறினால் செயலாக்கம் தடைப்படும். வெளியேறவா?</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">AI செயலாக்கம் (சூப்பர் ரெசல்யூஷன் அல்லது வீடியோ மேம்படுத்தல்) நடைபெறுகிறது. வெளியேறினால் அது தடைப்படும். வெளியேறவா?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">வெளியேறு</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Kiriha ஐத் திற</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>
@@ -439,6 +439,8 @@
   <x:String x:Key="Text.Update.Title" xml:space="preserve">மென்பொருள் புதுப்பிப்பு</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">நீங்கள் சமீபத்திய பதிப்பைப் பயன்படுத்துகிறீர்கள்</x:String>
   <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">இந்த நகல் Velopack மூலம் நிறுவப்படாததால் புதுப்பிப்புகளைச் சரிபார்க்க முடியாது.</x:String>
+  <x:String x:Key="Text.Update.Processing" xml:space="preserve">AI செயலாக்கம் (சூப்பர் ரெசல்யூஷன் அல்லது வீடியோ மேம்படுத்தல்) நடைபெறுகிறது. புதுப்பித்தால் Kiriha மறுதொடக்கமாகி அது தடைப்படும். முடிந்த பிறகு மீண்டும் சரிபார்க்கவும்.</x:String>
+  <x:String x:Key="Text.Update.WaitingForProcessing" xml:space="preserve">AI செயலாக்கம் முடிந்ததும் புதுப்பிப்பு தொடங்கும்</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">சுருக்கக் காட்சி</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">விவரங்கள்</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">மிகப் பெரிய சின்னங்கள்</x:String>
@@ -476,6 +478,9 @@
   <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">தேர்ந்தெடுத்த படத்தை 4 மடங்கு உயர் தெளிவாக்கி, அதே கோப்புறையில் தனி PNG ஆகச் சேமிக்கவும்</x:String>
   <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML உயர் தெளிவாக்க மாதிரி</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: இதிலிருந்து தொடங்குங்கள். வேகமானது, புகைப்படங்களையும் இணையப் படங்களையும் பெரிதாக்க</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: அசலுக்கு நெருக்கமானது. மனிதர்களின் படங்களுக்கும் பாதுகாக்க வேண்டிய படங்களுக்கும் (பல மடங்கு நேரம் ஆகும்)</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: விளிம்புகளும் அமைப்பும் தெளிவாக இருக்கும். இயற்கைக் காட்சிகளுக்கும் மங்கலான படங்களுக்கும் (பல மடங்கு நேரம் ஆகும்)</x:String>
   <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">அசல் படத்தை வைத்துக்கொண்டு தனி PNG ஆகச் சேமிக்கும். முடக்கினாலும் பதிவிறக்கிய மாதிரிகள் வைக்கப்படும்.</x:String>
   <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">{0} மாதிரி பதிவிறக்கப்படுகிறது… {1:P0}</x:String>
   <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">{0} மூலம் உயர் தெளிவாக்கப்படுகிறது… {1}/{2}</x:String>
@@ -488,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">இயந்திரக் கற்றலைப் பயன்படுத்தும் அம்சங்களை அமைக்கவும்.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">பட உயர் தெளிவாக்கம்</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML உயர் தெளிவாக்கத்தைப் பயன்படுத்து</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">படங்கள் இந்தச் சாதனத்திலேயே செயலாக்கப்படும். இயக்கும்போது தேர்ந்தெடுத்த மாதிரி பதிவிறக்கப்படும்.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">படங்கள் இந்த PC இல் அல்லது தேர்ந்தெடுத்த PC இல் செயலாக்கப்படும். இந்த PC இல் செயலாக்கும்போது, இயக்கினால் தேர்ந்தெடுத்த மாதிரி பதிவிறக்கப்படும்.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">பதிவிறக்க அளவு</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">முடக்கு</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">இயக்கு</x:String>
@@ -503,6 +508,79 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">குறைவு</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">இயல்பு</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">அதிகம்</x:String>
+  <x:String x:Key="Text.Status.MlConnecting" xml:space="preserve">{0} உடன் இணைக்கப்படுகிறது…</x:String>
+  <x:String x:Key="Text.Status.MlQueued" xml:space="preserve">{0} இல் வரிசைக்காகக் காத்திருக்கிறது… இடம் {1}</x:String>
+  <x:String x:Key="Text.Status.MlSending" xml:space="preserve">{0} க்குப் படம் அனுப்பப்படுகிறது… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteDownloading" xml:space="preserve">{0} {1} மாதிரியைப் பதிவிறக்குகிறது… {2:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteProcessing" xml:space="preserve">{0} {1} மூலம் உயர் தெளிவாக்குகிறது… {2}/{3}</x:String>
+  <x:String x:Key="Text.Status.MlReceiving" xml:space="preserve">{0} இலிருந்து படம் பெறப்படுகிறது… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessingFallback" xml:space="preserve">{0} உடன் இணைய முடியவில்லை, இந்த PC இல் உயர் தெளிவாக்கப்படுகிறது… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">படம் மிகப் பெரியது. சுமார் {0} மெகாபிக்சல் வரை மட்டுமே மேம்படுத்த முடியும்</x:String>
+  <x:String x:Key="Text.MlRemote.Unreachable" xml:space="preserve">{0} உடன் இணைய முடியவில்லை. அந்த PC இல் உள்ள Kiriha இல் GPU பகிர்வு இயக்கப்பட்டுள்ளதா எனச் சரிபார்க்கவும்</x:String>
+  <x:String x:Key="Text.MlRemote.Disconnected" xml:space="preserve">{0} உடனான இணைப்பு துண்டிக்கப்பட்டது</x:String>
+  <x:String x:Key="Text.MlRemote.NotPaired" xml:space="preserve">{0} இந்த PC ஐ அனுமதிக்கவில்லை. அமைப்புகளில் PC ஐ மீண்டும் சேர்க்கவும்</x:String>
+  <x:String x:Key="Text.MlRemote.IdentityMismatch" xml:space="preserve">{0} பதிவுசெய்த PC உடன் பொருந்தவில்லை. அமைப்புகளில் PC ஐ மீண்டும் சேர்க்கவும்</x:String>
+  <x:String x:Key="Text.MlRemote.Version" xml:space="preserve">{0} இல் உள்ள Kiriha பதிப்பு இணக்கமற்றது. இரண்டு PC களையும் சமீபத்திய பதிப்புக்குப் புதுப்பிக்கவும்</x:String>
+  <x:String x:Key="Text.MlRemote.Refused" xml:space="preserve">{0} இணைப்பை அனுமதிக்கவில்லை</x:String>
+  <x:String x:Key="Text.MlRemote.Busy" xml:space="preserve">{0} பணிமிகுதியில் உள்ளது. பின்னர் மீண்டும் முயற்சிக்கவும்</x:String>
+  <x:String x:Key="Text.MlRemote.Failed" xml:space="preserve">{0} இல் செயலாக்கம் தோல்வியடைந்தது: {1}</x:String>
+  <x:String x:Key="Text.Settings.MlComputer" xml:space="preserve">செயலாக்கும் PC</x:String>
+  <x:String x:Key="Text.Settings.MlThisPc" xml:space="preserve">இந்த PC</x:String>
+  <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">PC சேர்…</x:String>
+  <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">நீக்கு</x:String>
+  <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">மற்ற PC உடன் இணைய முடியாதபோது இந்த PC இல் செயலாக்கு</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">வேறொரு PC ஐத் தேர்ந்தெடுத்தால், மூலப் படம் குறியாக்கப்பட்டு அதற்கு அனுப்பப்படும், முடிந்த படம் திரும்பப் பெறப்படும். GPU நினைவகப் பயன்பாடு அந்த PC இன் அமைப்பைப் பின்பற்றும்.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">வீடியோ மேம்படுத்தல்</x:String>
+  <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">மேம்படுத்து</x:String>
+  <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">வீடியோவை 2 மடங்கு பெரிதாக்கி, 30 fps அல்லது குறைவாக இருந்தால் பிரேம்களை இரட்டிப்பாக்கி, தனிக் கோப்பாகச் சேமிக்கும்</x:String>
+  <x:String x:Key="Text.VideoEnhance.Preparing" xml:space="preserve">தயாராகிறது…</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonRunning" xml:space="preserve">மேம்படுத்துகிறது {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Downloading" xml:space="preserve">தேவையான கோப்புகள் பதிவிறக்கப்படுகின்றன… {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Processing" xml:space="preserve">{0} மேம்படுத்தப்படுகிறது… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ProcessingRemaining" xml:space="preserve">{0} மேம்படுத்தப்படுகிறது… {1:P0} (மீதம் சுமார் {2})</x:String>
+  <x:String x:Key="Text.VideoEnhance.CancelTip" xml:space="preserve">ரத்து செய்ய மீண்டும் அழுத்தவும்</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadConfirm" xml:space="preserve">முதல் பயன்பாடு: ffmpeg மற்றும் AI மாதிரிகள் (மொத்தம் சுமார் {0} MB) GitHub மற்றும் Hugging Face இலிருந்து பதிவிறக்கப்படும். தொடரவா?</x:String>
+  <x:String x:Key="Text.VideoEnhance.Confirm" xml:space="preserve">{0}
+{1} → {2}
+வீடியோ வகை: {3}
+மதிப்பிட்ட அளவு: சுமார் {4} (காலியிடம்: {5})
+
+அசல் வீடியோ அப்படியே இருக்கும்; முடிவு தர இழப்பற்ற சுருக்கத்தில் (FFV1, MKV) அதே கோப்புறையில் சேமிக்கப்படும். Kiriha மற்றும் Windows இன் வழக்கமான பிளேயர்களால் இதை இயக்க முடியாது; VLC போன்றவற்றில் திறக்கவும். நீண்ட வீடியோக்களுக்குப் பல மணிநேரம் ஆகும்.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">காலியிடம் போதாமல் இருக்கலாம்.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">சேமிக்கப்பட்டது: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">மேம்படுத்த முடியவில்லை: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">இந்த வீடியோ வடிவம் ஆதரிக்கப்படவில்லை (HDR மற்றும் ஒளிபுகும் வீடியோக்களை மாற்ற முடியாது).</x:String>
+  <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">வீடியோ மிகப் பெரியது. 4K வரை மட்டுமே மாற்ற முடியும்.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">இந்த வீடியோவின் தெளிவுத்திறனும் பிரேம் வீதமும் ஏற்கெனவே போதுமானவை.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">வேறொரு வீடியோ மேம்படுத்தப்படுகிறது.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">காலியிடம் போதாததால் நிறுத்தப்பட்டது.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">அசல் வீடியோ இறுதிவரை படிக்கப்படாமல் இருக்கலாம். நீளத்தைச் சரிபார்க்கும் வரை அசலை நீக்க வேண்டாம்.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">வீடியோவைப் படிக்க முடியவில்லை. கோப்பு சேதமடைந்திருக்கலாம்.</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">பதிவிறக்கிய கோப்பு சரியானதல்ல. பிறகு மீண்டும் முயலவும்.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">சில ஒலி அல்லது வசனத் தடங்களை MKV இல் சேமிக்க முடியாது; அவை விடப்படும்.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">தொடங்கு</x:String>
+  <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">வீடியோ வகை</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">நிஜக் காட்சி / பொது</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">அனிமே / ஓவியம்</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">கேலரி அல்லது வியூவரில் வீடியோவைத் திறந்து “மேம்படுத்து” என்பதை அழுத்தவும். கணக்கீடு எப்போதும் இந்தக் கணினியிலேயே நடக்கும். படம் இழப்புடன் மீண்டும் சுருக்கப்படாது; ஒலி அப்படியே நகலெடுக்கப்படும்.</x:String>
+  <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU பகிர்வு</x:String>
+  <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">இந்த PC இன் GPU ஐ மற்ற PC களுக்குப் பகிர்</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha இயங்கும்போது நீங்கள் அனுமதித்த PC களின் படங்களை உயர் தெளிவாக்கும். பெறப்பட்ட படங்கள் கோப்புகளில் சேமிக்கப்படாது. Windows Firewall கேட்டால், அணுகலை அனுமதிக்கவும்.</x:String>
+  <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">கோரிக்கைகள் ஏற்கப்படுகின்றன (இந்த PC இன் பெயர்: {0})</x:String>
+  <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">கோரிக்கைகளை ஏற்கத் தொடங்க முடியவில்லை: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">அனுமதிக்கப்பட்ட PC கள்</x:String>
+  <x:String x:Key="Text.MlPair.Title" xml:space="preserve">PC சேர்</x:String>
+  <x:String x:Key="Text.MlPair.Searching" xml:space="preserve">அதே பிணையத்தில் உள்ள PC கள் தேடப்படுகின்றன…</x:String>
+  <x:String x:Key="Text.MlPair.SearchDone" xml:space="preserve">மற்ற PC இல் உள்ள Kiriha இல் GPU பகிர்வை இயக்கி, பின்னர் பட்டியலிலிருந்து அதைத் தேர்ந்தெடுக்கவும் அல்லது அதன் பெயரை உள்ளிடவும்.</x:String>
+  <x:String x:Key="Text.MlPair.Address" xml:space="preserve">PC பெயர் அல்லது IP முகவரி</x:String>
+  <x:String x:Key="Text.MlPair.Connect" xml:space="preserve">இணை</x:String>
+  <x:String x:Key="Text.MlPair.Compare" xml:space="preserve">{0} இல் அதே எண் காட்டப்படுகிறதா எனச் சரிபார்த்து, இரண்டு PC களிலும் அனுமதிக்கவும்.</x:String>
+  <x:String x:Key="Text.MlPair.Waiting" xml:space="preserve">{0} இணைப்பை அனுமதிக்கக் காத்திருக்கிறது…</x:String>
+  <x:String x:Key="Text.MlPair.RequestTitle" xml:space="preserve">GPU பயன்பாட்டை அனுமதிக்கவா?</x:String>
+  <x:String x:Key="Text.MlPair.RequestMessage" xml:space="preserve">{0} இந்த PC இன் GPU ஐப் பயன்படுத்த விரும்புகிறது. மற்ற திரையிலும் அதே எண் காட்டப்பட்டால் அனுமதிக்கவும்.
+
+{1}</x:String>
+  <x:String x:Key="Text.MlPair.Allow" xml:space="preserve">அனுமதி</x:String>
   <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">உரை ஆவணம்</x:String>
   <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown ஆவணம்</x:String>
   <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} கோப்பு</x:String>

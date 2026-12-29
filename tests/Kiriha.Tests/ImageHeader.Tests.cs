@@ -16,9 +16,7 @@ public sealed class ImageHeaderSizeTests
     public void PNGの幅を読む()
     {
         var bytes = new byte[24];
-        // 署名
         bytes[0] = 0x89; bytes[1] = 0x50; bytes[2] = 0x4E; bytes[3] = 0x47;
-        // IHDR の幅（ビッグエンディアン）= 1920、高さ = 1080
         bytes[16] = 0x00; bytes[17] = 0x00; bytes[18] = 0x07; bytes[19] = 0x80;
         bytes[20] = 0x00; bytes[21] = 0x00; bytes[22] = 0x04; bytes[23] = 0x38;
 
@@ -32,7 +30,6 @@ public sealed class ImageHeaderSizeTests
         var bytes = new byte[10];
         bytes[0] = (byte)'G'; bytes[1] = (byte)'I'; bytes[2] = (byte)'F';
         bytes[3] = (byte)'8'; bytes[4] = (byte)'9'; bytes[5] = (byte)'a';
-        // 論理画面幅・高さ（リトルエンディアン）= 640x480
         bytes[6] = 0x80; bytes[7] = 0x02;
         bytes[8] = 0xE0; bytes[9] = 0x01;
 
@@ -45,7 +42,6 @@ public sealed class ImageHeaderSizeTests
     {
         var bytes = new byte[26];
         bytes[0] = (byte)'B'; bytes[1] = (byte)'M';
-        // BITMAPINFOHEADER (40 bytes), biWidth / biHeight（リトルエンディアン）= 300x200
         bytes[14] = 40;
         bytes[18] = 0x2C; bytes[19] = 0x01;
         bytes[22] = 0xC8;
@@ -59,7 +55,6 @@ public sealed class ImageHeaderSizeTests
     {
         var bytes = new byte[26];
         bytes[0] = (byte)'B'; bytes[1] = (byte)'M';
-        // BITMAPCOREHEADER (12 bytes), 幅・高さ（各 16bit）= 320x240
         bytes[14] = 12;
         bytes[18] = 0x40; bytes[19] = 0x01;
         bytes[20] = 0xF0;
@@ -71,7 +66,6 @@ public sealed class ImageHeaderSizeTests
     [Fact]
     public void JPEGはセグメントを辿ってSOFの幅を読む()
     {
-        // SOI + APP0(長さ 16) + SOF0(長さ 17, 高さ 1080, 幅 1920)
         var bytes = new byte[]
         {
             0xFF, 0xD8,
@@ -92,7 +86,6 @@ public sealed class ImageHeaderSizeTests
         WriteAscii(bytes, 0, "RIFF");
         WriteAscii(bytes, 8, "WEBP");
         WriteAscii(bytes, 12, "VP8X");
-        // キャンバス幅・高さ - 1 = 1279x719（各 3 バイトのリトルエンディアン）
         bytes[24] = 0xFF; bytes[25] = 0x04; bytes[26] = 0x00;
         bytes[27] = 0xCF; bytes[28] = 0x02; bytes[29] = 0x00;
 
@@ -107,7 +100,6 @@ public sealed class ImageHeaderSizeTests
         WriteAscii(bytes, 0, "RIFF");
         WriteAscii(bytes, 8, "WEBP");
         WriteAscii(bytes, 12, "VP8 ");
-        // フレーム幅・高さ（各 14bit）= 640x480
         bytes[26] = 0x80; bytes[27] = 0x02;
         bytes[28] = 0xE0; bytes[29] = 0x01;
 
@@ -123,7 +115,6 @@ public sealed class ImageHeaderSizeTests
         WriteAscii(bytes, 8, "WEBP");
         WriteAscii(bytes, 12, "VP8L");
         bytes[20] = 0x2F;
-        // 幅・高さ - 1 = 639x479（各 14bit、リトルエンディアンで連結）
         var packed = 639 | (479 << 14);
         bytes[21] = (byte)packed;
         bytes[22] = (byte)(packed >> 8);
@@ -137,10 +128,9 @@ public sealed class ImageHeaderSizeTests
     [Theory]
     [InlineData(new byte[0])]
     [InlineData(new byte[] { 0x00, 0x01, 0x02, 0x03 })]
-    [InlineData(new byte[] { 0xFF, 0xD8 })]                      // SOF まで届かない JPEG
+    [InlineData(new byte[] { 0xFF, 0xD8 })]
     public void 判別できないヘッダーは0を返す(byte[] bytes)
     {
-        // 判別できない場合は寸法を返さず（幅は 0 扱い）、呼び出し側は指定幅のままデコードする従来の挙動へ倒れる。
         Assert.Equal(0, ImageDecodeService.TryReadPixelSize(bytes)?.Width ?? 0);
     }
 
@@ -166,9 +156,9 @@ public sealed class ImageHeaderSizeTests
     }
 
     [Theory]
-    [InlineData(0x01)] // TEM
-    [InlineData(0xD0)] // RST0
-    [InlineData(0xD8)] // SOI
+    [InlineData(0x01)]
+    [InlineData(0xD0)]
+    [InlineData(0xD8)]
     public void 長さを持たないマーカーを飛ばしてSOFを読む(byte marker)
     {
         var bytes = Jpeg([0xFF, marker, .. SofBody(0xC0)]);
@@ -177,12 +167,11 @@ public sealed class ImageHeaderSizeTests
     }
 
     [Theory]
-    [InlineData(0xC4)] // DHT
-    [InlineData(0xC8)] // JPG（予約）
-    [InlineData(0xCC)] // DAC
+    [InlineData(0xC4)]
+    [InlineData(0xC8)]
+    [InlineData(0xCC)]
     public void SOFではないC0台のマーカーは寸法として読まない(byte marker)
     {
-        // 長さ 17 の本体を持つ SOF ではないマーカーの後ろに、本物の SOF0（幅 1920）を置く。
         var bytes = Jpeg([.. SofBody(marker), 0xFF, 0xC0, 0x00, 0x11, 0x08, 0x04, 0x38, 0x07, 0x80, 0x03,
             0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01]);
 
@@ -207,12 +196,12 @@ public sealed class ImageHeaderSizeTests
     }
 
     [Theory]
-    [InlineData(new byte[] { 0xFF, 0xE0, 0x00, 0x01 })] // 長さが 2 未満
-    [InlineData(new byte[] { 0xFF, 0xE0, 0xFF, 0xFF })] // 長さがデータの外へはみ出す
-    [InlineData(new byte[] { 0xFF, 0xE0, 0x00 })]       // 長さの 2 バイト目が無い
-    [InlineData(new byte[] { 0xFF, 0xE0 })]             // マーカーの後ろに何も無い
-    [InlineData(new byte[] { 0xFF, 0xFF, 0xFF })]       // 詰め物だけで終わる
-    [InlineData(new byte[] { 0x12, 0x34, 0x56 })]       // マーカーが FF で始まらない
+    [InlineData(new byte[] { 0xFF, 0xE0, 0x00, 0x01 })]
+    [InlineData(new byte[] { 0xFF, 0xE0, 0xFF, 0xFF })]
+    [InlineData(new byte[] { 0xFF, 0xE0, 0x00 })]
+    [InlineData(new byte[] { 0xFF, 0xE0 })]
+    [InlineData(new byte[] { 0xFF, 0xFF, 0xFF })]
+    [InlineData(new byte[] { 0x12, 0x34, 0x56 })]
     public void 壊れたJPEGのセグメントは読まない(byte[] afterSoi)
     {
         Assert.Null(ImageDecodeService.TryReadPixelSize(Jpeg(afterSoi)));
@@ -221,7 +210,6 @@ public sealed class ImageHeaderSizeTests
     [Fact]
     public void SOSに達してもSOFが無いJPEGは読まない()
     {
-        // SOS（長さ 4）の後ろは圧縮データで、FF で始まらない。
         var bytes = Jpeg(0xFF, 0xDA, 0x00, 0x04, 0x11, 0x22, 0x33, 0x44);
 
         Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
@@ -241,7 +229,7 @@ public sealed class ImageHeaderSizeTests
     {
         var bytes = new byte[24];
         bytes[0] = 0x89; bytes[1] = 0x50; bytes[2] = 0x4E; bytes[3] = 0x47;
-        bytes[22] = 0x04; bytes[23] = 0x38; // 高さ 1080、幅 0
+        bytes[22] = 0x04; bytes[23] = 0x38;
 
         Assert.Null(ImageDecodeService.TryReadPixelSize(bytes));
     }
@@ -252,8 +240,8 @@ public sealed class ImageHeaderSizeTests
         var bytes = new byte[26];
         bytes[0] = (byte)'B'; bytes[1] = (byte)'M';
         bytes[14] = 40;
-        bytes[18] = 0x2C; bytes[19] = 0x01;                                      // 幅 300
-        bytes[22] = 0x38; bytes[23] = 0xFF; bytes[24] = 0xFF; bytes[25] = 0xFF; // 高さ -200（トップダウン）
+        bytes[18] = 0x2C; bytes[19] = 0x01;
+        bytes[22] = 0x38; bytes[23] = 0xFF; bytes[24] = 0xFF; bytes[25] = 0xFF;
 
         Assert.Equal(new PixelSize(300, 200), ImageDecodeService.TryReadPixelSize(bytes));
     }

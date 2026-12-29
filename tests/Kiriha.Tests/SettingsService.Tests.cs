@@ -13,8 +13,6 @@ namespace Kiriha.Tests;
 [Collection(AppStorageCollection.Name)]
 public class SettingsServiceTests
 {
-    // ---- 壊れ耐性（chaos）----
-
     /// @severity=high
     [Fact]
     public void 壊れた設定ファイルはcorruptJsonへ退避されること()
@@ -28,7 +26,6 @@ public class SettingsServiceTests
         var preserved = Directory.GetFiles(scope.Directory, "settings-*.corrupt.json");
         var path = Assert.Single(preserved);
         Assert.Equal(broken, File.ReadAllText(path));
-        // 退避しても原本は消さない（次回起動でも同じ判断ができる）
         Assert.True(File.Exists(scope.SettingsPath));
     }
 
@@ -111,8 +108,6 @@ public class SettingsServiceTests
         Assert.Equal("Details", settings.DefaultViewMode);
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.corrupt.json"));
     }
-
-    // ---- 新規ファイルの項目 ----
 
     [Fact]
     public void 新規ファイルの項目が無い旧い設定は既定の7件になる()
@@ -197,8 +192,6 @@ public class SettingsServiceTests
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.corrupt.json"));
         Assert.Equal(original, File.ReadAllText(scope.SettingsPath));
     }
-
-    // ---- 正規化・保存の往復 ----
 
     [Fact]
     public void 保存先に書けなくても例外を投げず一時ファイルを残さないこと()
@@ -285,8 +278,6 @@ public class SettingsServiceTests
         Assert.Equal(@"C:\dev\Komorebi", loaded.Bookmarks[2].Children![0].Path);
     }
 
-    // ---- 並行性（concurrency）----
-
     /// @severity=high
     [Fact]
     public async Task 並行保存中でも設定ファイルが常に有効なJSONであること()
@@ -320,11 +311,6 @@ public class SettingsServiceTests
             start.SignalAndWait();
             while (!writersDone.IsSet)
             {
-                // File.Replace は「元ファイルを .bak へ移動 → 一時ファイルを元名へ」の順で動くため、
-                // 同時保存中は外部から一瞬ファイルが存在しない状態を観測できる（OS プリミティブの性質）。
-                // ここで検証したい契約は「壊れた JSON や複数世代が混ざった内容を読まない」ことなので、
-                // 一時的な不在は破損として扱わない。
-                // ※ 「settings.json が無く .bak だけある」状態は Load がバックアップを参照して復旧する。
                 if (!File.Exists(scope.SettingsPath))
                 {
                     continue;
@@ -338,7 +324,6 @@ public class SettingsServiceTests
                     catch (UnauthorizedAccessException) { Thread.Yield(); }
                 }
 
-                // 共有違反で開けないのは破損ではないので判定対象外
                 if (text is null)
                 {
                     continue;
@@ -393,10 +378,7 @@ public class SettingsServiceTests
 
         var loaded = SettingsService.Load();
         Assert.True(TestSettings.IsConsistent(loaded), $"整合しない設定が読み込まれました: {loaded.SidebarWidth}");
-        // 下限はシード値 300 の「次」から。Save は例外を握りつぶすため、300 を許容すると
-        // 並行保存が全滅していてもこのテストが通ってしまう（検証したいのは書き込みの成功）。
         Assert.InRange(loaded.SidebarWidth, 301, 300 + writers);
-        // 一時ファイルや破損退避ファイルを残さない。
         Assert.True(File.Exists(scope.SettingsPath));
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.tmp"));
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.corrupt.json"));

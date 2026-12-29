@@ -403,7 +403,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">更新日時: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">サイズ: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">種類: {0}</x:String>
-  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">超解像を実行中です。終了すると処理は中断されます。終了しますか？</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">AI の処理（超解像・動画の高画質化）を実行中です。終了すると処理は中断されます。終了しますか？</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">終了</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Kiriha を開く</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>
@@ -439,6 +439,8 @@
   <x:String x:Key="Text.Update.Title" xml:space="preserve">ソフトウェアの更新</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">お使いのバージョンは最新です</x:String>
   <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">この実行環境は Velopack でインストールされていないため、更新を確認できません。</x:String>
+  <x:String x:Key="Text.Update.Processing" xml:space="preserve">AI の処理（超解像・動画の高画質化）を実行中です。更新すると Kiriha が再起動して処理が中断されるため、終わってからもう一度確認してください。</x:String>
+  <x:String x:Key="Text.Update.WaitingForProcessing" xml:space="preserve">AI の処理が終わりしだい更新します</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">コンパクトビュー</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">詳細</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">特大アイコン</x:String>
@@ -476,6 +478,9 @@
   <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">選択画像を4倍に超解像し、同じフォルダーへ別のPNGとして保存</x:String>
   <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML超解像モデル</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN：迷ったらこれ。速く、写真やWeb画像を手早く大きくしたいときに</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN：元画像に忠実。人の写真や残しておきたい写真に（数倍の時間がかかります）</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper：輪郭や質感をくっきり。風景やぼやけた画像に（数倍の時間がかかります）</x:String>
   <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">元画像を残して別のPNGへ保存します。OFFにしても取得済みモデルは保持します。</x:String>
   <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">{0} のモデルを取得中… {1:P0}</x:String>
   <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">{0} で超解像中… {1}/{2}</x:String>
@@ -488,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">機械学習を使う機能を設定します</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">画像の超解像</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML超解像を使う</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">画像は端末内で処理します。ONにすると選択モデルをダウンロードします。</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">画像はこの PC か、選んだ PC で処理します。この PC で処理する場合は、ONにすると選択モデルをダウンロードします。</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">ダウンロードサイズ</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">オフ</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">オン</x:String>
@@ -503,6 +508,79 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">少なめ</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">標準</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">多め</x:String>
+  <x:String x:Key="Text.Status.MlConnecting" xml:space="preserve">{0} に接続中…</x:String>
+  <x:String x:Key="Text.Status.MlQueued" xml:space="preserve">{0} の順番待ち… {1} 番目</x:String>
+  <x:String x:Key="Text.Status.MlSending" xml:space="preserve">{0} へ画像を送信中… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteDownloading" xml:space="preserve">{0} が {1} のモデルを取得中… {2:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteProcessing" xml:space="preserve">{0} が {1} で超解像中… {2}/{3}</x:String>
+  <x:String x:Key="Text.Status.MlReceiving" xml:space="preserve">{0} から画像を受信中… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessingFallback" xml:space="preserve">{0} につながらないため、この PC で超解像中… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">画像が大きすぎます。超解像できるのは約 {0}00 万画素までです</x:String>
+  <x:String x:Key="Text.MlRemote.Unreachable" xml:space="preserve">{0} につながりません。相手の Kiriha で GPU の貸し出しがオンか確認してください</x:String>
+  <x:String x:Key="Text.MlRemote.Disconnected" xml:space="preserve">{0} との接続が切れました</x:String>
+  <x:String x:Key="Text.MlRemote.NotPaired" xml:space="preserve">{0} の許可がありません。設定で PC を追加し直してください</x:String>
+  <x:String x:Key="Text.MlRemote.IdentityMismatch" xml:space="preserve">{0} が登録した PC と一致しません。設定で PC を追加し直してください</x:String>
+  <x:String x:Key="Text.MlRemote.Version" xml:space="preserve">{0} と Kiriha の版が合いません。両方を最新版に更新してください</x:String>
+  <x:String x:Key="Text.MlRemote.Refused" xml:space="preserve">{0} で許可されませんでした</x:String>
+  <x:String x:Key="Text.MlRemote.Busy" xml:space="preserve">{0} が混み合っています。しばらくしてからやり直してください</x:String>
+  <x:String x:Key="Text.MlRemote.Failed" xml:space="preserve">{0} での処理に失敗しました: {1}</x:String>
+  <x:String x:Key="Text.Settings.MlComputer" xml:space="preserve">演算する PC</x:String>
+  <x:String x:Key="Text.Settings.MlThisPc" xml:space="preserve">この PC</x:String>
+  <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">PC を追加…</x:String>
+  <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">登録を解除</x:String>
+  <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">つながらないときはこの PC で処理する</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">ほかの PC を選ぶと、元画像を暗号化してその PC へ送り、できた画像を受け取ります。GPU メモリ使用量は相手の PC の設定に従います。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">動画の高画質化</x:String>
+  <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">高画質化</x:String>
+  <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">動画を 2 倍に拡大し、30 fps 以下なら動きも 2 倍に滑らかにして、別のファイルへ保存</x:String>
+  <x:String x:Key="Text.VideoEnhance.Preparing" xml:space="preserve">準備中…</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonRunning" xml:space="preserve">高画質化中 {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Downloading" xml:space="preserve">必要なファイルを取得中… {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Processing" xml:space="preserve">{0} を高画質化中… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ProcessingRemaining" xml:space="preserve">{0} を高画質化中… {1:P0}（残り約 {2}）</x:String>
+  <x:String x:Key="Text.VideoEnhance.CancelTip" xml:space="preserve">もう一度押すと中止します</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadConfirm" xml:space="preserve">初めて使うため、変換に使う ffmpeg と AI モデル（合計約 {0} MB）を GitHub と Hugging Face からダウンロードします。続けますか？</x:String>
+  <x:String x:Key="Text.VideoEnhance.Confirm" xml:space="preserve">{0}
+{1} → {2}
+動画の種類: {3}
+保存サイズの目安: 約 {4}（空き {5}）
+
+元の動画は残し、画質を落とさない可逆圧縮（FFV1 の MKV）で同じフォルダーへ保存します。Kiriha と Windows 標準のプレーヤーでは再生できないため、VLC などで開いてください。長い動画では何時間もかかります。</x:String>
+  <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">空き容量が足りない可能性があります。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">保存しました: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">高画質化に失敗しました: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">この動画の形式には対応していません（HDR と透明度つきの動画は変換できません）。</x:String>
+  <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">動画が大きすぎます。変換できるのは 4K までです。</x:String>
+  <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">この動画は、もう十分に高解像度で滑らかです。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">別の動画を高画質化中です。</x:String>
+  <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">空き容量が足りないため中止しました。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">元の動画を最後まで読み取れなかった可能性があります。長さを確かめるまで、元の動画を消さないでください。</x:String>
+  <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">動画を読み取れませんでした。ファイルが壊れている可能性があります。</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">取得したファイルが正しくありませんでした。時間をおいてやり直してください。</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">一部の音声または字幕は MKV に入れられない形式のため、保存されません。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">開始</x:String>
+  <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">動画の種類</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">実写・一般</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">アニメ・イラスト</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">ギャラリーかビューアーで動画を開き、「高画質化」を押すと始まります。演算は常にこの PC で行います。色とコマは圧縮し直さず、音声はそのまま写します。</x:String>
+  <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU の貸し出し</x:String>
+  <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">ほかの PC にこの PC の GPU を貸す</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">許可した PC の超解像を、Kiriha の起動中にこの PC で処理します。受け取った画像はファイルに保存しません。Windows のファイアウォールの確認が出たら許可してください。</x:String>
+  <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">受付中（この PC の名前: {0}）</x:String>
+  <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">受付を始められませんでした: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">許可した PC</x:String>
+  <x:String x:Key="Text.MlPair.Title" xml:space="preserve">PC を追加</x:String>
+  <x:String x:Key="Text.MlPair.Searching" xml:space="preserve">同じネットワークの PC を探しています…</x:String>
+  <x:String x:Key="Text.MlPair.SearchDone" xml:space="preserve">相手の PC の Kiriha で GPU の貸し出しをオンにしてから、一覧で選ぶか、名前を入力してください。</x:String>
+  <x:String x:Key="Text.MlPair.Address" xml:space="preserve">PC 名または IP アドレス</x:String>
+  <x:String x:Key="Text.MlPair.Connect" xml:space="preserve">接続</x:String>
+  <x:String x:Key="Text.MlPair.Compare" xml:space="preserve">{0} の画面に同じ番号が出ていることを確かめて、両方の PC で許可してください。</x:String>
+  <x:String x:Key="Text.MlPair.Waiting" xml:space="preserve">{0} での許可を待っています…</x:String>
+  <x:String x:Key="Text.MlPair.RequestTitle" xml:space="preserve">GPU の利用を許可しますか？</x:String>
+  <x:String x:Key="Text.MlPair.RequestMessage" xml:space="preserve">{0} がこの PC の GPU を使おうとしています。相手の画面にも次の番号が出ていたら許可してください。
+
+{1}</x:String>
+  <x:String x:Key="Text.MlPair.Allow" xml:space="preserve">許可</x:String>
   <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">テキスト ドキュメント</x:String>
   <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown ドキュメント</x:String>
   <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} ファイル</x:String>

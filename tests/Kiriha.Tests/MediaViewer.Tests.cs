@@ -60,7 +60,6 @@ public sealed class MediaViewerPlacementTests
     {
         var saved = new MediaViewerSavedPlacement(1600, 900, 0, 0, false);
 
-        // 作業領域 1920x1040 の 9 割は DIP で 1152x624（拡大率 1.5）
         var frame = MediaViewerPlacement.Resolve(saved, WorkArea, 1.5, OnMonitor);
 
         Assert.Equal(1152, frame.Width, 3);

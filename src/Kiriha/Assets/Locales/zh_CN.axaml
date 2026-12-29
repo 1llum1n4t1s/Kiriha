@@ -403,7 +403,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">修改日期: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">大小: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">类型: {0}</x:String>
-  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">正在进行超分辨率处理。退出将中断处理。确定退出吗？</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">正在进行 AI 处理（超分辨率或视频画质增强）。退出将中断处理。确定退出吗？</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">退出</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">打开 Kiriha</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>
@@ -439,6 +439,8 @@
   <x:String x:Key="Text.Update.Title" xml:space="preserve">软件更新</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">你使用的已是最新版本</x:String>
   <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">此副本不是通过 Velopack 安装的，因此无法检查更新。</x:String>
+  <x:String x:Key="Text.Update.Processing" xml:space="preserve">正在进行 AI 处理（超分辨率或视频画质增强）。更新会重启 Kiriha 并中断处理，请在处理完成后再次检查。</x:String>
+  <x:String x:Key="Text.Update.WaitingForProcessing" xml:space="preserve">AI 处理完成后将开始更新</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">紧凑视图</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">详细信息</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">超大图标</x:String>
@@ -476,6 +478,9 @@
   <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">将所选图像超分辨率放大 4 倍，并在同一文件夹中另存为 PNG</x:String>
   <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML 超分辨率模型</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN：拿不准就选它。速度快，适合快速放大照片和网络图片</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN：忠于原图。适合人像和想要珍藏的照片（耗时为数倍）</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper：轮廓和质感更清晰。适合风景和模糊的图像（耗时为数倍）</x:String>
   <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">保留原图并另存为 PNG。关闭后已下载的模型仍会保留。</x:String>
   <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">正在下载 {0} 模型… {1:P0}</x:String>
   <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">正在使用 {0} 超分辨率放大… {1}/{2}</x:String>
@@ -488,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">设置使用机器学习的功能。</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">图像超分辨率</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">使用 ML 超分辨率</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">图像在本机处理。开启后会下载所选模型。</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">图像在本机或所选电脑上处理。在本机处理时，开启后会下载所选模型。</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">下载大小</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">关闭</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">开启</x:String>
@@ -503,6 +508,79 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">较少</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">标准</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">较多</x:String>
+  <x:String x:Key="Text.Status.MlConnecting" xml:space="preserve">正在连接到 {0}…</x:String>
+  <x:String x:Key="Text.Status.MlQueued" xml:space="preserve">正在等待 {0} 排队处理… 第 {1} 位</x:String>
+  <x:String x:Key="Text.Status.MlSending" xml:space="preserve">正在将图像发送到 {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteDownloading" xml:space="preserve">{0} 正在下载 {1} 模型… {2:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteProcessing" xml:space="preserve">{0} 正在使用 {1} 超分辨率放大… {2}/{3}</x:String>
+  <x:String x:Key="Text.Status.MlReceiving" xml:space="preserve">正在从 {0} 接收图像… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessingFallback" xml:space="preserve">无法连接 {0}，正在本机超分辨率放大… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">图像过大。超分辨率最多支持约 {0} 百万像素</x:String>
+  <x:String x:Key="Text.MlRemote.Unreachable" xml:space="preserve">无法连接 {0}。请确认该电脑上的 Kiriha 已开启 GPU 出借</x:String>
+  <x:String x:Key="Text.MlRemote.Disconnected" xml:space="preserve">与 {0} 的连接已断开</x:String>
+  <x:String x:Key="Text.MlRemote.NotPaired" xml:space="preserve">{0} 未授权本机。请在设置中重新添加该电脑</x:String>
+  <x:String x:Key="Text.MlRemote.IdentityMismatch" xml:space="preserve">{0} 与已登记的电脑不一致。请在设置中重新添加该电脑</x:String>
+  <x:String x:Key="Text.MlRemote.Version" xml:space="preserve">{0} 上的 Kiriha 版本不兼容。请将两台电脑都更新到最新版本</x:String>
+  <x:String x:Key="Text.MlRemote.Refused" xml:space="preserve">{0} 未允许连接</x:String>
+  <x:String x:Key="Text.MlRemote.Busy" xml:space="preserve">{0} 正忙。请稍后重试</x:String>
+  <x:String x:Key="Text.MlRemote.Failed" xml:space="preserve">在 {0} 上处理失败: {1}</x:String>
+  <x:String x:Key="Text.Settings.MlComputer" xml:space="preserve">执行运算的电脑</x:String>
+  <x:String x:Key="Text.Settings.MlThisPc" xml:space="preserve">本机</x:String>
+  <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">添加电脑…</x:String>
+  <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">移除</x:String>
+  <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">无法连接时在本机处理</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">选择其他电脑后，原始图像会加密发送到该电脑，并接收生成的图像。GPU 显存使用量以该电脑的设置为准。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">视频画质增强</x:String>
+  <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">画质增强</x:String>
+  <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">将视频放大 2 倍，30 fps 及以下时帧率也翻倍，并另存为单独的文件</x:String>
+  <x:String x:Key="Text.VideoEnhance.Preparing" xml:space="preserve">正在准备…</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonRunning" xml:space="preserve">增强中 {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Downloading" xml:space="preserve">正在下载所需文件… {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Processing" xml:space="preserve">正在增强 {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ProcessingRemaining" xml:space="preserve">正在增强 {0}… {1:P0}（剩余约 {2}）</x:String>
+  <x:String x:Key="Text.VideoEnhance.CancelTip" xml:space="preserve">再按一次即可取消</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadConfirm" xml:space="preserve">首次使用：将从 GitHub 和 Hugging Face 下载 ffmpeg 和 AI 模型（共约 {0} MB）。是否继续？</x:String>
+  <x:String x:Key="Text.VideoEnhance.Confirm" xml:space="preserve">{0}
+{1} → {2}
+视频类型：{3}
+预计大小：约 {4}（可用 {5}）
+
+保留原视频，并以不损失画质的无损压缩（FFV1 的 MKV）保存到同一文件夹。Kiriha 和 Windows 自带播放器无法播放，请用 VLC 等打开。较长的视频需要数小时。</x:String>
+  <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">可用空间可能不足。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">已保存：{0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">画质增强失败：{0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">不支持此视频格式（无法转换 HDR 和带透明度的视频）。</x:String>
+  <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">视频过大，最高支持 4K。</x:String>
+  <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">此视频的分辨率和帧率已经足够高。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">正在增强另一个视频。</x:String>
+  <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">可用空间不足，已停止。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">可能未能完整读取原视频。确认时长之前，请不要删除原视频。</x:String>
+  <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">无法读取视频，文件可能已损坏。</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">下载的文件不正确，请稍后重试。</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">部分音轨或字幕的格式无法存入 MKV，将不会保存。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">开始</x:String>
+  <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">视频类型</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">实拍・通用</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">动画・插画</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">在图库或查看器中打开视频，然后按“画质增强”即可开始。始终在这台电脑上运算。画面不会再次有损压缩，音频原样复制。</x:String>
+  <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU 出借</x:String>
+  <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">将本机的 GPU 出借给其他电脑</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">在 Kiriha 运行期间，本机为已允许的电脑进行超分辨率放大。收到的图像不会保存为文件。如果出现 Windows 防火墙提示，请允许访问。</x:String>
+  <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">正在接受请求（本机名称: {0}）</x:String>
+  <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">无法开始接受请求: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">已允许的电脑</x:String>
+  <x:String x:Key="Text.MlPair.Title" xml:space="preserve">添加电脑</x:String>
+  <x:String x:Key="Text.MlPair.Searching" xml:space="preserve">正在搜索同一网络中的电脑…</x:String>
+  <x:String x:Key="Text.MlPair.SearchDone" xml:space="preserve">请先在另一台电脑的 Kiriha 中开启 GPU 出借，然后从列表中选择或输入其名称。</x:String>
+  <x:String x:Key="Text.MlPair.Address" xml:space="preserve">电脑名称或 IP 地址</x:String>
+  <x:String x:Key="Text.MlPair.Connect" xml:space="preserve">连接</x:String>
+  <x:String x:Key="Text.MlPair.Compare" xml:space="preserve">请确认 {0} 的屏幕上显示相同的编号，然后在两台电脑上都选择允许。</x:String>
+  <x:String x:Key="Text.MlPair.Waiting" xml:space="preserve">正在等待 {0} 允许连接…</x:String>
+  <x:String x:Key="Text.MlPair.RequestTitle" xml:space="preserve">允许使用 GPU 吗？</x:String>
+  <x:String x:Key="Text.MlPair.RequestMessage" xml:space="preserve">{0} 想要使用本机的 GPU。如果对方屏幕上显示相同的编号，请允许。
+
+{1}</x:String>
+  <x:String x:Key="Text.MlPair.Allow" xml:space="preserve">允许</x:String>
   <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">文本文档</x:String>
   <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Markdown 文档</x:String>
   <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">{0} 文件</x:String>

@@ -215,7 +215,7 @@ public sealed class SetupUserDataBackupTests
         Assert.Equal("model", File.ReadAllText(Path.Combine(data, "ml-super-resolution", "model.bin")));
         Assert.False(Directory.Exists(Path.Combine(local, "Kagayoi")));
         File.Delete(Path.Combine(data, "settings.json"));
-        Directory.CreateDirectory(Path.Combine(local, "Kagayoi")); // 移行直後の中断を模擬する。
+        Directory.CreateDirectory(Path.Combine(local, "Kagayoi"));
         SetupUserDataBackup.Initialize(local);
         Assert.False(File.Exists(Path.Combine(data, "settings.json")));
         Assert.False(Directory.Exists(Path.Combine(local, "Kagayoi")));
@@ -263,8 +263,6 @@ public sealed class SetupUserDataBackupTests
         Assert.False(Directory.Exists(UserDataMigration.GetDataDirectory(temporary.Root)));
     }
 
-    // ---- 保全記録の読み取り（ReadMarker） ----
-
     [Theory]
     [InlineData("abc")]
     [InlineData("gggggggggggggggggggggggggggggggg")]
@@ -300,8 +298,6 @@ public sealed class SetupUserDataBackupTests
         Assert.Equal("セットアップ保全データが見つかりません。", error.Message);
     }
 
-    // ---- 保全先の採用（AdoptBackupRoot） ----
-
     [Fact]
     public void 保全先がファイルなら停止する()
     {
@@ -328,8 +324,6 @@ public sealed class SetupUserDataBackupTests
         Assert.Equal(($"リンクを経由する保存先はセットアップ保全に使用できません: {link}", "keep"),
             (error.Message, File.ReadAllText(Path.Combine(flat, "keep.txt"))));
     }
-
-    // ---- 旧データの移動（RelocateStorage） ----
 
     [Fact]
     public void 旧形式のインストールでは旧保全先を外側の保全先へ移す()

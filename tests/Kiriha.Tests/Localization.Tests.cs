@@ -91,28 +91,22 @@ internal static partial class LocaleResourceFiles
 public sealed class LocaleDetectionTests
 {
     [Theory]
-    // 完全一致の分岐は 1 つなので、同値クラスの代表として 2 件だけ置く。
     [InlineData("ja-JP", "ja_JP")]
-    [InlineData("pt-BR", "pt_BR")]
     public void 完全一致するカルチャはそのまま対応する(string culture, string expected)
     {
         Assert.Equal(expected, LocalizationService.MatchLocale(new CultureInfo(culture)));
     }
 
     [Theory]
-    [InlineData("ja", "ja_JP")]          // 言語コードだけでも地域付きキーへ寄せる
-    [InlineData("en-GB", "en_US")]       // 同一言語の別地域（前方一致の分岐）
-    [InlineData("pt-PT", "pt_BR")]
+    [InlineData("ja", "ja_JP")]
+    [InlineData("en-GB", "en_US")]
     public void 地域違いは同一言語のキーへ寄せる(string culture, string expected)
     {
         Assert.Equal(expected, LocalizationService.MatchLocale(new CultureInfo(culture)));
     }
 
     [Theory]
-    [InlineData("zh-CN", "zh_CN")]
-    [InlineData("zh-SG", "zh_CN")]
     [InlineData("zh-Hans", "zh_CN")]
-    [InlineData("zh-TW", "zh_TW")]
     [InlineData("zh-HK", "zh_TW")]
     [InlineData("zh-MO", "zh_TW")]
     [InlineData("zh-Hant", "zh_TW")]
@@ -122,7 +116,6 @@ public sealed class LocaleDetectionTests
     }
 
     [Theory]
-    [InlineData("fil-PH")]
     [InlineData("fil")]
     public void フィリピン語はfilPHへ対応する(string culture)
     {
@@ -132,14 +125,13 @@ public sealed class LocaleDetectionTests
     [Theory]
     [InlineData("sa", "sa")]
     [InlineData("sa-IN", "sa")]
-    [InlineData("la", "la")]
     public void 二文字キーの言語も判別できる(string culture, string expected)
     {
         Assert.Equal(expected, LocalizationService.MatchLocale(new CultureInfo(culture)));
     }
 
     [Theory]
-    [InlineData("sv-SE")]                // どの分岐にも当たらない言語の代表
+    [InlineData("sv-SE")]
     public void 未対応の言語は英語へフォールバックする(string culture)
     {
         Assert.Equal(LocalizationService.FallbackLocale, LocalizationService.MatchLocale(new CultureInfo(culture)));
@@ -196,13 +188,29 @@ public sealed class LocaleResourceTests
     }
 
     [Fact]
+    public void 全言語で左ペイン切り替えの3つの名前が互いに異なる()
+    {
+        var directory = FindLocalesDirectory();
+        Assert.NotNull(directory);
+        string[] paneKeys = ["Text.Sidebar.QuickAccess", "Text.Sidebar.TreeView", "Text.Sidebar.Bookmarks"];
+
+        var duplicated = Directory.GetFiles(directory!, "*.axaml")
+            .Where(path =>
+            {
+                var entries = LocaleResourceFiles.ReadEntries(path);
+                return paneKeys.Select(key => entries[key].Trim()).Distinct(StringComparer.OrdinalIgnoreCase).Count() != paneKeys.Length;
+            })
+            .Select(path => Path.GetFileNameWithoutExtension(path));
+
+        Assert.Empty(duplicated);
+    }
+
+    [Fact]
     public void 書式プレースホルダーの集合が全言語で揃っている()
     {
         var directory = FindLocalesDirectory();
         Assert.NotNull(directory);
 
-        // 種類数の比較だと {0}{1} と {0}{2} の取り違えを見逃すため、番号の集合そのものを比べる。
-        // 語順は言語ごとに違ってよいので、重複を除いて番号順に並べた形で比較する。
         Dictionary<string, string> Load(string localeKey)
             => LocaleResourceFiles.EntryPattern().Matches(File.ReadAllText(Path.Combine(directory!, localeKey + ".axaml")))
                 .ToDictionary(

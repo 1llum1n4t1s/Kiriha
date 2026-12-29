@@ -20,7 +20,6 @@ public static class SidebarModes
     /// （settings.json に SidebarMode を持たない既存インストールからの移行経路）。</summary>
     public static SidebarMode Resolve(string? saved, bool legacyShowTree)
     {
-        // Enum.TryParse は "5" のような数値文字列も成功扱いにするため IsDefined で未定義値を弾く
         if (Enum.TryParse<SidebarMode>(saved, out var mode) && Enum.IsDefined(mode))
         {
             return mode;

@@ -2,38 +2,20 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:services="using:Kiriha.Services"
              x:Class="Kiriha.App">
-    <!-- RequestedThemeVariant 未指定 = Windows のダーク / ライト設定に自動追従 -->
-
     <Application.Resources>
         <ResourceDictionary>
             <ResourceDictionary.ThemeDictionaries>
-                <!-- Chrome ライト配色 -->
                 <ResourceDictionary x:Key="Light">
                     <SolidColorBrush x:Key="TabStripBg" Color="#DEE1E6" />
                     <SolidColorBrush x:Key="VerticalTabsSurfaceBg" Color="Transparent" />
-                    <!-- 垂直タブの 3 段階（待機→ホバー→選択で暗くなる）。アクティブが一番暗く沈み、
-                         非アクティブが地より浮く関係を全テーマで揃える。ホバーは「押すとここまで沈む」
-                         予告なので、待機と選択の中間に置く。 -->
                     <SolidColorBrush x:Key="TabIdleBg" Color="#F7F8FA" />
                     <SolidColorBrush x:Key="TabHoverBg" Color="#D5D9E0" />
-                    <!-- 選択中の垂直タブ専用。TabActiveBg（アドレスバー帯やお気に入りバーと共有）と
-                         分けてある。ライトは地の下に余地があるので一段暗い専用色を置き、
-                         ダーク系は黒へ寄りすぎるため地色そのものを終点にしている。 -->
                     <SolidColorBrush x:Key="TabSelectedBg" Color="#C6CBD2" />
-                    <!-- 選択中タブの左 2px バー。固定タブのバー（TabPinnedBar）と同じ左端に並ぶので、
-                         そのテーマで一番強い明暗（ライトは最も暗い文字色）を当てて一段控えめな
-                         固定バーと区別する。 -->
                     <SolidColorBrush x:Key="TabSelectedBar" Color="#202124" />
-                    <!-- 固定タブの目印。アクセント色ではなく、テーマ内の明暗差で示す。
-                         TabPinnedOverlay は行へ重ねる半透明のベールで、明るいライトでは黒を薄く敷いて
-                         一段沈ませる。半透明なので通常／マウスオーバー／選択の色変化はそのまま透け、
-                         どの状態でも「固定は地より一段暗い」関係が保たれる。 -->
                     <SolidColorBrush x:Key="TabPinnedOverlay" Color="#14000000" />
                     <SolidColorBrush x:Key="TabPinnedBar" Color="#5F6368" />
                     <SolidColorBrush x:Key="TabActiveBg" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="ContentBg" Color="#FFFFFF" />
-                    <!-- 一時通知トーストの地色。ContentBg と同色だが、アクリル有効時も透かさない
-                         （1.8 秒で消える通知なので、背後のファイル名が透けると読み切れない）。 -->
                     <SolidColorBrush x:Key="ToastBg" Color="#FFFFFF" />
                     <SolidColorBrush x:Key="OmniboxBg" Color="#F1F3F4" />
                     <SolidColorBrush x:Key="SidebarBg" Color="#F8F9FA" />
@@ -54,31 +36,17 @@
                     <SolidColorBrush x:Key="SettingsNavSelected" Color="#E4EDF9" />
                     <SolidColorBrush x:Key="SettingsIconBg" Color="#D7E7FA" />
                     <SolidColorBrush x:Key="SettingsButtonBg" Color="#E8EDF3" />
-                    <!-- ツリーのインライン新規作成のエラー表示（VSCode の入力検証メッセージ相当） -->
                     <SolidColorBrush x:Key="TreeInputErrorBg" Color="#FDE7E9" />
                     <SolidColorBrush x:Key="TreeInputErrorBorder" Color="#C42B1C" />
                     <SolidColorBrush x:Key="TreeInputErrorText" Color="#B3261E" />
                     <Color x:Key="AcrylicTintColor">#DEE1E6</Color>
                 </ResourceDictionary>
-                <!-- Chrome ダーク配色 -->
                 <ResourceDictionary x:Key="Dark">
-                    <!-- 黒系サーフェスは土台・面・操作状態の3段階だけに限定する。 -->
                     <Color x:Key="NeutralBase">#202124</Color>
                     <Color x:Key="NeutralSurface">#2B2C2F</Color>
                     <Color x:Key="NeutralInteractive">#3C4043</Color>
-                    <!-- 選択中タブは地色そのもの＝沈み切った終点。ダーク系は地から黒までの余地が 1.3 倍しか
-                         なく、「地より暗く」を守ると必ず黒へ寄って重くなるため、ここで止める。
-                         待機タブが地より明るいので「アクティブが一番暗い」関係はこれで保てる。
-                         選択の目印は左 2px の TabSelectedBar（地に対して 8〜9 のコントラスト）が担う。
-                         ライトだけは地の下に余地があるので、地より一段暗い専用色を持つ。 -->
                     <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralBase}" />
-                    <!-- 選択中タブの左 2px バー。固定バーより一段強い明るさにして、同じ左端に並んでも
-                         「選択」と「固定」が別の印だと分かるようにする。 -->
                     <SolidColorBrush x:Key="TabSelectedBar" Color="#E8EAED" />
-                    <!-- 固定タブ（ライトの対（つい）。暗い地なので白を薄く重ねて一段持ち上げる）。
-                         濃度 10% は「固定と通常の差」と「タブ名の読みやすさ」の折り合いで決めた値:
-                         12% だと差は付くが選択中タブの文字コントラストが 1 段落ち、8% では
-                         固定の差が 1.2 台まで縮む。10% なら差 1.3〜1.4 を保てる。 -->
                     <SolidColorBrush x:Key="TabPinnedOverlay" Color="#1AFFFFFF" />
                     <SolidColorBrush x:Key="TabPinnedBar" Color="#BDC1C6" />
                     <SolidColorBrush x:Key="TabStripBg" Color="{StaticResource NeutralBase}" />
@@ -107,31 +75,18 @@
                     <SolidColorBrush x:Key="SettingsNavSelected" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsIconBg" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsButtonBg" Color="{StaticResource NeutralSurface}" />
-                    <!-- ツリーのインライン新規作成のエラー表示（VSCode の入力検証メッセージ相当） -->
                     <SolidColorBrush x:Key="TreeInputErrorBg" Color="#5A1D1D" />
                     <SolidColorBrush x:Key="TreeInputErrorBorder" Color="#BE1100" />
                     <SolidColorBrush x:Key="TreeInputErrorText" Color="#F48771" />
                     <Color x:Key="AcrylicTintColor">#202124</Color>
                 </ResourceDictionary>
-                <!-- One Dark 配色（Atom One Dark 由来の青みがかったダーク）。
-                     ThemeDictionaries のキーは ThemeVariant 型で、既定コンバーターは Light/Dark/Default の
-                     組み込みリテラルしか文字列から変換できないため、カスタムバリアントは x:Static で
-                     ThemeService.OneDark の静的インスタンスを直接参照する必要がある。 -->
                 <ResourceDictionary x:Key="{x:Static services:ThemeService.OneDark}">
-                    <!-- One Dark も同じ3役へ正規化し、青みだけをテーマの個性として残す。 -->
                     <Color x:Key="NeutralBase">#21252B</Color>
                     <Color x:Key="NeutralSurface">#282C34</Color>
                     <Color x:Key="NeutralInteractive">#3E4451</Color>
-                    <!-- 選択中タブは地色そのもの（Dark と同じ理由）。 -->
                     <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralBase}" />
-                    <!-- このテーマは NeutralSurface(#282C34) が地の #21252B へ近すぎて、タブのホバーに
-                         流用すると地へ埋もれる。タブの 3 段階専用に一段だけ離した色を持たせる。 -->
                     <SolidColorBrush x:Key="TabHoverBg" Color="#2A2F39" />
-                    <!-- 選択中タブの左 2px バー。主文字色 #ABB2BF は固定バーと同色なので、
-                         選択にはそれより一段明るい色を当てて 2 つの印を描き分ける。 -->
                     <SolidColorBrush x:Key="TabSelectedBar" Color="#D7DAE0" />
-                    <!-- 固定タブ（Dark と同じ向き）。このテーマは主文字色 #ABB2BF 自体が控えめなので、
-                         バーもそこへ合わせる（副文字色 #828997 だと 3px の帯が地に埋もれる）。 -->
                     <SolidColorBrush x:Key="TabPinnedOverlay" Color="#1AFFFFFF" />
                     <SolidColorBrush x:Key="TabPinnedBar" Color="#ABB2BF" />
                     <SolidColorBrush x:Key="TabStripBg" Color="{StaticResource NeutralBase}" />
@@ -159,26 +114,18 @@
                     <SolidColorBrush x:Key="SettingsNavSelected" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsIconBg" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsButtonBg" Color="{StaticResource NeutralSurface}" />
-                    <!-- ツリーのインライン新規作成のエラー表示（VSCode の入力検証メッセージ相当） -->
                     <SolidColorBrush x:Key="TreeInputErrorBg" Color="#5A1D1D" />
                     <SolidColorBrush x:Key="TreeInputErrorBorder" Color="#BE1100" />
                     <SolidColorBrush x:Key="TreeInputErrorText" Color="#F48771" />
                     <Color x:Key="AcrylicTintColor">#21252B</Color>
                 </ResourceDictionary>
-                <!-- Dim 配色（X / 旧 Twitter の「Dim」と同じ紺寄りのダーク）。
-                     地の #15202B と面の #1E2732、境界の #38444D という 3 色が Dim の見た目を決めている。 -->
                 <ResourceDictionary x:Key="{x:Static services:ThemeService.Dim}">
                     <Color x:Key="NeutralBase">#15202B</Color>
                     <Color x:Key="NeutralSurface">#1E2732</Color>
                     <Color x:Key="NeutralInteractive">#38444D</Color>
-                    <!-- 選択中タブは地色そのもの（Dark と同じ理由）。 -->
                     <SolidColorBrush x:Key="TabSelectedBg" Color="{StaticResource NeutralBase}" />
-                    <!-- OneDark と同じ理由で、NeutralSurface(#1E2732) は地の #15202B へ近すぎるため
-                         タブのホバー専用に一段離した色を持たせる。 -->
                     <SolidColorBrush x:Key="TabHoverBg" Color="#232C35" />
-                    <!-- 選択中タブの左 2px バー（固定バーより一段明るくして描き分ける） -->
                     <SolidColorBrush x:Key="TabSelectedBar" Color="#F7F9F9" />
-                    <!-- 固定タブ（Dark と同じ向き） -->
                     <SolidColorBrush x:Key="TabPinnedOverlay" Color="#1AFFFFFF" />
                     <SolidColorBrush x:Key="TabPinnedBar" Color="#B0BAC5" />
                     <SolidColorBrush x:Key="TabStripBg" Color="{StaticResource NeutralBase}" />
@@ -206,7 +153,6 @@
                     <SolidColorBrush x:Key="SettingsNavSelected" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsIconBg" Color="{StaticResource NeutralInteractive}" />
                     <SolidColorBrush x:Key="SettingsButtonBg" Color="{StaticResource NeutralSurface}" />
-                    <!-- ツリーのインライン新規作成のエラー表示（VSCode の入力検証メッセージ相当） -->
                     <SolidColorBrush x:Key="TreeInputErrorBg" Color="#5A1D1D" />
                     <SolidColorBrush x:Key="TreeInputErrorBorder" Color="#BE1100" />
                     <SolidColorBrush x:Key="TreeInputErrorText" Color="#F48771" />
@@ -214,9 +160,6 @@
                 </ResourceDictionary>
             </ResourceDictionary.ThemeDictionaries>
 
-            <!-- UI 表示言語。ここでは全言語を x:Key 付きで「保持」するだけで、実際に有効なのは
-                 LocalizationService.SetLocale が MergedDictionaries へ差し込んだ 1 つだけ。
-                 追加時は Models/Locale.Supported にも同じキーを足す。 -->
             <ResourceInclude x:Key="ja_JP" Source="/Assets/Locales/ja_JP.axaml" />
             <ResourceInclude x:Key="en_US" Source="/Assets/Locales/en_US.axaml" />
             <ResourceInclude x:Key="de_DE" Source="/Assets/Locales/de_DE.axaml" />
@@ -235,8 +178,6 @@
             <ResourceInclude x:Key="sa" Source="/Assets/Locales/sa.axaml" />
             <ResourceInclude x:Key="la" Source="/Assets/Locales/la.axaml" />
 
-            <!-- 独自描画コンテキストメニュー（Windows 11 風）の ControlTheme。ポップアップは別の
-                 PopupRoot に載るため、Window の StyleInclude ではなくアプリ全体のリソースに置く。 -->
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="avares://Kiriha/Views/ExplorerMenuStyles.axaml" />
             </ResourceDictionary.MergedDictionaries>
@@ -246,12 +187,6 @@
     <Application.Styles>
         <FluentTheme />
 
-        <!-- 既定フォントを OS の UI フォントにする（日本語環境なら游ゴシック UI）。
-             FontManagerOptions.DefaultFamilyName だけでは Fluent テーマ経由の既定に届かないため、
-             すべてのウィンドウ・ポップアップの根（TopLevel）へ流し込んで継承させる。
-             実際の値は App.Initialize が SystemUiFontService から入れる。
-             セレクタは `:is(...)` にする。Avalonia の型セレクタは完全一致なので、`TopLevel` と書くと
-             抽象型そのものにしか当たらず（Window / PopupRoot は派生型なので）1 か所も適用されない。 -->
         <Style Selector=":is(TopLevel)">
             <Setter Property="FontFamily" Value="{DynamicResource AppFontFamily}" />
         </Style>

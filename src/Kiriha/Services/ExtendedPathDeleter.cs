@@ -268,7 +268,7 @@ internal static partial class ExtendedPathDeleter
     }
 
     /// <summary>配下ごと拒否する場所（ユーザープロファイルは配下に利用者のファイルがあるので含めない）。</summary>
-    private static List<string> ProtectedTrees()
+    internal static List<string> ProtectedTrees()
     {
         var folders = new List<string>();
         foreach (var special in new[]
@@ -311,7 +311,6 @@ internal static partial class ExtendedPathDeleter
             }
             catch (Exception)
             {
-                // 列挙できない対象は飛ばす（Shell の通常削除の流れへ任せる）。
             }
         }
 
@@ -351,7 +350,6 @@ internal static partial class ExtendedPathDeleter
         var ignored = new List<ExtendedDeleteFailure>();
         while (pending.Count > 0)
         {
-            // 残り 0 件でも列挙して、読み残しがあるか（本当に打ち切ったか）を確かめる。
             var children = ListChildren(pending.Pop(), ignored, out var truncated, remaining);
             remaining -= children.Count;
             foreach (var child in children)
@@ -423,31 +421,20 @@ internal static partial class ExtendedPathDeleter
             }
             catch (Exception)
             {
-                // 数えられない項目は飛ばす（件数は目安で、削除の可否には使わない）。
             }
         }
 
         return new NulContents(directories, limit - remaining, limitReached);
     }
 
-    private static List<string> CriticalFolders()
+    /// <summary>自身とその親を拒否する場所（<see cref="ProtectedTrees"/> とユーザープロファイル）。</summary>
+    internal static List<string> CriticalFolders()
     {
-        var folders = new List<string>();
-        foreach (var special in new[]
+        var folders = ProtectedTrees();
+        var profile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+        if (profile.Length > 0)
         {
-            Environment.SpecialFolder.Windows,
-            Environment.SpecialFolder.System,
-            Environment.SpecialFolder.ProgramFiles,
-            Environment.SpecialFolder.ProgramFilesX86,
-            Environment.SpecialFolder.CommonApplicationData,
-            Environment.SpecialFolder.UserProfile,
-        })
-        {
-            var folder = Environment.GetFolderPath(special);
-            if (folder.Length > 0)
-            {
-                folders.Add(Path.TrimEndingDirectorySeparator(folder));
-            }
+            folders.Add(Path.TrimEndingDirectorySeparator(profile));
         }
 
         return folders;
@@ -474,7 +461,6 @@ internal static partial class ExtendedPathDeleter
             }
             catch (Exception)
             {
-                // 例外は外へ出さず、この対象の失敗として扱う（可能な範囲は他の対象で続ける）。
                 failures.Add(new ExtendedDeleteFailure(path, ErrorAccessDenied));
             }
         }
@@ -500,8 +486,6 @@ internal static partial class ExtendedPathDeleter
             return;
         }
 
-        // 実パス（8.3 短縮名・Junction・subst を解決した形）での保護の判定は、DeleteTree が最初に開いた
-        // ルートのハンドルから求め、そのハンドルをそのまま削除にも使う（判定と削除の間の差し替えを防ぐ）。
         DeleteTree(extended, path, context, failures);
     }
 
@@ -562,7 +546,6 @@ internal static partial class ExtendedPathDeleter
     /// <summary>1 つの対象の木を、明示的なスタックで後順に消す（深い木でもスタックを使い切らない）。</summary>
     private static void DeleteTree(string rootExtended, string rootDisplay, DeleteContext context, List<ExtendedDeleteFailure> failures)
     {
-        // 対象ごとの開始時点の件数。親の「空でない」を、この対象の中の失敗が原因のときだけ省くために使う。
         var baseline = failures.Count;
         var rootHint = GetFileAttributesW(rootExtended);
         if (rootHint == InvalidFileAttributes)
@@ -617,7 +600,6 @@ internal static partial class ExtendedPathDeleter
                 var isDirectory = (attributes & AttributeDirectory) != 0;
                 if (isDirectory && (attributes & AttributeReparsePoint) == 0)
                 {
-                    // ハンドルで再解析点でないと確かめたディレクトリだけ展開する。ハンドルは中身の処理が終わるまで保持する。
                     entry.Expanded = true;
                     stack.Push(entry);
                     foreach (var child in ListChildren(entry.Path, failures, out _))
@@ -636,7 +618,6 @@ internal static partial class ExtendedPathDeleter
         }
         finally
         {
-            // 途中で例外が出ても、保持している展開済みディレクトリのハンドルを必ず閉じる。
             foreach (var remaining in stack)
             {
                 remaining.Handle?.Dispose();
@@ -733,7 +714,6 @@ internal static partial class ExtendedPathDeleter
                 && (info.FileAttributes & AttributeReparsePoint) == 0;
             if (isHeldDirectory && !holdAsDirectory)
             {
-                // 手掛かりがファイルだったのに、実際は展開するディレクトリ。差し替えを防げる共有モードで開き直す。
                 candidate.Dispose();
                 holdAsDirectory = true;
                 continue;
@@ -772,7 +752,6 @@ internal static partial class ExtendedPathDeleter
                 return;
             }
 
-            // 属性を読み取り専用のまま消せない古い環境だけ、属性を外して消し、失敗したら戻す。
             if (error == ErrorAccessDenied && (attributes & AttributeReadOnly) != 0 && (attributes & AttributeReparsePoint) == 0)
             {
                 error = DeleteAfterClearingReadOnly(handle, attributes);
@@ -784,10 +763,6 @@ internal static partial class ExtendedPathDeleter
         }
         else
         {
-            // DELETE 付きで開けなかった読み取り専用ファイル。属性を外してパス基準で消し、失敗したら戻す。
-            // 属性は他のハードリンクの名前にも及ぶので、リンク数が 2 以上なら外さず失敗として返す。
-            // ディレクトリは、自分の開いたハンドル（FILE_SHARE_DELETE なし）のせいで RemoveDirectoryW が必ず共有違反で
-            // 失敗するため試さず、DELETE 権限が無かった本来のエラー（アクセス拒否）を返す。
             if (isDirectory || ((attributes & AttributeReadOnly) != 0 && HasOtherLinks(handle)))
             {
                 error = ErrorAccessDenied;
@@ -796,7 +771,7 @@ internal static partial class ExtendedPathDeleter
             {
                 var cleared = attributes & ~AttributeReadOnly;
                 SetAttributes(handle, cleared == 0 ? AttributeNormal : cleared);
-                if (isDirectory ? RemoveDirectoryW(path) : DeleteFileW(path))
+                if (DeleteFileW(path))
                 {
                     return;
                 }
@@ -811,7 +786,6 @@ internal static partial class ExtendedPathDeleter
             return;
         }
 
-        // 配下で失敗した項目は既に記録済み。親の「空でない」まで重ねて記録すると一覧が冗長になる。
         if (isDirectory && error == ErrorDirNotEmpty && failures.Count > baseline)
         {
             return;
@@ -947,7 +921,6 @@ internal static partial class ExtendedPathDeleter
                 {
                     if (children.Count >= limit)
                     {
-                        // 上限ぶんを読んだ後に、さらに項目があった。
                         truncated = true;
                         break;
                     }
@@ -957,7 +930,6 @@ internal static partial class ExtendedPathDeleter
             }
             while (FindNextFileW(handle, out data));
 
-            // 打ち切ったときは FindNextFileW が終わっていないので、エラー番号を見ない。
             var last = Marshal.GetLastPInvokeError();
             if (!truncated && last != ErrorNoMoreFiles)
             {
@@ -1036,10 +1008,6 @@ internal static partial class ExtendedPathDeleter
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool DeleteFileW(string fileName);
-
-    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
-    [return: MarshalAs(UnmanagedType.Bool)]
-    private static partial bool RemoveDirectoryW(string path);
 
     [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16, SetLastError = true)]
     private static partial SafeFileHandle CreateFileW(

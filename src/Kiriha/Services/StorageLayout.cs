@@ -28,7 +28,6 @@ internal static class StorageLayout
     internal static string Backup(string local) => UsesLegacyStorage(local)
         ? Path.GetFullPath(Path.Combine(local, "Kiriha.SetupData")) : Path.Combine(Root(local), "SetupData");
 
-    // Setup 排他とアプリ終了を確定した後だけ呼び出す。二段階の rename は次回再開できる。
     internal static void RelocateInstall(string local)
     {
         var root = Root(local);
@@ -98,7 +97,6 @@ internal static class StorageLayout
 
     internal static void EnsureSafeTree(string directory) => EnsureSafeTree(directory, EnsureSafePath);
 
-    // 自身、各エントリー、配下のフォルダーの順に検査する。検査方法は呼び出し側が渡し、再帰先にも引き継ぐ。
     internal static void EnsureSafeTree(string directory, Action<string> ensure)
     {
         ensure(directory);
@@ -111,7 +109,6 @@ internal static class StorageLayout
 
     internal static void EnsureNoLink(string path, string linkMessage)
     {
-        // 上位から検査し、ジャンクション・シンボリックリンクの先を列挙しない。
         var chain = new Stack<string>();
         for (string? current = Path.GetFullPath(path); current is not null; current = Path.GetDirectoryName(current))
             chain.Push(current);

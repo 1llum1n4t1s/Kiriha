@@ -42,9 +42,9 @@ public sealed class ShellMenuMessageHookTests
     }
 
     [Theory]
-    [InlineData(0x000Fu, 0)] // WM_PAINT
-    [InlineData(0x0111u, 0)] // WM_COMMAND
-    [InlineData(0x002Bu, 42)] // メニューではなくコントロール
+    [InlineData(0x000Fu, 0)]
+    [InlineData(0x0111u, 0)]
+    [InlineData(0x002Bu, 42)]
     [InlineData(0x002Cu, 42)]
     public void 無関係な通知は拡張に渡さない(uint message, int wParam)
     {
@@ -67,8 +67,8 @@ public sealed class ShellMenuMessageHookTests
         => Assert.False(ShellMenuMessageHook.TryHandleMessage(new Menu1(), 0x0117, 0, 0, out _));
 
     [Theory]
-    [InlineData(1)] // S_FALSE は処理済みではない
-    [InlineData(unchecked((int)0x80004001))] // E_NOTIMPL
+    [InlineData(1)]
+    [InlineData(unchecked((int)0x80004001))]
     public void 拡張が未処理を返したら標準処理へ戻す(int hresult)
     {
         Assert.False(ShellMenuMessageHook.TryHandleMessage(new Menu3 { HResult = hresult }, 0x0117, 0, 0, out _));

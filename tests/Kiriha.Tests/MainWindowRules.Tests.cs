@@ -8,7 +8,6 @@ namespace Kiriha.Tests;
 
 public sealed class VirtualizingWrapPanelNavigationTests
 {
-    // 4 列で 10 件（最終行は 2 件）
     [Theory]
     [InlineData(NavigationDirection.Up, 2, 2)]
     [InlineData(NavigationDirection.Up, 6, 2)]
@@ -23,7 +22,6 @@ public sealed class VirtualizingWrapPanelNavigationTests
         Assert.Equal(expected, VirtualizingWrapPanel.ResolveNavigationTarget(direction, current, 10, false, 4, 2, false));
     }
 
-    // 4 行で 10 件（縦向き。最終列は 2 件）
     [Theory]
     [InlineData(NavigationDirection.Left, 2, 2)]
     [InlineData(NavigationDirection.Right, 9, 9)]
@@ -64,7 +62,6 @@ public sealed class MainWindowSharedPathRuleTests : IDisposable
             MainWindow.BookmarkTargetKind.Missing,
             MainWindow.ResolveBookmarkTargetKind(Path.Combine(temp.Root, "gone")));
 
-        // 届かない共有は不在と確かめられない
         Assert.Equal(
             MainWindow.BookmarkTargetKind.Directory,
             MainWindow.ResolveBookmarkTargetKind($@"\\127.0.0.1\kiriha-{Guid.NewGuid():N}\folder"));
@@ -138,13 +135,11 @@ public sealed class MainWindowSharedPathRuleTests : IDisposable
             throw new IOException("認証の拒否", unchecked((int)0x8007052E));
         };
 
-        // 初めての拒否は、移動で試し直さずに失敗を知らせる
         var first = MainWindow.PlanBookmarkOpen(root + @"\a", launch: true);
         Assert.Equal(MainWindow.BookmarkOpenAction.ReportDenied, first.Action);
         Assert.NotNull(first.Denial);
         Assert.Equal(1, attempts);
 
-        // 控えがある間は確かめない。開く操作は移動に任せ、方向キーの通過は何もしない
         Assert.Equal(MainWindow.BookmarkOpenAction.Navigate, MainWindow.PlanBookmarkOpen(root + @"\a", launch: true).Action);
         Assert.Equal(MainWindow.BookmarkOpenAction.Ignore, MainWindow.PlanBookmarkOpen(root + @"\a", launch: false).Action);
         Assert.Equal(1, attempts);

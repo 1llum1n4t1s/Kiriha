@@ -14,8 +14,6 @@ public class FolderViewSettingsServiceTests
 {
     private const string SamplePath = @"C:\Kiriha.Tests\folderview-sample";
 
-    // ---- 壊れ耐性（chaos）----
-
     /// @severity=high
     [Fact]
     public void 壊れたフォルダー別設定ファイルでも例外を投げず空として扱うこと()
@@ -344,8 +342,6 @@ public class FolderViewSettingsServiceTests
         Assert.Equal(4096, TestFolderView.ReadStore(scope.FolderViewsPath).Folders.Count);
     }
 
-    // ---- 変更の記録（Set / Clear / ReplaceDefaultColumnWidth）----
-
     [Fact]
     public void 空のパスへの設定は記録せず保存もしないこと()
     {
@@ -402,7 +398,6 @@ public class FolderViewSettingsServiceTests
 
         service.Flush();
 
-        // 4096 件に達した時点で 512 件（上限の 1/8）を捨ててから 1 件足す。
         Assert.Equal(3585, TestFolderView.ReadStore(scope.FolderViewsPath).Folders.Count);
         Assert.True(service.TryGet(@"C:\Kiriha.Tests\cap-sync\4096", out _));
     }
@@ -455,8 +450,6 @@ public class FolderViewSettingsServiceTests
         Assert.Equal(UnchangedStore, File.ReadAllText(scope.FolderViewsPath));
     }
 
-    // ---- 保存（Flush）の失敗と繰り返し ----
-
     /// @description 書けなかった分は保留のまま残し、次の Flush で書き直す。
     [Fact]
     public void 保存に失敗しても例外を投げず次のFlushで書き直すこと()
@@ -489,8 +482,6 @@ public class FolderViewSettingsServiceTests
 
         Assert.False(File.Exists(scope.FolderViewsPath + ".bak"));
     }
-
-    // ---- 並行性（concurrency）----
 
     /// @severity=high
     [Fact]
@@ -643,9 +634,8 @@ public class FolderViewSettingsServiceTests
         service.Set(beforeDispose, TestFolderView.Variant(0));
 
         service.Dispose();
-        service.Dispose(); // 二重破棄も安全
+        service.Dispose();
 
-        // 破棄後の呼び出しはいずれも例外を投げず、保存内容も変えない
         service.Flush();
         service.Set(afterDispose, TestFolderView.Variant(1));
         service.Clear();
@@ -653,12 +643,10 @@ public class FolderViewSettingsServiceTests
 
         var store = TestFolderView.ReadStore(scope.FolderViewsPath);
 
-        // 破棄時点の保留分は書き切られている（後続の Clear で消えていない）
         var persisted = Assert.Single(store.Folders);
         Assert.Equal(beforeDispose, persisted.Path, ignoreCase: true);
         Assert.True(TestFolderView.IsConsistent(persisted));
 
-        // 破棄後に Set したエントリは永続化されない
         Assert.DoesNotContain(
             store.Folders,
             folder => folder.Path.Equals(afterDispose, StringComparison.OrdinalIgnoreCase));
@@ -672,7 +660,7 @@ public class FolderViewSettingsServiceTests
         using var service = new FolderViewSettingsService();
 
         const int threads = 4;
-        const int perThread = 1300; // 合計 5200 件 > MaxEntries(4096)
+        const int perThread = 1300;
         using var start = new Barrier(threads);
         await Task.WhenAll(Enumerable.Range(0, threads).Select(thread => Task.Run(() =>
         {

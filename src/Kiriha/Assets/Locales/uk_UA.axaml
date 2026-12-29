@@ -403,7 +403,7 @@
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Дата змінення: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Size" xml:space="preserve">Розмір: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Type" xml:space="preserve">Тип: {0}</x:String>
-  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Виконується підвищення роздільності. Вихід перерве обробку. Вийти?</x:String>
+  <x:String x:Key="Text.Gallery.MlExitConfirmation" xml:space="preserve">Виконується обробка ШІ (підвищення роздільності або покращення відео). Вихід перерве її. Вийти?</x:String>
   <x:String x:Key="Text.Tray.Exit" xml:space="preserve">Вийти</x:String>
   <x:String x:Key="Text.Tray.Open" xml:space="preserve">Відкрити Kiriha</x:String>
   <x:String x:Key="Text.Tree.Computer" xml:space="preserve">PC</x:String>
@@ -439,6 +439,8 @@
   <x:String x:Key="Text.Update.Title" xml:space="preserve">Оновлення програми</x:String>
   <x:String x:Key="Text.Update.UpToDate" xml:space="preserve">У вас найновіша версія</x:String>
   <x:String x:Key="Text.Update.NotInstalled" xml:space="preserve">Перевірка оновлень недоступна, оскільки цю копію не встановлено через Velopack.</x:String>
+  <x:String x:Key="Text.Update.Processing" xml:space="preserve">Виконується обробка ШІ (підвищення роздільності або покращення відео). Під час оновлення Kiriha перезапуститься й перерве її. Перевірте ще раз після завершення.</x:String>
+  <x:String x:Key="Text.Update.WaitingForProcessing" xml:space="preserve">Оновлення почнеться після завершення обробки ШІ</x:String>
   <x:String x:Key="Text.View.Compact" xml:space="preserve">Компактний вигляд</x:String>
   <x:String x:Key="Text.View.Details" xml:space="preserve">Таблиця</x:String>
   <x:String x:Key="Text.View.ExtraLarge" xml:space="preserve">Величезні значки</x:String>
@@ -476,6 +478,9 @@
   <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Збільшити вибране зображення в 4 рази та зберегти окремий PNG у тій самій папці</x:String>
   <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Модель ML для збільшення роздільності</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Почніть із цієї. Швидка, для фотографій і зображень з інтернету</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Близька до оригіналу. Для портретів і фото на згадку (у кілька разів довше)</x:String>
+  <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Чіткіші контури й текстури. Для пейзажів і розмитих зображень (у кілька разів довше)</x:String>
   <x:String x:Key="Text.Settings.MlNote" xml:space="preserve">Оригінал зберігається, результат записується в окремий PNG. Завантажені моделі зберігаються після вимкнення.</x:String>
   <x:String x:Key="Text.Status.MlDownloading" xml:space="preserve">Завантаження моделі {0}… {1:P0}</x:String>
   <x:String x:Key="Text.Status.MlProcessing" xml:space="preserve">Збільшення за допомогою {0}… {1}/{2}</x:String>
@@ -488,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Налаштуйте функції машинного навчання.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Збільшення зображень</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Використовувати збільшення з ML</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Зображення обробляються на цьому пристрої. Після ввімкнення вибрана модель завантажується.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Зображення обробляються на цьому ПК або на вибраному ПК. Під час обробки на цьому ПК після ввімкнення вибрана модель завантажується.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Розмір завантаження</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Вимкнено</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Увімкнено</x:String>
@@ -503,6 +508,79 @@
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Менше</x:String>
   <x:String x:Key="Text.Settings.MlMemoryNormal" xml:space="preserve">Звичайно</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHigh" xml:space="preserve">Більше</x:String>
+  <x:String x:Key="Text.Status.MlConnecting" xml:space="preserve">Підключення до {0}…</x:String>
+  <x:String x:Key="Text.Status.MlQueued" xml:space="preserve">Очікування черги на {0}… позиція {1}</x:String>
+  <x:String x:Key="Text.Status.MlSending" xml:space="preserve">Надсилання зображення на {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteDownloading" xml:space="preserve">{0} завантажує модель {1}… {2:P0}</x:String>
+  <x:String x:Key="Text.Status.MlRemoteProcessing" xml:space="preserve">{0} збільшує за допомогою {1}… {2}/{3}</x:String>
+  <x:String x:Key="Text.Status.MlReceiving" xml:space="preserve">Отримання зображення з {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.Status.MlProcessingFallback" xml:space="preserve">Не вдалося підключитися до {0}, збільшення на цьому ПК… {1}/{2}</x:String>
+  <x:String x:Key="Text.Status.MlTooLarge" xml:space="preserve">Зображення завелике. Підтримується збільшення зображень приблизно до {0} Мп</x:String>
+  <x:String x:Key="Text.MlRemote.Unreachable" xml:space="preserve">Не вдалося підключитися до {0}. Переконайтеся, що в Kiriha на тому ПК увімкнено надання GPU</x:String>
+  <x:String x:Key="Text.MlRemote.Disconnected" xml:space="preserve">З’єднання з {0} втрачено</x:String>
+  <x:String x:Key="Text.MlRemote.NotPaired" xml:space="preserve">{0} не дозволив доступ цьому ПК. Додайте ПК знову в налаштуваннях</x:String>
+  <x:String x:Key="Text.MlRemote.IdentityMismatch" xml:space="preserve">{0} не збігається із зареєстрованим ПК. Додайте ПК знову в налаштуваннях</x:String>
+  <x:String x:Key="Text.MlRemote.Version" xml:space="preserve">Версія Kiriha на {0} несумісна. Оновіть обидва ПК до останньої версії</x:String>
+  <x:String x:Key="Text.MlRemote.Refused" xml:space="preserve">{0} не дозволив підключення</x:String>
+  <x:String x:Key="Text.MlRemote.Busy" xml:space="preserve">{0} зайнятий. Спробуйте пізніше</x:String>
+  <x:String x:Key="Text.MlRemote.Failed" xml:space="preserve">Не вдалося виконати обробку на {0}: {1}</x:String>
+  <x:String x:Key="Text.Settings.MlComputer" xml:space="preserve">ПК для обчислень</x:String>
+  <x:String x:Key="Text.Settings.MlThisPc" xml:space="preserve">Цей ПК</x:String>
+  <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Додати ПК…</x:String>
+  <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Видалити</x:String>
+  <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Обробляти на цьому ПК, якщо інший ПК недоступний</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Якщо вибрано інший ПК, оригінальне зображення надсилається на нього в зашифрованому вигляді, а готове зображення повертається. Використання пам’яті GPU визначається налаштуванням на тому ПК.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Покращення відео</x:String>
+  <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Покращити</x:String>
+  <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Збільшити відео вдвічі, подвоїти частоту кадрів, якщо вона не вища за 30 к/с, і зберегти в окремий файл</x:String>
+  <x:String x:Key="Text.VideoEnhance.Preparing" xml:space="preserve">Підготовка…</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonRunning" xml:space="preserve">Покращення {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Downloading" xml:space="preserve">Завантаження потрібних файлів… {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Processing" xml:space="preserve">Покращення {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ProcessingRemaining" xml:space="preserve">Покращення {0}… {1:P0} (залишилося близько {2})</x:String>
+  <x:String x:Key="Text.VideoEnhance.CancelTip" xml:space="preserve">Натисніть ще раз, щоб скасувати</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadConfirm" xml:space="preserve">Перше використання: ffmpeg і моделі ШІ (разом близько {0} МБ) буде завантажено з GitHub і Hugging Face. Продовжити?</x:String>
+  <x:String x:Key="Text.VideoEnhance.Confirm" xml:space="preserve">{0}
+{1} → {2}
+Тип відео: {3}
+Приблизний розмір: близько {4} (вільно: {5})
+
+Оригінал залишиться, а результат буде збережено в тій самій папці зі стисненням без втрат (FFV1 у MKV). Kiriha і стандартні програвачі Windows його не відтворюють, відкрийте його у VLC або подібній програмі. Довгі відео обробляються багато годин.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Вільного місця може не вистачити.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Збережено: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Не вдалося покращити відео: {0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Цей формат відео не підтримується (відео HDR і відео з прозорістю перетворити не можна).</x:String>
+  <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">Відео завелике. Підтримується до 4K.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Це відео вже має достатні роздільність і частоту кадрів.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Зараз покращується інше відео.</x:String>
+  <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Зупинено: недостатньо вільного місця.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Можливо, оригінал прочитано не до кінця. Перевірте тривалість, перш ніж видаляти оригінал.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">Не вдалося прочитати відео. Можливо, файл пошкоджено.</x:String>
+  <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">Завантажений файл виявився недійсним. Спробуйте пізніше.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">Деякі звукові доріжки або субтитри не можна зберегти в MKV, їх буде пропущено.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">Почати</x:String>
+  <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Тип відео</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Зйомка / загальне</x:String>
+  <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Аніме / ілюстрація</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Відкрийте відео в галереї або переглядачі й натисніть «Покращити». Обробка завжди виконується на цьому ПК. Зображення не перестискається з втратами, звук копіюється без змін.</x:String>
+  <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Надання GPU</x:String>
+  <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Надавати GPU цього ПК іншим ПК</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Збільшує зображення для дозволених ПК, поки працює Kiriha. Отримані зображення не зберігаються у файли. Якщо брандмауер Windows запитає підтвердження, дозвольте доступ.</x:String>
+  <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">Приймання запитів увімкнено (ім’я цього ПК: {0})</x:String>
+  <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Не вдалося почати приймання запитів: {0}</x:String>
+  <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">Дозволені ПК</x:String>
+  <x:String x:Key="Text.MlPair.Title" xml:space="preserve">Додати ПК</x:String>
+  <x:String x:Key="Text.MlPair.Searching" xml:space="preserve">Пошук ПК у тій самій мережі…</x:String>
+  <x:String x:Key="Text.MlPair.SearchDone" xml:space="preserve">Увімкніть надання GPU в Kiriha на іншому ПК, а потім виберіть його зі списку або введіть ім’я.</x:String>
+  <x:String x:Key="Text.MlPair.Address" xml:space="preserve">Ім’я ПК або IP-адреса</x:String>
+  <x:String x:Key="Text.MlPair.Connect" xml:space="preserve">Підключити</x:String>
+  <x:String x:Key="Text.MlPair.Compare" xml:space="preserve">Переконайтеся, що на {0} показано той самий номер, і дозвольте підключення на обох ПК.</x:String>
+  <x:String x:Key="Text.MlPair.Waiting" xml:space="preserve">Очікування дозволу на {0}…</x:String>
+  <x:String x:Key="Text.MlPair.RequestTitle" xml:space="preserve">Дозволити використання GPU?</x:String>
+  <x:String x:Key="Text.MlPair.RequestMessage" xml:space="preserve">{0} хоче використовувати GPU цього ПК. Дозвольте, якщо на іншому екрані показано той самий номер.
+
+{1}</x:String>
+  <x:String x:Key="Text.MlPair.Allow" xml:space="preserve">Дозволити</x:String>
   <x:String x:Key="Text.NewFile.Preset.Text" xml:space="preserve">Текстовий документ</x:String>
   <x:String x:Key="Text.NewFile.Preset.Markdown" xml:space="preserve">Документ Markdown</x:String>
   <x:String x:Key="Text.NewFile.FileTypeFormat" xml:space="preserve">Файл {0}</x:String>

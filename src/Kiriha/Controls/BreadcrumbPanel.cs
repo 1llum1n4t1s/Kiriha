@@ -43,7 +43,6 @@ public sealed class BreadcrumbPanel : Panel
 
     public BreadcrumbPanel()
     {
-        // 畳んだ要素は幅 0 で配置するだけなので、はみ出しを描かせないために切り取る。
         ClipToBounds = true;
     }
 
@@ -52,9 +51,6 @@ public sealed class BreadcrumbPanel : Panel
         var height = 0.0;
         foreach (var child in Children)
         {
-            // 畳んだ要素は幅 0 で配置する。切り取りを付けないと、配置の大きさに関係なく
-            // 中身（ボタンの文字）がそのまま描かれて先頭に重なってしまう（実機で確認済み）。
-            // IsVisible を使わないのは、測定中に書き換えるとレイアウトのやり直しを誘発するため。
             child.ClipToBounds = true;
             child.Measure(new Size(double.PositiveInfinity, availableSize.Height));
             height = Math.Max(height, child.DesiredSize.Height);
@@ -64,11 +60,9 @@ public sealed class BreadcrumbPanel : Panel
         var first = 0;
         if (double.IsFinite(availableSize.Width))
         {
-            // 末尾から詰めていき、入らなくなったところより前を畳む。
             for (var i = Children.Count - 1; i >= 0; i--)
             {
                 var width = Children[i].DesiredSize.Width;
-                // 末尾（現在フォルダー）だけは、単独で幅を超えていても必ず残す。
                 if (i < Children.Count - 1 && used + width > availableSize.Width)
                 {
                     first = i + 1;
@@ -101,8 +95,6 @@ public sealed class BreadcrumbPanel : Panel
             var child = Children[i];
             if (i < _firstVisible)
             {
-                // 幅 0 で置くと当たり判定も描画も無くなるので、IsVisible を触らずに畳める
-                // （測定中に IsVisible を書き換えるとレイアウトのやり直しを誘発するため避ける）。
                 child.Arrange(default);
                 continue;
             }

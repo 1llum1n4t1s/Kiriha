@@ -39,8 +39,6 @@ internal static class SetupUserDataBackup
             var identity = Guid.NewGuid().ToString("N");
             var snapshot = Path.Combine(root, identity);
 
-            // 再試行では現在の旧データを優先し、前回の保全分は不足したファイルだけを補う。
-            // 全コピーのハッシュ照合が済むまで、前回の pending は変更しない。
             if (!complete) MigrateInstallState(localAppData, snapshot);
             else
             {
@@ -73,19 +71,16 @@ internal static class SetupUserDataBackup
     private static void CommitPending(string localAppData, string root, string? pending)
     {
         if (pending is null) return;
-        // 既存の新データを優先する。失敗時は pending とスナップショットを残して再開する。
         UserDataMigration.Migrate(Path.Combine(root, pending), UserDataMigration.GetDataDirectory(localAppData));
         WriteMarker(root, CompleteMarker, "1");
         try { WriteMarker(root, "last-success.txt", pending); }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            // 手動復旧用の索引だけで、確定済みの設定の起動を妨げない。実体は保持する。
             Console.Error.WriteLine($"最後の保全先を記録できませんでした（保全データ: {Path.Combine(root, pending)}）: {ex.Message}");
         }
         var marker = Path.Combine(root, "pending.txt");
         EnsureSafePath(marker);
         File.Delete(marker);
-        // 最後に成功したスナップショットは手動復旧用に保持し、自動的には再導入しない。
     }
 
     private static bool IsLegacyMigrationComplete(string root) => IsComplete(root, CompleteMarker);
@@ -130,8 +125,6 @@ internal static class SetupUserDataBackup
         {
             if (!root.Equals(flatRoot, StringComparison.OrdinalIgnoreCase))
             {
-                // データ処理が完了記録を作る前に、既存の保全先を一つだけ採用する。
-                // 複数ある場合はどの原本も移動せず停止する。
                 AdoptBackupRoot(oldRoot, flatRoot, root);
                 RelocateStorage(Path.Combine(localAppData, "Kiriha.UserData"), flatRoot, root,
                     UserDataMigration.GetDataDirectory(localAppData), "flat-data-relocated.txt", "relocated-flat-user-data", removeParent: false);
@@ -168,7 +161,6 @@ internal static class SetupUserDataBackup
         EnsureSafePath(root);
         if (Directory.Exists(oldRoot))
         {
-            // 両方に保全記録がある場合は優先順位を推測せず、そのまま停止する。
             if (Directory.Exists(root) || File.Exists(root))
                 throw new IOException("旧・新両方にセットアップ保全先があります。両方のデータを確認してください。");
             EnsureSafeTree(oldRoot);
@@ -209,7 +201,6 @@ internal static class SetupUserDataBackup
 
         if (Directory.Exists(snapshot))
         {
-            // 衝突する既存ファイルを優先し、移行元全体は手動復旧用に保持する。
             UserDataMigration.MigrateAll(snapshot, data);
             WriteMarker(root, relocationMarker, "1");
         }
@@ -222,8 +213,8 @@ internal static class SetupUserDataBackup
         var parent = Path.GetDirectoryName(oldRoot)!;
         EnsureSafePath(parent);
         try { Directory.Delete(parent, recursive: false); }
-        catch (IOException) { /* 他のアプリのデータがある場合などは保持する。 */ }
-        catch (UnauthorizedAccessException) { /* 空でも削除できない場合は保持する。 */ }
+        catch (IOException) { }
+        catch (UnauthorizedAccessException) { }
     }
 
     private static void EnsureSafeTree(string directory) => StorageLayout.EnsureSafeTree(directory, EnsureSafePath);
@@ -256,7 +247,6 @@ internal static class SetupUserDataBackup
         catch (DirectoryNotFoundException) { return null; }
         if ((attributes & FileAttributes.Directory) != 0)
             throw new IOException("セットアップ保全の記録がファイルではありません。");
-        // 記録は GUID のみ。パスや余分な空白を受け入れず、保全ルートの外を参照しない。
         using var stream = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read);
         if (stream.Length != 32) throw new IOException("セットアップ保全の記録が不正です。");
         using var reader = new StreamReader(stream, Encoding.ASCII, detectEncodingFromByteOrderMarks: false);

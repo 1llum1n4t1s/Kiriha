@@ -4,14 +4,9 @@
              x:Class="Kiriha.Controls.VideoTransportBar"
              x:DataType="vm:VideoPlayerViewModel">
 
-    <!-- 動画の再生操作。ギャラリーと別ウィンドウのビューアーで共有し、DataContext は
-         VideoPlayerViewModel にする。表示条件は内側の Grid に付ける（DataContext を指定した要素に
-         付けると、差し替え後の DataContext で解決されるかが書き方に依存するため）。
-         ボタンなどの見た目は、置く側のウィンドウが読み込む MainWindowStyles を使う。 -->
     <Grid Margin="0,4,0,0"
           IsVisible="{Binding IsVideoPreview}"
           ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto" RowDefinitions="Auto,Auto">
-        <!-- 巻き戻し / 早送り。1 回あたりの秒数は設定 > 表示 で変えられる。 -->
         <Button Grid.Column="0" Classes="videobtn"
                 Command="{Binding SeekVideoBackwardCommand}"
                 AutomationProperties.Name="{DynamicResource Text.Video.SeekBack}"
@@ -68,8 +63,6 @@
                     ToolTip.Tip="{DynamicResource Text.Video.LoopTip}">
                 <TextBlock Classes="fico" FontSize="14" Text="&#xE8EE;" />
             </Button>
-            <!-- 再生速度は候補から選ぶ（巡回ボタンだと目的の倍率まで押し続ける必要があった）。
-                 選んだ倍率は音量・ミュートと同じく settings.json へ保存する。 -->
             <ComboBox Classes="videorate" Margin="8,0,0,0"
                       ItemsSource="{Binding VideoRateOptions}"
                       SelectedIndex="{Binding VideoRateIndex, Mode=TwoWay}"

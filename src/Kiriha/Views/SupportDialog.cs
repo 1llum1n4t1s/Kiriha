@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Avalonia;
 using Avalonia.Automation;
+using Avalonia.Automation.Peers;
 using Avalonia.Controls;
 using Avalonia.Layout;
 using Avalonia.Media;
@@ -102,6 +103,7 @@ internal sealed class SupportDialog : ThemedDialogWindow
             Children = { statusButton, _cancelButton, _sendButton },
         };
         _message.Margin = new Thickness(0, 8, 0, 0);
+        AutomationProperties.SetLiveSetting(_message, AutomationLiveSetting.Polite);
         var nameAndEmail = new Grid
         {
             ColumnDefinitions = new ColumnDefinitions("*,12,*"),
@@ -250,7 +252,6 @@ internal sealed class SupportDialog : ThemedDialogWindow
         }
         catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
         {
-            // ダイアログを閉じたため、完了後のUI更新は行わない。
         }
         finally
         {
@@ -273,7 +274,6 @@ internal sealed class SupportDialog : ThemedDialogWindow
         }
         catch (OperationCanceledException) when (_cancellation.IsCancellationRequested)
         {
-            // ダイアログを閉じたため、完了後のUI更新は行わない。
         }
         finally
         {
@@ -306,7 +306,6 @@ internal sealed class SupportDialog : ThemedDialogWindow
                 SetVerificationPanelVisible(true);
                 _sendButton.Content = LocalizationService.Text("Text.Support.VerifyAndSend");
                 SetMessage("Text.Support.Msg.CodeSent");
-                _codeBox.Focus();
                 break;
             case SupportRequestCodeStatus.InvalidEmail:
                 SetMessage("Text.Support.InvalidEmail");
@@ -341,6 +340,9 @@ internal sealed class SupportDialog : ThemedDialogWindow
         _cancelButton.IsEnabled = !busy;
         _emailBox.IsEnabled = !busy && !_isCodeRequested;
         _codeBox.IsEnabled = !busy;
+
+        if (!busy && _codePanel.IsVisible)
+            _codeBox.Focus();
     }
 
     private void SetVerificationPanelVisible(bool visible)

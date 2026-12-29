@@ -65,8 +65,6 @@ public sealed class ProcessLockServiceTests
         [Fact]
         public void AJunctionInsideAFolderIsNotFollowed()
         {
-            // 削除対象の外を指すジャンクション。展開がこの先へ潜ると、対象外のファイルを使っている
-            // プロセスまで終了候補に挙がってしまう。
             using var temp = new TempDirectory("expand-junction-inside");
             var folder = temp.CreateSubDirectory("tree");
             var inside = Path.Combine(folder, "inside.txt");
@@ -135,7 +133,6 @@ public sealed class ProcessLockServiceTests
         [Fact]
         public void AFailureInsideTheLookupReportsNothingInsteadOfThrowing()
         {
-            // 呼び出し元の削除失敗フローを壊さないため、検出の失敗は例外にせず空で返す。
             Assert.Empty(ProcessLockService.GetLockingProcesses(null!));
         }
     }
@@ -156,7 +153,6 @@ public sealed class ProcessLockServiceTests
         [Fact]
         public async Task AProcessWhoseStartTimeDiffersIsLeftAlone()
         {
-            // 確認ダイアログの間に PID が別プロセスへ再利用された場合を、開始時刻の不一致で見分ける。
             using var temp = new TempDirectory("terminate-reused");
             using var helper = FileLockHolder.Start(temp.CreateFile("locked.txt"));
             var info = InfoOf(helper.Process) with { StartTimeUtc = helper.Process.StartTime.ToUniversalTime().AddSeconds(1) };
@@ -213,7 +209,6 @@ public sealed class ProcessLockServiceTests
         {
             using var temp = new TempDirectory("locked-delete");
             var lockedPath = temp.CreateFile("locked.txt");
-            // PowerShell を、ファイルを保持する独立プロセスとして使う（準備完了まで待ち、Dispose で確実に止める）。
             using var helper = FileLockHolder.Start(lockedPath);
             Func<IReadOnlyList<LockingProcessInfo>, Task<bool>>? handler = null;
             try
@@ -260,13 +255,10 @@ public sealed class ProcessLockServiceTests
         [Fact]
         public async Task AFolderDeleteFindsTheLockerFromTheFailedFileUnderIt()
         {
-            // Restart Manager はフォルダーのパスでは使用元を返さない。IFileOperation が報告した
-            // 配下の失敗ファイルで問い合わせ、確認ダイアログへ到達できること。
             using var temp = new TempDirectory("locked-folder-delete");
             var folder = temp.CreateSubDirectory("app");
             var lockedPath = Path.Combine(folder, "locked.txt");
             File.WriteAllText(lockedPath, "locked");
-            // PowerShell を、ファイルを保持する独立プロセスとして使う（準備完了まで待ち、Dispose で確実に止める）。
             using var helper = FileLockHolder.Start(lockedPath);
             Func<IReadOnlyList<LockingProcessInfo>, Task<bool>>? handler = null;
             try
@@ -294,7 +286,6 @@ public sealed class ProcessLockServiceTests
 
                 Assert.True(confirmationRequested);
                 Assert.True(result.IsSuccess);
-                // 再試行は選択したフォルダーそのものに対して行う（配下のファイルだけを消さない）。
                 Assert.Equal([folder], retried);
                 Assert.True(helper.HasExited);
                 Assert.False(Directory.Exists(folder));
@@ -311,12 +302,6 @@ public sealed class ProcessLockServiceTests
         [Fact]
         public void ARealFolderDeleteReportsTheLockedFileAndTheLockerIsFound()
         {
-            // 上のテストは FailedPath を手で組み立てている。ここでは実際の IFileOperation と進捗シンク
-            // （借用ポインターの RCW 化を含む）から、使用中ファイルの実パスと共有違反コードが届き、
-            // それを Restart Manager の問い合わせに使えることを固定する。
-            // ごみ箱が無効なドライブでは、ごみ箱経路でもシェルが完全削除の確認を出して待ち続ける。
-            // そのため確認・進捗・昇格の UI を出さないフラグ（SilentShellFlags）を、テストの呼び出しにだけ使う。
-            // 中のファイルが使用中のフォルダーは削除できないので、ごみ箱には何も入らない。
             using var temp = new TempDirectory("locked-folder-real");
             var folder = temp.CreateSubDirectory("app");
             var lockedPath = Path.Combine(folder, "locked.txt");
@@ -333,8 +318,6 @@ public sealed class ProcessLockServiceTests
 
             Assert.Equal(FileOperationOutcome.Failed, result.Outcome);
             Assert.True(FileOperationService.IsSharingViolation(result.NativeErrorCode), $"code={result.NativeErrorCode}");
-            // ごみ箱が使えるドライブではフォルダー単位で失敗するため失敗元はフォルダー自身、ごみ箱が使えない
-            // ドライブではファイル単位で失敗するため使用中ファイルになる。どちらでも削除対象の範囲内であること。
             Assert.NotNull(result.FailedPath);
             Assert.True(
                 WindowsPathIdentity.Instance.Equals(lockedPath, result.FailedPath)
@@ -342,7 +325,6 @@ public sealed class ProcessLockServiceTests
                 result.FailedPath);
             Assert.True(File.Exists(lockedPath));
 
-            // 呼び出し側と同じく選択パスと失敗元を渡すと、フォルダーは配下のファイルへ展開されてロック元が見つかる。
             var processes = ProcessLockService.GetLockingProcesses([folder, result.FailedPath!]);
             Assert.Contains(processes, process => process.ProcessId == helper.Process.Id);
         }
@@ -350,8 +332,6 @@ public sealed class ProcessLockServiceTests
         [Fact]
         public async Task WithoutALockerTheFailureIsReturnedAsIsForTheShellDialog()
         {
-            // 誰も掴んでいないファイルなら Restart Manager は 0 件を返す。確認も再試行もせず、
-            // 失敗のまま返すことで呼び出し側が Explorer と同じ「使用中」ダイアログへ進める。
             using var temp = new TempDirectory("locked-delete-none");
             var path = temp.CreateFile("not-locked.txt");
             var failure = new FileOperationResult(FileOperationOutcome.Failed, unchecked((int)0x80270027));
@@ -379,7 +359,6 @@ public sealed class ProcessLockServiceTests
         {
             using var temp = new TempDirectory("locked-delete-declined");
             var lockedPath = temp.CreateFile("locked.txt");
-            // PowerShell を、ファイルを保持する独立プロセスとして使う（準備完了まで待ち、Dispose で確実に止める）。
             using var helper = FileLockHolder.Start(lockedPath);
             Func<IReadOnlyList<LockingProcessInfo>, Task<bool>>? handler = null;
             try

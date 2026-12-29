@@ -40,7 +40,6 @@ public sealed class AppStorageScope : IDisposable
 
     public void Dispose()
     {
-        // 戻し忘れると以降のテストが実ユーザーの設定を読み書きするため、必ず既定へ戻す。
         AppStoragePaths.OverrideForTests(null, null);
 
         try
@@ -49,7 +48,6 @@ public sealed class AppStorageScope : IDisposable
         }
         catch (Exception)
         {
-            // 後片付けの失敗はテスト結果に影響させない。
         }
 
         TempFileCleanup.DeleteRecursive(Directory);

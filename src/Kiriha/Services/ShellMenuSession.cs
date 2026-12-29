@@ -181,7 +181,6 @@ internal sealed partial class ShellMenuSession : IDisposable
     /// </summary>
     internal static void WaitForWarmUp()
     {
-        // 先読みを起動していない（テストや先読み前）、既に完了、先読みスレッド自身なら待たない
         if (Volatile.Read(ref _warmedUp) == 0 || WarmUpCompleted.IsSet || _isWarmUpThread)
         {
             return;
@@ -227,7 +226,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         _isWarmUpThread = true;
         try
         {
-            // 対象は「必ず存在してシェル拡張が普通に反応するフォルダー」であれば何でもよい。
             var path = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
             if (path.Length == 0 || !Directory.Exists(path))
             {
@@ -240,7 +238,6 @@ internal sealed partial class ShellMenuSession : IDisposable
             }
 
             var sw = System.Diagnostics.Stopwatch.StartNew();
-            // 先読みは従来どおりサブメニューまで初期化する。Modern 表示時だけ不要な展開を省く。
             using var session = Create(0, [path], extendedVerbs: false, includeSubmenus: true);
             Logger.Log(
                 session is null
@@ -250,12 +247,10 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
         catch (Exception ex)
         {
-            // 先読みは無くても動くので、失敗しても起動は続ける
             Logger.Log($"シェルメニューの先読みに失敗: {ex.Message}", LogLevel.Warning);
         }
         finally
         {
-            // 失敗しても必ず合図する（待っている右クリックを取り残さない）
             WarmUpCompleted.Set();
         }
     }
@@ -275,15 +270,11 @@ internal sealed partial class ShellMenuSession : IDisposable
         bool includeSubmenus,
         bool isBackground = false)
     {
-        // GetUIObjectOf へ渡す child PIDL は 1 つの親フォルダーに属する必要がある。
-        // お気に入りの横断複数選択などを先頭項目の親へ混ぜない。
         if ((isBackground && paths.Count != 1) || !WindowsPathIdentity.HaveSameParentDirectory(paths))
         {
             return null;
         }
 
-        // 起動直後に右クリックされた場合だけ、先読みの完了を待ってから組み立てる
-        // （待たないと、その 1 回だけ Windows 11 系のハンドラーが欠ける）。
         WaitForWarmUp();
 
         var pidls = new List<nint>(paths.Count);
@@ -335,8 +326,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         bool includeSubmenus,
         bool isBackground)
     {
-        // シェル拡張（クラウドストレージ・AV 等）の不調で QueryContextMenu が数十秒ブロックすることが
-        // あるため、Win32 表示パスと同じく所要時間を測って遅延時だけ記録する。
         var sw = System.Diagnostics.Stopwatch.StartNew();
         if (!ShellContextMenuService.TryBindContextMenu(
                 hwnd, pidls, isBackground, out var folder, out var menu, out var children))
@@ -417,9 +406,6 @@ internal sealed partial class ShellMenuSession : IDisposable
                 continue;
             }
 
-            // Modern 表示ではサブメニューをすべて「その他のオプションを確認」へ委ねる。
-            // WM_INITMENUPOPUP で初めて中身を作るシェル拡張もあるため、後で捨てる項目をここで
-            // 展開すると右クリックそのものを余計に待たせてしまう。
             if (info.SubMenu != 0 && !_includeSubmenus)
             {
                 continue;
@@ -428,8 +414,6 @@ internal sealed partial class ShellMenuSession : IDisposable
             var text = ReadMenuText(hmenu, i);
             if (text is null && (info.Type & MftOwnerDraw) != 0)
             {
-                // オーナードローの項目はテキストを持たない。ヘルプ文字列で代替できなければ捨てる
-                // （代替できないのは主に区切り用の装飾項目で、押せる項目ではない）。
                 text = TryGetHelpText(info.Id);
             }
 
@@ -443,7 +427,6 @@ internal sealed partial class ShellMenuSession : IDisposable
                 ? ReadSubMenu(info.SubMenu, i, depth)
                 : [];
 
-            // 中身が空のポップアップは押しても何も起きないので出さない
             if (info.SubMenu != 0 && children.Count == 0)
             {
                 continue;
@@ -454,7 +437,6 @@ internal sealed partial class ShellMenuSession : IDisposable
                 Text = display,
                 Shortcut = shortcut,
                 CommandId = info.SubMenu != 0 ? 0 : (int)info.Id,
-                // サブメニューの項目も ID を持てば verb を引く（Windows の「新規作成」は "New" を返す）。
                 Verb = info.SubMenu == 0 || info.Id is > 0 and <= 0x7FFF ? TryGetVerb((int)info.Id) : null,
                 IsEnabled = (info.State & MfsGrayed) == 0,
                 IsChecked = (info.State & MfsChecked) != 0,
@@ -486,7 +468,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
         catch (Exception ex)
         {
-            // サードパーティ製の実装。落ちてもサブメニューが空になるだけで済ませる
             Logger.Log($"サブメニューの初期化に失敗: {ex.Message}", LogLevel.Debug);
         }
 
@@ -648,7 +629,6 @@ internal sealed partial class ShellMenuSession : IDisposable
     /// </remarks>
     private unsafe Bitmap? ConvertMenuBitmap(nint hbitmap)
     {
-        // HBMMENU_CALLBACK(-1) や HBMMENU_SYSTEM(1) 等の疑似ハンドルは実ビットマップではない
         if (hbitmap is 0 || (hbitmap >= -1 && hbitmap <= 11))
         {
             return null;
@@ -676,7 +656,6 @@ internal sealed partial class ShellMenuSession : IDisposable
 
         try
         {
-            // 高さを負にしてトップダウン・32bpp で受け取る
             var header = new BitmapInfoHeader
             {
                 Size = (uint)sizeof(BitmapInfoHeader),
@@ -718,6 +697,7 @@ internal sealed partial class ShellMenuSession : IDisposable
     /// <summary>
     /// BGRA の画素列を Skia が扱える乗算済みアルファへ直す。
     /// アルファが全画素 0 のときは「アルファ無し」として全画素を不透明にする。
+    /// すでに乗算済みと読める画像は変えない。
     /// </summary>
     internal static void NormalizeMenuBitmapAlpha(byte[] buffer)
     {
@@ -733,7 +713,19 @@ internal sealed partial class ShellMenuSession : IDisposable
 
         if (hasAlpha)
         {
-            // Skia は乗算済みアルファを前提にするので、ここで畳んでおく
+            var premultiplied = true;
+            for (var i = 0; i < buffer.Length; i += 4)
+            {
+                var alpha = buffer[i + 3];
+                if (buffer[i] > alpha || buffer[i + 1] > alpha || buffer[i + 2] > alpha)
+                {
+                    premultiplied = false;
+                    break;
+                }
+            }
+
+            if (premultiplied) return;
+
             for (var i = 0; i < buffer.Length; i += 4)
             {
                 var a = buffer[i + 3];
@@ -846,7 +838,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         _icons.Clear();
         _verbs.Clear();
 
-        // IContextMenu の実体はサードパーティのシェル拡張。GC 任せにせずここで手放す
         ComRelease.Release(_menu);
         ComRelease.Release(_folder);
         _menu = null;

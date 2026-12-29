@@ -99,10 +99,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         }
     }
 
-    // Post* の IShellItem 引数は呼び出し元（IFileOperation）が所有する借用ポインター。
-    // 生成マーシャラー既定で受けると CreateObjectFlags.None 相当の RCW になり、ComRelease.Release で
-    // 参照を落とせずファイナライザまで残る。そのため nint で受け、ここで UniqueInstance の借用 RCW を作り、
-    // 使い終えたら自分が AddRef した分だけを FinalRelease する（生ポインターは Release しない）。
     public int PostDeleteItem(uint flags, nint item, int deleteResult, nint newlyCreated)
     {
         lock (_failureGate)
@@ -121,7 +117,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         {
             RememberItemResult(deleteResult, shellItem, created);
 
-            // newlyCreated はごみ箱へ入った後の姿。完全削除ではここが null になる。
             if (deleteResult >= 0
                 && created is not null
                 && GetName(shellItem, SigdnFilesysPath) is { Length: > 0 } original
@@ -176,8 +171,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
     private void RecordTransfer(List<FileOperationTransfer> target, IShellItem? item, int result, IShellItem? newlyCreated)
     {
         RememberItemResult(result, item, newlyCreated);
-        // ごみ箱からの復元では通常のファイルシステムパスが $R 実体を指し得るため、
-        // 履歴照合に使う DesktopAbsoluteParsing 名を優先する。通常の項目では同じ実パスになる。
         var source = GetName(item, SigdnDesktopAbsoluteParsing);
         if (source.Length == 0)
         {
@@ -204,8 +197,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
             {
                 if (path.Length == 0)
                 {
-                    // 元項目を特定できない通知は、別項目の失敗で上書きしない。
-                    // 空のキーでは「名前を取れなかった」を区別できないため、専用キーで記録する。
                     _itemFailures.TryAdd(UnnamedKey, result);
                 }
                 else
@@ -215,9 +206,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
             }
             else if (path.Length > 0 && (result == 0 || newlyCreated is not null))
             {
-                // 昇格前の REQUIRES_ELEVATION に続き、同じ項目の成功が通知される。
-                // フォルダーをごみ箱へ移した成功は S_OK ではなく 0x00270008 の場合もある。
-                // 戻り先の実項目が無い pending / skip 通知だけでは失敗を解消しない。
                 _itemFailures.Remove(path);
             }
         }
@@ -240,7 +228,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         }
     }
 
-    // ここから下は使わないが、vtable の並びを保つために実装は省略できない。
     public int StartOperations()
     {
         lock (_failureGate)

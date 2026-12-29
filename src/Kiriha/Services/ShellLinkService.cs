@@ -34,6 +34,13 @@ internal static partial class ShellLinkService
     private static FileOperationResult CreateCore(
         IEnumerable<(string Path, byte[]? IdList)> targets, string destDir, List<string>? created)
     {
+        if ((FileOperationService.CheckDestinationAuthentication(destDir)
+             ?? FileOperationService.CheckShareAuthentication(
+                 targets.Where(target => target.IdList is null).Select(target => target.Path))) is { } denied)
+        {
+            return denied;
+        }
+
         var initializeResult = ComApartment.Initialize(ComApartment.ApartmentThreaded, out var shouldUninitialize);
         if (ComApartment.IsFailure(initializeResult))
         {
@@ -48,7 +55,9 @@ internal static partial class ShellLinkService
                 if (hr < 0)
                 {
                     Logger.Log($"ショートカットの作成に失敗しました: {target} -> {destDir} (0x{hr:X8})", LogLevel.Error);
-                    return new FileOperationResult(FileOperationOutcome.Failed, hr);
+                    var code = FileOperationService.ToErrorCode(hr);
+                    return new FileOperationResult(
+                        FileOperationOutcome.Failed, NetworkAuthenticationError.IsDenialCode(code) ? code : hr);
                 }
 
                 if (createdPath is not null)
@@ -62,7 +71,7 @@ internal static partial class ShellLinkService
         catch (Exception ex)
         {
             Logger.LogException($"ショートカットの作成に失敗しました: {destDir}", ex);
-            return new FileOperationResult(FileOperationOutcome.Failed, EFail);
+            return new FileOperationResult(FileOperationOutcome.Failed, NetworkAuthenticationError.GetCode(ex) ?? EFail);
         }
         finally
         {
@@ -73,11 +82,14 @@ internal static partial class ShellLinkService
         }
     }
 
+    private static bool IsShortcut(string path)
+        => string.Equals(Path.GetExtension(path), ".lnk", StringComparison.OrdinalIgnoreCase);
+
     /// <summary>.lnk のリンク先を読み取る。UI は出さず、解決できないリンクは false。</summary>
     public static bool TryResolveTarget(string shortcutPath, out string target)
     {
         target = "";
-        if (!string.Equals(Path.GetExtension(shortcutPath), ".lnk", StringComparison.OrdinalIgnoreCase))
+        if (!IsShortcut(shortcutPath))
         {
             return false;
         }
@@ -99,8 +111,6 @@ internal static partial class ShellLinkService
                 return false;
             }
 
-            // ComRelease.Wrap が生ポインターの所有権を取って解放するので、finally で二重に Release しないよう
-            // 先に手放しておく。RCW は UniqueInstance なので finally の ComRelease.Release が効く。
             var owned = instance;
             instance = 0;
             link = ComRelease.Wrap<IShellLinkW>(owned);
@@ -136,10 +146,8 @@ internal static partial class ShellLinkService
     private static unsafe int CreateOne(string target, byte[]? idList, string destDir, out string? createdPath)
     {
         createdPath = null;
-        if (idList is null && string.Equals(Path.GetExtension(target), ".lnk", StringComparison.OrdinalIgnoreCase))
+        if (idList is null && IsShortcut(target))
         {
-            // スタートメニューのリンクは起動引数・作業フォルダー・アイコン等を含む。
-            // リンクへのリンクを作らず、元の内容をそのまま複製する。
             var shortcutPath = BuildUniqueShortcutPath(target, destDir);
             File.Copy(target, shortcutPath, overwrite: false);
             createdPath = shortcutPath;
@@ -155,7 +163,6 @@ internal static partial class ShellLinkService
         IShellLinkW? link = null;
         try
         {
-            // 生ポインターの所有権は Wrap へ移る（成功・失敗にかかわらず Wrap が Release する）。
             link = ComRelease.Wrap<IShellLinkW>(instance);
 
             if (idList is not null)
@@ -170,7 +177,6 @@ internal static partial class ShellLinkService
                         var name = Marshal.PtrToStringUni(namePointer);
                         if (string.IsNullOrWhiteSpace(name))
                             return EFail;
-                        // Shell の表示名を単一ファイル名にし、宛先の外へ出さない。
                         target = string.Concat(name.Select(c => Path.GetInvalidFileNameChars().Contains(c) ? '_' : c))
                             .TrimEnd(' ', '.') + ".lnk";
                     }
@@ -190,13 +196,11 @@ internal static partial class ShellLinkService
                 return hr;
             }
 
-            // 作業フォルダーはエクスプローラーが作るショートカットと同じく元の場所にしておく
             if (idList is null && Path.GetDirectoryName(target) is { Length: > 0 } workingDirectory)
             {
                 link.SetWorkingDirectory(workingDirectory);
             }
 
-            // 同一 RCW への QueryInterface（ComObject が IDynamicInterfaceCastable を実装している）
             var persist = (IPersistFile)link;
             var path = BuildUniqueShortcutPath(target, destDir);
             hr = persist.Save(path, true);
@@ -226,7 +230,6 @@ internal static partial class ShellLinkService
         var baseName = Path.GetFileName(target.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
         if (baseName.Length == 0)
         {
-            // ドライブ直下（"C:\"）などファイル名を持たないパス
             baseName = target.Replace(":", "").Trim(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
         }
 

@@ -100,7 +100,6 @@ public static class LocalizationService
         }
         catch (FormatException)
         {
-            // 翻訳側のプレースホルダー崩れでアプリを落とさない。書式化前の文字列で妥協する。
             return format;
         }
     }

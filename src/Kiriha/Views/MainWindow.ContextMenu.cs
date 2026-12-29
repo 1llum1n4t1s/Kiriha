@@ -26,7 +26,6 @@ namespace Kiriha.Views;
 /// </remarks>
 public partial class MainWindow
 {
-    // Segoe Fluent Icons のグリフ。アイコン行と自前項目の左アイコンに使う。
     private const string GlyphCut = "\uE8C6";
     private const string GlyphCopy = "\uE8C8";
     private const string GlyphRename = "\uE8AC";
@@ -41,19 +40,13 @@ public partial class MainWindow
     private const string GlyphMore = "\uE712";
     private const string GlyphRefresh = "\uE72C";
     private const string GlyphPaste = "\uE77F";
-    // 「すべて選択」は MultiSelect (E9D5)。SelectAll (E8B3) は四隅の括弧と点の集合なので、
-    // メニューの実寸（13px）で描くと QR コードにしか見えない。
-    // E9D5 は Segoe Fluent Icons と Segoe MDL2 Assets の両方にあるため、
-    // Fluent を持たない Windows 10 でも豆腐にならない（両フォントで描画を確認済み）。
     private const string GlyphSelectAll = "\uE9D5";
     private const string GlyphNewFolder = "\uE8F4";
-    // Document (E8A5)。Segoe Fluent Icons と Segoe MDL2 Assets の両方にある
     private const string GlyphNewFile = "\uE8A5";
     private const string GlyphSort = "\uE8CB";
     private const string GlyphView = "\uE890";
     private const string GlyphTerminal = "\uE756";
     private const string GlyphAdmin = "\uE83D";
-    // \u30BF\u30D6\u306E\u9589\u3058\u308B\u30DC\u30BF\u30F3\uFF08MainWindow.axaml \u306E tabclose\uFF09\u3068\u540C\u3058\u5B57\u306B\u305D\u308D\u3048\u308B
     private const string GlyphClose = "\uE8BB";
 
     /// <summary>
@@ -157,17 +150,11 @@ public partial class MainWindow
         PixelPoint screen,
         bool isBackground)
     {
-        // このモードはシェルの項目をそのまま並べるのが約束なので、原則 excludedVerbs は使わない。
-        // 「開く」「貼り付け」は先に入れておくことで共通ビルダー側が自前項目を出さず、シェルの項目が残る。
-        // Windows Terminal と ps1 の管理者実行は、自前項目を出したときだけ置き換える。
-        // 表示名の違う重複（お気に入りに追加など）は従来どおり残す。
         var kirihaVerbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "open", "paste" };
         var extras = BuildCommonPathEntries(
             CreateFileListTarget(tab, paths, !isBackground && SelectionMatches(tab, paths), screen), kirihaVerbs);
         kirihaVerbs.IntersectWith(WindowsTerminalVerbs.Append("runas"));
 
-        // 背景では Windows の「新規作成」を Kiriha の「新規フォルダー作成」「新規ファイル作成」に置き換える
-        // （同じ役割の項目が 2 つ並ぶのを避ける。Windows 側のショートカット作成はこのメニューから無くなる）。
         if (isBackground)
         {
             kirihaVerbs.Add(ShellContextMenuService.NewMenuVerb);
@@ -200,8 +187,6 @@ public partial class MainWindow
         bool extendedVerbs,
         bool isBackground)
     {
-        // 自前項目が「選択中の項目」を対象にできるのは、右クリック対象が今の選択と一致するときだけ。
-        // 背景かどうかはクリック時点の対象を保持し、後の選択状態から推測し直さない。
         var usesSelection = !isBackground && SelectionMatches(tab, paths);
         var excludedVerbs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var items = new List<ExplorerMenuEntry>();
@@ -209,7 +194,6 @@ public partial class MainWindow
 
         if (!isBackground)
         {
-            // アイコン行と本文は他の 5 か所と同じ組み立てを通す（MainWindow.UnifiedMenu.cs）
             BuildCommonHeaderRow(target, session, header, excludedVerbs);
         }
         else
@@ -217,31 +201,18 @@ public partial class MainWindow
             BuildBackgroundHeaderRow(tab, session, paths, header, excludedVerbs);
         }
 
-        // 背景の右クリックは「今のフォルダーの見せ方」を変える場所でもあるので、
-        // コマンドバーと同じ 並べ替え / 表示 をサブメニューとして出す（エクスプローラーの背景メニューと同じ並び）。
         if (isBackground)
         {
             items.Add(BuildSortSubMenu(tab));
             items.Add(BuildViewSubMenu(tab));
             items.Add(ExplorerMenuEntry.Separator);
 
-            // Modern では Windows の「新規作成」を出さないので、Kiriha の一覧だけになる。
-            // Shell / System では Windows の「新規作成」に加えて、末尾の Kiriha の項目にも並べる。
             items.Add(BuildNewFileSubMenu(tab));
             items.Add(ExplorerMenuEntry.Separator);
         }
 
         items.AddRange(BuildCommonPathEntries(target, excludedVerbs));
 
-        // 「タスクバーにピン留めする」はここには置けない。Windows 11 のそれは Explorer 内部の実装で、
-        // 公開シェル API（IContextMenu / IExplorerCommand）には出てこない —— 実測でも、フォルダーにも
-        // exe にも taskbarpin verb は現れず、出るのは「スタート にピン留めする」(pintostartscreen) と
-        // 「クイック アクセスにピン留めする」(pintohome) だけだった。どちらもシェル項目として
-        // そのまま生き残る（KeptWindowsVerbs）ので、自前項目を足す必要はない。
-
-        // シェル側からは「サードパーティ拡張の、直接実行できる項目」だけを取り込む。
-        // Windows 自身の項目（ショートカットの作成・以前のバージョンの復元 等）と、
-        // すべてのサブメニュー（送る・アクセスを許可する 等）はここでは出さない。
         var shellItems = ConvertShellItems(session, session.Items, paths, excludedVerbs, thirdPartyOnly: true);
         if (shellItems.Count > 0)
         {
@@ -275,9 +246,6 @@ public partial class MainWindow
         bool extendedVerbs = false)
         => new(ContextMenuSource.FileList, paths, ViewModel!, screen)
         {
-            // 一覧の行種別と背景の現在パスは既に UI が確定している。ここで Directory.Exists を
-            // 呼び直すと、切断された共有やクラウドフォルダーで右クリック表示まで止まってしまう。
-            // 列挙直後に実体が変わっていても、実行時はシェルが可否を判定する。
             AllDirectories = usesSelection
                 ? tab.Selection.All(entry => entry.IsDirectory)
                 : paths.Count == 1 && WindowsPathIdentity.Instance.Equals(paths[0], tab.CurrentPath)
@@ -465,7 +433,6 @@ public partial class MainWindow
                 ? ConvertShellItems(session, item.Children, paths, excludedVerbs, thirdPartyOnly, tryHandleShellVerb)
                 : [];
 
-            // 中身を全部間引いたサブメニューは出さない
             if (item.Children.Count > 0 && children.All(c => c.IsSeparator))
             {
                 continue;
@@ -484,7 +451,6 @@ public partial class MainWindow
             });
         }
 
-        // 間引きで生じた先頭・末尾・連続の区切り線は ExplorerContextMenu 側で畳まれる
         return list;
     }
 

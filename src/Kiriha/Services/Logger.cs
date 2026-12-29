@@ -56,7 +56,6 @@ public static class Logger
             }
             catch (Exception ex)
             {
-                // Debug.WriteLine は Release で消滅するため、配布版でも残る Trace へ出す
                 System.Diagnostics.Trace.WriteLine($"ログ基盤を初期化できませんでした: {ex}");
             }
         }
@@ -64,7 +63,6 @@ public static class Logger
 
     public static void Log(string message, LogLevel level = LogLevel.Info)
     {
-        // ログ出力自体の失敗（ディスクフル等）を呼び出し元へ伝播させない
         try
         {
             if (_logger is null)
@@ -90,7 +88,6 @@ public static class Logger
         }
         catch
         {
-            // ログ基盤の不調は握りつぶす（catch 内の最終文として呼ばれる契約のため）
         }
     }
 
@@ -107,7 +104,6 @@ public static class Logger
         }
         catch
         {
-            // ログ基盤の不調は握りつぶす（catch 内の最終文として呼ばれる契約のため）
         }
     }
 }

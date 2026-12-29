@@ -15,7 +15,6 @@ internal static partial class ImageMetadataService
 {
     private static readonly Guid IidIPropertyStore = new("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99");
 
-    // プロパティの FMTID（System.* / System.Image.* / System.Photo.* / System.Photo.LensModel）
     private static readonly Guid FmtSummary = new("b725f130-47ef-101a-a5f1-02608c9eebac");
     private static readonly Guid FmtImage = new("6444048f-4c8b-11d1-8b70-080036b11a03");
     private static readonly Guid FmtPhoto = new("14b81da1-0135-4d31-96d9-6cbfc9671a99");
@@ -25,20 +24,20 @@ internal static partial class ImageMetadataService
     /// ラベルはロケールキーで持ち、<see cref="Read"/> のたびに現在の言語へ解決する。</summary>
     private static readonly (string LabelKey, Guid FmtId, uint Pid)[] Keys =
     [
-        ("Text.Exif.Type", FmtSummary, 4u),          // System.ItemTypeText
-        ("Text.Exif.Dimensions", FmtImage, 13u),     // System.Image.Dimensions
-        ("Text.Exif.Size", FmtSummary, 12u),         // System.Size
-        ("Text.Exif.DateTaken", FmtPhoto, 36867u),   // System.Photo.DateTaken
-        ("Text.Exif.DateModified", FmtSummary, 14u), // System.DateModified
-        ("Text.Exif.CameraMaker", FmtPhoto, 271u),   // System.Photo.CameraManufacturer
-        ("Text.Exif.Camera", FmtPhoto, 272u),        // System.Photo.CameraModel
-        ("Text.Exif.Lens", FmtLens, 100u),           // System.Photo.LensModel
-        ("Text.Exif.FocalLength", FmtPhoto, 37386u), // System.Photo.FocalLength
-        ("Text.Exif.FNumber", FmtPhoto, 33437u),     // System.Photo.FNumber
-        ("Text.Exif.ExposureTime", FmtPhoto, 33434u),// System.Photo.ExposureTime
-        ("Text.Exif.Iso", FmtPhoto, 34855u),         // System.Photo.ISOSpeed
-        ("Text.Exif.ExposureBias", FmtPhoto, 37380u),// System.Photo.ExposureBias
-        ("Text.Exif.Flash", FmtPhoto, 37385u),       // System.Photo.Flash
+        ("Text.Exif.Type", FmtSummary, 4u),
+        ("Text.Exif.Dimensions", FmtImage, 13u),
+        ("Text.Exif.Size", FmtSummary, 12u),
+        ("Text.Exif.DateTaken", FmtPhoto, 36867u),
+        ("Text.Exif.DateModified", FmtSummary, 14u),
+        ("Text.Exif.CameraMaker", FmtPhoto, 271u),
+        ("Text.Exif.Camera", FmtPhoto, 272u),
+        ("Text.Exif.Lens", FmtLens, 100u),
+        ("Text.Exif.FocalLength", FmtPhoto, 37386u),
+        ("Text.Exif.FNumber", FmtPhoto, 33437u),
+        ("Text.Exif.ExposureTime", FmtPhoto, 33434u),
+        ("Text.Exif.Iso", FmtPhoto, 34855u),
+        ("Text.Exif.ExposureBias", FmtPhoto, 37380u),
+        ("Text.Exif.Flash", FmtPhoto, 37385u),
     ];
 
     /// <summary>指定ファイルのメタ情報一覧を返す。取得できない場合は空リスト。</summary>
@@ -46,7 +45,6 @@ internal static partial class ImageMetadataService
     {
         var result = new List<(string, string)>();
 
-        // ThreadPool（未初期化なら MTA）でシェル COM を呼ぶため明示的に初期化する
         var init = ComApartment.Initialize(ComApartment.Multithreaded, out var shouldUninitialize);
         if (ComApartment.IsFailure(init))
         {
@@ -56,9 +54,6 @@ internal static partial class ImageMetadataService
         IPropertyStore? store = null;
         try
         {
-            // GPS_NO_OPLOCK。既定ではプロパティハンドラーがファイルへ oplock を張り、その解除応答が
-            // 返らないまま残ることがある。その状態で同じファイルを書き込みで開くと（ギャラリーの
-            // 無劣化回転がまさにそれ）open が例外も出さずに待ち続けるため、oplock を張らせない。
             const int GpsNoOplock = 0x80;
             if (SHGetPropertyStoreFromParsingName(path, 0, GpsNoOplock, IidIPropertyStore, out var ptr) < 0 || ptr == 0)
             {
@@ -91,11 +86,9 @@ internal static partial class ImageMetadataService
         }
         catch
         {
-            // メタ情報を持たない形式・アクセス不可などは黙ってスキップ（呼び出し側は空リストで扱う）
         }
         finally
         {
-            // CoUninitialize より先に COM オブジェクトを手放す
             ComRelease.Release(store);
             if (shouldUninitialize)
             {
@@ -109,7 +102,6 @@ internal static partial class ImageMetadataService
     /// <summary>PROPVARIANT を、そのプロパティの登録済み書式で表示用文字列へ整形する。</summary>
     private static string? Format(PropertyKey key, PropVariant pv)
     {
-        // VT_EMPTY(0) / VT_NULL(1) は値なし
         if (pv.Vt is 0 or 1)
         {
             return null;

@@ -32,10 +32,6 @@ internal static partial class SystemUiFontService
     {
         try
         {
-            // SPI_GETNONCLIENTMETRICS の lfMessageFont が本来の「UI フォント」だが、
-            // そちらは LOGFONTW を 5 つ抱えた大きな構造体が必要になる。アイコンタイトルの
-            // フォントは同じシェルの UI フォントで、構造体 1 つで済む（実測: 日本語環境の
-            // Windows 11 では message / menu / status / アイコンタイトルのすべてが "Yu Gothic UI"）。
             var logFont = default(LogFontW);
             unsafe
             {
@@ -52,7 +48,6 @@ internal static partial class SystemUiFontService
                 return FallbackFamilyName;
             }
 
-            // どのフォントで描いているかは見た目の問い合わせで最初に必要になる情報なので残す。
             Logger.Log($"OS の UI フォント: {name}");
             return name;
         }

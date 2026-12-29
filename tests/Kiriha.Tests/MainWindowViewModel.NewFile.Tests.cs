@@ -30,7 +30,7 @@ public sealed class MainWindowViewModelNewFileTests
                 ("YAML ファイル", ".yaml", true),
                 ("TOML ファイル", ".toml", true),
             ],
-            host.ViewModel.NewFileItems.Select(item => (item.DisplayName, item.Extension, item.IsPreset)));
+            host.ViewModel.NewFileItems.Select(item => (item.DisplayName, item.Extension, item.Setting.Preset is not null)));
     }
 
     [Fact]

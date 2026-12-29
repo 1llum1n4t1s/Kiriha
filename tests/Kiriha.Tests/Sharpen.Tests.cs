@@ -33,14 +33,14 @@ public sealed class ContrastAdaptiveSharpenTests
         }
 
         var row = 4 * size;
-        var edge = row + (size / 2) - 1; // 境目の暗い側。強いほど値が下がる。
+        var edge = row + (size / 2) - 1;
 
         ContrastAdaptiveSharpenService.Strength = SharpenStrength.Low;
         var low = Channel(Run(source, size, size)[edge]);
         ContrastAdaptiveSharpenService.Strength = SharpenStrength.Normal;
         var normalResult = Run(source, size, size);
         var normal = Channel(normalResult[edge]);
-        var normalBright = Channel(normalResult[edge + 1]); // 境目の明るい側。
+        var normalBright = Channel(normalResult[edge + 1]);
         ContrastAdaptiveSharpenService.Strength = SharpenStrength.High;
         var high = Channel(Run(source, size, size)[edge]);
         ContrastAdaptiveSharpenService.Strength = SharpenStrength.Max;
@@ -58,7 +58,6 @@ public sealed class ContrastAdaptiveSharpenTests
     [InlineData(true)]
     public void 平坦な面は変化しない(bool max)
     {
-        // CAS も RCAS と同じく、凹凸の無い場所には何もしない（ノイズを持ち上げない）。
         ContrastAdaptiveSharpenService.Strength = max ? SharpenStrength.Max : SharpenStrength.Normal;
         const int size = 8;
         var source = new uint[size * size];
@@ -74,7 +73,6 @@ public sealed class ContrastAdaptiveSharpenTests
     [InlineData(true)]
     public void 黒地の白い点は変化しない(bool max)
     {
-        // 黒と白は値域の限界なので、鮮鋭化しても全画素が変化しない。
         ContrastAdaptiveSharpenService.Strength = max ? SharpenStrength.Max : SharpenStrength.Normal;
         const int size = 5;
         var source = new uint[size * size];
@@ -100,14 +98,14 @@ public sealed class ContrastAdaptiveSharpenTests
 
         for (var x = 0; x < size; x++)
         {
-            Assert.Equal(source[x], result[x]);                                   // 上端
-            Assert.Equal(source[(size - 1) * size + x], result[(size - 1) * size + x]); // 下端
+            Assert.Equal(source[x], result[x]);
+            Assert.Equal(source[(size - 1) * size + x], result[(size - 1) * size + x]);
         }
 
         for (var y = 0; y < size; y++)
         {
-            Assert.Equal(source[y * size], result[y * size]);                     // 左端
-            Assert.Equal(source[y * size + size - 1], result[y * size + size - 1]); // 右端
+            Assert.Equal(source[y * size], result[y * size]);
+            Assert.Equal(source[y * size + size - 1], result[y * size + size - 1]);
         }
     }
 
@@ -128,7 +126,6 @@ public sealed class ContrastAdaptiveSharpenTests
     [InlineData(true)]
     public void 縦横を入れ替えた入力は結果も入れ替わる(bool max)
     {
-        // 上下・左右の近傍の扱いが対称であること（どちらかの向きの取り違えを検出する）。
         ContrastAdaptiveSharpenService.Strength = max ? SharpenStrength.Max : SharpenStrength.Normal;
         const int size = 8;
         var vertical = new uint[size * size];

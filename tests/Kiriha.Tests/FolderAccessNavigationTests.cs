@@ -78,7 +78,6 @@ public sealed class FolderAccessNavigationTests
 
         public void Dispose()
         {
-            // 途中で失敗しても拒否規則とジャンクションが残らないよう、段階ごとに finally で後片付けする。
             try
             {
                 Tab.Detach();
@@ -87,7 +86,6 @@ public sealed class FolderAccessNavigationTests
             {
                 try
                 {
-                    // 後片付けで削除できるよう拒否規則を外す。
                     Allow(Denied);
                 }
                 finally
@@ -118,7 +116,6 @@ public sealed class FolderAccessNavigationTests
         }
         finally
         {
-            // リンクだけを消す（再帰しない）。
             Directory.Delete(link);
         }
     }
@@ -152,7 +149,6 @@ public sealed class FolderAccessNavigationTests
 
         var navigation = s.Tab.NavigateToAsync(s.Denied);
         await granting.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        // 付与の最中に、再読み込みとタブ選択時の確認が走っても、世代を進めない。
         s.Tab.ReloadForExternalChange();
         s.Tab.EnsureCurrentPathAvailable();
         release.SetResult(FolderAccessGrantResult.Granted);
@@ -196,7 +192,6 @@ public sealed class FolderAccessNavigationTests
         Assert.Contains(LocalizationService.Text("Text.Error.AccessDenied"), s.Tab.StatusText);
         Assert.Equal(reloadDuringPrompt, s.Tab.LastListLoadStartUtc > loadStartedDuringPrompt);
 
-        // 印が残らないこと: 取得が終わったあとの読み直しは飛ばされない。
         var before = s.Tab.LastListLoadStartUtc;
         await Task.Delay(20);
         await s.Tab.NavigateToAsync(home, record: false);
@@ -267,7 +262,6 @@ public sealed class FolderAccessNavigationTests
             var (navigation, answer) = await StartPromptingAsync(s);
             var requested = 0;
             s.Tab.RenameRequested += (_, _) => requested++;
-            // 作成は 1 件ずつ進むので、2 件目ができた時点で 1 件目の処理は終わっている。
             s.Tab.CreateNewFolder();
             s.Tab.CreateNewFolder();
             await WaitUntilAsync(() => Directory.GetDirectories(home).Length == 2, "2 件の新規フォルダー");
@@ -349,7 +343,6 @@ public sealed class FolderAccessNavigationTests
 
         var navigation = s.Tab.NavigateToAsync(s.Denied);
         await prompting.Task.WaitAsync(TimeSpan.FromSeconds(10));
-        // 取得中なので飛ばされて保持される。
         await s.Tab.NavigateToAsync(other, record: false);
         Assert.NotEqual(other, s.Tab.CurrentPath);
         answer.SetResult(false);
@@ -377,7 +370,6 @@ public sealed class FolderAccessNavigationTests
         {
             tab = new TabViewModel(path, new ShellOptions(), folderViewSettings: null, initialViewSettings: null,
                 navigationRequest: request, openedByUser: openedByUser);
-            // 初回読み込みの Task が完了するまで待つ（失敗表示や確認の有無に関わらず確実な合図）。
             await tab.InitialNavigationTask.WaitAsync(TimeSpan.FromSeconds(10));
             return Volatile.Read(ref prompts);
         }
@@ -404,7 +396,6 @@ public sealed class FolderAccessNavigationTests
 
             Assert.NotNull(request);
             Assert.Equal(s.Denied, request.Path);
-            // MainWindowViewModel.OpenPinnedNavigationInNewTab は openedByUser: true で新しいタブを作る。
             Assert.Equal(1, await CountPromptsForNewTabAsync(request.Path, openedByUser: true, request));
         }
         finally
@@ -490,7 +481,6 @@ public sealed class FolderAccessNavigationTests
         using var s = new Scenario();
         s.Setup(confirm: true, FolderAccessGrantResult.Granted, removeDeny: true);
 
-        // record: false は再読み込み・タブ切り替え時の確認・起動時の復元と同じ経路。
         await s.Tab.NavigateToAsync(s.Denied, record: false);
 
         Assert.Empty(s.Confirmed);

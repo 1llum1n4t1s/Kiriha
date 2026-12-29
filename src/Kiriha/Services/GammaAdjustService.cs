@@ -54,7 +54,6 @@ internal static class GammaAdjustService
     private static byte[] BuildTable(double gamma)
     {
         var table = new byte[256];
-        // 画面へ出す値 = (入力 / 255) ^ (1 / gamma)。gamma > 1 で暗く、< 1 で明るくなる。
         var inverse = 1.0 / gamma;
         for (var i = 0; i < table.Length; i++)
         {
@@ -84,7 +83,6 @@ internal static class GammaAdjustService
         var buffer = (uint*)pixels;
         fixed (byte* map = table)
         {
-            // 行数ぶんの並列化。鮮鋭化と同じく、静止画の行を範囲で区切って渡す。
             var chunk = Math.Max(32, height / (Environment.ProcessorCount * 4));
             var address = (nint)map;
             Parallel.ForEach(System.Collections.Concurrent.Partitioner.Create(0, height, chunk), range =>
@@ -146,7 +144,6 @@ internal static class GammaAdjustService
         }
         catch (Exception ex)
         {
-            // 表示できることのほうが大事なので、失敗したら補正を諦めて元をそのまま出す
             Logger.Log($"ガンマ補正に失敗したため元の画像を表示します: {ex.Message}", LogLevel.Debug);
             return null;
         }

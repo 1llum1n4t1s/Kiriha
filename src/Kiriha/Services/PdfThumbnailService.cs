@@ -29,17 +29,11 @@ internal static class PdfThumbnailService
                 return null;
             }
 
-            // 呼び出し側（一覧）は列挙済みのサイズで先に弾くが、そこを通らない経路や
-            // 列挙後に差し替えられた場合に備えて、実ファイルのサイズでもう一度見る。
             if (new FileInfo(path).Length > MaxFileBytes)
             {
                 return null;
             }
 
-            // pdfium もネイティブ側から managed ストリームを読み返すため、
-            // 途中の I/O 例外でプロセスが落ちないようメモリへ読み切ってから渡す（ImageDecodeService 参照）。
-            // FileInfo の確認後にダウンロード等で伸びても、64 MiB を超えて配列化しない。
-            // maxBytesExclusive なので +1 とし、従来どおり 64 MiB ちょうどは許可する。
             if (ImageDecodeService.TryReadAllBytes(path, MaxFileBytes + 1) is not { } bytes)
             {
                 return null;
@@ -52,8 +46,6 @@ internal static class PdfThumbnailService
                 return null;
             }
 
-            // 幅だけ指定すると、極端に縦長のページでは小さな PDF でも巨大な画像になる。
-            // 通常ページの指定幅を保ちつつ、辺長と総画素数の両方を描画前に制限する。
             var renderWidth = (double)Math.Min(width, MaxRenderDimension);
             var renderHeight = pageSize.Height / (double)pageSize.Width * renderWidth;
             var scale = Math.Min(1, Math.Min(MaxRenderDimension / renderHeight,
@@ -69,7 +61,6 @@ internal static class PdfThumbnailService
                 password: null,
                 options: new RenderOptions
                 {
-                    // PDFtoImage は両辺指定時には比率を調整しないため、上で計算済みの寸法を渡す。
                     Width = boundedWidth,
                     Height = boundedHeight,
                     WithAspectRatio = true,
@@ -99,7 +90,6 @@ internal static class PdfThumbnailService
         }
         catch
         {
-            // 破損・暗号化 PDF などは呼び出し側で通常アイコンへフォールバックする。
             return null;
         }
     }

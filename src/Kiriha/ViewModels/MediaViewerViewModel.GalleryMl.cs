@@ -1,6 +1,5 @@
 using CommunityToolkit.Mvvm.Input;
 using Kiriha.Services;
-using LlmChamber.SuperResolution;
 
 namespace Kiriha.ViewModels;
 
@@ -15,10 +14,37 @@ internal sealed partial class MediaViewerViewModel
     public bool IsMlVisible
         => GalleryMlService.Enabled && Current is { } entry && !TabViewModel.IsGalleryVideo(entry.FullPath);
 
+    /// <summary>
+    /// 動画の高画質化のボタンを出すか。動画を見ていて、AI機能が有効なとき。変換中は、AI機能の準備中や切替中でも
+    /// 中止できるように出す。
+    /// </summary>
+    public bool IsVideoEnhanceVisible
+        => (GalleryMlService.Enabled || VideoEnhanceViewModel.Shared.IsBusy)
+           && Current is { } entry && TabViewModel.IsGalleryVideo(entry.FullPath);
+
+    private bool _watchingVideoEnhance;
+
+    /// <summary>変換の開始と終了で、ボタンを出すかを取り直す。閉じたら購読をやめる。</summary>
+    private void WatchVideoEnhance()
+    {
+        if (_watchingVideoEnhance || _disposed) return;
+        _watchingVideoEnhance = true;
+        var shared = VideoEnhanceViewModel.Shared;
+        shared.PropertyChanged += OnVideoEnhanceChanged;
+        _mlCts.Token.Register(() => shared.PropertyChanged -= OnVideoEnhanceChanged);
+    }
+
+    private void OnVideoEnhanceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
+    {
+        if (args.PropertyName == nameof(VideoEnhanceViewModel.IsBusy)) OnPropertyChanged(nameof(IsVideoEnhanceVisible));
+    }
+
     /// <summary>表示中のファイルか、超解像の設定が変わったときに、ボタンの状態を取り直す。</summary>
     public void NotifyMlState()
     {
+        WatchVideoEnhance();
         OnPropertyChanged(nameof(IsMlVisible));
+        OnPropertyChanged(nameof(IsVideoEnhanceVisible));
         RunMlCommand.NotifyCanExecuteChanged();
     }
 
@@ -42,18 +68,15 @@ internal sealed partial class MediaViewerViewModel
         _mlProcessing = true;
         NotifyMlState();
         ShowNotice(LocalizationService.Text("Text.Status.MlPreparing"), keep: true);
-        var progress = new Progress<SuperResolutionProgress>(value =>
+        var progress = new Progress<GalleryMlProgress>(value =>
         {
             if (_disposed || !_mlProcessing)
             {
                 return;
             }
 
-            ShowNotice(
-                value.Stage == SuperResolutionStage.DownloadingModel
-                    ? LocalizationService.Text("Text.Status.MlDownloading", modelName, value.DownloadFraction)
-                    : LocalizationService.Text("Text.Status.MlProcessing", modelName, value.CompletedTiles, value.TotalTiles),
-                keep: true);
+            var (key, arguments) = GalleryMlService.StatusText(modelName, value);
+            ShowNotice(LocalizationService.Text(key, arguments), keep: true);
         });
 
         string notice;

@@ -41,7 +41,6 @@ internal static partial class ShellContextMenuService
             nint contextPtr;
             if (isBackground)
             {
-                // 親から見たフォルダー項目のメニューでは、現在のフォルダー自体の削除などが出てしまう。
                 if (folder.BindToObject(firstChild, 0, IidIShellFolder, out var backgroundPtr) < 0
                     || backgroundPtr == 0)
                 {

@@ -40,8 +40,6 @@ public sealed class PermanentDeleteFlowTests
         Assert.Equal(0u, FileOperationService.GetInteractiveDeleteOperationFlags(permanent) & noConfirmation);
     }
 
-    // ここから下は全体の流れ。Shell は差し替え口の関数で置き換える（本物の Shell は NulDeleteIntegrationTests が無音で使う）。
-
     private sealed class Probe
     {
         public List<string> Asked { get; } = [];
@@ -251,7 +249,6 @@ public sealed class PermanentDeleteFlowTests
         Assert.Contains(nul, probe.Asked[0], StringComparison.Ordinal);
         Assert.DoesNotContain("keep.txt", probe.Asked[0], StringComparison.Ordinal);
         Assert.DoesNotContain(plain, probe.Asked[0], StringComparison.Ordinal);
-        // NUL だけが先に Win32 で消え、そのとき keep.txt はまだ残っている。残りは Shell（確認つきの通常削除）へ渡る。
         Assert.Equal([[plain, folder]], probe.FirstPasses);
         Assert.Equal([permanent], probe.FirstPassPermanent);
         Assert.True(nulGoneAtShell);
@@ -315,7 +312,6 @@ public sealed class PermanentDeleteFlowTests
 
         try
         {
-            // テストでは PermanentDeleteRequested の購読者（MainWindow）がいないので、confirm を渡さなければ確認先が無い。
             var (result, deleted) = await RunAsync([nul, plain], probe.First(Success), probe, noConfirm: true);
 
             Assert.Equal(FileOperationOutcome.Failed, result.Outcome);
@@ -394,7 +390,6 @@ public sealed class PermanentDeleteFlowTests
 
         var (result, deleted) = await RunAsync([nul, plain], probe.First(Cancelled), probe);
 
-        // NUL は利用者が承認した完全削除なので消える。普通のファイルは Shell の取消で残る。
         Assert.True(result.IsCancelled);
         Assert.Equal(1, deleted);
         Assert.Equal([[plain]], probe.FirstPasses);
@@ -421,7 +416,6 @@ public sealed class PermanentDeleteFlowTests
             var (_, deleted) = await RunAsync([nulDir], probe.First(Success), probe);
             var (_, fileDeleted) = await RunAsync([nulFile], probe.First(Success), probe);
 
-            // a.txt・sub・sub\b.txt の 3 件。中身ごと消える。
             Assert.Equal(2, probe.Asked.Count);
             Assert.StartsWith(LocalizationService.Text("Text.Op.PermanentDeleteMessageFolders", 1, 1, 3), probe.Asked[0], StringComparison.Ordinal);
             Assert.Equal(LocalizationService.Text("Text.Op.PermanentDeleteMessage", 1) + "\n" + nulFile, probe.Asked[1]);
@@ -457,7 +451,6 @@ public sealed class PermanentDeleteFlowTests
             Assert.Equal(FileOperationOutcome.Failed, result.Outcome);
             Assert.Equal(guardedNul, result.FailedPath);
             Assert.Contains(guardedNul, result.FailureDetail, StringComparison.Ordinal);
-            // Shell が実際に呼ばれ（取消を返し）、普通のファイルだけが渡っている
             Assert.Equal([[plain]], probe.FirstPasses);
             Assert.Equal(1, deleted);
             Assert.False(ExtendedPathDeleter.Exists(nul));
@@ -483,8 +476,6 @@ public sealed class PermanentDeleteFlowTests
 
         try
         {
-            // 保護の判定は差し替え口で「一時フォルダーの guarded 配下」を保護扱いにして確かめる。
-            // 確認が呼ばれたら（保護が退行したら）失敗にする。
             var (result, deleted) = await RunAsync(
                 [nul, plain],
                 probe.First(Success, delete: true),
@@ -530,7 +521,6 @@ public sealed class PermanentDeleteFlowTests
             Assert.Equal(FileOperationOutcome.Failed, result.Outcome);
             Assert.Contains("locked.txt", result.FailureDetail, StringComparison.Ordinal);
             Assert.Equal(32, result.NativeErrorCode);
-            // 失敗した NUL を含む target は Shell へ渡さず、残りの plain だけが渡る。
             Assert.Equal([[plain]], probe.FirstPasses);
             Assert.True(ExtendedPathDeleter.Exists(nulDir));
         }

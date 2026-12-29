@@ -9,7 +9,6 @@
         Topmost="True"
         Background="Transparent">
     <Grid Margin="8,6,12,12">
-        <!-- 複数項目を掴んでいる感触を、後方へずらしたカードで表す。 -->
         <Border x:Name="BackCard2" Margin="14,8,0,0" CornerRadius="13"
                 Background="{DynamicResource AccentSelectionBrush}"
                 BorderBrush="{DynamicResource SystemAccentColor}" BorderThickness="1"

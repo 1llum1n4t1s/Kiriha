@@ -1,4 +1,3 @@
-// 他のスレッドが先に Dispatcher.UIThread を作らないよう、どのテストより前に UI スレッドを起こす。
 [assembly: Xunit.AssemblyFixture(typeof(Kiriha.Tests.UiThreadOwner))]
 
 namespace Kiriha.Tests;
@@ -27,7 +26,6 @@ internal sealed class UiThread
         var thread = new Thread(() =>
         {
             SynchronizationContext.SetSynchronizationContext(_context);
-            // このスレッドを Dispatcher.UIThread の持ち主にして、テストが投稿された処理を回せるようにする。
             _ = Avalonia.Threading.Dispatcher.UIThread;
             ready.Set();
             foreach (var (callback, state) in _queue.GetConsumingEnumerable())

@@ -18,6 +18,19 @@
 
     <Window.Styles>
         <StyleInclude Source="avares://Kiriha/Views/MainWindowStyles.axaml" />
+        <!-- 見た目の文字を持たない・状態で役割が変わる部品の読み上げ名 -->
+        <Style Selector="Button.galleryfullscreen">
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Gallery.FullScreenLabel}" />
+        </Style>
+        <Style Selector="Button.galleryfullscreen.fullscreen">
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Gallery.ExitFullScreenLabel}" />
+        </Style>
+        <Style Selector="TextBox.treeinput">
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Tree.NewFolder}" />
+        </Style>
+        <Style Selector="TextBox.treeinput.newfile">
+            <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Tree.NewFile}" />
+        </Style>
     </Window.Styles>
 
     <Window.Resources>
@@ -835,7 +848,8 @@
                                           IconRequested="SidebarTree_IconRequested"
                                           SelectionRestoreRequested="SidebarTree_SelectionRestoreRequested"
                                           SelectionChanged="SidebarTree_SelectionChanged"
-                                          PointerReleased="SidebarTree_PointerReleased">
+                                          PointerReleased="SidebarTree_PointerReleased"
+                                          KeyDown="SideList_KeyDown">
                                     <ListBox.DataTemplates>
                                         <!-- インライン新規作成の入力行（VSCode と同じ方式）。
                                              サブクラス側のテンプレートを先に置く（先勝ちで解決されるため）。 -->
@@ -844,7 +858,9 @@
                                                 <c:FolderTreeRowPanel Orientation="Horizontal" Spacing="6">
                                                     <c:FolderTreeRowText Text="{Binding Icon}" FontSize="13" VerticalAlignment="Center" />
                                                     <TextBox Text="{Binding EditText, Mode=TwoWay}"
+                                                             Classes="treeinput" Classes.newfile="{Binding IsFile}"
                                                              MinWidth="130" MinHeight="0" Padding="4,2" FontSize="13"
+                                                             AutomationProperties.HelpText="{Binding ValidationError}"
                                                              Loaded="NewTreeItemBox_Loaded"
                                                              KeyDown="NewTreeItemBox_KeyDown"
                                                              LostFocus="NewTreeItemBox_LostFocus" />
@@ -1558,6 +1574,20 @@
                                                             </MultiBinding>
                                                         </Button.IsVisible>
                                                     </Button>
+                                                    <!-- 動画の高画質化。進行中は割合を表示し、押すと中止する。 -->
+                                                    <Button Classes="videobtn" Width="NaN" MinWidth="32" Padding="10,0" Margin="0,3,12,3"
+                                                            Command="{Binding ToggleCommand, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
+                                                            CommandParameter="{Binding SelectedEntry.FullPath}"
+                                                            Content="{Binding ButtonText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
+                                                            AutomationProperties.Name="{Binding ButtonText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
+                                                            ToolTip.Tip="{Binding TipText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}">
+                                                        <Button.IsVisible>
+                                                            <MultiBinding Converter="{x:Static BoolConverters.And}">
+                                                                <Binding Path="Video.IsVideoPreview" />
+                                                                <Binding Path="$parent[Window].((vm:MainWindowViewModel)DataContext).IsVideoEnhanceVisible" />
+                                                            </MultiBinding>
+                                                        </Button.IsVisible>
+                                                    </Button>
                                                 </WrapPanel>
 
                                                 <c:VideoTransportBar DataContext="{Binding Video}" />
@@ -1758,6 +1788,10 @@
 
     </Grid>
 
+    <!-- 読み上げ用。非表示の要素は読み上げの対象にならないので、見えない文字を常に置いて文言だけを変える。 -->
+    <TextBlock x:Name="ActionToastAnnouncement" AutomationProperties.LiveSetting="Polite"
+               Opacity="0" Width="1" Height="1" IsHitTestVisible="False"
+               HorizontalAlignment="Center" VerticalAlignment="Top" />
     <!-- 切り取り / コピー / パス・リンクのコピーの結果を知らせる一時通知トースト
          （ドラッグ中プレビューと同じ視覚言語で、アドレスバー直下に出す）。 -->
     <Border x:Name="ActionToast" IsVisible="False" Opacity="0" ZIndex="900"

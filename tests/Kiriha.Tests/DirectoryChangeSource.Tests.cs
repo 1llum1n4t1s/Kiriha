@@ -94,6 +94,26 @@ public sealed class DirectoryChangeSourceTests
     }
 
     [Fact]
+    public async Task 属性だけの変更も通知すること()
+    {
+        using var temp = new TempDirectory("change-source");
+        var file = temp.CreateFile("a.txt");
+        var changed = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var subscription = DirectoryChangeSource.Subscribe(
+            temp.Root,
+            (kind, path) =>
+            {
+                if (kind == DirectoryChangeKind.Updated && path == file) changed.TrySetResult();
+            },
+            _ => { },
+            () => { });
+
+        File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.Hidden);
+
+        await changed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+    }
+
+    [Fact]
     public void 孫以下の変更は通知しないこと()
     {
         using var temp = new TempDirectory("change-source");

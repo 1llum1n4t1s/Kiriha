@@ -11,7 +11,9 @@ public partial class FileSystemEntry : ObservableObject
     /// <summary>一覧に表示する名前（拡張子表示 OFF のときは拡張子なし）。</summary>
     public required string DisplayName { get; init; }
 
-    public required string FullPath { get; init; }
+    public required string FullPath { get => _fullPath; init => _fullPath = value; }
+
+    private string _fullPath = "";
 
     public required bool IsDirectory { get; init; }
 
@@ -20,10 +22,37 @@ public partial class FileSystemEntry : ObservableObject
 
     /// <summary>再帰検索結果での親フォルダーパス（「場所」列用）。通常のフォルダー表示では空文字列のまま。
     /// 検索結果の行として生成されたときだけ SearchRecursiveAsync が設定する。</summary>
-    public string Location { get; init; } = "";
+    public string Location { get => _location; init => _location = value; }
 
-    // 以下は同じファイルでも読み直しのたびに変わりうる値。行を作り直さずその場で更新できるよう
-    // 変更通知付きにしてある（作り直すと一覧ごと差し替わって点滅するため。UpdateFrom を参照）。
+    private string _location = "";
+
+    /// <summary>
+    /// 上位のフォルダーが大文字・小文字だけ改名されたとき、パスの表記を <paramref name="folder"/> にそろえる。
+    /// 配下でなければ何もしない。大文字・小文字を区別しない索引のキーは変わらない。
+    /// </summary>
+    public void AlignFolderCase(string folder)
+    {
+        var length = folder.TrimEnd(Path.DirectorySeparatorChar).Length;
+        if (Align(ref _location, orSelf: true) | Align(ref _fullPath, orSelf: false))
+        {
+            OnPropertyChanged(nameof(FullPath));
+            OnPropertyChanged(nameof(Location));
+            OnPropertyChanged(nameof(RowTooltip));
+        }
+
+        bool Align(ref string path, bool orSelf)
+        {
+            if (length == 0 || !path.AsSpan().StartsWith(folder.AsSpan(0, length), StringComparison.OrdinalIgnoreCase)
+                || (path.Length == length ? !orSelf : path[length] != Path.DirectorySeparatorChar)
+                || path.AsSpan(0, length).SequenceEqual(folder.AsSpan(0, length)))
+            {
+                return false;
+            }
+
+            path = string.Concat(folder.AsSpan(0, length), path.AsSpan(length));
+            return true;
+        }
+    }
 
     /// <summary>ファイルサイズ（バイト）。フォルダー / ドライブは null。</summary>
     [ObservableProperty]
@@ -186,8 +215,6 @@ public partial class FileSystemEntry : ObservableObject
             if (isDrive) return "💾";
             if (isDirectory) return "📁";
 
-            // 拡張子の小文字化で文字列を作らないよう、スタック上の領域へ小文字化して照合する。
-            // 判定表の拡張子は最長でも 6 文字なので、16 文字を超える拡張子は表に当たらない。
             var extension = Path.GetExtension(name.AsSpan());
             if (extension.Length > 16) return "📄";
             Span<char> lower = stackalloc char[16];
@@ -249,8 +276,6 @@ public partial class FileSystemEntry : ObservableObject
                ? "\n" + LocalizationService.Text(
                    "Text.Tooltip.Modified", m.ToString("G", System.Globalization.CultureInfo.CurrentCulture))
                : "")
-           // 検索結果の行だけ Location を持つので、これを目印にフルパスを併記する
-           // （通常のフォルダー表示ではどのフォルダーを見ているか自明なので付けない）。
            + (Location.Length > 0 ? "\n" + LocalizationService.Text("Text.Tooltip.Location", FullPath) : "");
 
     /// <summary>表示言語が切り替わったときに、文言を含む表示を読み直させる。</summary>

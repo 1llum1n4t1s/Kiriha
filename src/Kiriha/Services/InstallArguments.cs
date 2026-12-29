@@ -29,7 +29,6 @@ internal static class InstallArguments
             var arg = args[i];
             if (arg == "--")
             {
-                // Velopack 1.2.161 は EXE_ARGS の型不一致で停止するため、保全前に安全に中止する。
                 if (i + 1 < args.Length)
                     throw new ArgumentException(StartupErrorReporter.ReadText("Text.Setup.LaunchArgumentsUnsupported"));
                 break;

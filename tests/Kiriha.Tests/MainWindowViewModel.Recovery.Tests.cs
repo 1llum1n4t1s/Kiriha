@@ -40,8 +40,6 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         vm.SidebarMode = SidebarMode.Tree;
     }
 
-    // ---- 認証を拒否する共有 ----
-
     [Fact]
     public async Task 拒否する共有のお気に入りは一度だけ試し分かっていた種別を保つ()
     {
@@ -143,7 +141,6 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         };
         input.EditText = "new";
 
-        // 打鍵後の背景の確認ではなく、確定の確認を待たせる
         var commit = vm.CommitNewTreeItemAsync();
         var again = await vm.CommitNewTreeItemAsync();
         vm.CancelNewTreeItem();
@@ -188,8 +185,6 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         await commit;
     }
 
-    // ---- 更新確認とお気に入りの開閉 ----
-
     [Theory]
     [InlineData(false, true)]
     [InlineData(true, false)]
@@ -222,8 +217,6 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         var json = File.ReadAllText(Path.Combine(AppStoragePaths.Directory, "settings.json"));
         Assert.DoesNotContain("IsExpanded", json);
     }
-
-    // ---- ツリーの待ち時間中の操作 ----
 
     [Fact]
     public async Task 列挙を待つ間のクリックは同期扱いにせず完了しても選択を戻さない()
@@ -305,8 +298,6 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         Assert.Equal(LocalizationService.Text("Text.Tree.NewItemExists", "exists"), input.ValidationError);
     }
 
-    // ---- タブ ----
-
     [Fact]
     public void 固定タブの複製は固定の並びの後ろへ入る()
     {
@@ -349,8 +340,6 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         Assert.Empty(host.LoadSaved().PinnedPaths);
     }
 
-    // ---- クイックアクセス ----
-
     [Fact]
     public async Task 再構築を待つ間の並べ替えを失わない()
     {
@@ -381,8 +370,6 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         Assert.DoesNotContain(vm.SidebarItems.OfType<SidebarLink>(), l => l.Path == folder);
     }
 
-    // ---- 言語の変更 ----
-
     [Fact]
     public void 言語を変えるとフォルダー表示リセットの結果表示を消す()
     {
@@ -396,8 +383,6 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
 
         Assert.Equal("", vm.FolderViewResetMessage);
     }
-
-    // ---- 起動時に読めなかった設定 ----
 
     private static bool AnyFileContains(string directory, string marker)
         => Directory.GetFiles(directory).Any(file => File.ReadAllText(file).Contains(marker, StringComparison.Ordinal));
