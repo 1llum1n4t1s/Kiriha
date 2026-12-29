@@ -21,19 +21,26 @@ internal static class GalleryMlService
     private static int _strengthPercent = 100;
     private static string _memoryMode = "Normal";
     private static CancellationTokenSource? _activeJob;
-    private static int _lentJobs;
+    private static int _heldJobs;
     private static RemoteMlPeer? _remote;
     private static string? _remoteFoundAddress;
     private static bool _fallbackToLocal = true;
 
-    /// <summary>自分の超解像か動画の高画質化、別の PC から受けた演算の実行中か。</summary>
+    /// <summary>自分の超解像か動画の高画質化、別の PC から受けた演算の実行中か。確認の表示や結果の送信など、その前後も含む。</summary>
     public static bool IsProcessing
     {
         get
         {
             if (VideoEnhanceService.IsRunning) return true;
-            lock (StateLock) return _activeJob is not null || _lentJobs > 0;
+            lock (StateLock) return _activeJob is not null || _heldJobs > 0;
         }
+    }
+
+    /// <summary>返した値を破棄するまで処理中として扱う。演算の順番は取らない。</summary>
+    internal static IDisposable HoldProcessing()
+    {
+        lock (StateLock) _heldJobs++;
+        return new ProcessingHold();
     }
 
     /// <summary>演算を任せる PC。null ならこの PC で演算する。</summary>
@@ -260,15 +267,7 @@ internal static class GalleryMlService
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>別の PC から受けた演算の順番を、この PC 自身の演算と合わせて取る。</summary>
-    internal static async Task<IDisposable> AcquireForRemoteAsync(CancellationToken cancellationToken)
-    {
-        await ComputeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
-        lock (StateLock) _lentJobs++;
-        return new LentSlot();
-    }
-
-    /// <summary>動画の 1 コマぶんの演算の順番を、ほかの演算と合わせて取る。</summary>
+    /// <summary>別の PC から受けた演算や動画の 1 コマぶんの演算の順番を、ほかの演算と合わせて取る。</summary>
     internal static async Task<IDisposable> AcquireComputeAsync(CancellationToken cancellationToken)
     {
         await ComputeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -285,15 +284,14 @@ internal static class GalleryMlService
         }
     }
 
-    private sealed class LentSlot : IDisposable
+    private sealed class ProcessingHold : IDisposable
     {
         private int _released;
 
         public void Dispose()
         {
             if (Interlocked.Exchange(ref _released, 1) != 0) return;
-            lock (StateLock) _lentJobs--;
-            ComputeGate.Release();
+            lock (StateLock) _heldJobs--;
         }
     }
 

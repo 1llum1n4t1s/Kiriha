@@ -348,6 +348,26 @@ public sealed class RemoteMlTests : IDisposable
     }
 
     [Fact]
+    public async Task 順番を譲った後も結果を送り終えるまでは処理中とする()
+    {
+        var released = new TaskCompletionSource();
+        using var host = StartHost((_, _, _, _, _) => Task.FromResult(new byte[8_000_000]),
+            acquire: _ => Task.FromResult<IDisposable>(new Slot(released.SetResult)));
+        using var output = new StalledStream();
+        var running = UpscaleAsync(PeerOf(host), [1], output);
+
+        await released.Task.WaitAsync(Limit);
+        await output.Reached.Task.WaitAsync(Limit);
+        Assert.True(GalleryMlService.IsProcessing);
+
+        output.Resume.SetResult();
+        await running;
+        var deadline = Environment.TickCount64 + (long)Limit.TotalMilliseconds;
+        while (GalleryMlService.IsProcessing && Environment.TickCount64 < deadline) await Task.Delay(20);
+        Assert.False(GalleryMlService.IsProcessing);
+    }
+
+    [Fact]
     public async Task 演算の失敗は理由つきで伝わる()
     {
         using var host = StartHost((_, _, _, _, _) => throw new InvalidOperationException("boom"));
@@ -515,7 +535,7 @@ public sealed class RemoteMlTests : IDisposable
             var queued = new TaskCompletionSource();
             GalleryMlPhase? last = null;
             Task<string> running;
-            using (await GalleryMlService.AcquireForRemoteAsync(CancellationToken.None))
+            using (await GalleryMlService.AcquireComputeAsync(CancellationToken.None))
             {
                 running = GalleryMlService.RunAsync(source, "RealEsrgan", new ImmediateProgress<GalleryMlProgress>(value =>
                 {
@@ -585,6 +605,19 @@ public sealed class RemoteMlTests : IDisposable
         bitmap.Erase(SKColors.Red);
         using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
         return data.ToArray();
+    }
+
+    private sealed class StalledStream : MemoryStream
+    {
+        public TaskCompletionSource Reached { get; } = new();
+        public TaskCompletionSource Resume { get; } = new();
+
+        public override async ValueTask WriteAsync(ReadOnlyMemory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            Reached.TrySetResult();
+            await Resume.Task.WaitAsync(cancellationToken);
+            Write(buffer.Span);
+        }
     }
 
     private sealed class Slot(Action released) : IDisposable

@@ -395,6 +395,7 @@ public sealed class VideoEnhanceTests : IDisposable
         var answer = new TaskCompletionSource<bool>();
         var viewModel = new VideoEnhanceViewModel { ConfirmRequested = (_, _) => answer.Task };
         var first = viewModel.ToggleCommand.ExecuteAsync(Path.Combine(_root, "a.mp4"));
+        Assert.True(GalleryMlService.IsProcessing);
         Assert.True(viewModel.IsBusy);
 
         await viewModel.ToggleCommand.ExecuteAsync(Path.Combine(_root, "b.mp4"));

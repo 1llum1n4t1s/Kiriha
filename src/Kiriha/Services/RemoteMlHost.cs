@@ -371,6 +371,8 @@ internal sealed class RemoteMlHost : IDisposable
         var model = GalleryMlService.NormalizeModel(request.Model);
         var strength = Math.Clamp(request.Strength, 0, 100);
         using var awake = new SleepBlocker("Kiriha: ML upscaling");
+        // 結果を送り終えて相手が閉じるまでを処理中とする。演算だけだと、送信中に更新の再起動が走り、相手の結果が失われる。
+        using var held = GalleryMlService.HoldProcessing();
         byte[] result;
 
         // 相手が閉じたことは読み取りで分かる。待っている間も演算中も、常に 1 つだけ読み取りを出しておく。

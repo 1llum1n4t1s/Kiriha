@@ -70,6 +70,7 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
 
         if (string.IsNullOrEmpty(path) || !GalleryMlService.Enabled || ConfirmRequested is not { } confirm) return;
         using var cancellation = new CancellationTokenSource();
+        using var held = GalleryMlService.HoldProcessing();
         _cancellation = cancellation;
         _progress = null;
         _name = Path.GetFileName(path);

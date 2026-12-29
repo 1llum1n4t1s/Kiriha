@@ -244,7 +244,7 @@ public partial class MainWindowViewModel
             ? Dispatcher.UIThread.InvokeAsync(() => approve(name, code, token))
             : Task.FromResult(false),
         PairedAsync = async peer => await Dispatcher.UIThread.InvokeAsync(() => AddMlClient(peer)),
-        AcquireAsync = GalleryMlService.AcquireForRemoteAsync,
+        AcquireAsync = GalleryMlService.AcquireComputeAsync,
         ComputeAsync = GalleryMlService.ComputeForRemoteAsync,
     };
 }
