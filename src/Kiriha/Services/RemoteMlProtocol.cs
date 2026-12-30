@@ -58,6 +58,9 @@ internal sealed class RemoteMlMessage
     public string? Detail { get; set; }
     public byte[]? Value { get; set; }
 
+    /// <summary>動画を先に縮小する大きさ（1080 か 720）。縮小しなければ 0。</summary>
+    public int Shrink { get; set; }
+
     /// <summary>動画をどう変換するか。</summary>
     public VideoEnhanceSummary? Video { get; set; }
 
@@ -89,6 +92,11 @@ internal static class RemoteMlProtocol
     /// 動画の要求に付ける版。動画を知らない版の Kiriha は、版の違いとして断るので、利用者に更新が要ると伝わる。
     /// </summary>
     public const int VideoVersion = 2;
+
+    /// <summary>
+    /// 先に縮小する動画の要求に付ける版。縮小を知らない版の Kiriha が、指定を読み飛ばして元の大きさのまま受け取らないよう、送る前に断らせる。
+    /// </summary>
+    public const int VideoShrinkVersion = 3;
 
     /// <summary>TCP（演算）と UDP（同じネットワークの PC 探し）で共通の番号。</summary>
     public const int DefaultPort = 47623;

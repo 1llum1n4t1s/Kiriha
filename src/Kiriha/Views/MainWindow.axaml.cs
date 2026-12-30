@@ -188,6 +188,7 @@ public partial class MainWindow : Window
                 vm.ApproveMlPairing = ApproveMlPairingAsync;
                 VideoEnhanceViewModel.Shared.ConfirmRequested = (title, message) => ConfirmAsync(
                     title, message, LocalizationService.Text("Text.VideoEnhance.Start"));
+                VideoEnhanceViewModel.Shared.ShrinkRequested = ChooseVideoShrinkAsync;
                 VideoEnhanceViewModel.Shared.NoticeRequested = (title, message) => ConfirmAsync(title, message, showCancel: false);
                 vm.PropertyChanged += (_, args) =>
                 {
@@ -2559,6 +2560,22 @@ public partial class MainWindow : Window
     {
         var parts = ConfirmDialog.Build(
             title, message, ViewModel?.OptUseAcrylicBackground ?? false, confirmText, cancelByDefault, showCancel);
+        await ShowConfirmDialogAsync(parts);
+        return parts.Confirmed;
+    }
+
+    /// <summary>高画質化の前に縮小する大きさを選んでもらう。取りやめたら 0。</summary>
+    private async Task<int> ChooseVideoShrinkAsync(string title, string message)
+    {
+        int[] sizes = VideoEnhanceService.ShrinkSizes;
+        var parts = ConfirmDialog.Build(
+            title, message, ViewModel?.OptUseAcrylicBackground ?? false, $"{sizes[0]}p", alternativeText: $"{sizes[1]}p");
+        await ShowConfirmDialogAsync(parts);
+        return parts.Confirmed ? sizes[0] : parts.AlternativeChosen ? sizes[1] : 0;
+    }
+
+    private async Task ShowConfirmDialogAsync(ConfirmDialogParts parts)
+    {
         Window owner = _mediaViewer is { IsActive: true } viewer ? viewer : this;
         if (ReferenceEquals(owner, this))
         {
@@ -2566,7 +2583,6 @@ public partial class MainWindow : Window
         }
 
         await parts.Dialog.ShowDialog(owner);
-        return parts.Confirmed;
     }
 
     /// <summary>トレイ格納中の所有者には出せず（例外）、最小化中は画面の外に出るため、先に戻す。</summary>

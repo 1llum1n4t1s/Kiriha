@@ -566,6 +566,9 @@ Das Original bleibt erhalten. Das Ergebnis wird verlustfrei (FFV1 in MKV) im sel
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Dieses Videoformat wird nicht unterstützt (HDR und Videos mit Transparenz können nicht konvertiert werden).</x:String>
   <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">Das Video ist zu groß. Möglich ist höchstens 4K.</x:String>
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Auflösung und Bildrate dieses Videos sind bereits hoch genug.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">Wurde dieses Video nur aus einer niedrigeren Auflösung hochskaliert, kann die KI die Details neu aufbauen, wenn es vorher verkleinert wird. Ein Video, das wirklich in dieser Auflösung aufgenommen wurde, verliert dabei Details.
+
+Wählen Sie die Größe, auf die verkleinert wird. Aus 1080p wird etwa 4K, aus 720p etwa 1440p. Je schlechter die ursprüngliche Qualität, desto besser eignet sich 720p.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Ein anderes Video wird gerade verbessert.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Abgebrochen, weil nicht genug Speicherplatz frei ist.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Das Original wurde möglicherweise nicht bis zum Ende gelesen. Prüfen Sie die Länge, bevor Sie das Original löschen.</x:String>

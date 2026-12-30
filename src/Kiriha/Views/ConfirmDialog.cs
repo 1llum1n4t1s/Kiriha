@@ -6,7 +6,7 @@ using Kiriha.Services;
 namespace Kiriha.Views;
 
 /// <summary>確認ダイアログの部品。<see cref="Confirmed"/> は OK を押したときだけ true になる。</summary>
-internal sealed class ConfirmDialogParts(ThemedDialogWindow dialog, Button ok, Button cancel)
+internal sealed class ConfirmDialogParts(ThemedDialogWindow dialog, Button ok, Button cancel, Button? alternative)
 {
     public ThemedDialogWindow Dialog { get; } = dialog;
 
@@ -14,7 +14,13 @@ internal sealed class ConfirmDialogParts(ThemedDialogWindow dialog, Button ok, B
 
     public Button Cancel { get; } = cancel;
 
+    /// <summary>OK の隣に出す、もう 1 つの選択肢。</summary>
+    public Button? Alternative { get; } = alternative;
+
     public bool Confirmed { get; set; }
+
+    /// <summary><see cref="Alternative"/> を押したか。</summary>
+    public bool AlternativeChosen { get; set; }
 }
 
 /// <summary>
@@ -26,6 +32,7 @@ internal static class ConfirmDialog
     /// <summary>
     /// <paramref name="showCancel"/> が false なら OK だけの通知ダイアログになり（Esc でも閉じる）、
     /// <paramref name="cancelByDefault"/> が true ならキャンセルを既定（Enter）にし、開いた時点の初期フォーカスもキャンセルへ移す。
+    /// <paramref name="alternativeText"/> を渡すと、OK とキャンセルの間にもう 1 つの選択肢を出す。
     /// </summary>
     internal static ConfirmDialogParts Build(
         string title,
@@ -33,7 +40,8 @@ internal static class ConfirmDialog
         bool useAcrylic,
         string? confirmText = null,
         bool cancelByDefault = false,
-        bool showCancel = true)
+        bool showCancel = true,
+        string? alternativeText = null)
     {
         var ok = new Button
         {
@@ -56,6 +64,12 @@ internal static class ConfirmDialog
             Spacing = 8,
             Children = { ok },
         };
+        var alternative = alternativeText is null ? null : new Button { Content = alternativeText, MinWidth = 100 };
+        if (alternative is not null)
+        {
+            buttons.Children.Add(alternative);
+        }
+
         if (showCancel)
         {
             buttons.Children.Add(cancel);
@@ -71,9 +85,14 @@ internal static class ConfirmDialog
             DialogContent = new TextBlock { Text = message, FontSize = 14, TextWrapping = TextWrapping.Wrap },
             DialogActions = buttons,
         };
-        var parts = new ConfirmDialogParts(dialog, ok, cancel);
+        var parts = new ConfirmDialogParts(dialog, ok, cancel, alternative);
         ok.Click += (_, _) => { parts.Confirmed = true; dialog.Close(); };
         cancel.Click += (_, _) => dialog.Close();
+        if (alternative is not null)
+        {
+            alternative.Click += (_, _) => { parts.AlternativeChosen = true; dialog.Close(); };
+        }
+
         if (cancelByDefault && showCancel)
         {
             dialog.Opened += (_, _) => cancel.Focus();

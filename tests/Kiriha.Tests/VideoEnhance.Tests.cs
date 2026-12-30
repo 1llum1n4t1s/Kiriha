@@ -402,7 +402,7 @@ public sealed class VideoEnhanceTests : IDisposable
         using var safety = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
         {
-            var planning = VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, safety.Token);
+            var planning = VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, shrink: 0, safety.Token);
             Assert.True(VideoEnhanceService.IsRunning);
 
             VideoEnhanceService.Cancel();
@@ -429,7 +429,7 @@ public sealed class VideoEnhanceTests : IDisposable
         try
         {
             var error = await Assert.ThrowsAsync<VideoEnhanceException>(
-                () => VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, CancellationToken.None));
+                () => VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, shrink: 0, CancellationToken.None));
 
             Assert.Equal(key, error.Key);
         }

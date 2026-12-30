@@ -13,6 +13,7 @@ internal sealed partial class RemoteMlHost
     {
         var token = cancellation.Token;
         if (request.Length <= 0) throw new InvalidDataException("元の動画の大きさが不正です。");
+        if (request.Shrink != 0 && !VideoEnhanceService.ShrinkSizes.Contains(request.Shrink)) throw new InvalidDataException("縮小する大きさが不正です。");
         using var awake = new SleepBlocker("Kiriha: video enhancement");
         using var held = GalleryMlService.HoldProcessing();
 
@@ -33,7 +34,7 @@ internal sealed partial class RemoteMlHost
                         fraction => VideoEnhanceService.EnsureRoom(source.Path, (long)(request.Length * (1 - fraction)), spareForConversion: true), token).ConfigureAwait(false);
 
                 next = channel.ReceiveAsync(token);
-                var plan = await PlanVideoAsync(channel, source.Path, request.Model == "Anime", next, token).ConfigureAwait(false);
+                var plan = await PlanVideoAsync(channel, source.Path, request.Model == "Anime", request.Shrink, next, token).ConfigureAwait(false);
                 await channel.SendAsync(new RemoteMlMessage
                 {
                     Kind = "plan", Video = plan.Summary,
@@ -70,13 +71,13 @@ internal sealed partial class RemoteMlHost
         }
     }
 
-    private async Task<VideoEnhancePlan> PlanVideoAsync(RemoteMlChannel channel, string source, bool anime, Task<RemoteMlMessage> next,
+    private async Task<VideoEnhancePlan> PlanVideoAsync(RemoteMlChannel channel, string source, bool anime, int shrink, Task<RemoteMlMessage> next,
         CancellationToken cancellationToken)
     {
         var downloading = new RemoteMlLatestSender(channel, cancellationToken);
         try
         {
-            return await RunWhileConnectedAsync(token => _options.PlanVideoAsync(source, anime,
+            return await RunWhileConnectedAsync(token => _options.PlanVideoAsync(source, anime, shrink,
                 new ImmediateProgress<double>(value => downloading.Post(new RemoteMlMessage { Kind = "download", Fraction = value })), token),
                 next, cancellationToken).ConfigureAwait(false);
         }

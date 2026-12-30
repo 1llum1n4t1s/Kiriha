@@ -30,8 +30,8 @@ internal sealed class RemoteMlHostOptions
     /// <summary>この PC で動画を変換する順番を取る。返した値を破棄すると次へ譲る。</summary>
     public required Func<CancellationToken, Task<IDisposable>> AcquireVideoAsync { get; init; }
 
-    /// <summary>受け取った動画のパスとアニメかどうかから、変換の内容を決める。足りないファイルがあれば取得し、その割合を知らせる。</summary>
-    public required Func<string, bool, IProgress<double>, CancellationToken, Task<VideoEnhancePlan>> PlanVideoAsync { get; init; }
+    /// <summary>受け取った動画のパス・アニメかどうか・先に縮小する大きさ（しなければ 0）から、変換の内容を決める。足りないファイルがあれば取得し、その割合を知らせる。</summary>
+    public required Func<string, bool, int, IProgress<double>, CancellationToken, Task<VideoEnhancePlan>> PlanVideoAsync { get; init; }
 
     /// <summary>内容どおりに変換し、渡したパスへ保存する。元の動画を最後まで読めなかったと見られるときは true を返す。</summary>
     public required Func<VideoEnhancePlan, string, IProgress<VideoEnhanceProgress>, CancellationToken, Task<bool>> ConvertVideoAsync { get; init; }
@@ -247,7 +247,9 @@ internal sealed partial class RemoteMlHost : IDisposable
 
     private async Task RespondAsync(RemoteMlChannel channel, RemoteMlMessage request, CancellationTokenSource cancellation)
     {
-        if (request.Version != (request.Kind == "video" ? RemoteMlProtocol.VideoVersion : RemoteMlProtocol.Version))
+        if (request.Kind == "video"
+                ? request.Version is not (RemoteMlProtocol.VideoVersion or RemoteMlProtocol.VideoShrinkVersion)
+                : request.Version != RemoteMlProtocol.Version)
         {
             await SendErrorAsync(channel, RemoteMlError.Version, null, cancellation.Token).ConfigureAwait(false);
             return;

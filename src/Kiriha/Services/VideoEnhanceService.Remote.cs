@@ -7,24 +7,24 @@ internal static partial class VideoEnhanceService
     /// 元の動画を読めることを確かめ、大きさと保存先の空き容量（分からなければ -1）を返す。
     /// 変換の要らない動画を何 GB も送ってから断ることが無いよう、Windows が寸法とフレームレートを読める形式はここで断る。
     /// </summary>
-    public static Task<(long Length, long FreeBytes)> InspectAsync(string path, CancellationToken cancellationToken)
+    public static Task<(long Length, long FreeBytes)> InspectAsync(string path, int shrink, CancellationToken cancellationToken)
         => Task.Run(() =>
         {
             var source = Path.GetFullPath(path);
             using var stream = OpenSource(source);
-            if (ImageMetadataService.ReadVideoFrame(source) is { } frame) ChooseProcessing(frame.Width, frame.Height, frame.Rate);
+            if (ImageMetadataService.ReadVideoFrame(source) is { } frame) ChooseProcessing(frame.Width, frame.Height, frame.Rate, shrink);
             return (stream.Length, FreeBytes(source));
         }, cancellationToken);
 
     /// <summary>元の動画を別の PC へ送り、変換の内容を受け取る。</summary>
-    public static Task<RemoteMlClient.RemoteVideoJob> SendAsync(string path, RemoteMlPeer remote, string? foundAddress, bool anime,
+    public static Task<RemoteMlClient.RemoteVideoJob> SendAsync(string path, RemoteMlPeer remote, string? foundAddress, bool anime, int shrink,
         IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
         => RunJobAsync(async token =>
         {
             var source = Path.GetFullPath(path);
             await using var stream = OpenSource(source);
             EnsureWritable(source);
-            return await RemoteMlClient.SendVideoAsync(GalleryMlService.GetRemoteIdentity(), remote, stream, stream.Length, anime,
+            return await RemoteMlClient.SendVideoAsync(GalleryMlService.GetRemoteIdentity(), remote, stream, stream.Length, anime, shrink,
                 progress, token, foundAddress).ConfigureAwait(false);
         }, cancellationToken);
 
@@ -124,10 +124,11 @@ internal static partial class VideoEnhanceService
     }
 
     /// <summary>別の PC から受けた動画の変換の内容を決める。足りないファイルがあれば取得する。</summary>
-    internal static async Task<VideoEnhancePlan> PlanForRemoteAsync(string path, bool anime, IProgress<double> progress, CancellationToken cancellationToken)
+    internal static async Task<VideoEnhancePlan> PlanForRemoteAsync(string path, bool anime, int shrink, IProgress<double> progress,
+        CancellationToken cancellationToken)
     {
         await VideoEnhanceFiles.EnsureAsync(progress, cancellationToken).ConfigureAwait(false);
-        return await ReadPlanAsync(path, anime, cancellationToken).ConfigureAwait(false);
+        return await ReadPlanAsync(path, anime, shrink, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>別の PC から受けた動画を変換する。分割の大きさはこの PC の設定に従う。</summary>

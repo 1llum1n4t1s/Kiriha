@@ -566,6 +566,9 @@ Pellicula originalis manet; exitus in eodem scrinio sine ulla iactura (FFV1 in M
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Haec forma pelliculae non sustinetur (HDR et pelliculae perlucidae converti non possunt).</x:String>
   <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">Pellicula nimis magna est. Usque ad 4K converti potest.</x:String>
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Haec pellicula iam satis subtilis et levis est.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">Si haec pellicula ex minore subtilitate tantum dilatata est, deminuta ante emendationem minutias ab AI refici sinit. Pellicula vere hac subtilitate capta minutias amittet.
+
+Elige magnitudinem deminutionis. 1080p fit circiter 4K, 720p circiter 1440p. Quo peior qualitas originalis, eo aptior est 720p.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Alia pellicula nunc emendatur.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Desitum est quia spatium vacuum non sufficit.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Pellicula originalis fortasse usque ad finem lecta non est. Longitudinem inspice antequam originalem deleas.</x:String>

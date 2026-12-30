@@ -566,6 +566,9 @@ L’originale viene conservato e il risultato è salvato nella stessa cartella c
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Questo formato video non è supportato (i video HDR o con trasparenza non possono essere convertiti).</x:String>
   <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">Il video è troppo grande. Il limite è 4K.</x:String>
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Questo video ha già risoluzione e fluidità sufficienti.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">Se questo video è stato solo ingrandito da una risoluzione inferiore, ridurlo prima di migliorarlo permette all’IA di ricostruire i dettagli. Un video girato davvero a questa risoluzione perderà dettagli.
+
+Scegli la dimensione a cui ridurlo. 1080p diventa circa 4K e 720p circa 1440p. Più bassa è la qualità originale, più è adatto 720p.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">È in corso il miglioramento di un altro video.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Interrotto perché lo spazio libero non è sufficiente.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">L’originale potrebbe non essere stato letto fino alla fine. Controlla la durata prima di eliminarlo.</x:String>

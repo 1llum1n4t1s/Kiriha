@@ -566,6 +566,9 @@
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">不支持此视频格式（无法转换 HDR 和带透明度的视频）。</x:String>
   <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">视频过大，最高支持 4K。</x:String>
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">此视频的分辨率和帧率已经足够高。</x:String>
+  <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">如果此视频只是从较低分辨率拉伸而来，先缩小再增强可以让 AI 重建细节。原本就以此分辨率拍摄的视频会损失细节。
+
+请选择要缩小到的大小。1080p 会变为约 4K，720p 会变为约 1440p。原始画质越低，越适合选择 720p。</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">正在增强另一个视频。</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">可用空间不足，已停止。</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">可能未能完整读取原视频。确认时长之前，请不要删除原视频。</x:String>

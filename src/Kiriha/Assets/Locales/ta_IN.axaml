@@ -566,6 +566,9 @@
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">இந்த வீடியோ வடிவம் ஆதரிக்கப்படவில்லை (HDR மற்றும் ஒளிபுகும் வீடியோக்களை மாற்ற முடியாது).</x:String>
   <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">வீடியோ மிகப் பெரியது. 4K வரை மட்டுமே மாற்ற முடியும்.</x:String>
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">இந்த வீடியோவின் தெளிவுத்திறனும் பிரேம் வீதமும் ஏற்கெனவே போதுமானவை.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">இந்த வீடியோ குறைந்த தெளிவுத்திறனிலிருந்து பெரிதாக்கப்பட்டது மட்டுமே என்றால், முதலில் சிறிதாக்கி மேம்படுத்தும்போது AI நுண்விவரங்களை மீண்டும் உருவாக்கும். உண்மையில் இந்தத் தெளிவுத்திறனில் பதிவான வீடியோ நுண்விவரங்களை இழக்கும்.
+
+சிறிதாக்கும் அளவைத் தேர்ந்தெடுக்கவும். 1080p சுமார் 4K ஆகவும், 720p சுமார் 1440p ஆகவும் மாறும். மூலத் தரம் குறைவாக இருந்தால் 720p பொருத்தமானது.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">வேறொரு வீடியோ மேம்படுத்தப்படுகிறது.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">காலியிடம் போதாததால் நிறுத்தப்பட்டது.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">அசல் வீடியோ இறுதிவரை படிக்கப்படாமல் இருக்கலாம். நீளத்தைச் சரிபார்க்கும் வரை அசலை நீக்க வேண்டாம்.</x:String>

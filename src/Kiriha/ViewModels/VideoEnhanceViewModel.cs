@@ -28,6 +28,9 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
     /// <summary>題名と本文を出して、続けてよいか尋ねる。画面側が設定する。</summary>
     internal Func<string, string, Task<bool>>? ConfirmRequested { get; set; }
 
+    /// <summary>題名と本文を出して、先に縮小する大きさ（1080 か 720）を選んでもらう。取りやめたら 0。画面側が設定する。</summary>
+    internal Func<string, string, Task<int>>? ShrinkRequested { get; set; }
+
     /// <summary>題名と本文を知らせる。失敗と完了は何時間も後になるので、消えない形で出す。</summary>
     internal Func<string, string, Task>? NoticeRequested { get; set; }
 
@@ -113,21 +116,17 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
             });
             var anime = Anime;
             VideoEnhanceResult? result;
-            if (GalleryMlService.Remote is { } remote)
+            try
             {
-                try
-                {
-                    result = await RunRemoteAsync(path, remote, anime, title, confirm, progress, cancellation.Token);
-                }
-                catch (RemoteMlException ex) when (ex.Error == RemoteMlError.Unreachable && GalleryMlService.FallbackToLocal)
-                {
-                    result = await RunLocalAsync(path, anime, title, confirm, progress, cancellation.Token,
-                        LocalizationService.Text("Text.VideoEnhance.Fallback", remote.Name) + "\n\n");
-                }
+                result = await RunAsync(path, anime, shrink: 0, title, confirm, progress, cancellation.Token);
             }
-            else
+            catch (VideoEnhanceException ex) when (ex.Key == "Text.VideoEnhance.NotNeeded" && ShrinkRequested is not null)
             {
-                result = await RunLocalAsync(path, anime, title, confirm, progress, cancellation.Token);
+                _progress = null;
+                NotifyText();
+                var shrink = await ShrinkRequested(title, ex.Message + "\n\n" + LocalizationService.Text("Text.VideoEnhance.ShrinkOffer"));
+                if (shrink == 0 || cancellation.IsCancellationRequested) return;
+                result = await RunAsync(path, anime, shrink, title, confirm, progress, cancellation.Token);
             }
 
             if (result is null) return;
@@ -163,8 +162,25 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
         if (notice is not null && NoticeRequested is { } show) await show(title, notice);
     }
 
+    /// <summary>設定に従って、別の PC かこの PC で変換する。確認で取りやめたら null。</summary>
+    /// <param name="shrink">先に縮小する大きさ。縮小しなければ 0。</param>
+    private async Task<VideoEnhanceResult?> RunAsync(string path, bool anime, int shrink, string title, Func<string, string, Task<bool>> confirm,
+        IProgress<VideoEnhanceProgress> progress, CancellationToken cancellationToken)
+    {
+        if (GalleryMlService.Remote is not { } remote) return await RunLocalAsync(path, anime, shrink, title, confirm, progress, cancellationToken);
+        try
+        {
+            return await RunRemoteAsync(path, remote, anime, shrink, title, confirm, progress, cancellationToken);
+        }
+        catch (RemoteMlException ex) when (ex.Error == RemoteMlError.Unreachable && GalleryMlService.FallbackToLocal)
+        {
+            return await RunLocalAsync(path, anime, shrink, title, confirm, progress, cancellationToken,
+                LocalizationService.Text("Text.VideoEnhance.Fallback", remote.Name) + "\n\n");
+        }
+    }
+
     /// <summary>この PC で変換する。確認で取りやめたら null。</summary>
-    private async Task<VideoEnhanceResult?> RunLocalAsync(string path, bool anime, string title, Func<string, string, Task<bool>> confirm,
+    private async Task<VideoEnhanceResult?> RunLocalAsync(string path, bool anime, int shrink, string title, Func<string, string, Task<bool>> confirm,
         IProgress<VideoEnhanceProgress> progress, CancellationToken cancellationToken, string prefix = "")
     {
         _progress = null;
@@ -179,7 +195,7 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
         await VideoEnhanceService.PrepareAsync(progress, cancellationToken);
         _progress = null;
         NotifyText();
-        var plan = await VideoEnhanceService.PlanAsync(path, anime, cancellationToken);
+        var plan = await VideoEnhanceService.PlanAsync(path, anime, shrink, cancellationToken);
         if (!await confirm(title, prefix + Describe(path, plan.Summary, anime, plan.FreeBytes)) || cancellationToken.IsCancellationRequested) return null;
         return await VideoEnhanceService.RunAsync(plan, GalleryMlService.MemoryMode, progress, cancellationToken);
     }
@@ -188,14 +204,15 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
     /// 別の PC に任せる。確認で取りやめたら null。送るのに時間がかかるので、確認は送る前に済ませ、
     /// 送った後は、除く音声や空き容量の不足が分かったときだけ尋ねる。
     /// </summary>
-    private static async Task<VideoEnhanceResult?> RunRemoteAsync(string path, RemoteMlPeer remote, bool anime, string title,
+    private static async Task<VideoEnhanceResult?> RunRemoteAsync(string path, RemoteMlPeer remote, bool anime, int shrink, string title,
         Func<string, string, Task<bool>> confirm, IProgress<VideoEnhanceProgress> progress, CancellationToken cancellationToken)
     {
-        var (length, freeBytes) = await VideoEnhanceService.InspectAsync(path, cancellationToken);
+        var (length, freeBytes) = await VideoEnhanceService.InspectAsync(path, shrink, cancellationToken);
         if (!await confirm(title, LocalizationService.Text("Text.VideoEnhance.RemoteConfirm", Path.GetFileName(path), FormatGigabytes(length),
                 remote.Name, KindText(anime))) || cancellationToken.IsCancellationRequested) return null;
         using var awake = new SleepBlocker("Kiriha: video enhancement");
-        await using var job = await VideoEnhanceService.SendAsync(path, remote, GalleryMlService.RemoteFoundAddress, anime, progress, cancellationToken);
+        await using var job = await VideoEnhanceService.SendAsync(path, remote, GalleryMlService.RemoteFoundAddress, anime, shrink, progress,
+            cancellationToken);
         var needsConfirm = job.LowSpace || job.Summary.TracksDropped || VideoEnhanceService.MayRunOutOfSpace(job.Summary.EstimatedBytes, freeBytes);
         if (needsConfirm && (!await confirm(title, Describe(path, job.Summary, anime, freeBytes, job.LowSpace ? job.Computer : null))
                 || cancellationToken.IsCancellationRequested)) return null;

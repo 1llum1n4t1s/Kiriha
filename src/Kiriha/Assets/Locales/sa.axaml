@@ -566,6 +566,9 @@
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">एतत् चलचित्ररूपं न समर्थितम् (HDR तथा पारदर्शकचलचित्राणि परिवर्तयितुं न शक्यन्ते)।</x:String>
   <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">चलचित्रम् अतिविशालम्। 4K यावत् एव शक्यते।</x:String>
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">एतत् चलचित्रं पूर्वमेव पर्याप्तं स्पष्टं सुगमं च।</x:String>
+  <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">यदि एतत् चलचित्रं न्यूनविभेदनात् केवलं विस्तारितं तर्हि पूर्वं लघूकृत्य उन्नयनेन AI सूक्ष्मांशान् पुनः रचयति। अस्मिन् एव विभेदने गृहीतस्य चलचित्रस्य सूक्ष्मांशाः नश्यन्ति।
+
+लघूकरणस्य परिमाणं चिनुत। 1080p प्रायः 4K भवति, 720p प्रायः 1440p भवति। मूलगुणः यावत् न्यूनः तावत् 720p उपयुक्ततरम्।</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">अन्यत् चलचित्रम् उत्कृष्यते।</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">रिक्तस्थानस्य अभावात् स्थगितम्।</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">मूलचलचित्रम् अन्तपर्यन्तं न पठितं स्यात्। दैर्घ्यं परीक्ष्य एव मूलम् अपाकरोतु।</x:String>

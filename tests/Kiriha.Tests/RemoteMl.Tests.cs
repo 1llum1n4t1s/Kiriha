@@ -39,7 +39,7 @@ public sealed class RemoteMlTests : IDisposable
     private RemoteMlHost StartHost(Compute? compute = null, Func<string, bool>? isAllowed = null,
         Func<string, string, CancellationToken, Task<bool>>? approve = null, Action<RemoteMlPeer>? paired = null,
         Func<CancellationToken, Task<IDisposable>>? acquire = null,
-        Func<string, bool, CancellationToken, Task<VideoEnhancePlan>>? planVideo = null, ConvertVideo? convertVideo = null)
+        Func<string, bool, int, CancellationToken, Task<VideoEnhancePlan>>? planVideo = null, ConvertVideo? convertVideo = null)
         => new(_host, new RemoteMlHostOptions
         {
             Port = 0,
@@ -55,7 +55,7 @@ public sealed class RemoteMlTests : IDisposable
             ComputeAsync = (source, model, strength, progress, token)
                 => compute?.Invoke(source, model, strength, progress, token) ?? Task.FromResult<byte[]>([1]),
             AcquireVideoAsync = acquire ?? (_ => Task.FromResult<IDisposable>(new Slot(() => { }))),
-            PlanVideoAsync = (path, anime, _, token) => planVideo?.Invoke(path, anime, token) ?? Task.FromResult(PlanOf(path, anime)),
+            PlanVideoAsync = (path, anime, shrink, _, token) => planVideo?.Invoke(path, anime, shrink, token) ?? Task.FromResult(PlanOf(path, anime)),
             ConvertVideoAsync = (plan, output, progress, token) => convertVideo?.Invoke(plan, output, progress, token) ?? Task.FromResult(false),
         });
 
@@ -618,7 +618,7 @@ public sealed class RemoteMlTests : IDisposable
         byte[]? received = null;
         bool? asAnime = null;
         var identity = GalleryMlService.GetRemoteIdentity();
-        using var host = StartHost(isAllowed: id => id == identity.Id, planVideo: async (path, anime, token) =>
+        using var host = StartHost(isAllowed: id => id == identity.Id, planVideo: async (path, anime, _, token) =>
         {
             received = await File.ReadAllBytesAsync(path, token);
             asAnime = anime;
@@ -633,7 +633,7 @@ public sealed class RemoteMlTests : IDisposable
         var progress = new ImmediateProgress<VideoEnhanceProgress>(seen.Add);
         try
         {
-            await using var job = await VideoEnhanceService.SendAsync(source, PeerOf(host), null, anime: true, progress, CancellationToken.None).WaitAsync(Limit);
+            await using var job = await VideoEnhanceService.SendAsync(source, PeerOf(host), null, anime: true, shrink: 0, progress, CancellationToken.None).WaitAsync(Limit);
             Assert.Equal("1920×1080 30 fps", job.Summary.Size);
             Assert.Equal("3840×2160 60 fps", job.Summary.OutputSize);
             Assert.False(job.LowSpace);
@@ -670,7 +670,7 @@ public sealed class RemoteMlTests : IDisposable
     public async Task 変換できない動画は理由がそのまま伝わる()
     {
         using var files = new VideoFiles(_directory.Combine("ml"));
-        using var host = StartHost(planVideo: (_, _, _) => throw new VideoEnhanceException("Text.VideoEnhance.NotNeeded"));
+        using var host = StartHost(planVideo: (_, _, _, _) => throw new VideoEnhanceException("Text.VideoEnhance.NotNeeded"));
 
         var error = await Assert.ThrowsAsync<VideoEnhanceException>(() => SendVideoAsync(host));
 
@@ -682,7 +682,7 @@ public sealed class RemoteMlTests : IDisposable
     public async Task 貸す側の別の通信が切れても任せた側には失敗の理由が届く()
     {
         using var files = new VideoFiles(_directory.Combine("ml"));
-        using var host = StartHost(planVideo: (_, _, _) => Task.FromException<VideoEnhancePlan>(new IOException("download", new System.Net.Sockets.SocketException())));
+        using var host = StartHost(planVideo: (_, _, _, _) => Task.FromException<VideoEnhancePlan>(new IOException("download", new System.Net.Sockets.SocketException())));
 
         var error = await Assert.ThrowsAsync<RemoteMlException>(() => SendVideoAsync(host));
 
@@ -780,8 +780,74 @@ public sealed class RemoteMlTests : IDisposable
         }
     }
 
-    private Task<RemoteMlClient.RemoteVideoJob> SendVideoAsync(RemoteMlHost host)
-        => RemoteMlClient.SendVideoAsync(_client, PeerOf(host), new MemoryStream(new byte[600_000]), 600_000, anime: false, null,
+    [Theory]
+    [InlineData(1080, "movie.ML-1080p-x2.mkv")]
+    [InlineData(720, "movie.ML-720p-x2.mkv")]
+    [InlineData(0, null)]
+    public async Task 高画質化の要らない動画は縮小する大きさを選ぶと縮小して変換する(int chosen, string? saved)
+    {
+        using var storage = new AppStorageScope();
+        using var files = new VideoFiles(_directory.Combine("ml"));
+        var folder = _directory.Combine("videos");
+        Directory.CreateDirectory(folder);
+        var source = Path.Combine(folder, "movie.mp4");
+        await File.WriteAllTextAsync(source, "x");
+        var identity = GalleryMlService.GetRemoteIdentity();
+        var requested = new List<int>();
+        using var host = StartHost(isAllowed: id => id == identity.Id, planVideo: (path, anime, shrink, _) =>
+        {
+            requested.Add(shrink);
+            return Task.FromResult(VideoEnhanceService.CreatePlan(path, VideoEnhanceService.ParseProbe(
+                """{"streams":[{"index":0,"codec_type":"video","width":3840,"height":2160,"pix_fmt":"yuv420p","r_frame_rate":"60/1","avg_frame_rate":"60/1"}],"format":{"duration":"2"}}"""),
+                anime, -1, shrink));
+        }, convertVideo: async (_, output, _, token) =>
+        {
+            await File.WriteAllBytesAsync(output, [0x1A, 0x45, 0xDF, 0xA3], token);
+            return false;
+        });
+        GalleryMlService.Remote = PeerOf(host);
+        GalleryMlService.Enabled = true;
+        var notices = new List<string>();
+        var viewModel = new Kiriha.ViewModels.VideoEnhanceViewModel
+        {
+            ConfirmRequested = (_, _) => Task.FromResult(true),
+            ShrinkRequested = (_, _) => Task.FromResult(chosen),
+            NoticeRequested = (_, message) =>
+            {
+                notices.Add(message);
+                return Task.CompletedTask;
+            },
+        };
+        try
+        {
+            await viewModel.ToggleCommand.ExecuteAsync(source).WaitAsync(Limit);
+
+            Assert.Equal(chosen == 0 ? [0] : [0, chosen], requested);
+            Assert.Equal(saved is null ? [] : [LocalizationService.Text("Text.VideoEnhance.Saved", saved)], notices);
+            Assert.Equal(saved is null ? ["movie.mp4"] : [saved, "movie.mp4"], Directory.GetFiles(folder).Select(Path.GetFileName).Order());
+            Assert.False(viewModel.IsBusy);
+        }
+        finally
+        {
+            GalleryMlService.Enabled = false;
+            GalleryMlService.Remote = null;
+            GalleryMlService.ReleaseRemoteIdentity();
+        }
+    }
+
+    [Fact]
+    public async Task 決まった大きさ以外への縮小は動画を受け取る前に断る()
+    {
+        using var files = new VideoFiles(_directory.Combine("ml"));
+        using var host = StartHost();
+
+        await Assert.ThrowsAnyAsync<Exception>(() => SendVideoAsync(host, shrink: 1));
+
+        Assert.False(Directory.Exists(files.Remote));
+    }
+
+    private Task<RemoteMlClient.RemoteVideoJob> SendVideoAsync(RemoteMlHost host, int shrink = 0)
+        => RemoteMlClient.SendVideoAsync(_client, PeerOf(host), new MemoryStream(new byte[600_000]), 600_000, anime: false, shrink, null,
             CancellationToken.None).WaitAsync(Limit);
 
     private static VideoEnhancePlan PlanOf(string path, bool anime)

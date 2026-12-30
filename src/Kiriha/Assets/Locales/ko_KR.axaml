@@ -566,6 +566,9 @@
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">지원하지 않는 동영상 형식입니다(HDR 및 투명도가 있는 동영상은 변환할 수 없습니다).</x:String>
   <x:String x:Key="Text.VideoEnhance.TooLarge" xml:space="preserve">동영상이 너무 큽니다. 4K까지 변환할 수 있습니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">이 동영상은 이미 해상도와 프레임 속도가 충분합니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">낮은 해상도에서 늘리기만 한 동영상은 축소한 뒤 화질을 높이면 AI가 세부를 다시 만들 수 있습니다. 처음부터 이 해상도로 촬영한 동영상은 세부가 손실됩니다.
+
+축소할 크기를 선택하세요. 1080p는 약 4K, 720p는 약 1440p가 됩니다. 원래 화질이 낮을수록 720p가 적합합니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">다른 동영상의 화질을 향상하는 중입니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">여유 공간이 부족하여 중지했습니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">원본을 끝까지 읽지 못했을 수 있습니다. 길이를 확인하기 전에는 원본을 삭제하지 마십시오.</x:String>

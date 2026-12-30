@@ -88,10 +88,11 @@ internal static partial class VideoEnhanceService
         = FfmpegProcess.ReadOutputAsync;
 
     /// <summary>動画の情報を読み、何をどう変換するかを決める。</summary>
-    public static Task<VideoEnhancePlan> PlanAsync(string path, bool anime, CancellationToken cancellationToken)
-        => RunJobAsync(token => ReadPlanAsync(path, anime, token), cancellationToken);
+    /// <param name="shrink">先に縮小する大きさ（<see cref="ShrinkSizes"/> のどれか）。縮小しなければ 0。</param>
+    public static Task<VideoEnhancePlan> PlanAsync(string path, bool anime, int shrink, CancellationToken cancellationToken)
+        => RunJobAsync(token => ReadPlanAsync(path, anime, shrink, token), cancellationToken);
 
-    private static async Task<VideoEnhancePlan> ReadPlanAsync(string path, bool anime, CancellationToken cancellationToken)
+    private static async Task<VideoEnhancePlan> ReadPlanAsync(string path, bool anime, int shrink, CancellationToken cancellationToken)
     {
         var source = Path.GetFullPath(path);
         NetworkAuthenticationError.ThrowIfDenied(source, automatic: false);
@@ -109,9 +110,9 @@ internal static partial class VideoEnhanceService
             info = MeasureTiming(info, times);
         }
 
-        _ = ChooseProcessing(info.Width, info.Height, info.Rate.Value);
+        _ = ChooseProcessing(info.Width, info.Height, info.Rate.Value, shrink);
         info = info with { Extras = await ResolveExtrasAsync(source, info.Extras, cancellationToken).ConfigureAwait(false) };
-        return CreatePlan(source, info, anime, FreeBytes(source));
+        return CreatePlan(source, info, anime, FreeBytes(source), shrink);
     }
 
     /// <summary>コマごとの時刻（1 行に「pts,dts」。無い値は N/A）から、長さと一定のコマ数を決める。</summary>
@@ -210,16 +211,36 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    internal static VideoEnhancePlan CreatePlan(string source, VideoSourceInfo info, bool anime, long freeBytes)
+    internal static VideoEnhancePlan CreatePlan(string source, VideoSourceInfo info, bool anime, long freeBytes, int shrink = 0)
     {
         if (info.IsUnsupported) throw new VideoEnhanceException("Text.VideoEnhance.Unsupported");
-        var (scale, interpolate) = ChooseProcessing(info.Width, info.Height, info.Rate.Value);
-        return new VideoEnhancePlan(source, info, anime, scale, interpolate, freeBytes);
+        var (scale, interpolate) = ChooseProcessing(info.Width, info.Height, info.Rate.Value, shrink);
+        var (width, height) = Shrink(info.Width, info.Height, shrink);
+        return new VideoEnhancePlan(source, info with { Width = width, Height = height }, anime, scale, interpolate, freeBytes)
+        {
+            ShrunkFrom = width == info.Width && height == info.Height ? null : (info.Width, info.Height),
+        };
+    }
+
+    /// <summary>引き伸ばしただけの動画を、高画質化の前に縮小できる大きさ（1080p と 720p）。</summary>
+    internal static readonly int[] ShrinkSizes = [1080, 720];
+
+    /// <summary>
+    /// 縦横比を保って、16:9 の <paramref name="size"/>p（縦長なら縦横を入れ替えた枠）に収める。元から収まっていれば変えない。
+    /// </summary>
+    internal static (int Width, int Height) Shrink(int width, int height, int size)
+    {
+        if (size == 0) return (width, height);
+        var ratio = Math.Min(size * 16 / 9d / Math.Max(width, height), (double)size / Math.Min(width, height));
+        return ratio >= 1 ? (width, height) : (Even(width * ratio), Even(height * ratio));
+
+        static int Even(double value) => Math.Max(2, (int)Math.Round(value / 2) * 2);
     }
 
     /// <summary>拡大の倍率と補間の有無を決める。大きすぎるか、どちらも要らなければ断る。</summary>
-    private static (int Scale, bool Interpolate) ChooseProcessing(int sourceWidth, int sourceHeight, double rate)
+    private static (int Scale, bool Interpolate) ChooseProcessing(int sourceWidth, int sourceHeight, double rate, int shrink)
     {
+        (sourceWidth, sourceHeight) = Shrink(sourceWidth, sourceHeight, shrink);
         if (!Fits(sourceWidth, sourceHeight)) throw new VideoEnhanceException("Text.VideoEnhance.TooLarge");
         var scale = Fits(sourceWidth * 2, sourceHeight * 2) ? 2 : 1;
         var interpolate = rate <= 31;
@@ -632,7 +653,7 @@ internal static partial class VideoEnhanceService
 
     internal static VideoEnhanceSummary Summarize(VideoEnhancePlan plan)
         => new(plan.Info.Width, plan.Info.Height, plan.Info.Rate.Value, plan.Scale, plan.Interpolate, EstimateBytes(plan),
-            plan.Info.Extras.Any(extra => extra.Encoder is null));
+            plan.Info.Extras.Any(extra => extra.Encoder is null), plan.ShrunkFrom?.Width ?? 0, plan.ShrunkFrom?.Height ?? 0);
 
     /// <summary>容量が足りずに途中で止まる見込みか。確認の画面で知らせる。</summary>
     internal static bool MayRunOutOfSpace(long estimatedBytes, long freeBytes)
@@ -1006,8 +1027,12 @@ internal sealed record VideoExtraStream(int Index, bool IsAudio, string Codec, s
 internal sealed record VideoEnhanceResult(string Path, bool IsIncomplete);
 
 /// <summary>動画をどう変換するか。</summary>
+/// <param name="Info">変換する動画の性質。先に縮小するなら、寸法は縮小した後のもの。</param>
 internal sealed record VideoEnhancePlan(string Source, VideoSourceInfo Info, bool Anime, int Scale, bool Interpolate, long FreeBytes)
 {
+    /// <summary>先に縮小するときの、元の寸法。縮小しなければ null。</summary>
+    public (int Width, int Height)? ShrunkFrom { get; init; }
+
     public int OutputWidth => Info.Width * Scale;
     public int OutputHeight => Info.Height * Scale;
     public VideoRational OutputRate => Interpolate ? new(Info.Rate.Numerator * 2, Info.Rate.Denominator) : Info.Rate;
@@ -1016,22 +1041,31 @@ internal sealed record VideoEnhancePlan(string Source, VideoSourceInfo Info, boo
 
 /// <summary>確認の画面と保存する名前に使う、変換の内容。別の PC に任せたときは、その PC から届く。</summary>
 /// <param name="TracksDropped">MKV に入れられず、除く音声か字幕があるか。</param>
-internal sealed record VideoEnhanceSummary(int Width, int Height, double Rate, int Scale, bool Interpolate, long EstimatedBytes, bool TracksDropped)
+/// <param name="OriginalWidth">先に縮小するときの、元の幅。縮小しなければ 0。</param>
+/// <param name="OriginalHeight">先に縮小するときの、元の高さ。縮小しなければ 0。</param>
+internal sealed record VideoEnhanceSummary(int Width, int Height, double Rate, int Scale, bool Interpolate, long EstimatedBytes, bool TracksDropped,
+    int OriginalWidth = 0, int OriginalHeight = 0)
 {
+    private bool IsShrunk => OriginalWidth > 0;
+
+    /// <summary>元の大きさ。先に縮小するなら、縮小した後の大きさも続ける。</summary>
     [JsonIgnore]
-    public string Size => $"{Width}×{Height} {VideoRational.Format(Rate)} fps";
+    public string Size => IsShrunk
+        ? $"{OriginalWidth}×{OriginalHeight} {VideoRational.Format(Rate)} fps → {Width}×{Height}"
+        : $"{Width}×{Height} {VideoRational.Format(Rate)} fps";
 
     [JsonIgnore]
     public string OutputSize => $"{Width * Scale}×{Height * Scale} {VideoRational.Format(OutputRate)} fps";
 
     /// <summary>保存する名前に足す部分。</summary>
     [JsonIgnore]
-    public string Label => "ML" + (Scale == 2 ? "-x2" : "") + (Interpolate ? "-" + VideoRational.Format(OutputRate) + "fps" : "");
+    public string Label => "ML" + (IsShrunk ? $"-{Math.Min(Width, Height)}p" : "") + (Scale == 2 ? "-x2" : "") + (Interpolate ? "-" + VideoRational.Format(OutputRate) + "fps" : "");
 
     /// <summary>届いた値が、画面と名前に使える範囲か。</summary>
     [JsonIgnore]
     public bool IsValid => Width is > 0 and <= ushort.MaxValue && Height is > 0 and <= ushort.MaxValue && Rate is > 0 and < 1e6
-        && Scale is (1 or 2) && EstimatedBytes >= 0;
+        && Scale is (1 or 2) && EstimatedBytes >= 0
+        && OriginalWidth is >= 0 and <= ushort.MaxValue && OriginalHeight is >= 0 and <= ushort.MaxValue;
 
     private double OutputRate => Interpolate ? Rate * 2 : Rate;
 }
