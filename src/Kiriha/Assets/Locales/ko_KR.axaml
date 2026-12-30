@@ -426,6 +426,7 @@
   <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">재생 위치</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">빨리 감기 (→)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">이 동영상을 재생할 수 없습니다(일치하는 코덱을 찾지 못했습니다)</x:String>
+  <x:String x:Key="Text.Video.NoPicture" xml:space="preserve">영상을 표시할 수 없습니다(영상이 없거나 맞는 코덱을 찾지 못했습니다)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">재생 / 일시 중지 (Space)</x:String>
   <x:String x:Key="Text.Video.MuteTip" xml:space="preserve">음소거</x:String>
   <x:String x:Key="Text.Video.VolumeTip" xml:space="preserve">볼륨</x:String>
@@ -545,13 +546,15 @@
 동영상 종류: {3}
 예상 크기: 약 {4}(여유 {5})
 
-원본은 그대로 두고, 화질 손실이 없는 압축(FFV1 MKV)으로 같은 폴더에 저장합니다. Kiriha와 Windows 기본 플레이어에서는 재생할 수 없으므로 VLC 등으로 여십시오. 긴 동영상은 몇 시간씩 걸립니다.</x:String>
+{6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">원본은 그대로 두고, 고화질 MP4(H.265)로 같은 폴더에 저장합니다. Kiriha와 Windows 기본 플레이어에서 재생할 수 있습니다. 긴 동영상은 몇 시간씩 걸립니다. MP4의 영상이 나오지 않는 PC에는 Microsoft Store의 ‘HEVC 비디오 확장’이 필요합니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">원본은 그대로 두고, 화질 손실이 없는 압축(FFV1 MKV)으로 같은 폴더에 저장합니다. Kiriha와 Windows 기본 플레이어에서는 재생할 수 없으므로 VLC 등으로 여십시오. 긴 동영상은 몇 시간씩 걸립니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">여유 공간이 부족할 수 있습니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
 동영상을 {2}(으)로 보내 화질을 향상합니다.
 동영상 종류: {3}
 
-원본은 그대로 두고, 화질 손실이 없는 압축(FFV1 MKV)으로 같은 폴더에 저장합니다. Kiriha와 Windows 기본 플레이어에서는 재생할 수 없으므로 VLC 등으로 여십시오. 긴 동영상은 몇 시간씩 걸립니다. 완성된 동영상은 원본보다 훨씬 커서 받는 데도 시간이 걸립니다.</x:String>
+{4}</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0}의 여유 공간이 부족할 수 있습니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">{0}에 연결할 수 없어 이 PC에서 처리합니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">{0}(으)로 동영상 보내는 중… {1:P0}</x:String>
@@ -574,12 +577,15 @@
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">원본을 끝까지 읽지 못했을 수 있습니다. 길이를 확인하기 전에는 원본을 삭제하지 마십시오.</x:String>
   <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">동영상을 읽을 수 없습니다. 파일이 손상되었을 수 있습니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">다운로드한 파일이 올바르지 않습니다. 잠시 후 다시 시도하십시오.</x:String>
-  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">일부 오디오 또는 자막은 MKV에 넣을 수 없는 형식이라 저장되지 않습니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">일부 오디오 또는 자막은 {0}에 넣을 수 없는 형식이라 저장되지 않습니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">시작</x:String>
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">동영상 종류</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">실사·일반</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">애니메이션·일러스트</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">갤러리나 뷰어에서 동영상을 열고 ‘화질 향상’을 누르면 시작합니다. 연산은 ‘연산할 PC’에서 선택한 PC에서 합니다. 화면은 손실 압축을 다시 하지 않으며, 오디오는 그대로 복사합니다.</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">저장 형식</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV(FFV1, 무손실, VLC 등 필요)</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">갤러리나 뷰어에서 동영상을 열고 ‘화질 향상’을 누르면 시작합니다. 연산은 ‘연산할 PC’에서 선택한 PC에서 합니다. MP4의 영상이 나오지 않는 PC에는 Microsoft Store의 ‘HEVC 비디오 확장’이 필요합니다.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU 대여</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">다른 PC에 이 PC의 GPU 빌려주기</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha가 실행되는 동안 허용한 PC의 초해상도와 동영상 화질 향상을 이 PC에서 처리합니다. 받은 이미지는 파일로 저장하지 않습니다. 동영상은 처리하는 동안만 임시 파일에 두고 끝나면 삭제합니다. Windows 방화벽 확인 창이 나타나면 허용하세요.</x:String>

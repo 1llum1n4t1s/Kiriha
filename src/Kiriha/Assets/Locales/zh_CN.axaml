@@ -426,6 +426,7 @@
   <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">播放位置</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">快进 (→)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">无法播放此视频（未找到匹配的编解码器）</x:String>
+  <x:String x:Key="Text.Video.NoPicture" xml:space="preserve">无法显示画面（没有视频轨道，或找不到对应的编解码器）</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">播放 / 暂停 (Space)</x:String>
   <x:String x:Key="Text.Video.MuteTip" xml:space="preserve">静音</x:String>
   <x:String x:Key="Text.Video.VolumeTip" xml:space="preserve">音量</x:String>
@@ -545,13 +546,15 @@
 视频类型：{3}
 预计大小：约 {4}（可用 {5}）
 
-保留原视频，并以不损失画质的无损压缩（FFV1 的 MKV）保存到同一文件夹。Kiriha 和 Windows 自带播放器无法播放，请用 VLC 等打开。较长的视频需要数小时。</x:String>
+{6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">保留原视频，并以高画质 MP4（H.265）保存到同一文件夹。可用 Kiriha 和 Windows 自带播放器播放。较长的视频需要数小时。如果某台电脑播放 MP4 时没有画面，需要安装 Microsoft Store 中的“HEVC 视频扩展”。</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">保留原视频，并以不损失画质的无损压缩（FFV1 的 MKV）保存到同一文件夹。Kiriha 和 Windows 自带播放器无法播放，请用 VLC 等打开。较长的视频需要数小时。</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">可用空间可能不足。</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0}（{1}）
 视频将发送到 {2} 并在该电脑上增强。
 视频类型：{3}
 
-保留原视频，并以不损失画质的无损压缩（FFV1 的 MKV）保存到同一文件夹。Kiriha 和 Windows 自带播放器无法播放，请用 VLC 等打开。较长的视频需要数小时。生成的视频比原视频大得多，因此接收也需要时间。</x:String>
+{4}</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0} 的可用空间可能不足。</x:String>
   <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">无法连接 {0}，将在本机处理。</x:String>
   <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">正在将视频发送到 {0}… {1:P0}</x:String>
@@ -574,12 +577,15 @@
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">可能未能完整读取原视频。确认时长之前，请不要删除原视频。</x:String>
   <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">无法读取视频，文件可能已损坏。</x:String>
   <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">下载的文件不正确，请稍后重试。</x:String>
-  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">部分音轨或字幕的格式无法存入 MKV，将不会保存。</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">部分音轨或字幕的格式无法存入 {0}，将不会保存。</x:String>
   <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">开始</x:String>
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">视频类型</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">实拍・通用</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">动画・插画</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">在图库或查看器中打开视频，然后按“画质增强”即可开始。在“执行运算的电脑”中选择的电脑上运算。画面不会再次有损压缩，音频原样复制。</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">保存格式</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4（H.265）</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV（FFV1，无损压缩，需要 VLC 等播放）</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">在图库或查看器中打开视频，然后按“画质增强”即可开始。在“执行运算的电脑”中选择的电脑上运算。如果某台电脑播放 MP4 时没有画面，需要安装 Microsoft Store 中的“HEVC 视频扩展”。</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU 出借</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">将本机的 GPU 出借给其他电脑</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">在 Kiriha 运行期间，本机为已允许的电脑进行图像超分辨率放大和视频画质增强。收到的图像不会保存为文件。视频仅在处理期间存放于临时文件，完成后删除。如果出现 Windows 防火墙提示，请允许访问。</x:String>

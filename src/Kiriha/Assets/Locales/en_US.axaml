@@ -426,6 +426,7 @@
   <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">Playback position</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">Fast forward (Right arrow)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">This video cannot be played (no matching codec was found)</x:String>
+  <x:String x:Key="Text.Video.NoPicture" xml:space="preserve">The picture cannot be shown (there is no video track, or no matching codec was found)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">Play / pause (Space)</x:String>
   <x:String x:Key="Text.Video.MuteTip" xml:space="preserve">Mute</x:String>
   <x:String x:Key="Text.Video.VolumeTip" xml:space="preserve">Volume</x:String>
@@ -545,13 +546,15 @@
 Video type: {3}
 Estimated size: about {4} (free: {5})
 
-The original is kept, and the result is saved in the same folder with lossless compression (FFV1 in MKV). Kiriha and the standard Windows players cannot play it, so open it with VLC or similar. Long videos take many hours.</x:String>
+{6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">The original is kept, and the result is saved in the same folder as a high-quality MP4 (H.265) that Kiriha and the standard Windows players can play. Long videos take many hours. If a PC shows no picture for the MP4, it needs “HEVC Video Extensions” from the Microsoft Store.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">The original is kept, and the result is saved in the same folder with lossless compression (FFV1 in MKV). Kiriha and the standard Windows players cannot play it, so open it with VLC or similar. Long videos take many hours.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">There may not be enough free space.</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
 The video is sent to {2} and enhanced there.
 Video type: {3}
 
-The original is kept, and the result is saved in the same folder with lossless compression (FFV1 in MKV). Kiriha and the standard Windows players cannot play it, so open it with VLC or similar. Long videos take many hours. The finished video is much larger than the original, so receiving it also takes time.</x:String>
+{4}</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0} may not have enough free space.</x:String>
   <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">Could not reach {0}, so the video will be processed on this PC.</x:String>
   <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">Sending the video to {0}… {1:P0}</x:String>
@@ -574,12 +577,15 @@ Choose the size to shrink to. 1080p becomes about 4K, and 720p becomes about 144
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">The original may not have been read to the end. Check the length before deleting the original.</x:String>
   <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">The video could not be read. The file may be damaged.</x:String>
   <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">A downloaded file was not valid. Please try again later.</x:String>
-  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">Some audio or subtitle tracks cannot be stored in MKV and will not be saved.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">Some audio or subtitle tracks cannot be stored in {0} and will not be saved.</x:String>
   <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">Start</x:String>
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Video type</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Live action / general</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / illustration</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Open a video in the gallery or viewer and press “Enhance”. Processing runs on the PC chosen under “PC that does the processing”. The picture is never recompressed with loss, and audio is copied as is.</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Save format</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, lossless; needs VLC or similar)</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Open a video in the gallery or viewer and press “Enhance”. Processing runs on the PC chosen under “PC that does the processing”. If a PC shows no picture for the MP4, it needs “HEVC Video Extensions” from the Microsoft Store.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU lending</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Lend the GPU of this PC to other PCs</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Upscales images and enhances videos for the PCs you allow while Kiriha is running. Received images are not saved to files. Videos are kept in temporary files only while they are processed, then deleted. If Windows Firewall asks, allow access.</x:String>

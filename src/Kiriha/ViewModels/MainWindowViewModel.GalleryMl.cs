@@ -55,6 +55,21 @@ public partial class MainWindowViewModel
         }
     }
 
+    /// <summary>高画質化した動画の保存形式（Mp4 / Lossless）。</summary>
+    public string OptVideoEnhanceFormat
+    {
+        get => _settings.VideoEnhanceFormat == "Lossless" ? "Lossless" : "Mp4";
+        set
+        {
+            var normalized = value == "Lossless" ? "Lossless" : "Mp4";
+            if (OptVideoEnhanceFormat == normalized) return;
+            _settings.VideoEnhanceFormat = normalized;
+            VideoEnhanceViewModel.Shared.Mp4 = normalized == "Mp4";
+            SaveSettings();
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>スイッチの要求状態。取得が完了するまでは実行を許可しない。</summary>
     public bool OptGalleryMlEnabled
     {
@@ -118,6 +133,7 @@ public partial class MainWindowViewModel
         GalleryMlService.StrengthPercent = (int)OptGalleryMlStrengthPercent;
         GalleryMlService.MemoryMode = OptGalleryMlMemoryMode;
         VideoEnhanceViewModel.Shared.Anime = OptVideoEnhanceKind == "Anime";
+        VideoEnhanceViewModel.Shared.Mp4 = OptVideoEnhanceFormat == "Mp4";
         VideoEnhanceViewModel.Shared.PropertyChanged += OnVideoEnhanceChanged;
         _ = Task.Run(VideoEnhanceService.CleanLeftover);
         _mlEnableRequested = _settings.GalleryMlEnabled;

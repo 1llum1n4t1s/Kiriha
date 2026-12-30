@@ -91,6 +91,10 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isVideoUnavailable;
 
+    /// <summary>音声だけを再生していて、映像を出せない（映像が無いか、コーデックが無い）。</summary>
+    [ObservableProperty]
+    private bool _isPictureMissing;
+
     /// <summary>いま画面に出すフレーム。</summary>
     [ObservableProperty]
     private VideoFrame? _videoFrame;
@@ -392,6 +396,7 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         VideoFrame = null;
         IsVideoPlaying = false;
         IsVideoUnavailable = false;
+        IsPictureMissing = false;
         _started = false;
         VideoDurationSeconds = 0;
         VideoDurationText = FormatDuration(0);
@@ -477,6 +482,7 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         if (_session.State == VideoPlaybackState.Failed)
         {
             IsVideoUnavailable = true;
+            IsPictureMissing = false;
             IsVideoPlaying = false;
             return;
         }
@@ -490,6 +496,7 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         if (_session.State == VideoPlaybackState.Ready && !_started)
         {
             _started = true;
+            IsPictureMissing = !_session.HasPicture;
             _session.SetRate(s_rate);
             _session.Play();
         }

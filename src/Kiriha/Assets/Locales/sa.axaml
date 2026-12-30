@@ -426,6 +426,7 @@
   <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">प्रदर्शनस्थानम्</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">शीघ्रगमनम् (दक्षिणबाणः)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">इदं चलच्चित्रं न चालयितुं शक्यते (उपयुक्तः कोडेकः न प्राप्तः)</x:String>
+  <x:String x:Key="Text.Video.NoPicture" xml:space="preserve">चित्रं दर्शयितुं न शक्यते (चित्रांशः नास्ति अथवा योग्यः कोडेक् न लब्धः)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">चालय / विरमय (Space)</x:String>
   <x:String x:Key="Text.Video.MuteTip" xml:space="preserve">निःशब्दम्</x:String>
   <x:String x:Key="Text.Video.VolumeTip" xml:space="preserve">ध्वनिमानम्</x:String>
@@ -545,13 +546,15 @@
 चलचित्रप्रकारः: {3}
 अनुमितं परिमाणम्: प्रायः {4} (रिक्तम्: {5})
 
-मूलं रक्ष्यते, फलं तस्मिन् एव पुटे हानिरहितसङ्कोचनेन (FFV1, MKV) रक्ष्यते। Kiriha तथा Windows इत्यस्य सामान्यवादकाः एतत् वादयितुं न शक्नुवन्ति, अतः VLC इत्यादिना उद्घाटयतु। दीर्घचलचित्राणि बहून् होरान् अपेक्षन्ते।</x:String>
+{6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">मूलं रक्ष्यते, फलं तस्मिन् एव पुटे उच्चगुणवत्तायुक्तं MP4 (H.265) इति रूपेण रक्ष्यते। Kiriha तथा Windows इत्यस्य सामान्यवादकाः एतत् वादयितुं शक्नुवन्ति। दीर्घचलचित्राणि बहून् होरान् अपेक्षन्ते। यस्मिन् PC मध्ये MP4 इत्यस्य चित्रं न दृश्यते, तत्र Microsoft Store इत्यतः “HEVC Video Extensions” आवश्यकम्।</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">मूलं रक्ष्यते, फलं तस्मिन् एव पुटे हानिरहितसङ्कोचनेन (FFV1, MKV) रक्ष्यते। Kiriha तथा Windows इत्यस्य सामान्यवादकाः एतत् वादयितुं न शक्नुवन्ति, अतः VLC इत्यादिना उद्घाटयतु। दीर्घचलचित्राणि बहून् होरान् अपेक्षन्ते।</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">रिक्तस्थानम् अपर्याप्तं भवेत्।</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
 चलचित्रं {2} प्रति प्रेष्यते, तत्र च उत्कृष्यते।
 चलचित्रप्रकारः: {3}
 
-मूलं रक्ष्यते, फलं तस्मिन् एव पुटे हानिरहितसङ्कोचनेन (FFV1, MKV) रक्ष्यते। Kiriha तथा Windows इत्यस्य सामान्यवादकाः एतत् वादयितुं न शक्नुवन्ति, अतः VLC इत्यादिना उद्घाटयतु। दीर्घचलचित्राणि बहून् होरान् अपेक्षन्ते। निर्मितं चलचित्रं मूलात् बहु महत्तरम्, अतः ग्रहणम् अपि समयम् अपेक्षते।</x:String>
+{4}</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0} मध्ये रिक्तस्थानम् अपर्याप्तं भवेत्।</x:String>
   <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">{0} इत्यनेन सम्पर्कः न शक्यः, अतः चलचित्रम् अस्मिन् PC मध्ये संसाध्यते।</x:String>
   <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">{0} प्रति चलचित्रं प्रेष्यते… {1:P0}</x:String>
@@ -574,12 +577,15 @@
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">मूलचलचित्रम् अन्तपर्यन्तं न पठितं स्यात्। दैर्घ्यं परीक्ष्य एव मूलम् अपाकरोतु।</x:String>
   <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">चलचित्रं पठितुं न शक्यते। सञ्चिका दूषिता स्यात्।</x:String>
   <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">अवतारिता सञ्चिका अमान्या आसीत्। पश्चात् पुनः यततु।</x:String>
-  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">केचन ध्वनयः उपशीर्षकाः वा MKV मध्ये रक्षितुं न शक्यन्ते, अतः त्यज्यन्ते।</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">केचन ध्वनयः उपशीर्षकाः वा {0} मध्ये रक्षितुं न शक्यन्ते, अतः त्यज्यन्ते।</x:String>
   <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">आरभताम्</x:String>
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">चलचित्रप्रकारः</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">वास्तविकम् / सामान्यम्</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">एनिमे / चित्रणम्</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">चित्रशालायां दर्शके वा चलचित्रम् उद्घाट्य “उत्कर्षयतु” इति नुदतु। गणना “संसाधनं कुर्वत् PC” इत्यत्र चिते सङ्गणके भवति। चित्रं हानिसहितं पुनः न सङ्कोच्यते, ध्वनिः यथावत् प्रतिलिख्यते।</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">रक्षणप्रारूपम्</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, हानिरहितम्; VLC इत्यादिकम् आवश्यकम्)</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">चित्रशालायां दर्शके वा चलचित्रम् उद्घाट्य “उत्कर्षयतु” इति नुदतु। गणना “संसाधनं कुर्वत् PC” इत्यत्र चिते सङ्गणके भवति। यस्मिन् PC मध्ये MP4 इत्यस्य चित्रं न दृश्यते, तत्र Microsoft Store इत्यतः “HEVC Video Extensions” आवश्यकम्।</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU-दानम्</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">अस्य PC इत्यस्य GPU अन्येभ्यः PC इत्येभ्यः ददातु</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha चलति तावत् अनुमतानां PC इत्येषां चित्राणि वर्धयति चलचित्राणि च उत्कर्षयति। प्राप्तानि चित्राणि सञ्चिकासु न रक्ष्यन्ते। चलचित्राणि संसाधनकाले एव अस्थायिसञ्चिकासु तिष्ठन्ति, ततः अपास्यन्ते। Windows Firewall पृच्छति चेत् प्रवेशम् अनुमन्यताम्।</x:String>

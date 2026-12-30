@@ -1,3 +1,4 @@
+using System.Text;
 using Microsoft.ML.OnnxRuntime;
 
 namespace Kiriha.Services;
@@ -24,12 +25,16 @@ internal sealed class VideoModelSession : IDisposable
 {
     private readonly string _name;
     private readonly InferenceSession _session;
+    private readonly IReadOnlyList<string> _outputs;
     private readonly bool _gpu;
 
-    public VideoModelSession(string path, bool gpu)
+    /// <param name="halve">出力（名前は output）の縦横を、2×2 画素の平均で半分にして受け取るか。</param>
+    public VideoModelSession(string path, bool gpu, bool halve = false)
     {
         _name = Path.GetFileName(path);
         _gpu = gpu;
+        var model = File.ReadAllBytes(path);
+        if (halve) model = [.. model, .. HalvingGraph];
         using var options = new SessionOptions();
         try
         {
@@ -40,12 +45,39 @@ internal sealed class VideoModelSession : IDisposable
                 options.AppendExecutionProvider_DML(GpuAdapters.FindPreferred().Index);
             }
 
-            _session = new InferenceSession(path, options);
+            _session = new InferenceSession(model, options);
+            _outputs = halve ? [HalvedOutput] : _session.OutputNames;
         }
         catch (OnnxRuntimeException ex) when (gpu)
         {
             throw new VideoGpuException($"{_name}: {ex.Message}", ex);
         }
+    }
+
+    private const string HalvedOutput = "kiriha_halved";
+
+    /// <summary>
+    /// ONNX のモデルの末尾に足すと、出力を半分に縮める演算（AveragePool）と、その結果の出力が加わるバイト列。
+    /// 縮めるのも GPU で行い、GPU から受け取る量を 1/4 にするため。Protocol Buffers は、つないだバイト列を 1 つのメッセージに
+    /// まとめて読むので、元のモデルを解析しなくても足せる。
+    /// </summary>
+    private static readonly byte[] HalvingGraph = Field(7,
+    [
+        .. Field(1, [.. Field(1, "output"u8), .. Field(2, Encoding.UTF8.GetBytes(HalvedOutput)), .. Field(4, "AveragePool"u8),
+            .. PairOfTwos("kernel_shape"u8), .. PairOfTwos("strides"u8)]),
+        .. Field(12, [.. Field(1, Encoding.UTF8.GetBytes(HalvedOutput)), .. Field(2, Field(1, [0x08, 1]))]),
+    ]);
+
+    /// <summary>値が [2, 2] の属性（ints は 8 番、種類は 20 番で INTS = 7）。</summary>
+    private static byte[] PairOfTwos(ReadOnlySpan<byte> name) => Field(5, [.. Field(1, name), 0x40, 2, 0x40, 2, 0xA0, 1, 7]);
+
+    /// <summary>長さつきの Protocol Buffers の項目。</summary>
+    internal static byte[] Field(int number, ReadOnlySpan<byte> content)
+    {
+        var header = new List<byte> { (byte)(number << 3 | 2) };
+        var length = content.Length;
+        for (; length > 127; length >>= 7) header.Add((byte)(length & 127 | 128));
+        return [.. header, (byte)length, .. content];
     }
 
     /// <summary>1 入力 1 出力のモデルを実行し、出力を <paramref name="consume"/> へ渡す。</summary>
@@ -58,7 +90,7 @@ internal sealed class VideoModelSession : IDisposable
         using var registration = cancellationToken.Register(() => options.Terminate = true);
         try
         {
-            using var results = _session.Run(options, _session.InputNames, [value], _session.OutputNames);
+            using var results = _session.Run(options, _session.InputNames, [value], _outputs);
             var output = results[0].GetTensorDataAsSpan<float>();
             if (output.Length != expectedLength) throw new InvalidDataException($"{_name}: unexpected output size");
             if (_gpu && IsLost(input.AsSpan(0, imageLength), output)) throw new VideoGpuException($"{_name}: 出力が空です。");
@@ -177,7 +209,7 @@ internal sealed class VideoUpscaler : IDisposable
         _tileWidth = _contentWidth + Margin * 2;
         _tileHeight = _contentHeight + Margin * 2;
         _tile = new float[3 * _tileWidth * _tileHeight];
-        _session = new VideoModelSession(model, gpu);
+        _session = new VideoModelSession(model, gpu, halve: true);
     }
 
     /// <param name="source">R・G・B の面を順に並べた 0～1 の値。</param>
@@ -188,35 +220,28 @@ internal sealed class VideoUpscaler : IDisposable
         for (var column = 0; column < _columns; column++)
         {
             int left = column * _contentWidth, top = row * _contentHeight;
-            for (var channel = 0; channel < 3; channel++)
+            Parallel.For(0, _tileHeight * 3, line =>
             {
-                for (var y = 0; y < _tileHeight; y++)
-                {
-                    var from = (channel * _height + Math.Clamp(top + y - Margin, 0, _height - 1)) * _width;
-                    var to = (channel * _tileHeight + y) * _tileWidth;
-                    for (var x = 0; x < _tileWidth; x++)
-                        _tile[to + x] = source[from + Math.Clamp(left + x - Margin, 0, _width - 1)];
-                }
-            }
+                var (channel, y) = Math.DivRem(line, _tileHeight);
+                var from = (channel * _height + Math.Clamp(top + y - Margin, 0, _height - 1)) * _width;
+                var to = line * _tileWidth;
+                for (var x = 0; x < _tileWidth; x++)
+                    _tile[to + x] = source[from + Math.Clamp(left + x - Margin, 0, _width - 1)];
+            });
 
             int contentWidth = Math.Min(_contentWidth, _width - left), contentHeight = Math.Min(_contentHeight, _height - top);
-            _session.Run(_tile, _tile.Length, [1, 3, _tileHeight, _tileWidth], 48L * _tileWidth * _tileHeight, output =>
+            _session.Run(_tile, _tile.Length, [1, 3, _tileHeight, _tileWidth], 12L * _tileWidth * _tileHeight, output =>
             {
                 fixed (float* pointer = output)
                 {
                     var result = (nint)pointer;
-                    var stride = _tileWidth * 4;
+                    var stride = _tileWidth * 2;
                     Parallel.For(0, contentHeight * 2 * 3, line =>
                     {
                         var (channel, y) = Math.DivRem(line, contentHeight * 2);
-                        var first = (float*)result + (long)(channel * _tileHeight * 4 + Margin * 4 + y * 2) * stride + Margin * 4;
-                        var second = first + stride;
+                        var from = (float*)result + (long)(channel * _tileHeight * 2 + Margin * 2 + y) * stride + Margin * 2;
                         var to = (channel * layout.PaddedHeight + top * 2 + y) * layout.PaddedWidth + left * 2;
-                        for (var x = 0; x < contentWidth * 2; x++)
-                        {
-                            destination[to + x] = Math.Clamp(
-                                (first[x * 2] + first[x * 2 + 1] + second[x * 2] + second[x * 2 + 1]) * 0.25f, 0f, 1f);
-                        }
+                        for (var x = 0; x < contentWidth * 2; x++) destination[to + x] = Math.Clamp(from[x], 0f, 1f);
                     });
                 }
             }, cancellationToken);
@@ -254,8 +279,7 @@ internal sealed class VideoInterpolator : IDisposable
     public void Run(float[] previous, float[] next, float[] destination, CancellationToken cancellationToken)
     {
         var length = _layout.PlaneSize * 3;
-        Array.Copy(previous, _input, length);
-        Array.Copy(next, 0, _input, length, length);
+        Parallel.Invoke(() => Array.Copy(previous, _input, length), () => Array.Copy(next, 0, _input, length, length));
         _session.Run(_input, length * 2, [1, 11, _layout.PaddedHeight, _layout.PaddedWidth], length,
             output => output.CopyTo(destination), cancellationToken);
     }

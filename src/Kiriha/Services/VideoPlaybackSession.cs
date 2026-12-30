@@ -131,6 +131,9 @@ internal sealed partial class VideoPlaybackSession : IDisposable
     public static bool IsPlayable(string extension)
         => PlayableExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase);
 
+    /// <summary>映像を出せるか。コーデックが無い動画でも、音声だけは再生できることがある。</summary>
+    public bool HasPicture => !_disposed && _engine.HasVideo() != 0;
+
     /// <summary>読み込み状態。</summary>
     public VideoPlaybackState State { get; private set; } = VideoPlaybackState.Loading;
 

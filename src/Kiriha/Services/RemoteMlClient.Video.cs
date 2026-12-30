@@ -5,7 +5,7 @@ internal static partial class RemoteMlClient
 {
     /// <summary>元の動画を送り、相手が決めた変換の内容を受け取る。変換は <see cref="RemoteVideoJob.ReceiveAsync"/> で始まる。</summary>
     public static async Task<RemoteVideoJob> SendVideoAsync(RemoteMlIdentity identity, RemoteMlPeer peer, Stream source, long length,
-        bool anime, int shrink, IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken, string? foundAddress = null)
+        bool anime, int shrink, bool mp4, IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken, string? foundAddress = null)
     {
         void Report(VideoEnhancePhase phase, double fraction = 0) => progress?.Report(new(phase, fraction, Computer: peer.Name));
 
@@ -17,8 +17,9 @@ internal static partial class RemoteMlClient
             {
                 await channel.SendAsync(new RemoteMlMessage
                 {
-                    Kind = "video", Version = shrink == 0 ? RemoteMlProtocol.VideoVersion : RemoteMlProtocol.VideoShrinkVersion, Name = Environment.MachineName,
-                    Model = anime ? "Anime" : "General", Length = length, Shrink = shrink,
+                    Kind = "video", Version = mp4 ? RemoteMlProtocol.VideoMp4Version : shrink == 0 ? RemoteMlProtocol.VideoVersion : RemoteMlProtocol.VideoShrinkVersion,
+                    Name = Environment.MachineName,
+                    Model = anime ? "Anime" : "General", Length = length, Shrink = shrink, Mp4 = mp4,
                 }, cancellationToken).ConfigureAwait(false);
                 Expect(await ReceiveAsync(channel, peer.Name, cancellationToken).ConfigureAwait(false), "ready");
                 await channel.SendAsync(new RemoteMlMessage { Kind = "source" }, cancellationToken).ConfigureAwait(false);
@@ -33,7 +34,7 @@ internal static partial class RemoteMlClient
                         case "download":
                             Report(VideoEnhancePhase.Downloading, Math.Clamp(message.Fraction, 0, 1));
                             break;
-                        case "plan" when message.Video is { IsValid: true } summary:
+                        case "plan" when message.Video is { IsValid: true } summary && summary.Mp4 == mp4:
                             return new RemoteVideoJob(channel, peer.Name, summary, message.LowSpace);
                         default:
                             throw new InvalidDataException($"想定しない通知を受信しました: {message.Kind}");

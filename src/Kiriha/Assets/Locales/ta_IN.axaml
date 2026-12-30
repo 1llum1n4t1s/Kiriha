@@ -426,6 +426,7 @@
   <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">இயக்க நிலை</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">முன்னோக்கி (வலது அம்பு)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">இந்த வீடியோவை இயக்க முடியவில்லை (பொருந்தும் கோடெக் கிடைக்கவில்லை)</x:String>
+  <x:String x:Key="Text.Video.NoPicture" xml:space="preserve">படத்தைக் காட்ட முடியவில்லை (வீடியோ தடம் இல்லை அல்லது பொருந்தும் கோடெக் கிடைக்கவில்லை)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">இயக்கு / இடைநிறுத்து (Space)</x:String>
   <x:String x:Key="Text.Video.MuteTip" xml:space="preserve">ஒலியடக்கு</x:String>
   <x:String x:Key="Text.Video.VolumeTip" xml:space="preserve">ஒலியளவு</x:String>
@@ -545,13 +546,15 @@
 வீடியோ வகை: {3}
 மதிப்பிட்ட அளவு: சுமார் {4} (காலியிடம்: {5})
 
-அசல் வீடியோ அப்படியே இருக்கும்; முடிவு தர இழப்பற்ற சுருக்கத்தில் (FFV1, MKV) அதே கோப்புறையில் சேமிக்கப்படும். Kiriha மற்றும் Windows இன் வழக்கமான பிளேயர்களால் இதை இயக்க முடியாது; VLC போன்றவற்றில் திறக்கவும். நீண்ட வீடியோக்களுக்குப் பல மணிநேரம் ஆகும்.</x:String>
+{6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">அசல் வீடியோ அப்படியே இருக்கும்; முடிவு உயர்தர MP4 (H.265) ஆக அதே கோப்புறையில் சேமிக்கப்படும். Kiriha மற்றும் Windows இன் வழக்கமான பிளேயர்களில் இதை இயக்கலாம். நீண்ட வீடியோக்களுக்குப் பல மணிநேரம் ஆகும். ஒரு PC இல் MP4 இன் படம் தெரியாவிட்டால், Microsoft Store இலிருந்து “HEVC Video Extensions” தேவை.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">அசல் வீடியோ அப்படியே இருக்கும்; முடிவு தர இழப்பற்ற சுருக்கத்தில் (FFV1, MKV) அதே கோப்புறையில் சேமிக்கப்படும். Kiriha மற்றும் Windows இன் வழக்கமான பிளேயர்களால் இதை இயக்க முடியாது; VLC போன்றவற்றில் திறக்கவும். நீண்ட வீடியோக்களுக்குப் பல மணிநேரம் ஆகும்.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">காலியிடம் போதாமல் இருக்கலாம்.</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
 வீடியோ {2} க்கு அனுப்பப்பட்டு அங்கே மேம்படுத்தப்படும்.
 வீடியோ வகை: {3}
 
-அசல் வீடியோ அப்படியே இருக்கும்; முடிவு தர இழப்பற்ற சுருக்கத்தில் (FFV1, MKV) அதே கோப்புறையில் சேமிக்கப்படும். Kiriha மற்றும் Windows இன் வழக்கமான பிளேயர்களால் இதை இயக்க முடியாது; VLC போன்றவற்றில் திறக்கவும். நீண்ட வீடியோக்களுக்குப் பல மணிநேரம் ஆகும். முடிந்த வீடியோ அசலை விட மிகப் பெரியது என்பதால், அதைப் பெறவும் நேரம் ஆகும்.</x:String>
+{4}</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0} இல் காலியிடம் போதாமல் இருக்கலாம்.</x:String>
   <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">{0} உடன் இணைய முடியவில்லை; எனவே வீடியோ இந்த PC இல் செயலாக்கப்படும்.</x:String>
   <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">{0} க்கு வீடியோ அனுப்பப்படுகிறது… {1:P0}</x:String>
@@ -574,12 +577,15 @@
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">அசல் வீடியோ இறுதிவரை படிக்கப்படாமல் இருக்கலாம். நீளத்தைச் சரிபார்க்கும் வரை அசலை நீக்க வேண்டாம்.</x:String>
   <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">வீடியோவைப் படிக்க முடியவில்லை. கோப்பு சேதமடைந்திருக்கலாம்.</x:String>
   <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">பதிவிறக்கிய கோப்பு சரியானதல்ல. பிறகு மீண்டும் முயலவும்.</x:String>
-  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">சில ஒலி அல்லது வசனத் தடங்களை MKV இல் சேமிக்க முடியாது; அவை விடப்படும்.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">சில ஒலி அல்லது வசனத் தடங்களை {0} இல் சேமிக்க முடியாது; அவை விடப்படும்.</x:String>
   <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">தொடங்கு</x:String>
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">வீடியோ வகை</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">நிஜக் காட்சி / பொது</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">அனிமே / ஓவியம்</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">கேலரி அல்லது வியூவரில் வீடியோவைத் திறந்து “மேம்படுத்து” என்பதை அழுத்தவும். கணக்கீடு “செயலாக்கும் PC” இல் தேர்ந்தெடுத்த கணினியில் நடக்கும். படம் இழப்புடன் மீண்டும் சுருக்கப்படாது; ஒலி அப்படியே நகலெடுக்கப்படும்.</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">சேமிப்பு வடிவம்</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, தர இழப்பற்றது; VLC போன்றவை தேவை)</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">கேலரி அல்லது வியூவரில் வீடியோவைத் திறந்து “மேம்படுத்து” என்பதை அழுத்தவும். கணக்கீடு “செயலாக்கும் PC” இல் தேர்ந்தெடுத்த கணினியில் நடக்கும். ஒரு PC இல் MP4 இன் படம் தெரியாவிட்டால், Microsoft Store இலிருந்து “HEVC Video Extensions” தேவை.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU பகிர்வு</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">இந்த PC இன் GPU ஐ மற்ற PC களுக்குப் பகிர்</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha இயங்கும்போது நீங்கள் அனுமதித்த PC களின் படங்களை உயர் தெளிவாக்கி, வீடியோக்களை மேம்படுத்தும். பெறப்பட்ட படங்கள் கோப்புகளில் சேமிக்கப்படாது. வீடியோக்கள் செயலாக்கத்தின்போது மட்டும் தற்காலிகக் கோப்புகளில் இருக்கும்; பின்னர் நீக்கப்படும். Windows Firewall கேட்டால், அணுகலை அனுமதிக்கவும்.</x:String>

@@ -61,6 +61,9 @@ internal sealed class RemoteMlMessage
     /// <summary>動画を先に縮小する大きさ（1080 か 720）。縮小しなければ 0。</summary>
     public int Shrink { get; set; }
 
+    /// <summary>動画を H.265 の MP4 で返してほしいか。違えば FFV1 の MKV。</summary>
+    public bool Mp4 { get; set; }
+
     /// <summary>動画をどう変換するか。</summary>
     public VideoEnhanceSummary? Video { get; set; }
 
@@ -97,6 +100,11 @@ internal static class RemoteMlProtocol
     /// 先に縮小する動画の要求に付ける版。縮小を知らない版の Kiriha が、指定を読み飛ばして元の大きさのまま受け取らないよう、送る前に断らせる。
     /// </summary>
     public const int VideoShrinkVersion = 3;
+
+    /// <summary>
+    /// MP4 で返してほしい動画の要求に付ける版。MP4 を知らない版の Kiriha が、指定を読み飛ばして MKV を返さないよう、送る前に断らせる。
+    /// </summary>
+    public const int VideoMp4Version = 4;
 
     /// <summary>TCP（演算）と UDP（同じネットワークの PC 探し）で共通の番号。</summary>
     public const int DefaultPort = 47623;

@@ -56,6 +56,13 @@
                                Foreground="#DDDDDD" FontSize="13"
                                TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
                 </Border>
+                <Border IsVisible="{Binding Video.IsPictureMissing}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Background="#99000000" CornerRadius="8" Padding="18,12">
+                    <TextBlock Text="{DynamicResource Text.Video.NoPicture}"
+                               Foreground="#DDDDDD" FontSize="13"
+                               TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
+                </Border>
 
                 <Button Classes="gallerynav"
                         Classes.shown="{Binding IsOverlayVisible}"

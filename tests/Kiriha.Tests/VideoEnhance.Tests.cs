@@ -203,6 +203,52 @@ public sealed class VideoEnhanceTests : IDisposable
     }
 
     [Theory]
+    [InlineData(1920, "aac", null)]
+    [InlineData(4095, "copy", "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,")]
+    public void MP4はH265とAACで保存する(int width, string audio, string? crop)
+    {
+        var info = VideoEnhanceService.ParseProbe(Probe("\"pix_fmt\":\"yuv420p10le\"",
+            """{"index":1,"codec_type":"audio","codec_name":"opus"},""")) with { Width = width };
+        info = info with { Extras = [info.Extras[0] with { Encoder = audio }] };
+        var plan = VideoEnhanceService.CreatePlan(@"C:\v\a.mkv", info, anime: false, -1, mp4: true);
+
+        var arguments = VideoEnhanceService.EncodeArguments(plan, @"C:\v\out.tmp");
+
+        Assert.Equal("libx265", ValueOf("-c:v"));
+        Assert.Equal("hvc1", ValueOf("-tag:v"));
+        Assert.Equal("yuv420p10le", ValueOf("-pix_fmt"));
+        Assert.Equal("120", ValueOf("-g"));
+        Assert.StartsWith((crop ?? "") + "scale=out_color_matrix=bt709:out_range=tv", ValueOf("-vf"));
+        Assert.Equal(audio, ValueOf("-c:1"));
+        Assert.Equal(audio == "aac", arguments.Contains("-b:1"));
+        Assert.Equal(audio == "aac", arguments.Contains("-filter:1"));
+        Assert.DoesNotContain("1:t?", arguments);
+        Assert.Equal(["-f", "mp4", "-y", @"file:C:\v\out.tmp"], arguments[^4..]);
+
+        string ValueOf(string name) => arguments[Array.IndexOf(arguments, name) + 1];
+    }
+
+    [Theory]
+    [InlineData("aac", true, true, "copy,aac")]
+    [InlineData("aac", true, true, "aac", 96000)]
+    [InlineData("aac", true, true, "aac", 48000, 8)]
+    [InlineData("ac3", true, true, "aac")]
+    [InlineData("ac3", true, false, "copy,pcm_f32le")]
+    [InlineData("ass", false, true, "mov_text")]
+    [InlineData("ass", false, false, "copy")]
+    public void 音声と字幕は保存の形式に合う順に試す(string codec, bool isAudio, bool mp4, string expected, int sampleRate = 48000, int channels = 6)
+        => Assert.Equal(expected.Split(','), VideoEnhanceService.StoreCandidates(new VideoExtraStream(1, isAudio, codec, "copy", "fltp", sampleRate, channels), mp4));
+
+    [Fact]
+    public void 音声の周波数とチャンネル数を読み取る()
+    {
+        var info = VideoEnhanceService.ParseProbe(Probe("\"pix_fmt\":\"yuv420p\"",
+            """{"index":1,"codec_type":"audio","codec_name":"aac","sample_rate":"96000","channels":8},"""));
+
+        Assert.Equal((96000, 8), (info.Extras[0].SampleRate, info.Extras[0].Channels));
+    }
+
+    [Theory]
     [InlineData(8)]
     [InlineData(10)]
     [InlineData(16)]
@@ -365,6 +411,33 @@ public sealed class VideoEnhanceTests : IDisposable
         => Assert.Equal(lost, VideoModelSession.IsLost([0f, input], [0f, output]));
 
     [Fact]
+    public void モデルの出力は2画素四方の平均で半分にして受け取れる()
+    {
+        // 入力 input をそのまま output に出すだけのモデル（ir_version 8、opset 13）。
+        byte[] tensor = [.. VideoModelSession.Field(2, VideoModelSession.Field(1, [0x08, 1]))];
+        byte[] model =
+        [
+            0x08, 8, .. VideoModelSession.Field(8, [0x10, 13]),
+            .. VideoModelSession.Field(7,
+            [
+                .. VideoModelSession.Field(1, [.. VideoModelSession.Field(1, "input"u8), .. VideoModelSession.Field(2, "output"u8),
+                    .. VideoModelSession.Field(4, "Identity"u8)]),
+                .. VideoModelSession.Field(2, "graph"u8),
+                .. VideoModelSession.Field(11, [.. VideoModelSession.Field(1, "input"u8), .. tensor]),
+                .. VideoModelSession.Field(12, [.. VideoModelSession.Field(1, "output"u8), .. tensor]),
+            ]),
+        ];
+        var path = Path.Combine(_root, "identity.onnx");
+        File.WriteAllBytes(path, model);
+        using var session = new VideoModelSession(path, gpu: false, halve: true);
+        float[] result = [];
+
+        session.Run([1, 2, 5, 6, 3, 4, 7, 8], 8, [1, 1, 2, 4], 2, output => result = output.ToArray(), TestContext.Current.CancellationToken);
+
+        Assert.Equal([2.5f, 6.5f], result);
+    }
+
+    [Fact]
     public void 消せない書きかけの控えは残しほかは片付ける()
     {
         var locked = GalleryMlService.TemporaryPath(Path.Combine(_root, "a.mp4"));
@@ -402,7 +475,7 @@ public sealed class VideoEnhanceTests : IDisposable
         using var safety = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
         {
-            var planning = VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, shrink: 0, safety.Token);
+            var planning = VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, shrink: 0, mp4: true, safety.Token);
             Assert.True(VideoEnhanceService.IsRunning);
 
             VideoEnhanceService.Cancel();
@@ -429,7 +502,7 @@ public sealed class VideoEnhanceTests : IDisposable
         try
         {
             var error = await Assert.ThrowsAsync<VideoEnhanceException>(
-                () => VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, shrink: 0, CancellationToken.None));
+                () => VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, shrink: 0, mp4: true, CancellationToken.None));
 
             Assert.Equal(key, error.Key);
         }

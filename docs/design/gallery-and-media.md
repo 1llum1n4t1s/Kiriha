@@ -18,4 +18,4 @@
 
 ## 動画の高画質化
 
-ffmpeg と ONNX Runtime で動画の拡大とコマ補間を行い、非可逆圧縮をせず FFV1 の MKV へ保存します。変換の流れ、入力の制限、保存と取得ファイルは [動画の高画質化](video-enhancement.md) を参照してください。
+ffmpeg と ONNX Runtime で動画の拡大とコマ補間を行い、H.265 の MP4（既定）か、可逆圧縮の FFV1 の MKV へ保存します。変換の流れ、入力の制限、保存と取得ファイルは [動画の高画質化](video-enhancement.md) を参照してください。

@@ -18,13 +18,13 @@ internal static partial class VideoEnhanceService
 
     /// <summary>元の動画を別の PC へ送り、変換の内容を受け取る。</summary>
     public static Task<RemoteMlClient.RemoteVideoJob> SendAsync(string path, RemoteMlPeer remote, string? foundAddress, bool anime, int shrink,
-        IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
+        bool mp4, IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
         => RunJobAsync(async token =>
         {
             var source = Path.GetFullPath(path);
             await using var stream = OpenSource(source);
             EnsureWritable(source);
-            return await RemoteMlClient.SendVideoAsync(GalleryMlService.GetRemoteIdentity(), remote, stream, stream.Length, anime, shrink,
+            return await RemoteMlClient.SendVideoAsync(GalleryMlService.GetRemoteIdentity(), remote, stream, stream.Length, anime, shrink, mp4,
                 progress, token, foundAddress).ConfigureAwait(false);
         }, cancellationToken);
 
@@ -39,7 +39,7 @@ internal static partial class VideoEnhanceService
             try
             {
                 var isIncomplete = await job.ReceiveAsync(temporary.Path, progress, token).ConfigureAwait(false);
-                VerifyResult(temporary.Path, job.Computer);
+                VerifyResult(temporary.Path, job.Computer, job.Summary.Mp4);
                 return new VideoEnhanceResult(Publish(temporary.Path, source, job.Summary, token), isIncomplete);
             }
             catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(temporary.Path, ex))
@@ -48,13 +48,13 @@ internal static partial class VideoEnhanceService
             }
         }, cancellationToken);
 
-    /// <summary>受け取ったものが MKV の形をしているかを確かめる。</summary>
-    private static void VerifyResult(string path, string computer)
+    /// <summary>受け取ったものが、保存する形式（MP4 か MKV）の形をしているかを確かめる。</summary>
+    private static void VerifyResult(string path, string computer, bool mp4)
     {
-        Span<byte> header = stackalloc byte[4];
+        Span<byte> header = stackalloc byte[8];
         using var stream = File.OpenRead(path);
         if (stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length
-            || !header.SequenceEqual((ReadOnlySpan<byte>)[0x1A, 0x45, 0xDF, 0xA3]))
+            || !(mp4 ? header[4..].SequenceEqual("ftyp"u8) : header.StartsWith((ReadOnlySpan<byte>)[0x1A, 0x45, 0xDF, 0xA3])))
             throw new RemoteMlException(RemoteMlError.Failed, computer, "受信した動画の形式が正しくありません。");
     }
 
@@ -124,11 +124,11 @@ internal static partial class VideoEnhanceService
     }
 
     /// <summary>別の PC から受けた動画の変換の内容を決める。足りないファイルがあれば取得する。</summary>
-    internal static async Task<VideoEnhancePlan> PlanForRemoteAsync(string path, bool anime, int shrink, IProgress<double> progress,
+    internal static async Task<VideoEnhancePlan> PlanForRemoteAsync(string path, bool anime, int shrink, bool mp4, IProgress<double> progress,
         CancellationToken cancellationToken)
     {
         await VideoEnhanceFiles.EnsureAsync(progress, cancellationToken).ConfigureAwait(false);
-        return await ReadPlanAsync(path, anime, shrink, cancellationToken).ConfigureAwait(false);
+        return await ReadPlanAsync(path, anime, shrink, mp4, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>別の PC から受けた動画を変換する。分割の大きさはこの PC の設定に従う。</summary>

@@ -34,7 +34,7 @@ internal sealed partial class RemoteMlHost
                         fraction => VideoEnhanceService.EnsureRoom(source.Path, (long)(request.Length * (1 - fraction)), spareForConversion: true), token).ConfigureAwait(false);
 
                 next = channel.ReceiveAsync(token);
-                var plan = await PlanVideoAsync(channel, source.Path, request.Model == "Anime", request.Shrink, next, token).ConfigureAwait(false);
+                var plan = await PlanVideoAsync(channel, source.Path, request, next, token).ConfigureAwait(false);
                 await channel.SendAsync(new RemoteMlMessage
                 {
                     Kind = "plan", Video = plan.Summary,
@@ -71,13 +71,13 @@ internal sealed partial class RemoteMlHost
         }
     }
 
-    private async Task<VideoEnhancePlan> PlanVideoAsync(RemoteMlChannel channel, string source, bool anime, int shrink, Task<RemoteMlMessage> next,
+    private async Task<VideoEnhancePlan> PlanVideoAsync(RemoteMlChannel channel, string source, RemoteMlMessage request, Task<RemoteMlMessage> next,
         CancellationToken cancellationToken)
     {
         var downloading = new RemoteMlLatestSender(channel, cancellationToken);
         try
         {
-            return await RunWhileConnectedAsync(token => _options.PlanVideoAsync(source, anime, shrink,
+            return await RunWhileConnectedAsync(token => _options.PlanVideoAsync(source, request.Model == "Anime", request.Shrink, request.Mp4,
                 new ImmediateProgress<double>(value => downloading.Post(new RemoteMlMessage { Kind = "download", Fraction = value })), token),
                 next, cancellationToken).ConfigureAwait(false);
         }

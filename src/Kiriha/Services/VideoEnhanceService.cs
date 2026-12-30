@@ -9,7 +9,7 @@ using System.Text.Json.Serialization;
 namespace Kiriha.Services;
 
 /// <summary>
-/// 動画を AI で拡大し、コマの間を補って、可逆圧縮の別ファイル（FFV1 の MKV）へ保存する。元の動画は変更しない。
+/// 動画を AI で拡大し、コマの間を補って、別ファイル（H.265 の MP4 か、可逆圧縮の FFV1 の MKV）へ保存する。元の動画は変更しない。
 /// 読み書きは別プロセスの ffmpeg に任せ、画素は無圧縮のままパイプで受け渡す（途中で圧縮し直さない）。
 /// </summary>
 internal static partial class VideoEnhanceService
@@ -23,6 +23,9 @@ internal static partial class VideoEnhanceService
 
     /// <summary>無圧縮の RGB に対する FFV1 の大きさの目安。拡大した絵は滑らかなので、普通の動画より縮む。</summary>
     private const double CompressionEstimate = 0.25;
+
+    /// <summary>MP4 の 1 画素あたりのビット数の目安。</summary>
+    private const double Mp4BitsPerPixel = 0.15;
 
     /// <summary>変換中に残しておく空き容量。使い切ると Windows やほかのアプリが止まる。</summary>
     private const long ReservedBytes = 2L * 1024 * 1024 * 1024;
@@ -89,10 +92,11 @@ internal static partial class VideoEnhanceService
 
     /// <summary>動画の情報を読み、何をどう変換するかを決める。</summary>
     /// <param name="shrink">先に縮小する大きさ（<see cref="ShrinkSizes"/> のどれか）。縮小しなければ 0。</param>
-    public static Task<VideoEnhancePlan> PlanAsync(string path, bool anime, int shrink, CancellationToken cancellationToken)
-        => RunJobAsync(token => ReadPlanAsync(path, anime, shrink, token), cancellationToken);
+    /// <param name="mp4">H.265 の MP4 で保存するか。違えば FFV1 の MKV。</param>
+    public static Task<VideoEnhancePlan> PlanAsync(string path, bool anime, int shrink, bool mp4, CancellationToken cancellationToken)
+        => RunJobAsync(token => ReadPlanAsync(path, anime, shrink, mp4, token), cancellationToken);
 
-    private static async Task<VideoEnhancePlan> ReadPlanAsync(string path, bool anime, int shrink, CancellationToken cancellationToken)
+    private static async Task<VideoEnhancePlan> ReadPlanAsync(string path, bool anime, int shrink, bool mp4, CancellationToken cancellationToken)
     {
         var source = Path.GetFullPath(path);
         NetworkAuthenticationError.ThrowIfDenied(source, automatic: false);
@@ -111,8 +115,8 @@ internal static partial class VideoEnhanceService
         }
 
         _ = ChooseProcessing(info.Width, info.Height, info.Rate.Value, shrink);
-        info = info with { Extras = await ResolveExtrasAsync(source, info.Extras, cancellationToken).ConfigureAwait(false) };
-        return CreatePlan(source, info, anime, FreeBytes(source), shrink);
+        info = info with { Extras = await ResolveExtrasAsync(source, info.Extras, mp4, cancellationToken).ConfigureAwait(false) };
+        return CreatePlan(source, info, anime, FreeBytes(source), shrink, mp4);
     }
 
     /// <summary>コマごとの時刻（1 行に「pts,dts」。無い値は N/A）から、長さと一定のコマ数を決める。</summary>
@@ -154,20 +158,18 @@ internal static partial class VideoEnhanceService
     }
 
     /// <summary>
-    /// 音声と字幕を MKV へ保存できるか、1 本ずつ実際に試して決める。そのまま写せない音声は伸長した PCM（音は同じ）にし、
-    /// それもできないものは除く。
+    /// 音声と字幕を保存できるか、1 本ずつ実際に試して決める。候補が全部だめなものは除く。
     /// </summary>
     private static async Task<IReadOnlyList<VideoExtraStream>> ResolveExtrasAsync(string source, IReadOnlyList<VideoExtraStream> extras,
-        CancellationToken cancellationToken)
+        bool mp4, CancellationToken cancellationToken)
     {
         var result = new List<VideoExtraStream>();
         foreach (var extra in extras)
         {
             string? chosen = null;
-            string?[] candidates = extra.IsAudio ? ["copy", extra.LosslessEncoder] : [extra.Encoder];
-            foreach (var encoder in candidates.OfType<string>())
+            foreach (var encoder in StoreCandidates(extra, mp4))
             {
-                if (!await CanStoreAsync(source, extra, encoder, cancellationToken).ConfigureAwait(false)) continue;
+                if (!await CanStoreAsync(source, extra, encoder, mp4, cancellationToken).ConfigureAwait(false)) continue;
                 chosen = encoder;
                 break;
             }
@@ -178,20 +180,41 @@ internal static partial class VideoEnhanceService
         return result;
     }
 
-    private static async Task<bool> CanStoreAsync(string source, VideoExtraStream extra, string encoder, CancellationToken cancellationToken)
+    /// <summary>
+    /// 音声・字幕の保存の形式を、試す順に返す。MKV では、写せない音声を伸長した PCM（音は同じ）にする。
+    /// MP4 では、Kiriha と Windows 標準のプレーヤーで鳴る AAC と MP3（48 kHz・6 ch まで）だけを写し、ほかは AAC にする。
+    /// </summary>
+    internal static string[] StoreCandidates(VideoExtraStream extra, bool mp4) => (extra.IsAudio, mp4) switch
+    {
+        (true, true) => extra is { Codec: "aac" or "mp3", SampleRate: <= 48000, Channels: <= 6 } ? ["copy", Mp4AudioEncoder] : [Mp4AudioEncoder],
+        (true, false) => ["copy", extra.LosslessEncoder],
+        (false, true) => ["mov_text"],
+        (false, false) => extra.Encoder is { } encoder ? [encoder] : [],
+    };
+
+    private const string Mp4AudioEncoder = "aac";
+
+    /// <summary>
+    /// Windows の AAC デコーダーが受け付ける形（48 kHz・5.1 ch まで）。ffmpeg の「5.1」は back の配置で、AC-3 などの side の配置はこれに置き換わる。
+    /// </summary>
+    private const string Mp4AudioFormat = "aformat=sample_rates=48000|44100|32000|24000|22050|16000|12000|11025|8000"
+        + ":channel_layouts=mono|stereo|3.0|4.0|5.0|5.1";
+
+    private static async Task<bool> CanStoreAsync(string source, VideoExtraStream extra, string encoder, bool mp4, CancellationToken cancellationToken)
     {
         try
         {
             await FfmpegProcess.ReadOutputAsync(VideoEnhanceFiles.Ffmpeg,
                 ["-hide_banner", "-nostdin", "-v", "error", .. InputLimits, "-i", "file:" + source,
                     "-map", $"0:{extra.Index}", "-c", encoder, .. extra.IsAudio ? (string[])["-frames:a", "1"] : ["-t", "0"],
-                    "-f", "matroska", "-y", "NUL"], cancellationToken).ConfigureAwait(false);
+                    .. mp4 && encoder == Mp4AudioEncoder ? (string[])["-af", Mp4AudioFormat] : [],
+                    "-f", mp4 ? "mp4" : "matroska", "-y", "NUL"], cancellationToken).ConfigureAwait(false);
             return true;
         }
         catch (IOException ex)
         {
             await Task.Run(() => EnsureReadable(source), cancellationToken).ConfigureAwait(false);
-            Logger.Log($"MKV へ保存できない形式です（{extra.Codec} → {encoder}）: {ex.Message}", LogLevel.Warning);
+            Logger.Log($"{(mp4 ? "MP4" : "MKV")} へ保存できない形式です（{extra.Codec} → {encoder}）: {ex.Message}", LogLevel.Warning);
             return false;
         }
     }
@@ -211,13 +234,15 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    internal static VideoEnhancePlan CreatePlan(string source, VideoSourceInfo info, bool anime, long freeBytes, int shrink = 0)
+    internal static VideoEnhancePlan CreatePlan(string source, VideoSourceInfo info, bool anime, long freeBytes, int shrink = 0,
+        bool mp4 = false)
     {
         if (info.IsUnsupported) throw new VideoEnhanceException("Text.VideoEnhance.Unsupported");
         var (scale, interpolate) = ChooseProcessing(info.Width, info.Height, info.Rate.Value, shrink);
         var (width, height) = Shrink(info.Width, info.Height, shrink);
         return new VideoEnhancePlan(source, info with { Width = width, Height = height }, anime, scale, interpolate, freeBytes)
         {
+            Mp4 = mp4,
             ShrunkFrom = width == info.Width && height == info.Height ? null : (info.Width, info.Height),
         };
     }
@@ -267,7 +292,9 @@ internal static partial class VideoEnhanceService
             {
                 var codec = Text(stream, "codec_name");
                 extras.Add(new VideoExtraStream(stream.GetProperty("index").GetInt32(), type == "audio", codec,
-                    codec == "mov_text" ? "srt" : "copy", Text(stream, "sample_fmt")));
+                    codec == "mov_text" ? "srt" : "copy", Text(stream, "sample_fmt"),
+                    int.TryParse(Text(stream, "sample_rate"), CultureInfo.InvariantCulture, out var sampleRate) ? sampleRate : 0,
+                    Number(stream, "channels")));
             }
 
             if (type != "video" || video is not null
@@ -469,7 +496,7 @@ internal static partial class VideoEnhanceService
     private static string Publish(string temporary, string source, VideoEnhanceSummary summary, CancellationToken cancellationToken)
     {
         using (var stream = new FileStream(temporary, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) stream.Flush(flushToDisk: true);
-        return GalleryMlService.PublishFile(temporary, source, summary.Label, ".mkv", cancellationToken);
+        return GalleryMlService.PublishFile(temporary, source, summary.Label, summary.Mp4 ? ".mp4" : ".mkv", cancellationToken);
     }
 
     /// <summary>
@@ -487,13 +514,12 @@ internal static partial class VideoEnhanceService
         var bytesPerSample = bits == 8 ? 1 : 2;
         var sourceLayout = VideoFrameLayout.Create(info.Width, info.Height, align: plan.Scale == 1 && plan.Interpolate);
         var layout = VideoFrameLayout.Create(plan.OutputWidth, plan.OutputHeight, align: plan.Interpolate);
-        var rawInput = new byte[checked(info.Width * info.Height * 3 * bytesPerSample)];
-        var previousRaw = new byte[rawInput.Length];
         var outputBytes = checked(plan.OutputWidth * plan.OutputHeight * 3 * bytesPerSample);
-        var source = new float[checked(sourceLayout.PlaneSize * 3)];
-        var current = new float[checked(layout.PlaneSize * 3)];
-        var previous = plan.Interpolate ? new float[current.Length] : [];
-        var middle = plan.Interpolate ? new float[current.Length] : [];
+        var spare = new float[checked(sourceLayout.PlaneSize * 3)];
+        var frameLength = checked(layout.PlaneSize * 3);
+        var upscaled = plan.Scale == 2 ? new float[frameLength] : [];
+        var previous = plan.Interpolate ? new float[frameLength] : [];
+        var middle = plan.Interpolate ? new float[frameLength] : [];
         float[] previousThumbnail = [];
 
         using var decoder = new FfmpegProcess(VideoEnhanceFiles.Ffmpeg, DecodeArguments(plan), readsInput: false, writesOutput: true);
@@ -514,31 +540,32 @@ internal static partial class VideoEnhanceService
         var clock = Stopwatch.StartNew();
         var lastCheck = TimeSpan.Zero;
         long frames = 0;
-        while (await decoder.ReadFrameAsync(rawInput, cancellationToken).ConfigureAwait(false))
+        await using var reader = new FrameReader(decoder, info, sourceLayout, needsThumbnail: plan.Interpolate, cancellationToken);
+        reader.Start(new float[spare.Length]);
+        while (await reader.TakeAsync().ConfigureAwait(false) is { } input)
         {
-            var repeated = frames > 0 && rawInput.AsSpan().SequenceEqual(previousRaw);
-            if (repeated)
+            if (input.IsRepeated)
             {
+                reader.Start(input.Pixels);
                 if (plan.Interpolate) await writer.RepeatAsync(cancellationToken).ConfigureAwait(false);
                 await writer.RepeatAsync(cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                float[] thumbnail;
+                // GPU が計算している間に、次のコマの読み取りと準備を進める。
+                reader.Start(spare);
+                var current = plan.Scale == 1 ? input.Pixels : upscaled;
                 var hasMiddle = false;
                 using (await GalleryMlService.AcquireComputeAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    var target = plan.Scale == 1 ? current : source;
-                    VideoFrameMath.Load(rawInput, info.Width, info.Height, bits, target, sourceLayout);
-                    thumbnail = VideoFrameMath.Thumbnail(target, sourceLayout);
-                    var interpolates = plan.Interpolate && frames > 0 && !VideoFrameMath.IsSceneChange(previousThumbnail, thumbnail);
-                    var (before, after) = (previous, current);
+                    var interpolates = plan.Interpolate && frames > 0 && !VideoFrameMath.IsSceneChange(previousThumbnail, input.Thumbnail);
+                    var before = previous;
                     runner.Run(models =>
                     {
-                        models.Upscaler?.Run(source, after, layout, cancellationToken);
+                        models.Upscaler?.Run(input.Pixels, current, layout, cancellationToken);
                         if (models.Interpolator is not { } interpolator) return;
-                        VideoFrameMath.FillPadding(after, layout);
-                        if (interpolates) interpolator.Run(before, after, middle, cancellationToken);
+                        VideoFrameMath.FillPadding(current, layout);
+                        if (interpolates) interpolator.Run(before, current, middle, cancellationToken);
                     }, cancellationToken);
                     hasMiddle = interpolates;
                 }
@@ -549,11 +576,15 @@ internal static partial class VideoEnhanceService
                     else await writer.RepeatAsync(cancellationToken).ConfigureAwait(false);
                 }
 
-                var frame = current;
-                await writer.WriteAsync(buffer => VideoFrameMath.Store(frame, layout, bits, buffer), cancellationToken).ConfigureAwait(false);
-                previousThumbnail = thumbnail;
-                if (plan.Interpolate) (previous, current) = (current, previous);
-                (previousRaw, rawInput) = (rawInput, previousRaw);
+                await writer.WriteAsync(buffer => VideoFrameMath.Store(current, layout, bits, buffer), cancellationToken).ConfigureAwait(false);
+                previousThumbnail = input.Thumbnail;
+                spare = input.Pixels;
+                if (plan.Interpolate)
+                {
+                    if (plan.Scale == 1) spare = previous;
+                    else upscaled = previous;
+                    previous = current;
+                }
             }
 
             frames++;
@@ -624,7 +655,7 @@ internal static partial class VideoEnhanceService
     internal static string[] EncodeArguments(VideoEnhancePlan plan, string output)
     {
         var info = plan.Info;
-        var color = "setparams=range=pc:colorspace=gbr"
+        var color = (plan.Mp4 ? Mp4Filter(plan) : "setparams=range=pc:colorspace=gbr")
             + (info.Primaries is null ? "" : ":color_primaries=" + info.Primaries)
             + (info.Transfer is null ? "" : ":color_trc=" + info.Transfer)
             + $",setsar={info.SampleAspect}";
@@ -632,28 +663,44 @@ internal static partial class VideoEnhanceService
             "-f", "rawvideo", "-pixel_format", PixelFormat(info.BitDepth), "-video_size", $"{plan.OutputWidth}x{plan.OutputHeight}",
             "-framerate", plan.OutputRate.ToString(), "-i", "pipe:0",
             .. InputLimits, "-i", "file:" + plan.Source, "-map_metadata", "1", "-map_chapters", "1", "-map", "0:v:0",
-            "-c", "copy", "-c:v", "ffv1", "-level", "3", "-coder", "range_def", "-context", "0", "-g", "1", "-slices", "16", "-slicecrc", "1",
-            "-vf", color, "-pix_fmt", info.BitDepth == 8 ? "bgr0" : PixelFormat(info.BitDepth)];
+            "-c", "copy", "-vf", color, .. plan.Mp4
+                ? (string[])["-c:v", "libx265", "-preset", "medium", "-crf", "16", "-tag:v", "hvc1", "-x265-params", "log-level=error",
+                    "-g", Math.Max(1, (int)Math.Round(plan.OutputRate.Value * 2)).ToString(CultureInfo.InvariantCulture), "-pix_fmt", Mp4PixelFormat(info)]
+                : ["-c:v", "ffv1", "-level", "3", "-coder", "range_def", "-context", "0", "-g", "1", "-slices", "16", "-slicecrc", "1",
+                    "-pix_fmt", info.BitDepth == 8 ? "bgr0" : PixelFormat(info.BitDepth)]];
         var number = 0;
         foreach (var extra in info.Extras)
         {
             if (extra.Encoder is null) continue;
             arguments.AddRange(["-map", $"1:{extra.Index}", $"-c:{++number}", extra.Encoder]);
+            if (plan.Mp4 && extra.Encoder == Mp4AudioEncoder) arguments.AddRange([$"-b:{number}", "320k", $"-filter:{number}", Mp4AudioFormat]);
         }
 
-        arguments.AddRange(["-map", "1:t?", "-f", "matroska", "-y", "file:" + output, .. AlignmentOutput(info, input: 1)]);
+        arguments.AddRange([.. plan.Mp4 ? (string[])["-f", "mp4"] : ["-map", "1:t?", "-f", "matroska"], "-y", "file:" + output, .. AlignmentOutput(info, input: 1)]);
         return [.. arguments];
     }
+
+    /// <summary>
+    /// Windows の HEVC で再生できる形（YUV 4:2:0、BT.709。8 bit を超える動画は 10 bit）にする。4:2:0 は辺が偶数でないと保存できないので、奇数なら端の 1 画素を落とす。
+    /// </summary>
+    private static string Mp4Filter(VideoEnhancePlan plan)
+    {
+        var crop = plan.OutputWidth % 2 == 0 && plan.OutputHeight % 2 == 0 ? "" : "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,";
+        return crop + "scale=out_color_matrix=bt709:out_range=tv:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,format=" + Mp4PixelFormat(plan.Info) + ","
+            + "setparams=range=tv:colorspace=bt709";
+    }
+
+    private static string Mp4PixelFormat(VideoSourceInfo info) => info.BitDepth == 8 ? "yuv420p" : "yuv420p10le";
 
     private static string PixelFormat(int bits) => bits == 8 ? "gbrp" : $"gbrp{bits}le";
 
     private static long EstimateBytes(VideoEnhancePlan plan)
-        => (long)((double)plan.OutputWidth * plan.OutputHeight * 3 * plan.Info.BitDepth / 8
-                  * plan.OutputRate.Value * plan.Info.Duration * CompressionEstimate);
+        => (long)((double)plan.OutputWidth * plan.OutputHeight * plan.OutputRate.Value * plan.Info.Duration / 8
+                  * (plan.Mp4 ? Mp4BitsPerPixel : 3 * plan.Info.BitDepth * CompressionEstimate));
 
     internal static VideoEnhanceSummary Summarize(VideoEnhancePlan plan)
         => new(plan.Info.Width, plan.Info.Height, plan.Info.Rate.Value, plan.Scale, plan.Interpolate, EstimateBytes(plan),
-            plan.Info.Extras.Any(extra => extra.Encoder is null), plan.ShrunkFrom?.Width ?? 0, plan.ShrunkFrom?.Height ?? 0);
+            plan.Info.Extras.Any(extra => extra.Encoder is null), plan.ShrunkFrom?.Width ?? 0, plan.ShrunkFrom?.Height ?? 0, plan.Mp4);
 
     /// <summary>容量が足りずに途中で止まる見込みか。確認の画面で知らせる。</summary>
     internal static bool MayRunOutOfSpace(long estimatedBytes, long freeBytes)
@@ -851,6 +898,42 @@ internal static partial class VideoEnhanceService
         }
     }
 
+    /// <param name="Pixels">0～1 の値にした画素。前のコマと同じなら書き込まない。</param>
+    /// <param name="Thumbnail">場面の比較に使う縮小画像。使わなければ空。</param>
+    private sealed record InputFrame(float[] Pixels, float[] Thumbnail, bool IsRepeated);
+
+    /// <summary>計算と並行して、次のコマを 1 枚だけ先に読み、推論に渡せる形にしておく。</summary>
+    private sealed class FrameReader(FfmpegProcess decoder, VideoSourceInfo info, VideoFrameLayout layout, bool needsThumbnail,
+        CancellationToken cancellationToken) : IAsyncDisposable
+    {
+        private byte[] _raw = new byte[checked(info.Width * info.Height * 3 * (info.BitDepth == 8 ? 1 : 2))];
+        private byte[] _previous = [];
+        private Task<InputFrame?> _pending = Task.FromResult<InputFrame?>(null);
+
+        /// <summary><paramref name="pixels"/> へ次のコマを読み始める。前に始めた分を受け取ってから呼ぶ。</summary>
+        public void Start(float[] pixels) => _pending = Task.Run(() => ReadAsync(pixels), CancellationToken.None);
+
+        /// <summary>始めておいたコマを受け取る。終わりなら null。</summary>
+        public Task<InputFrame?> TakeAsync() => _pending;
+
+        private async Task<InputFrame?> ReadAsync(float[] pixels)
+        {
+            if (!await decoder.ReadFrameAsync(_raw, cancellationToken).ConfigureAwait(false)) return null;
+            if (_raw.AsSpan().SequenceEqual(_previous)) return new(pixels, [], IsRepeated: true);
+            VideoFrameMath.Load(_raw, info.Width, info.Height, info.BitDepth, pixels, layout);
+            (_previous, _raw) = (_raw, _previous.Length == 0 ? new byte[_raw.Length] : _previous);
+            return new(pixels, needsThumbnail ? VideoFrameMath.Thumbnail(pixels, layout) : [], IsRepeated: false);
+        }
+
+        /// <summary>途中でやめたときは、読みかけのコマを ffmpeg ごと止めて待つ。</summary>
+        public async ValueTask DisposeAsync()
+        {
+            if (!_pending.IsCompleted) decoder.Stop();
+            try { await _pending.ConfigureAwait(false); }
+            catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException) { }
+        }
+    }
+
     /// <summary>計算と書き込みを並行させるため、2 枚の領域を交互に使って ffmpeg へ渡す。</summary>
     private sealed class FrameWriter(FfmpegProcess encoder, int length) : IAsyncDisposable
     {
@@ -1011,7 +1094,8 @@ internal sealed record VideoSourceInfo(int StreamIndex, int Width, int Height, i
 
 /// <summary>映像と一緒に保存する音声・字幕。</summary>
 /// <param name="Encoder">保存の形式。そのまま写すなら copy、保存できなければ null。</param>
-internal sealed record VideoExtraStream(int Index, bool IsAudio, string Codec, string? Encoder, string SampleFormat)
+internal sealed record VideoExtraStream(int Index, bool IsAudio, string Codec, string? Encoder, string SampleFormat,
+    int SampleRate = 0, int Channels = 0)
 {
     /// <summary>伸長した値をそのまま持てる PCM。</summary>
     public string LosslessEncoder => SampleFormat switch
@@ -1030,6 +1114,9 @@ internal sealed record VideoEnhanceResult(string Path, bool IsIncomplete);
 /// <param name="Info">変換する動画の性質。先に縮小するなら、寸法は縮小した後のもの。</param>
 internal sealed record VideoEnhancePlan(string Source, VideoSourceInfo Info, bool Anime, int Scale, bool Interpolate, long FreeBytes)
 {
+    /// <summary>H.265 の MP4 で保存するか。違えば FFV1 の MKV。</summary>
+    public bool Mp4 { get; init; }
+
     /// <summary>先に縮小するときの、元の寸法。縮小しなければ null。</summary>
     public (int Width, int Height)? ShrunkFrom { get; init; }
 
@@ -1040,11 +1127,12 @@ internal sealed record VideoEnhancePlan(string Source, VideoSourceInfo Info, boo
 }
 
 /// <summary>確認の画面と保存する名前に使う、変換の内容。別の PC に任せたときは、その PC から届く。</summary>
-/// <param name="TracksDropped">MKV に入れられず、除く音声か字幕があるか。</param>
+/// <param name="TracksDropped">保存の形式に入れられず、除く音声か字幕があるか。</param>
 /// <param name="OriginalWidth">先に縮小するときの、元の幅。縮小しなければ 0。</param>
 /// <param name="OriginalHeight">先に縮小するときの、元の高さ。縮小しなければ 0。</param>
+/// <param name="Mp4">H.265 の MP4 で保存するか。違えば FFV1 の MKV。</param>
 internal sealed record VideoEnhanceSummary(int Width, int Height, double Rate, int Scale, bool Interpolate, long EstimatedBytes, bool TracksDropped,
-    int OriginalWidth = 0, int OriginalHeight = 0)
+    int OriginalWidth = 0, int OriginalHeight = 0, bool Mp4 = false)
 {
     private bool IsShrunk => OriginalWidth > 0;
 

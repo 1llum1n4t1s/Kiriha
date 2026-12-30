@@ -426,6 +426,7 @@
   <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">再生位置</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">早送り（→）</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">この動画は再生できません（対応するコーデックが見つかりませんでした）</x:String>
+  <x:String x:Key="Text.Video.NoPicture" xml:space="preserve">映像を表示できません（映像が無いか、対応するコーデックが見つかりませんでした）</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">再生 / 一時停止 (Space)</x:String>
   <x:String x:Key="Text.Video.MuteTip" xml:space="preserve">ミュート</x:String>
   <x:String x:Key="Text.Video.VolumeTip" xml:space="preserve">音量</x:String>
@@ -545,13 +546,15 @@
 動画の種類: {3}
 保存サイズの目安: 約 {4}（空き {5}）
 
-元の動画は残し、画質を落とさない可逆圧縮（FFV1 の MKV）で同じフォルダーへ保存します。Kiriha と Windows 標準のプレーヤーでは再生できないため、VLC などで開いてください。長い動画では何時間もかかります。</x:String>
+{6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">元の動画は残し、高画質の MP4（H.265）で同じフォルダーへ保存します。Kiriha と Windows 標準のプレーヤーで再生できます。長い動画では何時間もかかります。MP4 の映像が出ない PC では、Microsoft Store の「HEVC ビデオ拡張機能」が必要です。</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">元の動画は残し、画質を落とさない可逆圧縮（FFV1 の MKV）で同じフォルダーへ保存します。Kiriha と Windows 標準のプレーヤーでは再生できないため、VLC などで開いてください。長い動画では何時間もかかります。</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">空き容量が足りない可能性があります。</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0}（{1}）
 {2} へ送って高画質化します。
 動画の種類: {3}
 
-元の動画は残し、画質を落とさない可逆圧縮（FFV1 の MKV）で同じフォルダーへ保存します。Kiriha と Windows 標準のプレーヤーでは再生できないため、VLC などで開いてください。長い動画では何時間もかかります。できた動画は元よりずっと大きいため、受け取りにも時間がかかります。</x:String>
+{4}</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0} の空き容量が足りない可能性があります。</x:String>
   <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">{0} につながらないため、この PC で処理します。</x:String>
   <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">{0} へ動画を送信中… {1:P0}</x:String>
@@ -574,12 +577,15 @@
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">元の動画を最後まで読み取れなかった可能性があります。長さを確かめるまで、元の動画を消さないでください。</x:String>
   <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">動画を読み取れませんでした。ファイルが壊れている可能性があります。</x:String>
   <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">取得したファイルが正しくありませんでした。時間をおいてやり直してください。</x:String>
-  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">一部の音声または字幕は MKV に入れられない形式のため、保存されません。</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">一部の音声または字幕は {0} に入れられない形式のため、保存されません。</x:String>
   <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">開始</x:String>
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">動画の種類</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">実写・一般</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">アニメ・イラスト</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">ギャラリーかビューアーで動画を開き、「高画質化」を押すと始まります。演算は「演算する PC」で選んだ PC で行います。色とコマは圧縮し直さず、音声はそのまま写します。</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">保存形式</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4（H.265）</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV（FFV1・可逆圧縮、再生には VLC などが必要）</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">ギャラリーかビューアーで動画を開き、「高画質化」を押すと始まります。演算は「演算する PC」で選んだ PC で行います。MP4 の映像が出ない PC では、Microsoft Store の「HEVC ビデオ拡張機能」が必要です。</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU の貸し出し</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">ほかの PC にこの PC の GPU を貸す</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">許可した PC の超解像と動画の高画質化を、Kiriha の起動中にこの PC で処理します。受け取った画像はファイルに保存しません。動画は処理の間だけ一時ファイルに置き、終わったら消します。Windows のファイアウォールの確認が出たら許可してください。</x:String>

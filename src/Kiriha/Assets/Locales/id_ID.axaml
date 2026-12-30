@@ -426,6 +426,7 @@
   <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">Posisi pemutaran</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">Maju cepat (panah kanan)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">Video ini tidak dapat diputar (tidak ada codec yang cocok)</x:String>
+  <x:String x:Key="Text.Video.NoPicture" xml:space="preserve">Gambar tidak dapat ditampilkan (tidak ada trek video atau codec yang cocok tidak ditemukan)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">Putar / jeda (Spasi)</x:String>
   <x:String x:Key="Text.Video.MuteTip" xml:space="preserve">Bisukan</x:String>
   <x:String x:Key="Text.Video.VolumeTip" xml:space="preserve">Volume</x:String>
@@ -545,13 +546,15 @@
 Jenis video: {3}
 Perkiraan ukuran: sekitar {4} (kosong: {5})
 
-Video asli tetap ada, dan hasilnya disimpan di folder yang sama dengan kompresi tanpa kehilangan (FFV1 dalam MKV). Kiriha dan pemutar standar Windows tidak dapat memutarnya, jadi buka dengan VLC atau sejenisnya. Video panjang memerlukan waktu berjam-jam.</x:String>
+{6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">Video asli tetap ada, dan hasilnya disimpan di folder yang sama sebagai MP4 (H.265) berkualitas tinggi yang dapat diputar di Kiriha dan pemutar standar Windows. Video panjang memerlukan waktu berjam-jam. Jika gambar MP4 tidak muncul di suatu PC, PC itu memerlukan “HEVC Video Extensions” dari Microsoft Store.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">Video asli tetap ada, dan hasilnya disimpan di folder yang sama dengan kompresi tanpa kehilangan (FFV1 dalam MKV). Kiriha dan pemutar standar Windows tidak dapat memutarnya, jadi buka dengan VLC atau sejenisnya. Video panjang memerlukan waktu berjam-jam.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Ruang kosong mungkin tidak cukup.</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
 Video dikirim ke {2} dan ditingkatkan di sana.
 Jenis video: {3}
 
-Video asli tetap ada, dan hasilnya disimpan di folder yang sama dengan kompresi tanpa kehilangan (FFV1 dalam MKV). Kiriha dan pemutar standar Windows tidak dapat memutarnya, jadi buka dengan VLC atau sejenisnya. Video panjang memerlukan waktu berjam-jam. Video hasilnya jauh lebih besar daripada aslinya, jadi penerimaannya juga memerlukan waktu.</x:String>
+{4}</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">Ruang kosong di {0} mungkin tidak cukup.</x:String>
   <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">Tidak dapat menghubungi {0}, jadi video akan diproses di PC ini.</x:String>
   <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">Mengirim video ke {0}… {1:P0}</x:String>
@@ -574,12 +577,15 @@ Pilih ukuran pengecilan. 1080p menjadi sekitar 4K, dan 720p menjadi sekitar 1440
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Video asli mungkin tidak terbaca sampai akhir. Periksa durasinya sebelum menghapus video asli.</x:String>
   <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">Video tidak dapat dibaca. File mungkin rusak.</x:String>
   <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">File yang diunduh tidak valid. Coba lagi nanti.</x:String>
-  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">Beberapa trek audio atau subtitel tidak dapat disimpan dalam MKV dan akan dilewati.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">Beberapa trek audio atau subtitel tidak dapat disimpan dalam {0} dan akan dilewati.</x:String>
   <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">Mulai</x:String>
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Jenis video</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Rekaman nyata / umum</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / ilustrasi</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Buka video di galeri atau penampil, lalu tekan “Tingkatkan”. Pemrosesan dilakukan di PC yang dipilih pada “PC yang memproses”. Gambar tidak pernah dikompresi ulang dengan kehilangan, dan audio disalin apa adanya.</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Format penyimpanan</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, tanpa kehilangan; perlu VLC atau sejenisnya)</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Buka video di galeri atau penampil, lalu tekan “Tingkatkan”. Pemrosesan dilakukan di PC yang dipilih pada “PC yang memproses”. Jika gambar MP4 tidak muncul di suatu PC, PC itu memerlukan “HEVC Video Extensions” dari Microsoft Store.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Peminjaman GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Pinjamkan GPU PC ini ke PC lain</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Memperbesar gambar dan meningkatkan video untuk PC yang Anda izinkan selama Kiriha berjalan. Gambar yang diterima tidak disimpan ke file. Video disimpan di file sementara hanya selama diproses, lalu dihapus. Jika Windows Firewall bertanya, izinkan akses.</x:String>

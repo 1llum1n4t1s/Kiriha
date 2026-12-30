@@ -426,6 +426,7 @@
   <x:String x:Key="Text.Video.SeekTip" xml:space="preserve">Posisyon ng pag-playback</x:String>
   <x:String x:Key="Text.Video.SeekForward" xml:space="preserve">I-fast forward (kanang arrow)</x:String>
   <x:String x:Key="Text.Video.Unavailable" xml:space="preserve">Hindi mapatugtog ang video na ito (walang natagpuang tugmang codec)</x:String>
+  <x:String x:Key="Text.Video.NoPicture" xml:space="preserve">Hindi maipakita ang larawan (walang video track o walang nakitang tugmang codec)</x:String>
   <x:String x:Key="Text.Video.PlayPauseTip" xml:space="preserve">Patugtugin / i-pause (Space)</x:String>
   <x:String x:Key="Text.Video.MuteTip" xml:space="preserve">I-mute</x:String>
   <x:String x:Key="Text.Video.VolumeTip" xml:space="preserve">Lakas ng tunog</x:String>
@@ -545,13 +546,15 @@
 Uri ng video: {3}
 Tinatayang laki: mga {4} (libre: {5})
 
-Mananatili ang orihinal, at ise-save ang resulta sa parehong folder nang walang nawawalang kalidad (FFV1 sa MKV). Hindi ito mape-play ng Kiriha at ng karaniwang player ng Windows, kaya buksan sa VLC o katulad. Inaabot ng maraming oras ang mahahabang video.</x:String>
+{6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">Mananatili ang orihinal, at ise-save ang resulta sa parehong folder bilang de-kalidad na MP4 (H.265) na mape-play ng Kiriha at ng karaniwang player ng Windows. Inaabot ng maraming oras ang mahahabang video. Kung walang larawang lumalabas sa MP4 sa isang PC, kailangan nito ang “HEVC Video Extensions” mula sa Microsoft Store.</x:String>
+  <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">Mananatili ang orihinal, at ise-save ang resulta sa parehong folder nang walang nawawalang kalidad (FFV1 sa MKV). Hindi ito mape-play ng Kiriha at ng karaniwang player ng Windows, kaya buksan sa VLC o katulad. Inaabot ng maraming oras ang mahahabang video.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Maaaring kulang ang libreng espasyo.</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
 Ipapadala ang video sa {2} at doon pagagandahin.
 Uri ng video: {3}
 
-Mananatili ang orihinal, at ise-save ang resulta sa parehong folder nang walang nawawalang kalidad (FFV1 sa MKV). Hindi ito mape-play ng Kiriha at ng karaniwang player ng Windows, kaya buksan sa VLC o katulad. Inaabot ng maraming oras ang mahahabang video. Mas malaki nang husto ang natapos na video kaysa sa orihinal, kaya matagal din ang pagtanggap nito.</x:String>
+{4}</x:String>
   <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">Maaaring kulang ang libreng espasyo sa {0}.</x:String>
   <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">Hindi makakonekta sa {0}, kaya sa PC na ito ipoproseso ang video.</x:String>
   <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">Ipinapadala ang video sa {0}… {1:P0}</x:String>
@@ -574,12 +577,15 @@ Piliin ang laki na pagliliitan. Ang 1080p ay magiging mga 4K, at ang 720p ay mag
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Maaaring hindi nabasa hanggang dulo ang orihinal. Suriin ang haba bago burahin ang orihinal.</x:String>
   <x:String x:Key="Text.VideoEnhance.ReadFailed" xml:space="preserve">Hindi mabasa ang video. Maaaring sira ang file.</x:String>
   <x:String x:Key="Text.VideoEnhance.DownloadFailed" xml:space="preserve">May na-download na file na hindi wasto. Subukan muli mamaya.</x:String>
-  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">May mga audio o subtitle track na hindi maisisilid sa MKV at hindi mase-save.</x:String>
+  <x:String x:Key="Text.VideoEnhance.TracksDropped" xml:space="preserve">May mga audio o subtitle track na hindi maisisilid sa {0} at hindi mase-save.</x:String>
   <x:String x:Key="Text.VideoEnhance.Start" xml:space="preserve">Simulan</x:String>
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Uri ng video</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Totoong kuha / pangkalahatan</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / ilustrasyon</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Magbukas ng video sa gallery o viewer at pindutin ang “Pagandahin”. Ginagawa ang pagproseso sa PC na pinili sa “PC na magpoproseso”. Hindi nire-recompress nang may bawas ang larawan, at kinokopya ang audio nang walang pagbabago.</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Format ng pag-save</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
+  <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, walang nawawalang kalidad; kailangan ng VLC o katulad)</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Magbukas ng video sa gallery o viewer at pindutin ang “Pagandahin”. Ginagawa ang pagproseso sa PC na pinili sa “PC na magpoproseso”. Kung walang larawang lumalabas sa MP4 sa isang PC, kailangan nito ang “HEVC Video Extensions” mula sa Microsoft Store.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Pagpapahiram ng GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Ipahiram ang GPU ng PC na ito sa ibang PC</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Nagpapalaki ng mga larawan at nagpapaganda ng mga video para sa mga PC na pinayagan mo habang tumatakbo ang Kiriha. Hindi sine-save sa file ang mga natanggap na larawan. Nasa pansamantalang file lang ang mga video habang pinoproseso, at binubura pagkatapos. Kung magtanong ang Windows Firewall, payagan ang access.</x:String>

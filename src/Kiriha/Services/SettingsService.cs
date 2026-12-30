@@ -236,6 +236,9 @@ public sealed class AppSettings
     /// <summary>高画質化する動画の種類（General / Anime）。</summary>
     public string VideoEnhanceKind { get; set; } = "General";
 
+    /// <summary>高画質化した動画の保存形式（Mp4 = H.265 の MP4 / Lossless = FFV1 の MKV）。</summary>
+    public string VideoEnhanceFormat { get; set; } = "Mp4";
+
     /// <summary>超解像の演算を任せる PC の識別子（<see cref="GalleryMlHosts"/> の Id）。空ならこの PC で演算する。</summary>
     public string GalleryMlRemoteId { get; set; } = "";
 
