@@ -38,7 +38,7 @@ internal static partial class Program
             var help = IsHelpRequested(args);
             var installRoot = help ? null : InstallArguments.ParseInstallRoot(args, localAppData);
             using var payload = Assembly.GetExecutingAssembly().GetManifestResourceStream(PayloadName)
-                ?? throw new IOException("埋め込みのインストーラーがありません。");
+                ?? throw StartupErrorReporter.Tag(new IOException("埋め込みのインストーラーがありません。"));
             using var setupGuard = installRoot is null ? null : MutexLease.Acquire(mutexPrefix + ".Setup");
             var roots = installRoot is null ? [] : InstallRoots(installRoot, localAppData);
             using var applicationGuard = installRoot is null ? null : StopAndLockApplication(roots, mutexPrefix + ".SingleInstance");
@@ -48,15 +48,19 @@ internal static partial class Program
                 SetupUserDataBackup.Prepare(localAppData);
                 using var restarted = FindInstalledApplications(roots);
                 if (restarted.Items.Count != 0)
-                    throw new IOException("データ保全中に Kiriha が再起動しました。終了してから再実行してください。");
+                    throw StartupErrorReporter.Tag(new IOException("データ保全中に Kiriha が再起動しました。終了してから再実行してください。"),
+                        "Text.Startup.Detail.AppNotExited");
                 if (installRoot.Equals(StorageLayout.App(localAppData), StringComparison.OrdinalIgnoreCase))
                     StorageLayout.RelocateInstall(localAppData);
                 else if (StorageLayout.UsesLegacyStorage(localAppData))
-                    throw new IOException("旧インストールが残っています。先に既定の保存先へセットアップしてください。");
+                    throw StartupErrorReporter.Tag(new IOException("旧インストールが残っています。先に既定の保存先へセットアップしてください。"),
+                        "Text.Startup.Detail.LegacyInstall");
             }
             var exitCode = RunPayload(payload, installRoot is null ? args : InstallArguments.PayloadArguments(args, installRoot));
             if (!help && exitCode != 0)
-                throw new IOException($"インストーラーが終了コード {exitCode} で終了しました。同じ Setup を再実行してください。移動済みのアプリは Kiriha\\App\\current に保持しています。");
+                throw StartupErrorReporter.Tag(
+                    new IOException($"インストーラーが終了コード {exitCode} で終了しました。同じ Setup を再実行してください。移動済みのアプリは Kiriha\\App\\current に保持しています。"),
+                    "Text.Startup.Detail.InstallerExit", exitCode.ToString());
             if (!help && exitCode == 0)
             {
                 InstallRegistrationMigration.VerifyAndRepair(installRoot!, StorageLayout.Root(localAppData), currentUser);
@@ -74,7 +78,8 @@ internal static partial class Program
                             WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)
                         };
                         foreach (var argument in restartArgs) start.ArgumentList.Add(argument);
-                        using var process = Process.Start(start) ?? throw new IOException("保存先移行後のKirihaを起動できません。");
+                        using var process = Process.Start(start)
+                            ?? throw StartupErrorReporter.Tag(new IOException("保存先移行後のKirihaを起動できません。"), "Text.Startup.Detail.RestartFailed");
                     }
                 }
             }
@@ -103,7 +108,8 @@ internal static partial class Program
                 bool acquired;
                 try { acquired = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
                 catch (AbandonedMutexException) { acquired = true; }
-                if (!acquired) throw new IOException($"セットアップの排他待機が時間切れになりました: {name}");
+                if (!acquired)
+                    throw StartupErrorReporter.Tag(new IOException($"セットアップの排他待機が時間切れになりました: {name}"), "Text.Startup.Detail.Busy");
                 return new MutexLease(mutex);
             }
             catch { mutex.Dispose(); throw; }
@@ -129,7 +135,8 @@ internal static partial class Program
             foreach (var updater in updaters.Items)
             {
                 var result = WaitForSingleObject(updater.Handle, (uint)Math.Max(0, 30000 - (int)timer.ElapsedMilliseconds));
-                if (result == WaitTimeout) throw new IOException("更新処理が終了していないため、保存先を移動しませんでした。");
+                if (result == WaitTimeout)
+                    throw StartupErrorReporter.Tag(new IOException("更新処理が終了していないため、保存先を移動しませんでした。"), "Text.Startup.Detail.UpdaterRunning");
                 if (result != WaitObject0) throw new Win32Exception(Marshal.GetLastPInvokeError(), "更新処理の終了を確認できません。");
             }
         }
@@ -245,9 +252,10 @@ internal static partial class Program
                 if (WaitForSingleObject(process.Handle, 0) == WaitObject0) break;
                 GetWindowThreadProcessId(window, out var currentId);
                 if (currentId != process.Id)
-                    throw new IOException("終了対象のウィンドウが入れ替わりました。");
+                    throw StartupErrorReporter.Tag(new IOException("終了対象のウィンドウが入れ替わりました。"), "Text.Startup.Detail.AppNotExited");
                 var remaining = budget - (int)timer.ElapsedMilliseconds;
-                if (remaining <= 0) throw new IOException("Kiriha の終了待機が時間切れになりました。");
+                if (remaining <= 0)
+                    throw StartupErrorReporter.Tag(new IOException("Kiriha の終了待機が時間切れになりました。"), "Text.Startup.Detail.AppNotExited");
                 if (SendMessageTimeoutW(window, 0x0010, 0, 0, 0x0001 | 0x0002,
                     (uint)Math.Min(5000, remaining), out _) == 0 && WaitForSingleObject(process.Handle, 0) != WaitObject0)
                     throw new Win32Exception(Marshal.GetLastPInvokeError(), "Kiriha に終了要求を送信できません。");
@@ -257,7 +265,8 @@ internal static partial class Program
         {
             var remaining = Math.Max(0, budget - (int)timer.ElapsedMilliseconds);
             var status = WaitForSingleObject(process.Handle, (uint)remaining);
-            if (status == WaitTimeout) throw new IOException("Kiriha が終了しませんでした。終了してからセットアップを再実行してください。");
+            if (status == WaitTimeout)
+                throw StartupErrorReporter.Tag(new IOException("Kiriha が終了しませんでした。終了してからセットアップを再実行してください。"), "Text.Startup.Detail.AppNotExited");
             if (status != WaitObject0) throw new Win32Exception(Marshal.GetLastPInvokeError(), "Kiriha の終了を確認できません。");
         }
     }
@@ -285,10 +294,10 @@ internal static partial class Program
             EnsureSafePath(executable);
             using var verified = new FileStream(executable, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (!SHA256.HashData(verified).AsSpan().SequenceEqual(expected))
-                throw new IOException("埋め込みのインストーラーと展開内容が一致しません。");
+                throw StartupErrorReporter.Tag(new IOException("埋め込みのインストーラーと展開内容が一致しません。"));
             var start = new ProcessStartInfo(executable) { UseShellExecute = false, WorkingDirectory = Environment.CurrentDirectory };
             foreach (var arg in args) start.ArgumentList.Add(arg);
-            using var inner = Process.Start(start) ?? throw new IOException("インストーラーを起動できません。");
+            using var inner = Process.Start(start) ?? throw StartupErrorReporter.Tag(new IOException("インストーラーを起動できません。"));
             inner.WaitForExit();
             return inner.ExitCode;
         }
@@ -310,7 +319,7 @@ internal static partial class Program
         var temporaryRoot = Path.GetFullPath(Path.GetTempPath());
         EnsureSafePath(temporaryRoot);
         using var identity = WindowsIdentity.GetCurrent();
-        var sid = identity.User?.Value ?? throw new IOException("現在のユーザーを確認できません。");
+        var sid = identity.User?.Value ?? throw StartupErrorReporter.Tag(new IOException("現在のユーザーを確認できません。"));
         if (ConvertStringSecurityDescriptorToSecurityDescriptorW($"O:{sid}D:P(A;;FA;;;{sid})(A;;FA;;;SY)", 1, out var descriptor, out _) == 0)
             throw new Win32Exception(Marshal.GetLastPInvokeError(), "セットアップ用フォルダーの権限を構成できません。");
         try
@@ -327,7 +336,7 @@ internal static partial class Program
                 var error = Marshal.GetLastPInvokeError();
                 if (error != 183) throw new Win32Exception(error, "セットアップ用フォルダーを作成できません。");
             }
-            throw new IOException("セットアップ用の新しいフォルダーを確保できません。");
+            throw StartupErrorReporter.Tag(new IOException("セットアップ用の新しいフォルダーを確保できません。"));
         }
         finally { LocalFree(descriptor); }
     }

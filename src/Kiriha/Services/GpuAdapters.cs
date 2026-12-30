@@ -5,7 +5,6 @@ namespace Kiriha.Services;
 /// <summary>DirectML に渡す GPU の選択。</summary>
 internal static unsafe partial class GpuAdapters
 {
-    // DXGI_ADAPTER_DESC1 の大きさと、DedicatedVideoMemory・Flags の位置（64 bit）。
     private const int DescriptionBytes = 312, DedicatedOffset = 272, FlagsOffset = 304;
     private const uint SoftwareFlag = 2;
 
@@ -24,9 +23,7 @@ internal static unsafe partial class GpuAdapters
             for (var index = 0; ; index++)
             {
                 void* adapter;
-                // IDXGIFactory1::EnumAdapters1
                 if (((delegate* unmanaged<void*, uint, void**, int>)(*(void***)factory)[12])(factory, (uint)index, &adapter) < 0) return preferred;
-                // IDXGIAdapter1::GetDesc1
                 var result = ((delegate* unmanaged<void*, byte*, int>)(*(void***)adapter)[10])(adapter, description);
                 Release(adapter);
                 if (result < 0 || (*(uint*)(description + FlagsOffset) & SoftwareFlag) != 0) continue;

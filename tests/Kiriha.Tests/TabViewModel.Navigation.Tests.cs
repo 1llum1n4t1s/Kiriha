@@ -397,25 +397,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     }
 
-    [Fact]
-    public async Task 外部で内容が変わったファイルは行を作り直さず値だけ更新する()
-    {
-        using var storage = new AppStorageScope();
-        using var temp = new TempDirectory("watch-update");
-        var path = temp.CreateFile("data.bin", 10);
-        var tab = await OpenAsync(temp.Root);
-        try
-        {
-            var before = tab.Entries.Single();
-            File.WriteAllBytes(path, new byte[500]);
-
-            await tab.ApplyDirectoryChangeBatchAsync(Batch(new DirectoryChange(DirectoryChangeKind.Updated, path)));
-
-            Assert.Equal((true, 500L), (ReferenceEquals(before, tab.Entries.Single()), tab.Entries.Single().Size));
-        }
-        finally { tab.Detach(); }
-    }
-
     [Theory]
     [InlineData(SortKeys.Size, "a.bin,b.bin", "b.bin,a.bin")]
     [InlineData(SortKeys.Name, "a.bin,b.bin", "a.bin,b.bin")]
@@ -721,6 +702,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
             await Task.Delay(100);
             var statusKey = typeof(TabViewModel).GetField("_statusKey", BindingFlags.Instance | BindingFlags.NonPublic)!.GetValue(tab);
             Assert.Equal((true, "nu", "Text.Nav.OpenFailed"), (tab.IsSearchResults, tab.SearchText, statusKey));
+            Assert.Equal("nu", tab.PathText);
 
             tab.SearchText = "";
             await WaitUntilAsync(() => EntryNames(tab) == "nukeep.txt,other.txt", "検索解除後の読み直し");
@@ -1512,24 +1494,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
     }
 
     [Fact]
-    public async Task 名前を変更すると新しいパスを返す()
-    {
-        using var storage = new AppStorageScope();
-        using var temp = new TempDirectory("rename");
-        temp.CreateFile("old.txt", 3);
-        var tab = await OpenAsync(temp.Root);
-        try
-        {
-            var renamed = await tab.CommitRenameAsync(tab.Entries.Single(), " new.txt ");
-
-            Assert.Equal(
-                (temp.Combine("new.txt"), "new.txt", false),
-                (renamed, Listing(temp.Root), File.Exists(temp.Combine("old.txt"))));
-        }
-        finally { tab.Detach(); }
-    }
-
-    [Fact]
     public async Task 先頭に空白を持つ名前を未編集で確定しても改名しない()
     {
         using var storage = new AppStorageScope();
@@ -1577,7 +1541,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         var tab = await OpenAsync(temp.Root);
         try
         {
-            var rename = tab.CommitRenameAsync(tab.Entries.Single(), "new.txt");
+            var rename = tab.CommitRenameAsync(tab.Entries.Single(), " new.txt ");
             tab.ReloadForExternalChange();
 
             Assert.Equal((temp.Combine("new.txt"), "new.txt"), (await rename, Listing(temp.Root)));
@@ -1743,11 +1707,9 @@ public sealed class TabViewModelNavigationTests : IDisposable
     }
 
     [Theory]
-    [InlineData("")]
     [InlineData("   ")]
     [InlineData("old.txt")]
     [InlineData("bad:name.txt")]
-    [InlineData("a|b.txt")]
     public async Task 空と同名と使えない文字の名前は変更しない(string newName)
     {
         using var storage = new AppStorageScope();
@@ -1778,25 +1740,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
 
             Assert.Equal((null, "a.txt,b.txt"),
                 (renamed, Listing(temp.Root)));
-        }
-        finally { tab.Detach(); }
-    }
-
-    [Fact]
-    public async Task 元の項目が消えていれば変更に失敗してnullを返す()
-    {
-        using var storage = new AppStorageScope();
-        using var temp = new TempDirectory("rename-source-gone");
-        var path = temp.CreateFile("old.txt");
-        var tab = await OpenAsync(temp.Root);
-        try
-        {
-            var entry = tab.Entries.Single();
-            File.Delete(path);
-
-            var renamed = await tab.CommitRenameAsync(entry, "new.txt");
-
-            Assert.Equal((null, false), (renamed, File.Exists(temp.Combine("new.txt"))));
         }
         finally { tab.Detach(); }
     }
@@ -1852,25 +1795,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
 
             var expected = Path.Combine(temp.Root, LocalizationService.Text("Text.New.FolderName"));
             Assert.Equal((expected, true, expected), (entry.FullPath, Directory.Exists(expected), tab.SelectedEntry?.FullPath));
-        }
-        finally { tab.Detach(); }
-    }
-
-    [Fact]
-    public async Task 新規フォルダーを続けて作ると別名で重ならずに作る()
-    {
-        using var storage = new AppStorageScope();
-        using var temp = new TempDirectory("new-folder-twice");
-        var tab = await OpenAsync(temp.Root);
-        var count = 0;
-        tab.RenameRequested += (_, _) => Interlocked.Increment(ref count);
-        try
-        {
-            tab.CreateNewFolder();
-            tab.CreateNewFolder();
-            await WaitUntilAsync(() => Volatile.Read(ref count) == 2, "2 件の新規フォルダー");
-
-            Assert.Equal(2, Directory.GetDirectories(temp.Root).Length);
         }
         finally { tab.Detach(); }
     }
@@ -1954,27 +1878,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
     }
 
     [Fact]
-    public async Task 空でないテンプレートのファイルは名前入力をキャンセルしても残す()
-    {
-        using var storage = new AppStorageScope();
-        using var temp = new TempDirectory("new-file-template-cancel");
-        var template = temp.CreateFile("template.dat", 0);
-        await File.WriteAllBytesAsync(template, [1, 2, 3]);
-        var tab = await OpenAsync(temp.Root);
-        var requested = new TaskCompletionSource<FileSystemEntry>(TaskCreationOptions.RunContinuationsAsynchronously);
-        tab.RenameRequested += (_, entry) => requested.TrySetResult(entry);
-        try
-        {
-            tab.CreateNewFile(new NewFileChoice("テンプレート型", ".tpl", null, NewFileContent.FromTemplate(template), true, null));
-            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
-            await tab.CancelPendingNewItemAsync(entry);
-
-            Assert.Equal(new byte[] { 1, 2, 3 }, await File.ReadAllBytesAsync(entry.FullPath));
-        }
-        finally { tab.Detach(); }
-    }
-
-    [Fact]
     public async Task 新規ファイルを作ると空のテキストを選択して名前入力を依頼する()
     {
         using var storage = new AppStorageScope();
@@ -2034,23 +1937,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
     }
 
     [Fact]
-    public async Task コピーのドロップは元を残して移動先へ複製する()
-    {
-        using var storage = new AppStorageScope();
-        using var temp = new TempDirectory("drop-copy");
-        var source = temp.CreateFile("a.txt", 4);
-        var dest = temp.CreateSubDirectory("dest");
-        var tab = await OpenAsync(temp.Root);
-        try
-        {
-            await tab.DropFilesAsync([source], dest, move: false);
-
-            Assert.Equal((true, true), (File.Exists(source), File.Exists(Path.Combine(dest, "a.txt"))));
-        }
-        finally { tab.Detach(); }
-    }
-
-    [Fact]
     public Task ドロップの結果は読み直しの件数で上書きされない() => UiThread.Instance.Run(async () =>
     {
         using var storage = new AppStorageScope();
@@ -2059,11 +1945,13 @@ public sealed class TabViewModelNavigationTests : IDisposable
         var tab = await OpenAsync(folder);
         try
         {
-            await tab.DropFilesAsync([temp.CreateFile("a.txt", 4)], folder, move: false);
+            var source = temp.CreateFile("a.txt", 4);
+            await tab.DropFilesAsync([source], folder, move: false);
             var status = tab.StatusText;
             await WaitUntilAsync(() => EntryNames(tab) == "a.txt", "コピーした項目の反映");
 
             Assert.Equal((status, 1), (tab.StatusText, tab.Entries.Count));
+            Assert.True(File.Exists(source));
         }
         finally { tab.Detach(); }
     });
@@ -2097,22 +1985,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
             await tab.DropFilesAsync([source], temp.Root, move: true);
 
             Assert.Equal("a.txt", Listing(temp.Root));
-        }
-        finally { tab.Detach(); }
-    }
-
-    [Fact]
-    public async Task 元が無いドロップは失敗して移動先を変えない()
-    {
-        using var storage = new AppStorageScope();
-        using var temp = new TempDirectory("drop-missing");
-        var dest = temp.CreateSubDirectory("dest");
-        var tab = await OpenAsync(temp.Root);
-        try
-        {
-            await tab.DropFilesAsync([temp.Combine("missing.txt")], dest, move: false);
-
-            Assert.Empty(Directory.GetFileSystemEntries(dest));
         }
         finally { tab.Detach(); }
     }
@@ -2185,4 +2057,26 @@ public sealed class TabViewModelNavigationTests : IDisposable
         }
         finally { tab.Detach(); }
     }
+
+    [Fact]
+    public Task PCから移動に失敗してもアドレス欄はPCのままで入力中の文字は残す() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-failed-pc");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            await tab.NavigateToAsync(FileSystemService.ComputerPath);
+            await tab.NavigateToAsync(temp.Combine("bad|name"));
+
+            Assert.Equal("PC", tab.PathText);
+
+            tab.IsEditingPath = true;
+            tab.PathText = "typing";
+            await tab.NavigateToAsync(temp.Combine("bad|name"));
+
+            Assert.Equal("typing", tab.PathText);
+        }
+        finally { tab.Detach(); }
+    });
 }

@@ -493,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">यन्त्राधिगमयुक्ताः सुविधाः विन्यस्यन्ताम्।</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">चित्रस्य उच्चविभेदनम्</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML चित्रवर्धनं प्रयोजयतु</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">चित्राणि अस्मिन् PC मध्ये अथवा चिते PC मध्ये संसाध्यन्ते। अस्मिन् PC मध्ये संसाधने सति सक्रियकरणे चितं प्रतिमानम् अवतार्यते।</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">चित्राणि चलचित्राणि च अस्मिन् PC मध्ये अथवा चिते PC मध्ये संसाध्यन्ते। अस्मिन् PC मध्ये संसाधने सति सक्रियकरणे चितं प्रतिमानम् अवतार्यते।</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">अवतरणपरिमाणम्</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">निष्क्रियम्</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">सक्रियम्</x:String>
@@ -529,7 +529,7 @@
   <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">PC योजयतु…</x:String>
   <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">अपनयतु</x:String>
   <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">अन्येन PC इत्यनेन सम्पर्कः न शक्यश्चेत् अस्मिन् PC मध्ये संसाधयतु</x:String>
-  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">अन्यस्मिन् PC चिते मूलचित्रं गूढीकृत्य तस्मै प्रेष्यते, निर्मितं चित्रं च प्रत्यागच्छति। GPU स्मृतिप्रयोगः तस्य PC इत्यस्य विन्यासम् अनुसरति।</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">अन्यस्मिन् PC चिते मूलचित्रं चलचित्रं वा गूढीकृत्य तस्मै प्रेष्यते, निर्मितं फलं च प्रत्यागच्छति। GPU स्मृतिप्रयोगः तस्य PC इत्यस्य विन्यासम् अनुसरति।</x:String>
   <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">चलचित्रस्य उत्कर्षणम्</x:String>
   <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">उत्कर्षयतु</x:String>
   <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">चलचित्रं द्विगुणं वर्धयति, 30 fps यावत् चेत् चित्राणि द्विगुणीकरोति, पृथक् सञ्चिकायां रक्षति च</x:String>
@@ -547,6 +547,20 @@
 
 मूलं रक्ष्यते, फलं तस्मिन् एव पुटे हानिरहितसङ्कोचनेन (FFV1, MKV) रक्ष्यते। Kiriha तथा Windows इत्यस्य सामान्यवादकाः एतत् वादयितुं न शक्नुवन्ति, अतः VLC इत्यादिना उद्घाटयतु। दीर्घचलचित्राणि बहून् होरान् अपेक्षन्ते।</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">रिक्तस्थानम् अपर्याप्तं भवेत्।</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
+चलचित्रं {2} प्रति प्रेष्यते, तत्र च उत्कृष्यते।
+चलचित्रप्रकारः: {3}
+
+मूलं रक्ष्यते, फलं तस्मिन् एव पुटे हानिरहितसङ्कोचनेन (FFV1, MKV) रक्ष्यते। Kiriha तथा Windows इत्यस्य सामान्यवादकाः एतत् वादयितुं न शक्नुवन्ति, अतः VLC इत्यादिना उद्घाटयतु। दीर्घचलचित्राणि बहून् होरान् अपेक्षन्ते। निर्मितं चलचित्रं मूलात् बहु महत्तरम्, अतः ग्रहणम् अपि समयम् अपेक्षते।</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0} मध्ये रिक्तस्थानम् अपर्याप्तं भवेत्।</x:String>
+  <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">{0} इत्यनेन सम्पर्कः न शक्यः, अतः चलचित्रम् अस्मिन् PC मध्ये संसाध्यते।</x:String>
+  <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">{0} प्रति चलचित्रं प्रेष्यते… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteDownloading" xml:space="preserve">{0} आवश्यकसञ्चिकाः अवतारयति… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessing" xml:space="preserve">{0} मध्ये {1} उत्कृष्यते… {2:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessingRemaining" xml:space="preserve">{0} मध्ये {1} उत्कृष्यते… {2:P0} (शेषः प्रायः {3})</x:String>
+  <x:String x:Key="Text.VideoEnhance.Receiving" xml:space="preserve">{0} इत्यस्मात् चलचित्रं गृह्यते… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonSending" xml:space="preserve">प्रेष्यते {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonReceiving" xml:space="preserve">गृह्यते {0:P0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">रक्षितम्: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">उत्कर्षणं विफलम्: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">एतत् चलचित्ररूपं न समर्थितम् (HDR तथा पारदर्शकचलचित्राणि परिवर्तयितुं न शक्यन्ते)।</x:String>
@@ -562,10 +576,10 @@
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">चलचित्रप्रकारः</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">वास्तविकम् / सामान्यम्</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">एनिमे / चित्रणम्</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">चित्रशालायां दर्शके वा चलचित्रम् उद्घाट्य “उत्कर्षयतु” इति नुदतु। गणना सर्वदा अस्मिन् सङ्गणके भवति। चित्रं हानिसहितं पुनः न सङ्कोच्यते, ध्वनिः यथावत् प्रतिलिख्यते।</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">चित्रशालायां दर्शके वा चलचित्रम् उद्घाट्य “उत्कर्षयतु” इति नुदतु। गणना “संसाधनं कुर्वत् PC” इत्यत्र चिते सङ्गणके भवति। चित्रं हानिसहितं पुनः न सङ्कोच्यते, ध्वनिः यथावत् प्रतिलिख्यते।</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU-दानम्</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">अस्य PC इत्यस्य GPU अन्येभ्यः PC इत्येभ्यः ददातु</x:String>
-  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha चलति तावत् अनुमतानां PC इत्येषां चित्राणि वर्धयति। प्राप्तानि चित्राणि सञ्चिकासु न रक्ष्यन्ते। Windows Firewall पृच्छति चेत् प्रवेशम् अनुमन्यताम्।</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha चलति तावत् अनुमतानां PC इत्येषां चित्राणि वर्धयति चलचित्राणि च उत्कर्षयति। प्राप्तानि चित्राणि सञ्चिकासु न रक्ष्यन्ते। चलचित्राणि संसाधनकाले एव अस्थायिसञ्चिकासु तिष्ठन्ति, ततः अपास्यन्ते। Windows Firewall पृच्छति चेत् प्रवेशम् अनुमन्यताम्।</x:String>
   <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">अनुरोधाः स्वीक्रियन्ते (अस्य PC इत्यस्य नाम: {0})</x:String>
   <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">अनुरोधस्वीकारः आरब्धुं न शक्तः: {0}</x:String>
   <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">अनुमतानि PC</x:String>
@@ -596,4 +610,35 @@
   <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">प्रदर्शननाम 1 तः 64 अक्षराणि भवेत्, सञ्चिकानाम्नि अननुमतानि अक्षराणि च न योज्यानि।</x:String>
   <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">विस्तारः 1 तः 16 अक्षराणि भवेत् (यथा md); बिन्दुः, रिक्तस्थानं, सञ्चिकानाम्नि अननुमतानि अक्षराणि च न योज्यानि।</x:String>
   <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">{0} विस्तारस्य वस्तु पूर्वमेव अस्ति।</x:String>
+  <x:String x:Key="Text.VideoEnhance.OnCpu" xml:space="preserve">GPU उपलब्धं नास्ति, अतः CPU उपयुज्यते। अत्र बहु अधिकः कालः अपेक्षते।</x:String>
+  <x:String x:Key="Text.Shell.NameSkipped" xml:space="preserve">नाम अन्यवस्तुरूपेण गृह्येत इति त्यक्तम्: {0}</x:String>
+  <x:String x:Key="Text.Shell.AuthenticationDenied" xml:space="preserve">साझासञ्चिका प्रवेशं निराकरोत् इति स्थगितम्: {0}</x:String>
+  <x:String x:Key="Text.FileOperation.ExitConfirmation" xml:space="preserve">सञ्चिकाकार्यं प्रचलति। निर्गमने तत् भज्येत। निर्गच्छानि?</x:String>
+  <x:String x:Key="Text.Update.FileOperationRunning" xml:space="preserve">सञ्चिकाकार्यं प्रचलति। अद्यतनं Kiriha पुनरारभ्य तत् भञ्ज्यात्, अतः समाप्तौ पुनः परीक्षताम्।</x:String>
+  <x:String x:Key="Text.Update.WaitingForFileOperation" xml:space="preserve">सञ्चिकाकार्ये समाप्ते अद्यतनम् आरप्स्यते</x:String>
+  <x:String x:Key="Text.Startup.Detail.Internal" xml:space="preserve">आन्तरिकी परीक्षा विफला अभवत्।</x:String>
+  <x:String x:Key="Text.Startup.Detail.Busy" xml:space="preserve">अन्यस्य Kiriha अथवा Setup प्रक्रियायाः प्रतीक्षाकालः समाप्तः। तां पिधाय पुनः प्रयतस्व।</x:String>
+  <x:String x:Key="Text.Startup.Detail.LinkedPath" xml:space="preserve">इदं स्थानं न उपयोक्तुं शक्यते, यतः मार्गः सम्पर्कसूत्रेण गच्छति:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFolder" xml:space="preserve">यत्र सञ्चिकाधारः अपेक्ष्यते तत्र सञ्चिका अस्ति। परीक्ष्य पुनः प्रयतस्व:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFile" xml:space="preserve">यत्र सञ्चिका अपेक्ष्यते तत्र सञ्चिकाधारः अस्ति। परीक्ष्य पुनः प्रयतस्व:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.DuplicateData" xml:space="preserve">पुरातनी नूतनी च दत्तांशाः स्तः, अतः अग्रे गन्तुं न शक्यते। एतेषां स्थानानां विषयं परीक्षस्व:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.SourceChanged" xml:space="preserve">स्थानान्तरणकाले मूलदत्तांशाः परिवर्तिताः। एतं सञ्चिकाधारम् उपयुञ्जानान् कार्यक्रमान् पिधाय पुनः प्रयतस्व:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.RegistrationUnverified" xml:space="preserve">नूतनं स्थापनास्थानं सत्यापयितुं न शक्तम्। भवतः दत्तांशाः पूर्वस्थाने एव सन्ति। Setup पुनः चालयतु।</x:String>
+  <x:String x:Key="Text.Startup.Detail.AppNotExited" xml:space="preserve">Kiriha अद्यापि चलति। तं पिधाय Setup पुनः चालयतु।</x:String>
+  <x:String x:Key="Text.Startup.Detail.UpdaterRunning" xml:space="preserve">नवीकरणम् अद्यापि चलति, अतः दत्तांशाः न स्थानान्तरिताः। नवीकरणे समाप्ते पुनः प्रयतस्व।</x:String>
+  <x:String x:Key="Text.Startup.Detail.LegacyInstall" xml:space="preserve">पूर्वा स्थापना अवशिष्टा अस्ति। प्रथमं स्थानम् अनिर्दिश्य Setup चालयतु।</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallerExit" xml:space="preserve">स्थापकः {0} इति सङ्केतेन समाप्तः। तदेव Setup पुनः चालयतु। स्थानान्तरितम् अनुप्रयोगम् Kiriha\App\current इत्यत्र रक्षितम्।</x:String>
+  <x:String x:Key="Text.Startup.Detail.RestartFailed" xml:space="preserve">दत्तांशस्थानान्तरणात् परं Kiriha आरब्धुं न शक्तम्। Start सूचीतः उद्घाटयतु।</x:String>
+  <x:String x:Key="Text.A11y.ResizeSidebar" xml:space="preserve">मार्गदर्शन-फलकस्य विस्तारं परिवर्तयतु</x:String>
+  <x:String x:Key="Text.A11y.ResizeFilmstrip" xml:space="preserve">चित्रपट्टिकायाः औन्नत्यं परिवर्तयतु</x:String>
+  <x:String x:Key="Text.A11y.ResizePreview" xml:space="preserve">पूर्वदृश्य-फलकस्य विस्तारं परिवर्तयतु</x:String>
+  <x:String x:Key="Text.Settings.DefaultView.SortOrder" xml:space="preserve">क्रमणस्य दिशा</x:String>
+  <x:String x:Key="Text.Startup.Detail.InvalidArguments" xml:space="preserve">स्थापनायाः अमान्यः तर्कः: {0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallOverlap" xml:space="preserve">स्थापनास्थानं उपयोक्तृदत्तांशैः अथवा तेषां प्रतिलिप्या सह अतिव्याप्नोति। अन्यत् स्थानं वृणीष्व:
+{0}</x:String>
 </ResourceDictionary>

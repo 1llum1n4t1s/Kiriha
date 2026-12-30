@@ -106,6 +106,16 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private bool _isVideoPlaying;
 
+    private SleepBlocker? _awake;
+
+    partial void OnIsVideoPlayingChanged(bool value) => KeepAwake(value);
+
+    private void KeepAwake(bool playing)
+    {
+        _awake?.Dispose();
+        _awake = playing ? new SleepBlocker("Kiriha: video playback", display: true) : null;
+    }
+
     [ObservableProperty]
     private double _videoDurationSeconds;
 
@@ -362,6 +372,7 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         SharedPreferenceChanged -= OnSharedPreferenceChanged;
+        KeepAwake(false);
 
         _pumpActive = false;
         _pumpGeneration++;
@@ -466,6 +477,7 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         if (_session.State == VideoPlaybackState.Failed)
         {
             IsVideoUnavailable = true;
+            IsVideoPlaying = false;
             return;
         }
 

@@ -2264,6 +2264,7 @@ public partial class TabViewModel : ObservableObject
         var changed = false;
         var orderChanged = false;
         var selectionChanged = false;
+        FileSystemEntry? changedSelected = null;
 
         foreach (var (change, fresh) in resolved)
         {
@@ -2300,6 +2301,7 @@ public partial class TabViewModel : ObservableObject
             var (size, modified, created) = (existing.Size, existing.Modified, existing.Created);
             var contentChanged = existing.UpdateFrom(fresh);
             selectionChanged |= contentChanged && _selection.Contains(existing);
+            if (contentChanged && ReferenceEquals(existing, SelectedEntry)) changedSelected = existing;
             var keyChanged = SortKey switch
             {
                 SortKeys.Size => size != existing.Size,
@@ -2345,6 +2347,7 @@ public partial class TabViewModel : ObservableObject
         ApplyFilter(keepOperationError: true);
         ReconcileSelectionWithEntries();
         if (selectionChanged) RefreshSelectionTexts();
+        RefreshPreviewForChangedContent(changedSelected);
     }
 
     /// <summary>
@@ -3972,7 +3975,7 @@ public partial class TabViewModel : ObservableObject
             && !WindowsPathIdentity.Instance.Equals(path, CurrentPath))
         {
             IsEditingPath = false;
-            PathText = ToPathText(CurrentPath);
+            PathText = CurrentAddressText();
             PinnedNavigationRequested?.Invoke(new TabNavigationRequest(path,
                 record ? [CurrentPath, .. _back] : _back.ToArray(),
                 record ? [] : _forward.ToArray()));
@@ -4177,9 +4180,9 @@ public partial class TabViewModel : ObservableObject
         void FailNavigation(Exception ex)
         {
             SetStatus("Text.Nav.OpenFailed", OpenFailedMessage(ex));
-            if (!keepsAddressInput || !HasAddressInput)
+            if (!IsEditingPath && (!keepsAddressInput || !HasAddressInput))
             {
-                PathText = CurrentPath;
+                PathText = CurrentAddressText();
             }
 
             HasSkippedChanges |= _changesSkippedBeforeLoad;
@@ -4242,6 +4245,7 @@ public partial class TabViewModel : ObservableObject
         }
 
         CurrentPath = path;
+        RestoreSortAfterSearch();
         ApplySavedFolderViewSettings(path);
         if (!keepsAddressInput || !isReload || !IsEditingPath)
         {
@@ -4457,6 +4461,11 @@ public partial class TabViewModel : ObservableObject
                 SortKey = settings.SortKey;
                 SortAscendingFlag = settings.SortAscending;
             }
+            else if (settings.SortKey == SortKeys.Location)
+            {
+                SortKey = SortKeys.Name;
+                SortAscendingFlag = true;
+            }
 
             ApplyColumnWidths(settings.ColumnWidths);
         }
@@ -4492,14 +4501,55 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
+        var (sortKey, ascending) = (SortKey, SortAscendingFlag);
+        if (sortKey == SortKeys.Location)
+        {
+            (sortKey, ascending) = _folderViewSettings.TryGet(CurrentPath, out var saved) && saved.SortKey != SortKeys.Location
+                ? (saved.SortKey, saved.SortAscending)
+                : _sortBeforeLocation ?? (SortKeys.Name, true);
+        }
+
         _folderViewSettings.Set(CurrentPath, new FolderViewSettings
         {
             ViewMode = ViewMode.ToString(),
             IconSize = IconSize,
-            SortKey = SortKey,
-            SortAscending = SortAscendingFlag,
+            SortKey = sortKey,
+            SortAscending = ascending,
             ColumnWidths = DetailColumns.ToDictionary(column => column.Key, column => column.Width),
         });
+    }
+
+    private (string Key, bool Ascending)? _sortBeforeLocation;
+
+    partial void OnSortKeyChanging(string value)
+    {
+        if (value == SortKeys.Location && SortKey != SortKeys.Location)
+        {
+            _sortBeforeLocation = (SortKey, SortAscendingFlag);
+        }
+    }
+
+    /// <summary>検索結果を閉じるときに、「場所」で並べる前の並べ替えへ戻す。</summary>
+    private bool RestoreSortAfterSearch()
+    {
+        if (SortKey != SortKeys.Location)
+        {
+            return false;
+        }
+
+        var (key, ascending) = _sortBeforeLocation ?? (SortKeys.Name, true);
+        _isApplyingFolderViewSettings = true;
+        try
+        {
+            SortKey = key;
+            SortAscendingFlag = ascending;
+        }
+        finally
+        {
+            _isApplyingFolderViewSettings = false;
+        }
+
+        return true;
     }
 
     partial void OnSearchTextChanged(string value)
@@ -4654,6 +4704,7 @@ public partial class TabViewModel : ObservableObject
 
         var reused = new HashSet<string>(previousByPath.Count, WindowsPathIdentity.Instance);
         var selectionChanged = false;
+        FileSystemEntry? changedSelected = null;
         for (var i = 0; i < entries.Count; i++)
         {
             var fresh = entries[i];
@@ -4671,6 +4722,7 @@ public partial class TabViewModel : ObservableObject
                 continue;
             }
 
+            if (ReferenceEquals(previous, SelectedEntry)) changedSelected = previous;
             previous.InvalidateThumbnail();
             _ = EnsureThumbnailAsync(previous);
         }
@@ -4685,6 +4737,27 @@ public partial class TabViewModel : ObservableObject
         }
 
         if (selectionChanged) RefreshSelectionTexts();
+        RefreshPreviewForChangedContent(changedSelected);
+    }
+
+    /// <summary>選択中の行の中身が変わったら、プレビューとメタ情報を取り直す。
+    /// 動画は頭から再生し直さないよう除き、複数選択の要約は残す。</summary>
+    private void RefreshPreviewForChangedContent(FileSystemEntry? changed)
+    {
+        if (changed is null || !ReferenceEquals(changed, SelectedEntry) || Video.IsVideoPreview)
+        {
+            return;
+        }
+
+        if ((_previewEnabled || IsGalleryView) && !_showingSelectionSummary)
+        {
+            UpdatePreview();
+        }
+
+        if (IsGalleryView)
+        {
+            UpdateGalleryMetadata();
+        }
     }
 
     /// <summary>検索テキストで現在のフォルダー内容を絞り込む。</summary>
@@ -4700,6 +4773,11 @@ public partial class TabViewModel : ObservableObject
         IsSearchResults = false;
 
         var query = SearchText.Trim();
+        if (query.Length == 0 && RestoreSortAfterSearch())
+        {
+            SetAllEntries(ApplySort(_allEntries).ToList());
+        }
+
         IEnumerable<FileSystemEntry> filteredQuery = _allEntries;
         if (query.Length > 0)
         {
@@ -5150,7 +5228,7 @@ public partial class TabViewModel : ObservableObject
                 && string.Equals(typedText, PathText, StringComparison.Ordinal))
             {
                 SetStatus("Text.Nav.OpenFailed", OpenFailedMessage(ex));
-                PathText = ToPathText(CurrentPath);
+                if (!IsEditingPath) PathText = CurrentAddressText();
             }
 
             return;
@@ -5187,7 +5265,7 @@ public partial class TabViewModel : ObservableObject
             try
             {
                 FileLauncher.Open(input);
-                PathText = ToPathText(CurrentPath);
+                if (!IsEditingPath) PathText = CurrentAddressText();
             }
             catch (Exception ex)
             {
@@ -5263,8 +5341,11 @@ public partial class TabViewModel : ObservableObject
     {
         _resolvingAddressRequest = 0;
         IsEditingPath = false;
-        PathText = SearchText.Length > 0 ? SearchText : ToPathText(CurrentPath);
+        PathText = CurrentAddressText();
     }
+
+    /// <summary>編集していないときのアドレス欄の表記。検索結果の表示中は検索語。</summary>
+    private string CurrentAddressText() => SearchText.Length > 0 ? SearchText : ToPathText(CurrentPath);
 
     /// <summary>検索結果の表示を終え、いまのフォルダーの通常の一覧とパスの表記へ戻す。</summary>
     public void ClearSearch()

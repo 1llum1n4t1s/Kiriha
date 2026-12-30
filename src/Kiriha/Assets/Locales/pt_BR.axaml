@@ -320,10 +320,10 @@
   <x:String x:Key="Text.Settings.Tab.Input.Subtitle" xml:space="preserve">Atribuições do mouse e atalhos de teclado</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration" xml:space="preserve">Integração com o Windows</x:String>
   <x:String x:Key="Text.Settings.Tab.Integration.Subtitle" xml:space="preserve">A relação com o Explorador de Arquivos, a inicialização e o Terminal</x:String>
-  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Abas</x:String>
-  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">Evitar abas duplicadas</x:String>
-  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Altura de cada aba (pixels)</x:String>
-  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Define a espessura das abas na barra à esquerda. Valores menores mostram mais abas de uma vez; maiores são mais fáceis de clicar (26–60, padrão 34).</x:String>
+  <x:String x:Key="Text.Settings.Tabs" xml:space="preserve">Guias</x:String>
+  <x:String x:Key="Text.Settings.Tabs.AvoidDuplicates" xml:space="preserve">Evitar guias duplicadas</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height" xml:space="preserve">Altura de cada guia (pixels)</x:String>
+  <x:String x:Key="Text.Settings.Tabs.Height.Note" xml:space="preserve">Define a espessura das guias na barra à esquerda. Valores menores mostram mais guias de uma vez; maiores são mais fáceis de clicar (26–60, padrão 34).</x:String>
   <x:String x:Key="Text.Settings.Terminal" xml:space="preserve">Terminal</x:String>
   <x:String x:Key="Text.Settings.Terminal.AsAdmin" xml:space="preserve">Abrir o Terminal como administrador</x:String>
   <x:String x:Key="Text.Settings.Terminal.Note" xml:space="preserve">O Kiriha não é executado como administrador. Somente o terminal aberto é elevado, por isso o Windows exibe o aviso de Controle de Conta de Usuário a cada vez.</x:String>
@@ -370,13 +370,13 @@
   <x:String x:Key="Text.Tab.New" xml:space="preserve">Nova guia</x:String>
   <x:String x:Key="Text.Tab.NewBelow" xml:space="preserve">Abrir uma nova guia abaixo</x:String>
   <x:String x:Key="Text.Tab.NewTip" xml:space="preserve">Nova guia (Ctrl+T)</x:String>
-  <x:String x:Key="Text.Tab.OpenInTabs" xml:space="preserve">Abrir em novas abas ({0})</x:String>
+  <x:String x:Key="Text.Tab.OpenInTabs" xml:space="preserve">Abrir em novas guias ({0})</x:String>
   <x:String x:Key="Text.Tab.Pin" xml:space="preserve">Fixar a guia</x:String>
-  <x:String x:Key="Text.Tab.PinInTabs" xml:space="preserve">Fixar em novas abas ({0})</x:String>
+  <x:String x:Key="Text.Tab.PinInTabs" xml:space="preserve">Fixar em novas guias ({0})</x:String>
   <x:String x:Key="Text.Tab.Pinned" xml:space="preserve">Guia fixada</x:String>
   <x:String x:Key="Text.Tab.RecentlyClosed" xml:space="preserve">Guias fechadas recentemente</x:String>
   <x:String x:Key="Text.Tab.Reopen" xml:space="preserve">Reabrir a guia fechada</x:String>
-  <x:String x:Key="Text.Tab.SortTip" xml:space="preserve">Ordenar abas</x:String>
+  <x:String x:Key="Text.Tab.SortTip" xml:space="preserve">Ordenar guias</x:String>
   <x:String x:Key="Text.Tab.Unpin" xml:space="preserve">Desafixar a guia</x:String>
   <x:String x:Key="Text.TabAction.CloseDuplicates" xml:space="preserve">Fechar guias duplicadas da mesma pasta</x:String>
   <x:String x:Key="Text.TabAction.CloseLeft" xml:space="preserve">Fechar as guias acima</x:String>
@@ -493,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configure recursos que usam aprendizado de máquina.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Ampliação de imagens</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Usar ampliação por ML</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">As imagens são processadas neste PC ou no PC selecionado. Se o processamento for neste PC, ao ativar, o modelo selecionado é baixado.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">As imagens e os vídeos são processados neste PC ou no PC selecionado. Se o processamento for neste PC, ao ativar, o modelo selecionado é baixado.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Tamanho do download</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Desativado</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Ativado</x:String>
@@ -529,7 +529,7 @@
   <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Adicionar um PC…</x:String>
   <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Remover</x:String>
   <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Processar neste PC quando não for possível acessar o outro</x:String>
-  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Quando outro PC é selecionado, a imagem original é enviada criptografada para ele e a imagem pronta é devolvida. O uso de memória da GPU segue a configuração desse PC.</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Quando outro PC é selecionado, a imagem ou o vídeo original é enviado criptografado para ele e o resultado pronto é devolvido. O uso de memória da GPU segue a configuração desse PC.</x:String>
   <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Aprimoramento de vídeo</x:String>
   <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Aprimorar</x:String>
   <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Amplia o vídeo 2x, dobra os quadros se tiver até 30 fps e salva em um arquivo separado</x:String>
@@ -547,6 +547,20 @@ Tamanho estimado: cerca de {4} (livre: {5})
 
 O original é mantido e o resultado é salvo na mesma pasta com compressão sem perdas (FFV1 em MKV). O Kiriha e os players padrão do Windows não conseguem reproduzi-lo; abra com o VLC ou similar. Vídeos longos levam muitas horas.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Pode não haver espaço livre suficiente.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
+O vídeo é enviado para {2} e aprimorado lá.
+Tipo de vídeo: {3}
+
+O original é mantido e o resultado é salvo na mesma pasta com compressão sem perdas (FFV1 em MKV). O Kiriha e os players padrão do Windows não conseguem reproduzi-lo; abra com o VLC ou similar. Vídeos longos levam muitas horas. O vídeo pronto é muito maior que o original, então recebê-lo também leva tempo.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0} pode não ter espaço livre suficiente.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">Não foi possível acessar {0}; o vídeo será processado neste PC.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">Enviando o vídeo para {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteDownloading" xml:space="preserve">{0} está baixando os arquivos necessários… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessing" xml:space="preserve">Aprimorando {1} em {0}… {2:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessingRemaining" xml:space="preserve">Aprimorando {1} em {0}… {2:P0} (faltam cerca de {3})</x:String>
+  <x:String x:Key="Text.VideoEnhance.Receiving" xml:space="preserve">Recebendo o vídeo de {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonSending" xml:space="preserve">Enviando {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonReceiving" xml:space="preserve">Recebendo {0:P0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Salvo: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Falha ao aprimorar: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Este formato de vídeo não é compatível (vídeos HDR ou com transparência não podem ser convertidos).</x:String>
@@ -562,10 +576,10 @@ O original é mantido e o resultado é salvo na mesma pasta com compressão sem 
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Tipo de vídeo</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Imagem real / geral</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / ilustração</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Abra um vídeo na galeria ou no visualizador e pressione “Aprimorar”. O processamento é sempre feito neste PC. A imagem nunca é recomprimida com perdas e o áudio é copiado como está.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Abra um vídeo na galeria ou no visualizador e pressione “Aprimorar”. O processamento é feito no PC escolhido em “PC que faz o processamento”. A imagem nunca é recomprimida com perdas e o áudio é copiado como está.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Empréstimo de GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Emprestar a GPU deste PC a outros PCs</x:String>
-  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Amplia imagens para os PCs que você autorizar enquanto o Kiriha estiver em execução. As imagens recebidas não são salvas em arquivos. Se o Firewall do Windows perguntar, permita o acesso.</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Amplia imagens e aprimora vídeos para os PCs que você autorizar enquanto o Kiriha estiver em execução. As imagens recebidas não são salvas em arquivos. Os vídeos ficam em arquivos temporários somente durante o processamento e depois são excluídos. Se o Firewall do Windows perguntar, permita o acesso.</x:String>
   <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">Aceitando solicitações (nome deste PC: {0})</x:String>
   <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Não foi possível começar a aceitar solicitações: {0}</x:String>
   <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">PCs autorizados</x:String>
@@ -596,4 +610,35 @@ O original é mantido e o resultado é salvo na mesma pasta com compressão sem 
   <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">O nome de exibição deve ter de 1 a 64 caracteres e não pode conter caracteres inválidos em nomes de arquivo.</x:String>
   <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">A extensão deve ter de 1 a 16 caracteres (por exemplo, md) e não pode conter ponto, espaço nem caracteres inválidos em nomes de arquivo.</x:String>
   <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Já existe um item para a extensão {0}.</x:String>
+  <x:String x:Key="Text.VideoEnhance.OnCpu" xml:space="preserve">A GPU não está disponível, então a CPU está sendo usada. Isso leva muito mais tempo.</x:String>
+  <x:String x:Key="Text.Shell.NameSkipped" xml:space="preserve">Ignorados porque o nome seria interpretado como outro item: {0}</x:String>
+  <x:String x:Key="Text.Shell.AuthenticationDenied" xml:space="preserve">Interrompido porque a pasta compartilhada recusou a entrada: {0}</x:String>
+  <x:String x:Key="Text.FileOperation.ExitConfirmation" xml:space="preserve">Há uma operação de arquivo em andamento. Sair vai interrompê-la. Sair?</x:String>
+  <x:String x:Key="Text.Update.FileOperationRunning" xml:space="preserve">Há uma operação de arquivo em andamento. Atualizar reinicia o Kiriha e a interromperia; verifique novamente quando terminar.</x:String>
+  <x:String x:Key="Text.Update.WaitingForFileOperation" xml:space="preserve">A atualização começará quando a operação de arquivo terminar</x:String>
+  <x:String x:Key="Text.Startup.Detail.Internal" xml:space="preserve">Falha em uma verificação interna.</x:String>
+  <x:String x:Key="Text.Startup.Detail.Busy" xml:space="preserve">Tempo esgotado aguardando outro processo do Kiriha ou do instalador. Feche-o e tente novamente.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LinkedPath" xml:space="preserve">Não é possível usar este local porque ele passa por um link (junção ou link simbólico):
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFolder" xml:space="preserve">Há um arquivo onde deveria haver uma pasta. Verifique-o e tente novamente:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFile" xml:space="preserve">Há uma pasta onde deveria haver um arquivo. Verifique-a e tente novamente:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.DuplicateData" xml:space="preserve">Não é possível continuar porque há dados antigos e novos. Verifique o conteúdo destes locais:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.SourceChanged" xml:space="preserve">Os dados originais mudaram durante a migração. Feche os programas que usam esta pasta e tente novamente:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.RegistrationUnverified" xml:space="preserve">Não foi possível verificar o novo local de instalação. Seus dados continuam no local anterior. Execute o instalador novamente.</x:String>
+  <x:String x:Key="Text.Startup.Detail.AppNotExited" xml:space="preserve">O Kiriha ainda está em execução. Feche-o e execute o instalador novamente.</x:String>
+  <x:String x:Key="Text.Startup.Detail.UpdaterRunning" xml:space="preserve">Os dados não foram movidos porque uma atualização ainda está em andamento. Tente novamente após o término.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LegacyInstall" xml:space="preserve">Ainda há uma instalação anterior. Primeiro execute o instalador sem especificar o local de instalação.</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallerExit" xml:space="preserve">O instalador foi encerrado com o código {0}. Execute o mesmo instalador novamente. O aplicativo movido está em Kiriha\App\current.</x:String>
+  <x:String x:Key="Text.Startup.Detail.RestartFailed" xml:space="preserve">Não foi possível iniciar o Kiriha depois de mover os dados. Abra-o pelo menu Iniciar.</x:String>
+  <x:String x:Key="Text.A11y.ResizeSidebar" xml:space="preserve">Redimensionar o painel de navegação</x:String>
+  <x:String x:Key="Text.A11y.ResizeFilmstrip" xml:space="preserve">Redimensionar a tira de imagens</x:String>
+  <x:String x:Key="Text.A11y.ResizePreview" xml:space="preserve">Redimensionar o painel de visualização</x:String>
+  <x:String x:Key="Text.Settings.DefaultView.SortOrder" xml:space="preserve">Ordem de classificação</x:String>
+  <x:String x:Key="Text.Startup.Detail.InvalidArguments" xml:space="preserve">Argumento de instalação inválido: {0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallOverlap" xml:space="preserve">O local de instalação se sobrepõe aos dados do usuário ou ao backup deles. Escolha outro local:
+{0}</x:String>
 </ResourceDictionary>

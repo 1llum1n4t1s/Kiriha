@@ -12,17 +12,12 @@
         UseLayoutRounding="True"
         Background="#FF121212">
 
-    <!-- 画像・動画を 1 枚ずつ見る別ウィンドウ。OS 標準のタイトルバーを使う（タイトルはファイル名のみ）。
-         操作の並びと機能は Windows のフォトに合わせる（上: 拡大縮小と各種操作、下: 動画の再生操作、
-         下端: フィルムストリップ、右: 画像情報）。バーの見た目は MainWindow のギャラリーと同じスタイルを共有する。 -->
     <Window.Styles>
         <StyleInclude Source="avares://Kiriha/Views/MainWindowStyles.axaml" />
     </Window.Styles>
 
     <Grid ColumnDefinitions="*,Auto">
         <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto">
-            <!-- Background を敷かないと画像の外（レターボックス）がヒットテスト対象外になり、
-                 背景上ではホイール・クリックが効かなくなる -->
             <Panel x:Name="ImageArea"
                    Grid.Row="0"
                    Background="Transparent"
@@ -32,11 +27,9 @@
                    PointerMoved="ImageArea_PointerMoved"
                    PointerReleased="ImageArea_PointerReleased"
                    PointerExited="ImageArea_PointerExited"
+                   GotFocus="ImageArea_GotFocus"
                    PointerWheelChanged="ImageArea_PointerWheelChanged"
                    SizeChanged="ImageArea_SizeChanged">
-                <!-- 拡大縮小は RenderTransform で掛ける（レイアウトを動かさないので Uniform の「領域に収める」計算を
-                     そのまま活かせ、拡大中もオーバーレイが動かない）。原点は左上に固定し、
-                     「領域の中心を動かさない」平行移動は MediaViewerViewModel.ApplyTransform が足す。 -->
                 <Panel RenderTransform="{Binding ImageTransform}" RenderTransformOrigin="0,0">
                     <Image Source="{Binding PreviewBitmap}"
                            Stretch="Uniform" StretchDirection="DownOnly"
@@ -49,7 +42,6 @@
                                       HorizontalAlignment="Center" VerticalAlignment="Center" />
                 </Panel>
 
-                <!-- デコードできない画像の案内 -->
                 <Border IsVisible="{Binding IsCannotDisplay}"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Background="#99000000" CornerRadius="8" Padding="18,12">
@@ -57,7 +49,6 @@
                                Foreground="#DDDDDD" FontSize="13"
                                TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
                 </Border>
-                <!-- 再生できなかった動画（コーデック未導入など）の案内 -->
                 <Border IsVisible="{Binding Video.IsVideoUnavailable}"
                         HorizontalAlignment="Center" VerticalAlignment="Center"
                         Background="#99000000" CornerRadius="8" Padding="18,12">
@@ -66,7 +57,6 @@
                                TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
                 </Border>
 
-                <!-- 前後へ送る大きめのボタン。マウスを動かしている間だけ左右の端にフェード表示する -->
                 <Button Classes="gallerynav"
                         Classes.shown="{Binding IsOverlayVisible}"
                         IsHitTestVisible="{Binding IsOverlayVisible}"
@@ -90,8 +80,6 @@
                     <TextBlock Classes="fico" Text="&#xE76C;" FontSize="26" />
                 </Button>
 
-                <!-- 上のツールバー（フォトと同じ並び: 左に拡大縮小、右に各種操作）。
-                     マウスを動かしている間だけフェード表示する -->
                 <Border Classes="gallerybar"
                         Classes.shown="{Binding IsOverlayVisible}"
                         IsHitTestVisible="{Binding IsOverlayVisible}"
@@ -101,7 +89,6 @@
                         <TextBlock Grid.Column="0" Classes="videotime"
                                    Text="{Binding PositionText}" Margin="4,0,12,0" />
 
-                        <!-- 拡大縮小。倍率の表示は実寸に対する割合で、押すとウィンドウに収めた状態へ戻る -->
                         <WrapPanel Grid.Column="1" VerticalAlignment="Center">
                         <Grid Margin="0,0,16,0"
                               ColumnDefinitions="Auto,Auto,Auto,Auto">
@@ -130,8 +117,6 @@
                                 <TextBlock Text="{Binding ZoomText}" FontSize="12" />
                             </Button>
                         </Grid>
-                        <!-- ガンマ補正（↑ / ↓）。ギャラリーとは別の値で、静止画と動画のどちらにも効く。
-                             幅が足りないときは倍率の下へ折り返す -->
                         <StackPanel Orientation="Horizontal">
                             <TextBlock Classes="fico videotime" Text="&#xE706;" FontSize="13" Margin="4,0,6,0" />
                             <Slider Classes="galleryzoom" VerticalAlignment="Center" Width="100" MinWidth="0"
@@ -139,7 +124,6 @@
                                     AutomationProperties.Name="{DynamicResource Text.Gallery.Gamma}"
                                     ToolTip.Tip="{DynamicResource Text.Gallery.GammaTip}"
                                     Value="{Binding Gamma, Mode=TwoWay}" />
-                            <!-- 現在値を押すと 1.00 に戻る -->
                             <Button Classes="videobtn" Width="62" Margin="4,0,0,0"
                                     Command="{Binding ResetGammaCommand}"
                                     IsEnabled="{Binding CanResetGamma}"
@@ -148,14 +132,12 @@
                                 <TextBlock Text="{Binding GammaText}" FontSize="12" />
                             </Button>
                         </StackPanel>
-                        <!-- ML 超解像（設定で有効にし、モデルの準備が済んだときだけ出す） -->
                         <Button Classes="videobtn" Margin="8,0,0,0"
                                 IsVisible="{Binding IsMlVisible}"
                                 Command="{Binding RunMlCommand}"
                                 Content="{DynamicResource Text.Gallery.Ml}"
                                 AutomationProperties.Name="{DynamicResource Text.Gallery.MlTip}"
                                 ToolTip.Tip="{DynamicResource Text.Gallery.MlTip}" />
-                        <!-- 動画の高画質化。進行中は割合を表示し、押すと中止する。 -->
                         <Button Classes="videobtn" Width="NaN" MinWidth="32" Padding="10,0" Margin="8,0,0,0"
                                 IsVisible="{Binding IsVideoEnhanceVisible}"
                                 Command="{Binding ToggleCommand, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
@@ -166,15 +148,12 @@
                         </WrapPanel>
 
                         <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2" Margin="12,0,0,0">
-                            <!-- スライドショー（F5）。全画面で一定間隔に次へ進む -->
                             <Button Classes="videobtn" Classes.active="{Binding IsSlideshow}"
                                     Click="Slideshow_Click"
                                     AutomationProperties.Name="{DynamicResource Text.Viewer.Slideshow}"
                                     ToolTip.Tip="{DynamicResource Text.Viewer.Slideshow}">
                                 <TextBlock Classes="fico" FontSize="14" Text="&#xE786;" />
                             </Button>
-                            <!-- 回転（静止画は無劣化で保存）。アイコンは Material Icons の rotate_left / rotate_right
-                                 （Apache-2.0。Assets/MaterialIcons/NOTICE.md 参照） -->
                             <Button Classes="videobtn"
                                     IsEnabled="{Binding CanRotate}"
                                     Command="{Binding RotateLeftCommand}"
@@ -203,14 +182,12 @@
                                     ToolTip.Tip="{DynamicResource Text.Command.DeleteTip}">
                                 <TextBlock Classes="fico" FontSize="14" Text="&#xE74D;" />
                             </Button>
-                            <!-- 画像情報パネル（Ctrl+I） -->
                             <Button Classes="videobtn" Classes.active="{Binding IsInfoVisible}"
                                     Click="Info_Click"
                                     AutomationProperties.Name="{DynamicResource Text.Gallery.ImageInfo}"
                                     ToolTip.Tip="{DynamicResource Text.Gallery.ImageInfo}">
                                 <TextBlock Classes="fico" FontSize="14" Text="&#xE946;" />
                             </Button>
-                            <!-- フィルムストリップ。三つ並んだコマの図は自前の形 -->
                             <Button Classes="videobtn" Classes.active="{Binding IsFilmstripVisible}"
                                     Click="Filmstrip_Click"
                                     AutomationProperties.Name="{DynamicResource Text.Viewer.Filmstrip}"
@@ -218,14 +195,12 @@
                                 <Path Width="16" Height="16" Stretch="Uniform" Fill="#DDDDDD"
                                       Data="M1,5 H6 V15 H1 Z M7,3 H13 V17 H7 Z M14,5 H19 V15 H14 Z" />
                             </Button>
-                            <!-- シェルのメニュー（印刷・背景に設定・プログラムから開く・プロパティなど。右クリックでも出る） -->
                             <Button Classes="videobtn"
                                     Click="More_Click"
                                     AutomationProperties.Name="{DynamicResource Text.Command.More}"
                                     ToolTip.Tip="{DynamicResource Text.Command.More}">
                                 <TextBlock Classes="fico" FontSize="14" Text="&#xE712;" />
                             </Button>
-                            <!-- 全画面。F11 でも切り替わり、全画面中は Esc で解除する -->
                             <Button Classes="videobtn"
                                     Click="FullScreen_Click"
                                     AutomationProperties.Name="{DynamicResource Text.Gallery.FullScreenLabel}"
@@ -241,7 +216,6 @@
                     </Grid>
                 </Border>
 
-                <!-- 短い通知（コピーした・回転できなかったなど） -->
                 <Border IsVisible="{Binding HasNotice}" IsHitTestVisible="False"
                         HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,64,0,0"
                         Background="#CC000000" CornerRadius="8" Padding="16,9">
@@ -249,7 +223,6 @@
                                TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
                 </Border>
 
-                <!-- 下のコントロールバー。動画のときだけ出す再生操作（フォトの動画プレーヤーに当たる） -->
                 <Border Classes="gallerybar"
                         Classes.shown="{Binding IsOverlayVisible}"
                         IsHitTestVisible="{Binding IsOverlayVisible}"
@@ -261,8 +234,8 @@
                 </Border>
             </Panel>
 
-            <!-- フィルムストリップ。選ぶとそのファイルへ移る。コマは画面に出たときにサムネイルを取る -->
             <Thumb Grid.Row="1" Classes="rowsplit"
+                   AutomationProperties.Name="{DynamicResource Text.A11y.ResizeFilmstrip}"
                    IsVisible="{Binding IsFilmstripVisible}"
                    DragDelta="FilmstripThumb_DragDelta" />
             <ListBox x:Name="Filmstrip" Grid.Row="2"
@@ -295,7 +268,6 @@
             </ListBox>
         </Grid>
 
-        <!-- 画像情報パネル（右側）。ギャラリーと同じ項目を出す -->
         <Border Grid.Column="1" Width="300" IsVisible="{Binding IsInfoVisible}"
                 Background="#FF1E1E1E">
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">

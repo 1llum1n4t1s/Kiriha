@@ -34,19 +34,39 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
     /// <summary>ボタンの文字。進行中は割合を出す。</summary>
     public string ButtonText => !IsBusy
         ? LocalizationService.Text("Text.VideoEnhance.Button")
-        : _progress is null
-            ? LocalizationService.Text("Text.VideoEnhance.Preparing")
-            : LocalizationService.Text("Text.VideoEnhance.ButtonRunning", Math.Floor(_progress.Fraction * 100) / 100);
+        : _progress?.Phase switch
+        {
+            VideoEnhancePhase.Downloading or VideoEnhancePhase.Processing => LocalizationService.Text("Text.VideoEnhance.ButtonRunning", ShownFraction),
+            VideoEnhancePhase.Sending => LocalizationService.Text("Text.VideoEnhance.ButtonSending", ShownFraction),
+            VideoEnhancePhase.Receiving => LocalizationService.Text("Text.VideoEnhance.ButtonReceiving", ShownFraction),
+            _ => LocalizationService.Text("Text.VideoEnhance.Preparing"),
+        };
+
+    /// <summary>終わる前に 100% と出さないよう、切り捨てた割合。</summary>
+    private double ShownFraction => Math.Floor((_progress?.Fraction ?? 0) * 100) / 100;
 
     public string TipText => IsBusy
         ? StatusText + "\n" + LocalizationService.Text("Text.VideoEnhance.CancelTip")
         : LocalizationService.Text("Text.VideoEnhance.Tip");
 
     /// <summary>進行中の状態。</summary>
-    public string StatusText => _progress switch
+    public string StatusText => _progress is { OnCpu: true }
+        ? ProgressText + "\n" + LocalizationService.Text("Text.VideoEnhance.OnCpu")
+        : ProgressText;
+
+    private string ProgressText => _progress switch
     {
-        null => LocalizationService.Text("Text.VideoEnhance.Preparing"),
+        null or { Phase: VideoEnhancePhase.Preparing } => LocalizationService.Text("Text.VideoEnhance.Preparing"),
+        { Phase: VideoEnhancePhase.Connecting } => LocalizationService.Text("Text.Status.MlConnecting", _progress.Computer!),
+        { Phase: VideoEnhancePhase.Queued } => LocalizationService.Text("Text.Status.MlQueued", _progress.Computer!, _progress.Position),
+        { Phase: VideoEnhancePhase.Sending } => LocalizationService.Text("Text.VideoEnhance.Sending", _progress.Computer!, ShownFraction),
+        { Phase: VideoEnhancePhase.Receiving } => LocalizationService.Text("Text.VideoEnhance.Receiving", _progress.Computer!, ShownFraction),
+        { Phase: VideoEnhancePhase.Downloading, Computer: { } computer } => LocalizationService.Text("Text.VideoEnhance.RemoteDownloading",
+            computer, _progress.Fraction),
         { Phase: VideoEnhancePhase.Downloading } => LocalizationService.Text("Text.VideoEnhance.Downloading", _progress.Fraction),
+        { Computer: { } computer, Remaining: { } remaining } => LocalizationService.Text("Text.VideoEnhance.RemoteProcessingRemaining",
+            computer, _name, _progress.Fraction, FormatDuration(remaining)),
+        { Computer: { } computer } => LocalizationService.Text("Text.VideoEnhance.RemoteProcessing", computer, _name, _progress.Fraction),
         { Remaining: { } remaining } => LocalizationService.Text("Text.VideoEnhance.ProcessingRemaining",
             _name, _progress.Fraction, FormatDuration(remaining)),
         _ => LocalizationService.Text("Text.VideoEnhance.Processing", _name, _progress.Fraction),
@@ -87,24 +107,38 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
                 NotifyText();
             });
             var anime = Anime;
-            var download = await Task.Run(VideoEnhanceFiles.MissingDownloadBytes);
-            if (download > 0
-                && !await confirm(title, LocalizationService.Text("Text.VideoEnhance.DownloadConfirm", (download + 999_999) / 1_000_000))) return;
-            await VideoEnhanceService.PrepareAsync(progress, cancellation.Token);
-            _progress = null;
-            NotifyText();
-            var plan = await VideoEnhanceService.PlanAsync(path, anime, cancellation.Token);
-            if (!await confirm(title, Describe(plan)) || cancellation.IsCancellationRequested) return;
-            var result = await VideoEnhanceService.RunAsync(plan, GalleryMlService.MemoryMode, progress, cancellation.Token);
+            VideoEnhanceResult? result;
+            if (GalleryMlService.Remote is { } remote)
+            {
+                try
+                {
+                    result = await RunRemoteAsync(path, remote, anime, title, confirm, progress, cancellation.Token);
+                }
+                catch (RemoteMlException ex) when (ex.Error == RemoteMlError.Unreachable && GalleryMlService.FallbackToLocal)
+                {
+                    result = await RunLocalAsync(path, anime, title, confirm, progress, cancellation.Token,
+                        LocalizationService.Text("Text.VideoEnhance.Fallback", remote.Name) + "\n\n");
+                }
+            }
+            else
+            {
+                result = await RunLocalAsync(path, anime, title, confirm, progress, cancellation.Token);
+            }
+
+            if (result is null) return;
             notice = LocalizationService.Text("Text.VideoEnhance.Saved", Path.GetFileName(result.Path));
             if (result.IsIncomplete) notice += "\n\n" + LocalizationService.Text("Text.VideoEnhance.Incomplete");
         }
         catch (OperationCanceledException)
         {
-            // 自分で止めた結果なので、知らせない。ボタンが元に戻る。
         }
         catch (VideoEnhanceException ex)
         {
+            notice = ex.Message;
+        }
+        catch (RemoteMlException ex)
+        {
+            Logger.LogException($"動画の高画質化を別の PC に任せられませんでした（{path}）", ex);
             notice = ex.Message;
         }
         catch (Exception ex)
@@ -123,18 +157,57 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
         if (notice is not null && NoticeRequested is { } show) await show(title, notice);
     }
 
-    /// <summary>始める前に、できるものと必要な容量を示す文。</summary>
-    internal static string Describe(VideoEnhancePlan plan)
+    /// <summary>この PC で変換する。確認で取りやめたら null。</summary>
+    private async Task<VideoEnhanceResult?> RunLocalAsync(string path, bool anime, string title, Func<string, string, Task<bool>> confirm,
+        IProgress<VideoEnhanceProgress> progress, CancellationToken cancellationToken, string prefix = "")
     {
-        var info = plan.Info;
-        var estimate = VideoEnhanceService.EstimateBytes(plan);
-        var text = LocalizationService.Text("Text.VideoEnhance.Confirm",
-            Path.GetFileName(plan.Source),
-            $"{info.Width}×{info.Height} {info.Rate.Display} fps", $"{plan.OutputWidth}×{plan.OutputHeight} {plan.OutputRate.Display} fps",
-            LocalizationService.Text(plan.Anime ? "Text.Settings.VideoKind.Anime" : "Text.Settings.VideoKind.General"),
-            FormatGigabytes(estimate), plan.FreeBytes < 0 ? "?" : FormatGigabytes(plan.FreeBytes));
-        if (info.Extras.Any(extra => extra.Encoder is null)) text += "\n\n" + LocalizationService.Text("Text.VideoEnhance.TracksDropped");
-        if (VideoEnhanceService.MayRunOutOfSpace(plan)) text += "\n\n" + LocalizationService.Text("Text.VideoEnhance.SpaceWarning");
+        _progress = null;
+        NotifyText();
+        var download = await Task.Run(VideoEnhanceFiles.MissingDownloadBytes, CancellationToken.None);
+        if (download > 0)
+        {
+            if (!await confirm(title, prefix + LocalizationService.Text("Text.VideoEnhance.DownloadConfirm", (download + 999_999) / 1_000_000))) return null;
+            prefix = "";
+        }
+
+        await VideoEnhanceService.PrepareAsync(progress, cancellationToken);
+        _progress = null;
+        NotifyText();
+        var plan = await VideoEnhanceService.PlanAsync(path, anime, cancellationToken);
+        if (!await confirm(title, prefix + Describe(path, plan.Summary, anime, plan.FreeBytes)) || cancellationToken.IsCancellationRequested) return null;
+        return await VideoEnhanceService.RunAsync(plan, GalleryMlService.MemoryMode, progress, cancellationToken);
+    }
+
+    /// <summary>
+    /// 別の PC に任せる。確認で取りやめたら null。送るのに時間がかかるので、確認は送る前に済ませ、
+    /// 送った後は、除く音声や空き容量の不足が分かったときだけ尋ねる。
+    /// </summary>
+    private static async Task<VideoEnhanceResult?> RunRemoteAsync(string path, RemoteMlPeer remote, bool anime, string title,
+        Func<string, string, Task<bool>> confirm, IProgress<VideoEnhanceProgress> progress, CancellationToken cancellationToken)
+    {
+        var (length, freeBytes) = await VideoEnhanceService.InspectAsync(path, cancellationToken);
+        if (!await confirm(title, LocalizationService.Text("Text.VideoEnhance.RemoteConfirm", Path.GetFileName(path), FormatGigabytes(length),
+                remote.Name, KindText(anime))) || cancellationToken.IsCancellationRequested) return null;
+        using var awake = new SleepBlocker("Kiriha: video enhancement");
+        await using var job = await VideoEnhanceService.SendAsync(path, remote, GalleryMlService.RemoteFoundAddress, anime, progress, cancellationToken);
+        var needsConfirm = job.LowSpace || job.Summary.TracksDropped || VideoEnhanceService.MayRunOutOfSpace(job.Summary.EstimatedBytes, freeBytes);
+        if (needsConfirm && (!await confirm(title, Describe(path, job.Summary, anime, freeBytes, job.LowSpace ? job.Computer : null))
+                || cancellationToken.IsCancellationRequested)) return null;
+        return await VideoEnhanceService.ReceiveAsync(path, job, progress, cancellationToken);
+    }
+
+    private static string KindText(bool anime)
+        => LocalizationService.Text(anime ? "Text.Settings.VideoKind.Anime" : "Text.Settings.VideoKind.General");
+
+    /// <summary>始める前に、できるものと必要な容量を示す文。</summary>
+    /// <param name="fullComputer">空き容量が足りなくなる見込みの、任せる PC の名前。</param>
+    internal static string Describe(string path, VideoEnhanceSummary summary, bool anime, long freeBytes, string? fullComputer = null)
+    {
+        var text = LocalizationService.Text("Text.VideoEnhance.Confirm", Path.GetFileName(path), summary.Size, summary.OutputSize,
+            KindText(anime), FormatGigabytes(summary.EstimatedBytes), freeBytes < 0 ? "?" : FormatGigabytes(freeBytes));
+        if (summary.TracksDropped) text += "\n\n" + LocalizationService.Text("Text.VideoEnhance.TracksDropped");
+        if (VideoEnhanceService.MayRunOutOfSpace(summary.EstimatedBytes, freeBytes)) text += "\n\n" + LocalizationService.Text("Text.VideoEnhance.SpaceWarning");
+        if (fullComputer is not null) text += "\n\n" + LocalizationService.Text("Text.VideoEnhance.RemoteSpaceWarning", fullComputer);
         return text;
     }
 

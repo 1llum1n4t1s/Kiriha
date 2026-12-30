@@ -13,74 +13,147 @@ internal readonly record struct VideoFrameLayout(int Width, int Height, int Padd
     private static int Align(int value) => (value + 63) / 64 * 64;
 }
 
-/// <summary>GPU（DirectML）で推論し、使えないときは CPU でやり直すセッション。</summary>
+/// <summary>モデルの出力を受け取る。値は呼び出しの間だけ有効。</summary>
+internal delegate void VideoModelOutput(ReadOnlySpan<float> output);
+
+/// <summary>GPU での推論の失敗。同じ GPU を使うセッションを全部作り直すと続けられることがある。</summary>
+internal sealed class VideoGpuException(string message, Exception? inner = null) : Exception(message, inner);
+
+/// <summary>GPU（DirectML）か CPU で推論するセッション。GPU の失敗は <see cref="VideoGpuException"/> で伝える。</summary>
 internal sealed class VideoModelSession : IDisposable
 {
-    private readonly string _path;
-    private InferenceSession _session;
-    private bool _gpu;
+    private readonly string _name;
+    private readonly InferenceSession _session;
+    private readonly bool _gpu;
 
-    public VideoModelSession(string path)
+    public VideoModelSession(string path, bool gpu)
     {
-        _path = path;
+        _name = Path.GetFileName(path);
+        _gpu = gpu;
+        using var options = new SessionOptions();
         try
         {
-            _session = Open(path, gpu: true);
-            _gpu = true;
-        }
-        catch (OnnxRuntimeException ex)
-        {
-            Logger.Log($"GPU を使えないため CPU で動画を処理します: {ex.Message}", LogLevel.Warning);
-            _session = Open(path, gpu: false);
-        }
-    }
+            if (gpu)
+            {
+                options.EnableMemoryPattern = false;
+                options.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL;
+                options.AppendExecutionProvider_DML(GpuAdapters.FindPreferred().Index);
+            }
 
-    private static InferenceSession Open(string path, bool gpu)
-    {
-        using var options = new SessionOptions();
-        if (gpu)
-        {
-            // DirectML はメモリパターンと並列実行に対応しない。
-            options.EnableMemoryPattern = false;
-            options.ExecutionMode = ExecutionMode.ORT_SEQUENTIAL;
-            options.AppendExecutionProvider_DML(GpuAdapters.FindPreferred().Index);
+            _session = new InferenceSession(path, options);
         }
-
-        return new InferenceSession(path, options);
+        catch (OnnxRuntimeException ex) when (gpu)
+        {
+            throw new VideoGpuException($"{_name}: {ex.Message}", ex);
+        }
     }
 
     /// <summary>1 入力 1 出力のモデルを実行し、出力を <paramref name="consume"/> へ渡す。</summary>
-    public void Run(float[] input, long[] shape, long expectedLength, Action<OrtValue> consume, CancellationToken cancellationToken)
+    /// <param name="imageLength">入力の先頭から、画像の値が並ぶ長さ。</param>
+    public void Run(float[] input, int imageLength, long[] shape, long expectedLength, VideoModelOutput consume, CancellationToken cancellationToken)
+    {
+        cancellationToken.ThrowIfCancellationRequested();
+        using var value = OrtValue.CreateTensorValueFromMemory(input, shape);
+        using var options = new RunOptions();
+        using var registration = cancellationToken.Register(() => options.Terminate = true);
+        try
+        {
+            using var results = _session.Run(options, _session.InputNames, [value], _session.OutputNames);
+            var output = results[0].GetTensorDataAsSpan<float>();
+            if (output.Length != expectedLength) throw new InvalidDataException($"{_name}: unexpected output size");
+            if (_gpu && IsLost(input.AsSpan(0, imageLength), output)) throw new VideoGpuException($"{_name}: 出力が空です。");
+            consume(output);
+        }
+        catch (OnnxRuntimeException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw new OperationCanceledException(cancellationToken);
+        }
+        catch (OnnxRuntimeException ex) when (_gpu)
+        {
+            throw new VideoGpuException($"{_name}: {ex.Message}", ex);
+        }
+    }
+
+    /// <summary>
+    /// GPU の応答が止まると、失敗にならずに全て 0 の出力が返ることがある。入力がほぼ真っ黒なら、出力が 0 でもおかしくない。
+    /// </summary>
+    internal static bool IsLost(ReadOnlySpan<float> image, ReadOnlySpan<float> output)
+        => !output.ContainsAnyExcept(0f) && image.ContainsAnyExceptInRange(-0.02f, 0.02f);
+
+    public void Dispose() => _session.Dispose();
+}
+
+/// <summary>
+/// GPU の失敗から立ち直らせながらモデルを動かす。応答が止まった GPU は、使っているセッションを全部破棄するまで作り直せないため、
+/// 拡大と補間をまとめて <typeparamref name="T"/> で持つ。作り直すたびにタイルを小さくし、続けて失敗したら CPU に切り替える。
+/// </summary>
+internal sealed class VideoModelRunner<T>(Func<int, bool, T> open, int tile) : IDisposable where T : class, IDisposable
+{
+    internal const int MaximumFailures = 3;
+
+    /// <summary>これだけ続けて成功したら、それまでの失敗を数えない。長い動画で、まれな失敗の積み重ねを CPU への切り替えにしない。</summary>
+    internal const int ForgetAfter = 300;
+
+    private T? _models;
+    private int _failures, _successes;
+
+    public bool OnGpu { get; private set; } = true;
+
+    /// <summary><paramref name="work"/> は、失敗すると最初からやり直す。</summary>
+    public void Run(Action<T> work, CancellationToken cancellationToken)
     {
         while (true)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            using var value = OrtValue.CreateTensorValueFromMemory(input, shape);
-            using var options = new RunOptions();
-            using var registration = cancellationToken.Register(() => options.Terminate = true);
             try
             {
-                using var results = _session.Run(options, _session.InputNames, [value], _session.OutputNames);
-                if (results[0].GetTensorDataAsSpan<float>().Length != expectedLength)
-                    throw new InvalidDataException($"{Path.GetFileName(_path)}: unexpected output size");
-                consume(results[0]);
+                work(_models ??= open(tile, OnGpu));
+                if (++_successes >= ForgetAfter) _failures = 0;
                 return;
             }
-            catch (OnnxRuntimeException) when (cancellationToken.IsCancellationRequested)
+            catch (VideoGpuException ex) when (OnGpu)
             {
-                throw new OperationCanceledException(cancellationToken);
-            }
-            catch (OnnxRuntimeException ex) when (_gpu)
-            {
-                Logger.LogException($"GPU での動画処理に失敗したため、CPU で続けます（{Path.GetFileName(_path)}）", ex);
-                _session.Dispose();
-                _gpu = false;
-                _session = Open(_path, gpu: false);
+                _models?.Dispose();
+                _models = null;
+                _successes = 0;
+                tile = tile > 960 ? 960 : 448;
+                OnGpu = ++_failures < MaximumFailures;
+                Logger.LogException(OnGpu
+                    ? $"GPU での動画処理に失敗したため、GPU を準備し直します（{_failures} 回目）"
+                    : "GPU での動画処理に続けて失敗したため、CPU で続けます", ex);
             }
         }
     }
 
-    public void Dispose() => _session.Dispose();
+    public void Dispose() => _models?.Dispose();
+}
+
+/// <summary>1 本の動画に使うモデル。</summary>
+internal sealed class VideoModels(VideoUpscaler? upscaler, VideoInterpolator? interpolator) : IDisposable
+{
+    public VideoUpscaler? Upscaler => upscaler;
+
+    public VideoInterpolator? Interpolator => interpolator;
+
+    public static VideoModels Open(string? upscaling, string? interpolation, int width, int height, VideoFrameLayout layout, int tile, bool gpu)
+    {
+        var upscaler = upscaling is null ? null : new VideoUpscaler(upscaling, width, height, tile, gpu);
+        try
+        {
+            return new VideoModels(upscaler, interpolation is null ? null : new VideoInterpolator(interpolation, layout, gpu));
+        }
+        catch
+        {
+            upscaler?.Dispose();
+            throw;
+        }
+    }
+
+    public void Dispose()
+    {
+        upscaler?.Dispose();
+        interpolator?.Dispose();
+    }
 }
 
 /// <summary>Real-ESRGAN の 4 倍出力を縮めて、コマを 2 倍に拡大する。</summary>
@@ -93,7 +166,7 @@ internal sealed class VideoUpscaler : IDisposable
     private readonly int _width, _height, _columns, _rows, _contentWidth, _contentHeight, _tileWidth, _tileHeight;
     private readonly float[] _tile;
 
-    public VideoUpscaler(string model, int width, int height, int maximumContent)
+    public VideoUpscaler(string model, int width, int height, int maximumContent, bool gpu)
     {
         _width = width;
         _height = height;
@@ -101,11 +174,10 @@ internal sealed class VideoUpscaler : IDisposable
         _rows = (height - 1) / maximumContent + 1;
         _contentWidth = (width - 1) / _columns + 1;
         _contentHeight = (height - 1) / _rows + 1;
-        // 寸法が変わるたびに GPU の準備をやり直さないよう、全タイルを同じ大きさにする。
         _tileWidth = _contentWidth + Margin * 2;
         _tileHeight = _contentHeight + Margin * 2;
         _tile = new float[3 * _tileWidth * _tileHeight];
-        _session = new VideoModelSession(model);
+        _session = new VideoModelSession(model, gpu);
     }
 
     /// <param name="source">R・G・B の面を順に並べた 0～1 の値。</param>
@@ -128,9 +200,9 @@ internal sealed class VideoUpscaler : IDisposable
             }
 
             int contentWidth = Math.Min(_contentWidth, _width - left), contentHeight = Math.Min(_contentHeight, _height - top);
-            _session.Run(_tile, [1, 3, _tileHeight, _tileWidth], 48L * _tileWidth * _tileHeight, output =>
+            _session.Run(_tile, _tile.Length, [1, 3, _tileHeight, _tileWidth], 48L * _tileWidth * _tileHeight, output =>
             {
-                fixed (float* pointer = output.GetTensorDataAsSpan<float>())
+                fixed (float* pointer = output)
                 {
                     var result = (nint)pointer;
                     var stride = _tileWidth * 4;
@@ -161,11 +233,10 @@ internal sealed class VideoInterpolator : IDisposable
     private readonly VideoFrameLayout _layout;
     private readonly float[] _input;
 
-    public VideoInterpolator(string model, VideoFrameLayout layout)
+    public VideoInterpolator(string model, VideoFrameLayout layout, bool gpu)
     {
         _layout = layout;
         int width = layout.PaddedWidth, height = layout.PaddedHeight, size = layout.PlaneSize;
-        // 入力の面: 前のコマ 3、後のコマ 3、時刻 1、座標 2、画素幅 2。
         _input = new float[checked(size * 11)];
         Array.Fill(_input, 0.5f, size * 6, size);
         for (var y = 0; y < height; y++)
@@ -177,7 +248,7 @@ internal sealed class VideoInterpolator : IDisposable
 
         Array.Fill(_input, 2f / (width - 1), size * 9, size);
         Array.Fill(_input, 2f / (height - 1), size * 10, size);
-        _session = new VideoModelSession(model);
+        _session = new VideoModelSession(model, gpu);
     }
 
     public void Run(float[] previous, float[] next, float[] destination, CancellationToken cancellationToken)
@@ -185,8 +256,8 @@ internal sealed class VideoInterpolator : IDisposable
         var length = _layout.PlaneSize * 3;
         Array.Copy(previous, _input, length);
         Array.Copy(next, 0, _input, length, length);
-        _session.Run(_input, [1, 11, _layout.PaddedHeight, _layout.PaddedWidth], length,
-            output => output.GetTensorDataAsSpan<float>().CopyTo(destination), cancellationToken);
+        _session.Run(_input, length * 2, [1, 11, _layout.PaddedHeight, _layout.PaddedWidth], length,
+            output => output.CopyTo(destination), cancellationToken);
     }
 
     public void Dispose() => _session.Dispose();

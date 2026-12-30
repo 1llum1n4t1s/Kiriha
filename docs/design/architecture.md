@@ -11,7 +11,7 @@
 | ファイル・Shell | `FileSystemService`, `DirectoryObservationService`, `FileOperationService`, `FileUndoService`, `Shell*Service`, `ClipboardFileService`, `NewFileCatalog`, `ShellNewScanner` | 列挙、監視、コピー・移動・削除、Undo/Redo、Shellメニュー、ショートカット、クリップボード、新規ファイルの種類をWindows APIへ接続する。Shellメニューの表示はUIスレッドのSTA、ファイル操作やQuick Access取得は専用STA、Shell画像取得はワーカースレッドでCOMを初期化する |
 | 永続化・診断ログ | `SettingsService`, `FolderViewSettingsService`, `Logger`, `AppStoragePaths`, `StorageLayout`, `UserDataMigration`, `SetupUserDataBackup` | 設定、フォルダー別表示、診断ログの保存先を `AppStoragePaths` に集約し、テスト時は上書き先へ隔離する。詳細は [data-model.md](data-model.md#保存先とデータ移行) |
 | 表示資産・メディア | `ImageDecodeService`, `ShellThumbnailService`, `PdfThumbnailService`, `VideoPlaybackSession`, `VideoFrameView`, `MaterialIconService` | 画像・PDF・動画・Shellアイコンを遅延取得し、UIスレッドを塞がずに表示可能な形式へ変換する |
-| AI処理 | `GalleryMlService`, `RemoteMl*`, `VideoEnhance*` | 画像の超解像と動画の高画質化。別のPCからの受付（TCP / UDP 47623）は設定をONにした間だけで、動画は `ffmpeg` を別プロセスで起動し、別のPCには任せない。詳細は [ml-super-resolution.md](ml-super-resolution.md#別の-pc-での演算) |
+| AI処理 | `GalleryMlService`, `RemoteMl*`, `VideoEnhance*` | 画像の超解像と動画の高画質化。別のPCからの受付（TCP / UDP 47623）は設定をONにした間だけで、動画は `ffmpeg` を別プロセスで起動する。どちらも別のPCに任せられる。詳細は [ml-super-resolution.md](ml-super-resolution.md#別の-pc-での演算) |
 | ローカライズ | `LocalizationService`, `Assets/Locales/*.axaml` | 17言語の同一キー集合を実行時に切り替える |
 | 問い合わせ | `SupportDialog`, `Kagayoi.Support.Client` | Kiriha側はUIとローカライズを持ち、認証・検証・送信契約は共有クライアントを正本とする |
 | 更新・配信 | `UpdateService`, `scripts/release-local.ps1`, `../vps-web/lp/kiriha/` | Velopack更新、署名済みx64／ARM64成果物のR2配信。詳細は [release-process.md](release-process.md#更新と配信) |

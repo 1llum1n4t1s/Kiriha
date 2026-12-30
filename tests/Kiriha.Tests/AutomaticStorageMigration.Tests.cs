@@ -15,6 +15,13 @@ public sealed class AutomaticStorageMigrationTests
     }
 
     [Fact]
+    public void 移行が不要なら清掃の失敗を移行の失敗にしないこと()
+    {
+        Assert.False(AutomaticStorageMigration.PrepareCache("relative", () => false));
+        Assert.Throws<IOException>(() => AutomaticStorageMigration.PrepareCache("relative", () => true));
+    }
+
+    [Fact]
     public async Task 取得した内容をそのまま保存する()
     {
         using var temp = new TempDirectory();

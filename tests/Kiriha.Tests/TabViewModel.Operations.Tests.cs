@@ -246,7 +246,13 @@ public sealed class TabViewModelOperationsTests : IDisposable
     [Fact]
     public void 数値順で同じになる別の名前は元の順に依存しない()
     {
-        foreach (var names in new[] { new[] { "a\u037F", "a" }, ["a01", "a1"] })
+        foreach (var names in new[]
+        {
+            new[] { "a\u037F", "a" },
+            ["a01", "a1"],
+            ["1資料", "2資料", "10資料", "12資料", "11資料"],
+            ["①資料", "②資料", "③資料"],
+        })
         {
             Assert.Equal(
                 names.OrderBy(NameSortKey.Create),
@@ -259,18 +265,6 @@ public sealed class TabViewModelOperationsTests : IDisposable
     {
         Assert.Equal(0, NameSortKey.Create("Readme")!.CompareTo(NameSortKey.Create("README")));
         Assert.Equal([null, "a"], new string?[] { "a", null }.OrderBy(NameSortKey.Create));
-    }
-
-    [Theory]
-    [InlineData("資料", "1", "2", "10", "12", "11")]
-    [InlineData("資料", "①", "②", "③")]
-    public void 数字で始まる名前の順は元の順に依存しない(string suffix, params string[] numbers)
-    {
-        var names = numbers.Select(number => number + suffix).ToArray();
-
-        Assert.Equal(
-            names.OrderBy(NameSortKey.Create),
-            names.Reverse().OrderBy(NameSortKey.Create));
     }
 
     [Fact]
@@ -557,6 +551,58 @@ public sealed class TabViewModelOperationsTests : IDisposable
 
             Assert.True(File.Exists(source));
             Assert.StartsWith(LocalizationService.Text("Text.Nav.OpenFailed").Split('{')[0], tab.StatusText);
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task 選択中のファイルの中身が変わったらプレビューを取り直す(bool reload) => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("preview-update");
+        var file = temp.Combine("a.txt");
+        File.WriteAllText(file, "before");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SetPreviewEnabled(true);
+            tab.SelectedEntry = tab.Entries.Single();
+            await WaitUntilAsync(() => tab.PreviewText == "before", "最初のプレビュー");
+            File.WriteAllText(file, "after the change");
+
+            if (reload) tab.ReloadForExternalChange();
+            else await tab.ApplyDirectoryChangesAsync(Batch(new DirectoryChange(DirectoryChangeKind.Updated, file)));
+
+            await WaitUntilAsync(() => tab.PreviewText == "after the change", "取り直したプレビュー");
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task 検索結果を場所で並べてもフォルダーの並べ替えは変わらない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("sort-location");
+        temp.CreateFile("a.txt");
+        using var settings = new FolderViewSettingsService();
+        var tab = new TabViewModel(temp.Root, new ShellOptions(), folderViewSettings: settings, initialViewSettings: null);
+        try
+        {
+            await tab.NavigateToAsync(temp.Root, record: false);
+            tab.SetSort(SortKeys.Modified, false);
+            tab.SearchText = "a";
+
+            tab.SortByColumnCommand.Execute(SortKeys.Location);
+
+            Assert.True(settings.TryGet(temp.Root, out var saved));
+            Assert.Equal((SortKeys.Modified, false), (saved.SortKey, saved.SortAscending));
+
+            tab.SearchText = "";
+            tab.ApplyFilter();
+
+            Assert.Equal((SortKeys.Modified, false), (tab.SortKey, tab.SortAscendingFlag));
         }
         finally { tab.Detach(); }
     });

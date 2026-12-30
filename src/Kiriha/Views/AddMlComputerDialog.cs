@@ -62,10 +62,8 @@ internal sealed class AddMlComputerDialog : ThemedDialogWindow
             Children = { _accept, cancel },
         };
         ShowInput(LocalizationService.Text("Text.MlPair.Searching"));
-        // 押し続けたキーの繰り返しで、接続のやり直しや許可が勝手に進まないようにする。
         AddHandler(KeyDownEvent, (_, e) =>
         {
-            // 空白は入力欄へ打つ分には繰り返してよい。
             if ((e.Key == Key.Enter || (e.Key == Key.Space && e.Source is Button)) && !_heldKeys.Add(e.Key)) e.Handled = true;
         }, RoutingStrategies.Tunnel);
         AddHandler(KeyUpEvent, (_, e) => _heldKeys.Remove(e.Key), RoutingStrategies.Tunnel, handledEventsToo: true);
@@ -96,14 +94,11 @@ internal sealed class AddMlComputerDialog : ThemedDialogWindow
         }
         catch (Exception ex)
         {
-            // 探せなくても、名前の入力で登録できる。
             Logger.LogException("超解像を任せる PC を探せませんでした", ex);
         }
 
         _found.ItemsSource = _peers.Select(peer => $"{peer.Name}  ({peer.Address})").ToList();
-        // 探している間に接続を始めていたら、その表示を上書きしない。
         if (!_address.IsVisible || !_address.IsEnabled) return;
-        // 接続に失敗した理由が出ていれば残し、見つかった一覧だけを足す。
         ShowInput(_connectionTried ? _message.Text ?? "" : LocalizationService.Text("Text.MlPair.SearchDone"));
     }
 
@@ -150,7 +145,6 @@ internal sealed class AddMlComputerDialog : ThemedDialogWindow
         }
         catch (OperationCanceledException)
         {
-            // 閉じた。
         }
         catch (Exception ex)
         {
@@ -173,8 +167,6 @@ internal sealed class AddMlComputerDialog : ThemedDialogWindow
             _found.IsVisible = false;
             _address.IsVisible = false;
             _accept.Content = LocalizationService.Text("Text.MlPair.Allow");
-            // 番号を見比べる前に Enter で許可されないようにする。キャンセルへ移すと同じ繰り返しで中止されるので、
-            // フォーカスはどのボタンでもない番号に置く。
             _accept.IsDefault = false;
             _accept.IsEnabled = true;
             _code.Focusable = true;

@@ -337,6 +337,7 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         vm.ExecuteTabManagement("tab.unpin-all", vm.Tabs[0]);
 
         Assert.Equal(order, vm.Tabs);
+        Assert.All(vm.Tabs, t => Assert.False(t.IsPinned));
         Assert.Empty(host.LoadSaved().PinnedPaths);
     }
 
@@ -376,6 +377,7 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         using var host = new MainWindowViewModelHost();
         var vm = host.ViewModel;
         vm.ResetFolderViewSettingsCommand.Execute(null);
+        Assert.NotEqual("", vm.FolderViewResetMessage);
 
         typeof(MainWindowViewModel)
             .GetMethod("OnLocalizationChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
@@ -470,5 +472,106 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         }
 
         Assert.Contains("kiriha-marker", Directory.GetFiles(scope.Directory, "*.corrupt.json").Select(File.ReadAllText));
+    }
+
+    [Fact]
+    public async Task 列挙の後にできたフォルダーへの同期は親を読み直して選択する()
+    {
+        using var host = new MainWindowViewModelHost();
+        var vm = host.ViewModel;
+        var a = Node(host.Temp.CreateSubDirectory("a"));
+        vm.SidebarTreeRoots.Add(Node(host.Temp.Root, null, a));
+        var b = host.Temp.CreateSubDirectory(Path.Combine("a", "b"));
+        await vm.SelectedTab!.NavigateToAsync(b);
+        EnterTreeMode(vm);
+
+        await vm.SyncSidebarTreeToCurrentPathAsync();
+
+        Assert.Equal(b, vm.SidebarTreeSelectedItem?.Path);
+    }
+
+    [Fact]
+    public async Task ツリーの隠しフォルダーは一覧と同じ条件で出て設定の変更で読み直す()
+    {
+        using var temp = new TempDirectory("tree-hidden");
+        File.SetAttributes(temp.CreateSubDirectory("hidden"), FileAttributes.Directory | FileAttributes.Hidden);
+        File.SetAttributes(temp.CreateSubDirectory("protected"),
+            FileAttributes.Directory | FileAttributes.Hidden | FileAttributes.System);
+        File.SetAttributes(temp.CreateSubDirectory("system"), FileAttributes.Directory | FileAttributes.System);
+        using var host = new MainWindowViewModelHost();
+        var vm = host.ViewModel;
+        vm.OptShowHidden = false;
+        var node = new FolderTreeNode { Name = "t", Path = temp.Root, Icon = "", ShowHidden = () => vm.OptShowHidden };
+        vm.SidebarTreeRoots.Add(node);
+
+        await node.ReloadChildrenAsync();
+        Assert.Equal(["system"], node.Children.Select(child => child.Name));
+
+        vm.OptShowHidden = true;
+
+        await TestWait.WaitUntilAsync(
+            () => node.Children.Select(child => child.Name).SequenceEqual(["hidden", "system"]), "隠しフォルダーの表示");
+    }
+
+    [Fact]
+    public async Task ツリーの初回の列挙が失敗したら閉じて次の展開でやり直す()
+    {
+        using var temp = new TempDirectory("tree-retry");
+        var path = temp.CreateFile("folder");
+        var node = new FolderTreeNode { Name = "folder", Path = path, Icon = "" };
+        node.AddPlaceholder();
+
+        node.IsExpanded = true;
+        await node.EnsureChildrenAsync();
+
+        Assert.Equal((false, false, 1), (node.IsExpanded, node.HasLoadedChildren, node.Children.Count));
+
+        File.Delete(path);
+        temp.CreateSubDirectory(Path.Combine("folder", "child"));
+        node.IsExpanded = true;
+        await node.EnsureChildrenAsync();
+
+        Assert.Equal("child", Assert.Single(node.Children).Name);
+    }
+
+    [Fact]
+    public async Task ツリーの更新で列挙に失敗したら読めていた子と展開を残す()
+    {
+        using var temp = new TempDirectory("tree-keep");
+        var path = temp.CreateFile("folder");
+        var child = Node(path + @"\child");
+        var previous = Node(path, null, child);
+        previous.IsExpanded = true;
+        previous.Discard();
+        var fresh = new FolderTreeNode { Name = "folder", Path = path, Icon = "" };
+        fresh.AddPlaceholder();
+
+        await MainWindowViewModel.ReloadNodeRecursivelyAsync(fresh, previous);
+
+        Assert.Same(child, Assert.Single(fresh.Children));
+        Assert.Equal((true, false), (fresh.IsExpanded, child.IsDiscarded));
+
+        await fresh.ReloadChildrenAsync();
+        Assert.Same(child, Assert.Single(fresh.Children));
+        Assert.True(fresh.LoadFailed);
+
+        fresh.FailedAt -= 30_000;
+        Assert.False(fresh.LoadFailed);
+    }
+
+    [Theory]
+    [InlineData(@"\\server\share\folder", null)]
+    [InlineData(@"D:\folder", @"D:\")]
+    public void ツリーの同期は移動先のドライブだけを調べる(string path, string? expected)
+    {
+        var checkedRoots = new List<string>();
+
+        Assert.Equal(expected is not null, MainWindowViewModel.HasUnlistedDrive(path, root =>
+        {
+            checkedRoots.Add(root);
+            return true;
+        }));
+
+        Assert.Equal(expected is null ? [] : [expected], checkedRoots);
     }
 }

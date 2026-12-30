@@ -147,21 +147,11 @@ public sealed class ShellNewScannerTests
         root.Set(@".han\ShellNew", "NullFile", "");
         root.Set(@".han\ShellNew", "Handler", "{00000000-0000-0000-0000-000000000000}");
         root.Set(@".cmd\ShellNew", "NullFile", "");
-        root.Set(@".cmd\ShellNew", "Command", "notepad.exe");
+        root.Set(@".cmd\ShellNew", "command", "notepad.exe");
         root.Set(@".fld\ShellNew", "NullFile", "");
         root.Set(@".fld\ShellNew\Config", "IsFolder", "");
         root.Set(@".noext\ShellNew", "NullFile", "");
         root.Set(@".noext\ShellNew\Config", "NoExtension", "");
-
-        Assert.Empty(Scan(root));
-    }
-
-    [Fact]
-    public void 小文字のcommandも認識して除外する()
-    {
-        using var root = new TempRegistryRoot();
-        root.Set(@".cmd\ShellNew", "NullFile", "");
-        root.Set(@".cmd\ShellNew", "command", "notepad.exe");
 
         Assert.Empty(Scan(root));
     }

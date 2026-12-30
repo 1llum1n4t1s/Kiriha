@@ -42,17 +42,11 @@ internal sealed record ContextMenuTarget(
     /// <summary>ファイル一覧の右クリックで、対象がタブの選択そのものか。名前の変更をインライン編集にする判定。</summary>
     public bool MatchesSelection { get; init; }
 
-    /// <summary>ツリーの対象ノード（ツリー固有項目用）。</summary>
-    public FolderTreeNode? TreeNode { get; init; }
-
     /// <summary>お気に入りの対象ノード（お気に入り固有項目用。複数選択あり）。</summary>
     public IReadOnlyList<BookmarkNode> BookmarkNodes { get; init; } = [];
 
     /// <summary>クイックアクセスの対象（ピン留め解除用）。</summary>
     public SidebarLink? SidebarLink { get; init; }
-
-    /// <summary>タブ右クリックの対象タブ（タブ固有項目用）。</summary>
-    public TabViewModel? ContextTab { get; init; }
 
     /// <summary>右クリック時に Shift が押されていたか。シェルの拡張 verb と「その他のオプション」へ引き継ぐ。</summary>
     public bool ExtendedVerbs { get; init; }
@@ -124,6 +118,8 @@ public partial class MainWindow
                     extendedVerbs: target.ExtendedVerbs,
                     includeSubmenus: false);
             }
+
+            canShowShellMenu &= ShellContextMenuService.HasShellTarget(target.Paths);
 
             var excluded = new HashSet<string>(target.ExcludedShellVerbs, StringComparer.OrdinalIgnoreCase);
             BuildCommonHeaderRow(target, session, header, excluded);
@@ -233,12 +229,15 @@ public partial class MainWindow
             IsEnabled = canModify,
             Invoke = () => _ = DeletePathsAsync(vm, modifiable),
         });
-        header.Add(new ExplorerMenuEntry
+        if (ShellContextMenuService.HasShellTarget(paths))
         {
-            Text = LocalizationService.Text("Text.Common.Properties"),
-            Glyph = GlyphProperties,
-            Invoke = () => ShowPropertiesForPaths(session, paths),
-        });
+            header.Add(new ExplorerMenuEntry
+            {
+                Text = LocalizationService.Text("Text.Common.Properties"),
+                Glyph = GlyphProperties,
+                Invoke = () => ShowPropertiesForPaths(session, paths),
+            });
+        }
 
         excludedVerbs.Add("cut");
         excludedVerbs.Add("copy");

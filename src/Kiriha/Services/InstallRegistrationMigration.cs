@@ -11,7 +11,7 @@ internal static partial class InstallRegistrationMigration
     internal static void VerifyAndRepair(string installRoot, string legacyRoot, RegistryKey currentUser)
     {
         if (!Path.IsPathFullyQualified(installRoot) || !Path.IsPathFullyQualified(legacyRoot))
-            throw new ArgumentException("インストール先の確認には絶対パスが必要です。");
+            throw StartupErrorReporter.Tag(new ArgumentException("インストール先の確認には絶対パスが必要です。"));
         installRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(installRoot));
         legacyRoot = Path.TrimEndingDirectorySeparator(Path.GetFullPath(legacyRoot));
         using (var uninstall = currentUser.OpenSubKey(UninstallKey))
@@ -21,7 +21,9 @@ internal static partial class InstallRegistrationMigration
                 || !location.Equals(installRoot, StringComparison.OrdinalIgnoreCase)
                 || !EqualsValue(uninstall, "UninstallString", $"\"{updater}\" --uninstall")
                 || !EqualsValue(uninstall, "QuietUninstallString", $"\"{updater}\" --uninstall --silent"))
-                throw new IOException("新しいインストール先の登録を確認できません。データは従来の保存先に保持しています。セットアップを再実行してください。");
+                throw StartupErrorReporter.Tag(
+                    new IOException("新しいインストール先の登録を確認できません。データは従来の保存先に保持しています。セットアップを再実行してください。"),
+                    "Text.Startup.Detail.RegistrationUnverified");
         }
 
         var oldExe = Path.Combine(legacyRoot, "current", "Kiriha.exe");

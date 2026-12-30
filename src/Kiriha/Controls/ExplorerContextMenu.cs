@@ -52,6 +52,23 @@ public sealed partial class ExplorerContextMenu : ContextMenu
 
     protected override Type StyleKeyOverride => typeof(ExplorerContextMenu);
 
+    private static Rect? s_keyboardAnchor;
+
+    /// <summary><paramref name="show"/> の中で（同期的に）開くメニューを、マウス位置ではなく基準矩形に出す。
+    /// マウス用の組み立てをキーボードからも通すため。</summary>
+    internal static void ShowAnchored(Rect anchor, Action show)
+    {
+        s_keyboardAnchor = anchor;
+        try
+        {
+            show();
+        }
+        finally
+        {
+            s_keyboardAnchor = null;
+        }
+    }
+
     /// <summary>
     /// メニューを組み立ててマウス位置に表示する。
     /// </summary>
@@ -73,6 +90,7 @@ public sealed partial class ExplorerContextMenu : ContextMenu
         Action? afterInvoke,
         Rect? anchor = null)
     {
+        anchor ??= s_keyboardAnchor;
         var menu = new ExplorerContextMenu
         {
             _headerEntries = headerEntries,

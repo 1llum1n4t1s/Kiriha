@@ -277,24 +277,17 @@ internal sealed partial class ShellMenuSession : IDisposable
 
         WaitForWarmUp();
 
-        var pidls = new List<nint>(paths.Count);
+        var targets = ShellContextMenuService.ParsePaths(paths);
+        var pidls = targets.Pidls;
         try
         {
-            foreach (var path in paths)
-            {
-                if (SHParseDisplayName(path, 0, out var pidl, 0, out _) >= 0 && pidl != 0)
-                {
-                    pidls.Add(pidl);
-                }
-            }
-
             if (pidls.Count == 0)
             {
                 return null;
             }
 
             var session = CreateCore(
-                hwnd, pidls, ShellContextMenuService.ResolveWorkingDirectory(paths[0], isBackground),
+                hwnd, pidls, ShellContextMenuService.ResolveWorkingDirectory(targets.Parsed[0], isBackground),
                 extendedVerbs, includeSubmenus, isBackground);
             if (session is null)
             {
@@ -895,9 +888,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         public uint ClrUsed;
         public uint ClrImportant;
     }
-
-    [LibraryImport("shell32.dll", StringMarshalling = StringMarshalling.Utf16)]
-    private static partial int SHParseDisplayName(string pszName, nint pbc, out nint ppidl, uint sfgaoIn, out uint psfgaoOut);
 
     [LibraryImport("shell32.dll")]
     private static partial int SHMultiFileProperties(nint pdtobj, uint flags);

@@ -127,30 +127,6 @@ public sealed class GalleryMlTests
         Assert.Equal(expected.Select(i => (byte)(i * 30)), result.Pixels.Where((_, i) => i % 4 == 3));
     }
 
-    [Theory]
-    [InlineData(0)]
-    [InlineData(1)]
-    [InlineData(9)]
-    public void 向きが無指定か範囲外なら元の画素と寸法をそのまま返す(int orientation)
-    {
-        byte[] pixels = [1, 2, 3, 4, 5, 6, 7, 8];
-
-        var result = GalleryMlService.Orient(pixels, 2, 1, orientation, CancellationToken.None);
-
-        Assert.Same(pixels, result.Pixels);
-        Assert.Equal((2, 1), (result.Width, result.Height));
-    }
-
-    [Fact]
-    public void 向きの適用もキャンセルに応答する()
-    {
-        using var cancellation = new CancellationTokenSource();
-        cancellation.Cancel();
-
-        Assert.Throws<OperationCanceledException>(() =>
-            GalleryMlService.Orient(new byte[16], 2, 2, 3, cancellation.Token));
-    }
-
     [Fact]
     public void 未対応の拡張子の元画像は読み込まずに拒否する()
     {

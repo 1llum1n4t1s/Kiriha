@@ -315,7 +315,7 @@ internal sealed partial class VideoPlaybackSession : IDisposable
     }
 
     /// <summary>再生中かどうか。</summary>
-    public bool IsPlaying => !_disposed && _engine.IsPaused() == 0 && _engine.IsEnded() == 0;
+    public bool IsPlaying => !_disposed && State != VideoPlaybackState.Failed && _engine.IsPaused() == 0 && _engine.IsEnded() == 0;
 
     /// <summary>
     /// 現在位置（秒）。シーク中は engine の現在位置ではなく要求位置を返す。

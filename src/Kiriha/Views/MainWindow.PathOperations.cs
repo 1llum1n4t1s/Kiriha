@@ -318,6 +318,20 @@ public partial class MainWindow
             LocalizationService.Text(titleKey), LocalizationService.Text(key, arguments), showCancel: false);
     }
 
+    /// <summary>Windows の機能へ渡さなかった項目を知らせる（<see cref="ShellContextMenuService.ReportProblem"/>）。</summary>
+    internal void ReportShellProblem(IReadOnlyList<string> paths, int denialCode)
+    {
+        if (ViewModel is not { } vm)
+        {
+            return;
+        }
+
+        var (key, argument) = denialCode != 0
+            ? ("Text.Shell.AuthenticationDenied", new System.ComponentModel.Win32Exception(denialCode).Message)
+            : ("Text.Shell.NameSkipped", string.Join(", ", paths.Select(path => $"\"{Path.GetFileName(path)}\"")));
+        ReportPathFailure(vm, "Text.Common.Open", key, argument);
+    }
+
     private void ReportPathError(MainWindowViewModel vm, string titleKey, string key, int code)
     {
         if (vm.SelectedTab is { IsSettingsTab: false } tab)

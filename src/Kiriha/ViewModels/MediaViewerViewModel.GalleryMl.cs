@@ -86,7 +86,6 @@ internal sealed partial class MediaViewerViewModel
             notice = LocalizationService.Text("Text.Status.MlSaved", Path.GetFileName(output));
             if (await CreateItemAsync(output) is { } item && !_disposed)
             {
-                // 処理中に一覧ごと差し替わっていたら、別のフォルダーの一覧へは混ぜない
                 var position = _items.IndexOf(entry);
                 if (position >= 0)
                 {

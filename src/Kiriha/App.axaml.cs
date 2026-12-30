@@ -46,6 +46,7 @@ public partial class App : Application
             var mainWindow = new MainWindow { DataContext = viewModel };
             mainWindow.ApplySavedWindowPlacementBeforeShow();
             desktop.MainWindow = mainWindow;
+            Services.ShellContextMenuService.ReportProblem = mainWindow.ReportShellProblem;
             desktop.Exit += (_, _) => Program.StopAcceptingActivation();
             var mainWindowClosed = false;
             mainWindow.Closed += (_, _) =>
@@ -190,7 +191,8 @@ public partial class App : Application
         var exitItem = new NativeMenuItem(Services.LocalizationService.Text("Text.Tray.Exit"));
         exitItem.Click += (_, _) =>
         {
-            if (Services.GalleryMlService.IsProcessing && !mainWindow.IsVisible) mainWindow.RestoreFromTray();
+            var busy = Services.GalleryMlService.IsProcessing || Services.FileOperationService.IsRunning;
+            if (busy && !mainWindow.IsVisible) mainWindow.RestoreFromTray();
             mainWindow.Close();
         };
 

@@ -13,10 +13,10 @@ internal static class StorageLayout
         EnsureSafePath(Root(local));
         EnsureSafePath(Staging(local));
         EnsureSafePath(Marker(local));
-        if (Directory.Exists(Marker(local))) throw new IOException("保存先の移行記録がファイルではありません。");
+        if (Directory.Exists(Marker(local))) throw StartupErrorReporter.Tag(new IOException("保存先の移行記録がファイルではありません。"));
         if (File.Exists(Marker(local)))
         {
-            if (File.ReadAllText(Marker(local)) != "1") throw new IOException("保存先の移行記録が不正です。");
+            if (File.ReadAllText(Marker(local)) != "1") throw StartupErrorReporter.Tag(new IOException("保存先の移行記録が不正です。"));
             return false;
         }
         return File.Exists(Path.Combine(Root(local), "Update.exe"))
@@ -40,18 +40,22 @@ internal static class StorageLayout
         {
             if (Directory.Exists(staging) || File.Exists(staging)
                 || new[] { "App", "UserData", "SetupData" }.Any(name => Directory.Exists(Path.Combine(root, name)) || File.Exists(Path.Combine(root, name))))
-                throw new IOException("旧インストール先に新保存先または移行中のデータが存在します。");
+                throw StartupErrorReporter.Tag(new IOException("旧インストール先に新保存先または移行中のデータが存在します。"),
+                    "Text.Startup.Detail.DuplicateData", root + "\n" + staging);
             EnsureSafeTree(root);
             Directory.Move(root, staging);
         }
         if (!Directory.Exists(staging))
         {
-            if (File.Exists(staging)) throw new IOException("移行中の保存先がフォルダーではありません。");
+            if (File.Exists(staging))
+                throw StartupErrorReporter.Tag(new IOException("移行中の保存先がフォルダーではありません。"), "Text.Startup.Detail.NotFolder", staging);
             return;
         }
-        if (Directory.Exists(app) || File.Exists(app)) throw new IOException("旧インストールと移行先が両方あります。");
+        if (Directory.Exists(app) || File.Exists(app))
+            throw StartupErrorReporter.Tag(new IOException("旧インストールと移行先が両方あります。"), "Text.Startup.Detail.DuplicateData", staging + "\n" + app);
         if (Directory.Exists(root) && Directory.EnumerateFileSystemEntries(root).Any())
-            throw new IOException("インストール移行中に親フォルダーへ別のデータが作成されました。");
+            throw StartupErrorReporter.Tag(new IOException("インストール移行中に親フォルダーへ別のデータが作成されました。"),
+                "Text.Startup.Detail.DuplicateData", root + "\n" + staging);
         EnsureSafeTree(staging);
         Directory.CreateDirectory(root);
         Directory.Move(staging, app);
@@ -119,19 +123,20 @@ internal static class StorageLayout
             catch (FileNotFoundException) { return; }
             catch (DirectoryNotFoundException) { return; }
             if ((attributes & FileAttributes.ReparsePoint) != 0)
-                throw new IOException($"{linkMessage}: {current}");
+                throw StartupErrorReporter.Tag(new IOException($"{linkMessage}: {current}"), "Text.Startup.Detail.LinkedPath", current);
         }
     }
 
     internal static void EnsureSafePath(string path)
     {
-        if (!Path.IsPathFullyQualified(path)) throw new IOException("保存先には絶対パスが必要です。");
+        if (!Path.IsPathFullyQualified(path)) throw StartupErrorReporter.Tag(new IOException("保存先には絶対パスが必要です。"));
         for (string? current = Path.GetFullPath(path); current is not null; current = Path.GetDirectoryName(current))
         {
             try
             {
                 if ((File.GetAttributes(current) & FileAttributes.ReparsePoint) != 0)
-                    throw new IOException($"リンクを経由する保存先は使用できません: {current}");
+                    throw StartupErrorReporter.Tag(new IOException($"リンクを経由する保存先は使用できません: {current}"),
+                        "Text.Startup.Detail.LinkedPath", current);
             }
             catch (FileNotFoundException) { }
             catch (DirectoryNotFoundException) { }

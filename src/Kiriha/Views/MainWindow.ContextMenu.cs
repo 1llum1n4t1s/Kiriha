@@ -113,7 +113,7 @@ public partial class MainWindow
             extendedVerbs,
             includeSubmenus: style == ContextMenuStyle.Shell,
             isBackground: isBackground);
-        if (session is null)
+        if (session is null && ShellContextMenuService.HasShellTarget(paths))
         {
             return false;
         }
@@ -121,13 +121,13 @@ public partial class MainWindow
         try
         {
             var header = new List<ExplorerMenuEntry>();
-            var items = style == ContextMenuStyle.Shell
+            var items = style == ContextMenuStyle.Shell && session is not null
                 ? BuildShellStyleMenu(tab, session, paths, screen, isBackground)
                 : BuildModernMenu(tab, session, paths, screen, header, extendedVerbs, isBackground);
 
             if (items.Count == 0)
             {
-                session.Dispose();
+                session?.Dispose();
                 return false;
             }
 
@@ -137,7 +137,7 @@ public partial class MainWindow
         catch (Exception ex)
         {
             Logger.LogException("コンテキストメニューの組み立てに失敗しました", ex);
-            session.Dispose();
+            session?.Dispose();
             return false;
         }
     }
@@ -180,7 +180,7 @@ public partial class MainWindow
     /// <summary>Windows 11 相当のモード。自前項目 → シェル拡張 → その他のオプション、の順で並べる。</summary>
     private List<ExplorerMenuEntry> BuildModernMenu(
         TabViewModel tab,
-        ShellMenuSession session,
+        ShellMenuSession? session,
         IReadOnlyList<string> paths,
         PixelPoint screen,
         List<ExplorerMenuEntry> header,
@@ -212,6 +212,11 @@ public partial class MainWindow
         }
 
         items.AddRange(BuildCommonPathEntries(target, excludedVerbs));
+
+        if (session is null)
+        {
+            return items;
+        }
 
         var shellItems = ConvertShellItems(session, session.Items, paths, excludedVerbs, thirdPartyOnly: true);
         if (shellItems.Count > 0)
@@ -270,7 +275,7 @@ public partial class MainWindow
     /// </remarks>
     private void BuildBackgroundHeaderRow(
         TabViewModel tab,
-        ShellMenuSession session,
+        ShellMenuSession? session,
         IReadOnlyList<string> paths,
         List<ExplorerMenuEntry> header,
         HashSet<string> excludedVerbs)
@@ -301,12 +306,15 @@ public partial class MainWindow
             Glyph = GlyphRefresh,
             Invoke = () => tab.RefreshCommand.Execute(null),
         });
-        header.Add(new ExplorerMenuEntry
+        if (session is not null)
         {
-            Text = LocalizationService.Text("Text.Common.Properties"),
-            Glyph = GlyphProperties,
-            Invoke = () => ShowPropertiesFor(session, paths),
-        });
+            header.Add(new ExplorerMenuEntry
+            {
+                Text = LocalizationService.Text("Text.Common.Properties"),
+                Glyph = GlyphProperties,
+                Invoke = () => ShowPropertiesFor(session, paths),
+            });
+        }
 
         excludedVerbs.Add("paste");
         excludedVerbs.Add("properties");
@@ -513,7 +521,7 @@ public partial class MainWindow
 
         if (!session.InvokeVerb("properties") && paths.Count > 0)
         {
-            FileOperationService.ShowProperties(paths[0]);
+            FileOperationService.ShowProperties(paths.FirstOrDefault(FileOperationService.IsExactPath) ?? paths[0]);
         }
     }
 

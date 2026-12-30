@@ -80,7 +80,6 @@ public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
         var first = vm.RefreshSidebarTreeAsync();
         var second = vm.RefreshSidebarTreeAsync();
         var third = vm.RefreshSidebarTreeAsync();
-        // 1 回目の反映（root・a・b）
         for (var i = 0; i < 3; i++) await ApplyNextAsync();
 
         Assert.False(second.IsCompleted);
@@ -107,7 +106,6 @@ public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
         vm.SidebarTreeRoots.Add(root);
 
         var refresh = vm.RefreshSidebarTreeAsync();
-        // root だけを反映し、a の列挙を待っている間に利用者が操作する
         await ApplyNextAsync();
         await TestWait.WaitUntilAsync(() => Child(root, "a").IsExpanded, "a の展開");
         Child(root, "c").IsExpanded = true;
@@ -139,16 +137,19 @@ public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
         finally { LocalizationService.ResolverOverride = resolver; }
     }
 
-    [Fact]
-    public async Task 新規項目の確定は前後の空白を除いた名前で既存を判定する()
+    [Theory]
+    [InlineData("exists", true)]
+    [InlineData("note.txt", false)]
+    public async Task 新規項目の確定は前後の空白を除いた名前で既存を判定する(string name, bool directory)
     {
         using var host = new MainWindowViewModelHost();
         var input = await BeginInputAsync(host);
-        host.Temp.CreateSubDirectory("exists");
-        input.EditText = "  exists  ";
+        if (directory) host.Temp.CreateSubDirectory(name);
+        else host.Temp.CreateFile(name);
+        input.EditText = $"  {name}  ";
 
         Assert.False(await CommitAsync(host));
-        Assert.Equal(LocalizationService.Text("Text.Tree.NewItemExists", "exists"), input.ValidationError);
+        Assert.Equal(LocalizationService.Text("Text.Tree.NewItemExists", name), input.ValidationError);
     }
 
     [Fact]
@@ -166,7 +167,6 @@ public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
             {
                 if (path != target) return read(path);
                 probes++;
-                // ERROR_LOGON_FAILURE
                 throw new IOException("denied", unchecked((int)0x8007052E));
             };
 
@@ -234,7 +234,6 @@ public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
         Assert.Equal(name, vm.Settings.ColNameWidth);
         Assert.Equal(size, vm.Settings.ColSizeWidth);
 
-        // 利用者が変えた列だけを既定へ写す
         tab.ColSizeWidth = size + 60;
 
         Assert.Equal(size + 60, vm.Settings.ColSizeWidth);
@@ -318,14 +317,12 @@ public sealed class MainWindowViewModelRenameHistoryTests
 
         Assert.Equal((oldPath, "入力中", true), (tab.CurrentPath, tab.PathText, tab.IsEditingPath));
 
-        // 同じフォルダーの読み直しの途中で追従しても、古い表記へ戻らない。
         var reload = tab.ReloadAfterOperationAsync();
         host.ViewModel.FollowRename(oldPath, newPath);
         await reload.WaitAsync(TimeSpan.FromSeconds(10));
 
         Assert.Equal((newPath, "FOO", "入力中"), (tab.CurrentPath, tab.Title, tab.PathText));
 
-        // 検索中の明示更新の途中でも同じ。
         tab.IsEditingPath = false;
         tab.SearchText = "語";
         var refresh = tab.NavigateToAsync(newPath, record: false, forceRefresh: true);
@@ -335,7 +332,6 @@ public sealed class MainWindowViewModelRenameHistoryTests
         host.ViewModel.FollowRename(oldPath, newPath);
         await TestWait.WaitUntilAsync(() => tab.CurrentPath == newPath, "明示更新での追従");
 
-        // 別のフォルダーを開いている途中なら、その移動を続ける。
         var other = host.Temp.CreateSubDirectory("other");
         var moving = tab.NavigateToAsync(other);
         host.ViewModel.FollowRename(newPath, oldPath);
@@ -361,13 +357,11 @@ public sealed class MainWindowViewModelRenameHistoryTests
         var row = Assert.Single(tab.Entries);
         Assert.Equal((Path.Combine(newPath, "sub", "word.txt"), Path.Combine(newPath, "sub")), (row.FullPath, row.Location));
 
-        // 探している途中で追従しても、あとから届く行が古い表記にならない。
         var searching = tab.SearchRecursiveAsync();
         host.ViewModel.FollowRename(newPath, oldPath);
         await searching.WaitAsync(TimeSpan.FromSeconds(10));
         Assert.Equal(Path.Combine(oldPath, "sub", "word.txt"), Assert.Single(tab.Entries).FullPath);
 
-        // 検索中の明示更新の途中で追従しても、読み直した行が古い表記にならない。
         var refresh = tab.NavigateToAsync(oldPath, record: false, forceRefresh: true);
         host.ViewModel.FollowRename(oldPath, newPath);
         await refresh.WaitAsync(TimeSpan.FromSeconds(10));

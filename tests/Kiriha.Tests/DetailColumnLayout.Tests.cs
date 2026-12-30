@@ -92,7 +92,7 @@ public sealed class DetailColumnLayoutTests
         {
             tab.SetDetailContentWidth(1000);
             var name = Assert.Single(tab.DetailColumns, column => column.IsName);
-            var modified = Assert.Single(tab.DetailColumns, column => column.IsModified);
+            var modified = Assert.Single(tab.DetailColumns, column => column.Key == SortKeys.Modified);
             var type = Assert.Single(tab.DetailColumns, column => column.Key == SortKeys.Type);
             var originalBoundary = name.DisplayWidth + modified.DisplayWidth;
 

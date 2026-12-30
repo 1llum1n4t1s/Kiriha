@@ -38,7 +38,6 @@ internal static class RemoteMlDiscovery
         }
         catch (NetworkInformationException ex)
         {
-            // 探せないだけなので、見つからなかったものとして扱い、この PC での処理や名前の入力へ進ませる。
             Logger.Log($"ネットワークの一覧を取得できませんでした: {ex.Message}", LogLevel.Warning);
             return [];
         }
@@ -69,7 +68,6 @@ internal static class RemoteMlDiscovery
         }
         catch (OperationCanceledException)
         {
-            // 探す時間が終わった。
         }
         catch (SocketException ex)
         {
@@ -98,7 +96,6 @@ internal static class RemoteMlDiscovery
             }
             catch (SocketException ex)
             {
-                // 返事の宛先が既に閉じている場合など。1 件の失敗で受け付けを止めない。
                 Logger.Log($"PC 探しの問い合わせに答えられませんでした: {ex.SocketErrorCode}", LogLevel.Debug);
                 try { await Task.Delay(100, cancellationToken).ConfigureAwait(false); }
                 catch (OperationCanceledException) { return; }

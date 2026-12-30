@@ -305,7 +305,6 @@ internal sealed partial class SettingsJsonContext : JsonSerializerContext;
 
 public static class SettingsService
 {
-    // 置き場は AppStoragePaths が正本（テストが実ユーザーの設定を壊さないよう差し替え可能）。
     private static string SettingsPath => Path.Combine(AppStoragePaths.Directory, "settings.json");
     private static string BackupPath => SettingsPath + ".bak";
 
@@ -361,7 +360,6 @@ public static class SettingsService
             }
             catch (UnauthorizedAccessException)
             {
-                // 読み取りだけの拒否は待っても直らないので、保存を止め続けないようにする。
                 File.Move(path, copy, overwrite: false);
             }
 
@@ -380,10 +378,6 @@ public static class SettingsService
 
     public static AppSettings Load()
     {
-        // 本体 → バックアップの順に試す。本体が「壊れている」場合だけでなく「存在しない」場合も
-        // バックアップを見る: Save の File.Replace は本体を .bak へ移してから一時ファイルを本体名へ
-        // 置き換えるため、その途中でプロセスが落ちると「本体なし + 正常な .bak」だけが残り、
-        // 以前はバックアップを無視して設定が既定値へ戻っていた。
         if (TryLoadFrom(SettingsPath, isBackup: false) is { } primary)
         {
             return primary;
@@ -404,7 +398,6 @@ public static class SettingsService
         var label = isBackup ? "設定バックアップ" : "設定ファイル";
         if (!TryReadStored(path, File.ReadAllText, label, out var text))
         {
-            // 内容が壊れた証拠はないので、ここでは写さず、上書きする前に写す。
             Unpreserved[path] = 0;
             return null;
         }
@@ -421,7 +414,6 @@ public static class SettingsService
         }
         catch (JsonException ex)
         {
-            // 内容が本当に壊れているときだけ退避する（正常なファイルで *.corrupt.json を増やさない）。
             Logger.LogException($"{label}の内容が壊れています", ex);
             if (!isBackup && !TryPreserveCopy(path))
             {
@@ -448,9 +440,6 @@ public static class SettingsService
                 Unpreserved.TryRemove(path, out _);
             }
 
-            // 書き込みは AtomicFile に任せる（一時ファイル → 置き換え、失敗時は移動で退避）。
-            // ReplaceFile を実装しないファイルシステムでも保存が黙って落ちないようにするため、
-            // 自前の File.Replace 直書きはやめてこちらに寄せている。
             var json = JsonSerializer.SerializeToUtf8Bytes(settings, SettingsJsonContext.Default.AppSettings);
             AtomicFile.WriteAllBytes(SettingsPath, json, BackupPath);
         }

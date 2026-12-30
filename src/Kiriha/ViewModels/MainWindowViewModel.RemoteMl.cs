@@ -8,7 +8,6 @@ namespace Kiriha.ViewModels;
 /// <summary>設定画面の「演算する PC」の選択肢。Id が空ならこの PC。</summary>
 public sealed record MlComputerItem(string Id, string Name)
 {
-    // ComboBox と UI オートメーションが表示名として使う。
     public override string ToString() => Name;
 }
 
@@ -42,7 +41,6 @@ public partial class MainWindowViewModel
         get => MlComputers.FirstOrDefault(item => item.Id == (SelectedMlPeer?.Id ?? ""));
         set
         {
-            // 一覧を作り直す間、ComboBox は選択なしを書き戻してくる。
             if (_refreshingMlComputers || value is null) return;
             SelectMlComputer(value.Id);
         }
@@ -126,7 +124,6 @@ public partial class MainWindowViewModel
         ApplyMlRemote();
         OnPropertyChanged(nameof(SelectedMlComputer));
         OnPropertyChanged(nameof(IsMlRemoteSelected));
-        // この PC で演算するときだけ、手元のモデルが要る。
         if (_mlEnableRequested) _ = PrepareGalleryMlAsync();
     }
 
@@ -224,7 +221,6 @@ public partial class MainWindowViewModel
                 {
                     Logger.LogException("超解像の受付を始められませんでした", ex);
                     if (!_settings.GalleryMlLend) continue;
-                    // 設定は残し、次の起動か入れ直しでもう一度試す。
                     _mlLendError = ex.Message;
                     break;
                 }
@@ -246,5 +242,8 @@ public partial class MainWindowViewModel
         PairedAsync = async peer => await Dispatcher.UIThread.InvokeAsync(() => AddMlClient(peer)),
         AcquireAsync = GalleryMlService.AcquireComputeAsync,
         ComputeAsync = GalleryMlService.ComputeForRemoteAsync,
+        AcquireVideoAsync = VideoEnhanceService.AcquireConversionAsync,
+        PlanVideoAsync = VideoEnhanceService.PlanForRemoteAsync,
+        ConvertVideoAsync = VideoEnhanceService.ConvertForRemoteAsync,
     };
 }

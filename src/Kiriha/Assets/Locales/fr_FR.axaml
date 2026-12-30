@@ -493,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configurer les fonctions utilisant l’apprentissage automatique.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Agrandissement d’image</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Utiliser l’agrandissement ML</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Les images sont traitées sur ce PC ou sur le PC choisi. Pour un traitement sur ce PC, l’activation télécharge le modèle sélectionné.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Les images et les vidéos sont traitées sur ce PC ou sur le PC choisi. Pour un traitement sur ce PC, l’activation télécharge le modèle sélectionné.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Taille du téléchargement</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Désactivé</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Activé</x:String>
@@ -529,7 +529,7 @@
   <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Ajouter un PC…</x:String>
   <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Retirer</x:String>
   <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Traiter sur ce PC si l’autre PC est injoignable</x:String>
-  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Lorsqu’un autre PC est sélectionné, l’image d’origine lui est envoyée chiffrée et l’image terminée est renvoyée. L’utilisation de la mémoire GPU suit le réglage de ce PC-là.</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Lorsqu’un autre PC est sélectionné, l’image ou la vidéo d’origine lui est envoyée chiffrée et le résultat est renvoyé. L’utilisation de la mémoire GPU suit le réglage de ce PC-là.</x:String>
   <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Amélioration vidéo</x:String>
   <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Améliorer</x:String>
   <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Agrandit la vidéo 2x, double la fréquence d’images si elle est de 30 ips ou moins et enregistre un fichier séparé</x:String>
@@ -547,6 +547,20 @@ Taille estimée : environ {4} (libre : {5})
 
 L’original est conservé et le résultat est enregistré dans le même dossier avec une compression sans perte (FFV1 en MKV). Kiriha et les lecteurs standard de Windows ne peuvent pas le lire ; ouvrez-le avec VLC, par exemple. Les longues vidéos prennent de nombreuses heures.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">L’espace libre risque d’être insuffisant.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
+La vidéo est envoyée à {2} et améliorée sur ce PC-là.
+Type de vidéo : {3}
+
+L’original est conservé et le résultat est enregistré dans le même dossier avec une compression sans perte (FFV1 en MKV). Kiriha et les lecteurs standard de Windows ne peuvent pas le lire ; ouvrez-le avec VLC, par exemple. Les longues vidéos prennent de nombreuses heures. La vidéo terminée est bien plus volumineuse que l’original ; sa réception prend donc aussi du temps.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">L’espace libre sur {0} risque d’être insuffisant.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">Impossible de joindre {0} ; la vidéo sera traitée sur ce PC.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">Envoi de la vidéo à {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteDownloading" xml:space="preserve">{0} télécharge les fichiers nécessaires… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessing" xml:space="preserve">Amélioration de {1} sur {0}… {2:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessingRemaining" xml:space="preserve">Amélioration de {1} sur {0}… {2:P0} (environ {3} restantes)</x:String>
+  <x:String x:Key="Text.VideoEnhance.Receiving" xml:space="preserve">Réception de la vidéo depuis {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonSending" xml:space="preserve">Envoi {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonReceiving" xml:space="preserve">Réception {0:P0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Enregistré : {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Échec de l’amélioration : {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Ce format vidéo n’est pas pris en charge (les vidéos HDR ou avec transparence ne peuvent pas être converties).</x:String>
@@ -562,10 +576,10 @@ L’original est conservé et le résultat est enregistré dans le même dossier
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Type de vidéo</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Prise de vue réelle / général</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / illustration</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Ouvrez une vidéo dans la galerie ou la visionneuse, puis appuyez sur « Améliorer ». Le calcul se fait toujours sur ce PC. L’image n’est jamais recompressée avec perte et le son est copié tel quel.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Ouvrez une vidéo dans la galerie ou la visionneuse, puis appuyez sur « Améliorer ». Le calcul se fait sur le PC choisi dans « PC chargé du calcul ». L’image n’est jamais recompressée avec perte et le son est copié tel quel.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Prêt du GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Prêter le GPU de ce PC à d’autres PC</x:String>
-  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Agrandit les images des PC que vous autorisez tant que Kiriha est en cours d’exécution. Les images reçues ne sont pas enregistrées dans des fichiers. Si le Pare-feu Windows le demande, autorisez l’accès.</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Agrandit les images et améliore les vidéos des PC que vous autorisez tant que Kiriha est en cours d’exécution. Les images reçues ne sont pas enregistrées dans des fichiers. Les vidéos restent dans des fichiers temporaires uniquement pendant le traitement, puis sont supprimées. Si le Pare-feu Windows le demande, autorisez l’accès.</x:String>
   <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">En attente de demandes (nom de ce PC : {0})</x:String>
   <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Impossible de commencer à accepter les demandes : {0}</x:String>
   <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">PC autorisés</x:String>
@@ -596,4 +610,35 @@ L’original est conservé et le résultat est enregistré dans le même dossier
   <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Le nom affiché doit comporter de 1 à 64 caractères et ne peut pas contenir de caractères interdits dans un nom de fichier.</x:String>
   <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">L'extension doit comporter de 1 à 16 caractères (par exemple, md) et ne peut contenir ni point, ni espace, ni caractère interdit dans un nom de fichier.</x:String>
   <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Un élément existe déjà pour l'extension {0}.</x:String>
+  <x:String x:Key="Text.VideoEnhance.OnCpu" xml:space="preserve">Le GPU n’est pas disponible, le processeur est donc utilisé. L’opération est beaucoup plus longue.</x:String>
+  <x:String x:Key="Text.Shell.NameSkipped" xml:space="preserve">Éléments ignorés, car leur nom serait interprété comme un autre élément : {0}</x:String>
+  <x:String x:Key="Text.Shell.AuthenticationDenied" xml:space="preserve">Arrêté, car le dossier partagé a refusé l’authentification : {0}</x:String>
+  <x:String x:Key="Text.FileOperation.ExitConfirmation" xml:space="preserve">Une opération sur des fichiers est en cours. Quitter l’interrompra. Quitter ?</x:String>
+  <x:String x:Key="Text.Update.FileOperationRunning" xml:space="preserve">Une opération sur des fichiers est en cours. La mise à jour redémarre Kiriha et l’interromprait ; vérifiez à nouveau une fois terminée.</x:String>
+  <x:String x:Key="Text.Update.WaitingForFileOperation" xml:space="preserve">La mise à jour commencera à la fin de l’opération sur les fichiers</x:String>
+  <x:String x:Key="Text.Startup.Detail.Internal" xml:space="preserve">Une vérification interne a échoué.</x:String>
+  <x:String x:Key="Text.Startup.Detail.Busy" xml:space="preserve">Le délai d’attente d’un autre processus Kiriha ou du programme d’installation a expiré. Fermez-le, puis réessayez.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LinkedPath" xml:space="preserve">Cet emplacement est inutilisable, car il passe par un lien (jonction ou lien symbolique) :
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFolder" xml:space="preserve">Un fichier se trouve à l’emplacement d’un dossier. Vérifiez-le, puis réessayez :
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFile" xml:space="preserve">Un dossier se trouve à l’emplacement d’un fichier. Vérifiez-le, puis réessayez :
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.DuplicateData" xml:space="preserve">Impossible de continuer, car d’anciennes et de nouvelles données existent. Vérifiez le contenu de ces emplacements :
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.SourceChanged" xml:space="preserve">Les données d’origine ont changé pendant la migration. Fermez les programmes qui utilisent ce dossier, puis réessayez :
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.RegistrationUnverified" xml:space="preserve">Impossible de vérifier le nouvel emplacement d’installation. Vos données restent à l’ancien emplacement. Relancez le programme d’installation.</x:String>
+  <x:String x:Key="Text.Startup.Detail.AppNotExited" xml:space="preserve">Kiriha est toujours en cours d’exécution. Fermez-le, puis relancez le programme d’installation.</x:String>
+  <x:String x:Key="Text.Startup.Detail.UpdaterRunning" xml:space="preserve">Les données n’ont pas été déplacées, car une mise à jour est encore en cours. Réessayez une fois la mise à jour terminée.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LegacyInstall" xml:space="preserve">Une installation précédente est toujours présente. Exécutez d’abord le programme d’installation sans indiquer d’emplacement.</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallerExit" xml:space="preserve">Le programme d’installation s’est terminé avec le code {0}. Relancez le même programme. L’application déplacée est conservée dans Kiriha\App\current.</x:String>
+  <x:String x:Key="Text.Startup.Detail.RestartFailed" xml:space="preserve">Impossible de démarrer Kiriha après le déplacement des données. Ouvrez-le depuis le menu Démarrer.</x:String>
+  <x:String x:Key="Text.A11y.ResizeSidebar" xml:space="preserve">Redimensionner le volet de navigation</x:String>
+  <x:String x:Key="Text.A11y.ResizeFilmstrip" xml:space="preserve">Redimensionner la pellicule</x:String>
+  <x:String x:Key="Text.A11y.ResizePreview" xml:space="preserve">Redimensionner le volet de visualisation</x:String>
+  <x:String x:Key="Text.Settings.DefaultView.SortOrder" xml:space="preserve">Ordre de tri</x:String>
+  <x:String x:Key="Text.Startup.Detail.InvalidArguments" xml:space="preserve">Argument d’installation non valide : {0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallOverlap" xml:space="preserve">L’emplacement d’installation chevauche vos données utilisateur ou leur sauvegarde. Choisissez un autre emplacement :
+{0}</x:String>
 </ResourceDictionary>

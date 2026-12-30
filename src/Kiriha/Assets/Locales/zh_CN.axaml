@@ -128,11 +128,11 @@
   <x:String x:Key="Text.Folder.Music" xml:space="preserve">音乐</x:String>
   <x:String x:Key="Text.Folder.Pictures" xml:space="preserve">图片</x:String>
   <x:String x:Key="Text.Folder.Videos" xml:space="preserve">视频</x:String>
-  <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">退出画廊 (Esc)</x:String>
+  <x:String x:Key="Text.Gallery.CloseTip" xml:space="preserve">退出图库 (Esc)</x:String>
   <x:String x:Key="Text.Gallery.FullScreen" xml:space="preserve">全屏显示 (F11，Esc 退出)</x:String>
   <x:String x:Key="Text.Gallery.FullScreenLabel" xml:space="preserve">全屏显示</x:String>
   <x:String x:Key="Text.Gallery.ExitFullScreenLabel" xml:space="preserve">退出全屏</x:String>
-  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">退出画廊</x:String>
+  <x:String x:Key="Text.Gallery.CloseLabel" xml:space="preserve">退出图库</x:String>
   <x:String x:Key="Text.Gallery.Gamma" xml:space="preserve">伽马校正</x:String>
   <x:String x:Key="Text.Gallery.GammaReset" xml:space="preserve">将伽马恢复为 1.00</x:String>
   <x:String x:Key="Text.Gallery.GammaTip" xml:space="preserve">调整暗部的亮度（仅影响显示，不修改文件）</x:String>
@@ -252,7 +252,7 @@
   <x:String x:Key="Text.Settings.ExplorerContextMenu" xml:space="preserve">在资源管理器右键菜单中添加“用 Kiriha 打开”</x:String>
   <x:String x:Key="Text.Settings.ExplorerContextMenuNote" xml:space="preserve">右键点击文件夹或其内容的空白处，即可用 Kiriha 打开该文件夹。</x:String>
   <x:String x:Key="Text.Settings.FolderTree" xml:space="preserve">文件夹树</x:String>
-  <x:String x:Key="Text.Settings.Gallery" xml:space="preserve">画廊</x:String>
+  <x:String x:Key="Text.Settings.Gallery" xml:space="preserve">图库</x:String>
   <x:String x:Key="Text.Settings.IconSet.Material" xml:space="preserve">Material Icon Theme</x:String>
   <x:String x:Key="Text.Settings.IconSet.Note" xml:space="preserve">Material Icon Theme 使用 material-icon-theme（MIT 许可证，© Material Extensions）。Windows 图标集显示与资源管理器相同的 Shell 图标。</x:String>
   <x:String x:Key="Text.Settings.IconSet.Original" xml:space="preserve">Kiriha 原创图标</x:String>
@@ -312,7 +312,7 @@
   <x:String x:Key="Text.Settings.Tab.Appearance.Subtitle" xml:space="preserve">用主题和图标决定 Kiriha 的样子</x:String>
   <x:String x:Key="Text.Settings.Tab.Files" xml:space="preserve">文件列表</x:String>
   <x:String x:Key="Text.Settings.Tab.Files.Subtitle" xml:space="preserve">显示的项目、默认视图、文件夹树和右键菜单</x:String>
-  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">画廊</x:String>
+  <x:String x:Key="Text.Settings.Tab.Gallery" xml:space="preserve">图库</x:String>
   <x:String x:Key="Text.Settings.Tab.Gallery.Subtitle" xml:space="preserve">在 Kiriha 中查看图片和视频的设置</x:String>
   <x:String x:Key="Text.Settings.Tab.General" xml:space="preserve">常规</x:String>
   <x:String x:Key="Text.Settings.Tab.General.Subtitle" xml:space="preserve">语言、启动、窗口和通知区域的基本设置</x:String>
@@ -493,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">设置使用机器学习的功能。</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">图像超分辨率</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">使用 ML 超分辨率</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">图像在本机或所选电脑上处理。在本机处理时，开启后会下载所选模型。</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">图像和视频在本机或所选电脑上处理。在本机处理时，开启后会下载所选模型。</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">下载大小</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">关闭</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">开启</x:String>
@@ -529,7 +529,7 @@
   <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">添加电脑…</x:String>
   <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">移除</x:String>
   <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">无法连接时在本机处理</x:String>
-  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">选择其他电脑后，原始图像会加密发送到该电脑，并接收生成的图像。GPU 显存使用量以该电脑的设置为准。</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">选择其他电脑后，原始图像或视频会加密发送到该电脑，并接收生成的结果。GPU 显存使用量以该电脑的设置为准。</x:String>
   <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">视频画质增强</x:String>
   <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">画质增强</x:String>
   <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">将视频放大 2 倍，30 fps 及以下时帧率也翻倍，并另存为单独的文件</x:String>
@@ -547,6 +547,20 @@
 
 保留原视频，并以不损失画质的无损压缩（FFV1 的 MKV）保存到同一文件夹。Kiriha 和 Windows 自带播放器无法播放，请用 VLC 等打开。较长的视频需要数小时。</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">可用空间可能不足。</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0}（{1}）
+视频将发送到 {2} 并在该电脑上增强。
+视频类型：{3}
+
+保留原视频，并以不损失画质的无损压缩（FFV1 的 MKV）保存到同一文件夹。Kiriha 和 Windows 自带播放器无法播放，请用 VLC 等打开。较长的视频需要数小时。生成的视频比原视频大得多，因此接收也需要时间。</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0} 的可用空间可能不足。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">无法连接 {0}，将在本机处理。</x:String>
+  <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">正在将视频发送到 {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteDownloading" xml:space="preserve">{0} 正在下载所需文件… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessing" xml:space="preserve">正在 {0} 上增强 {1}… {2:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessingRemaining" xml:space="preserve">正在 {0} 上增强 {1}… {2:P0}（剩余约 {3}）</x:String>
+  <x:String x:Key="Text.VideoEnhance.Receiving" xml:space="preserve">正在从 {0} 接收视频… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonSending" xml:space="preserve">发送中 {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonReceiving" xml:space="preserve">接收中 {0:P0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">已保存：{0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">画质增强失败：{0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">不支持此视频格式（无法转换 HDR 和带透明度的视频）。</x:String>
@@ -562,10 +576,10 @@
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">视频类型</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">实拍・通用</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">动画・插画</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">在图库或查看器中打开视频，然后按“画质增强”即可开始。始终在这台电脑上运算。画面不会再次有损压缩，音频原样复制。</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">在图库或查看器中打开视频，然后按“画质增强”即可开始。在“执行运算的电脑”中选择的电脑上运算。画面不会再次有损压缩，音频原样复制。</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU 出借</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">将本机的 GPU 出借给其他电脑</x:String>
-  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">在 Kiriha 运行期间，本机为已允许的电脑进行超分辨率放大。收到的图像不会保存为文件。如果出现 Windows 防火墙提示，请允许访问。</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">在 Kiriha 运行期间，本机为已允许的电脑进行图像超分辨率放大和视频画质增强。收到的图像不会保存为文件。视频仅在处理期间存放于临时文件，完成后删除。如果出现 Windows 防火墙提示，请允许访问。</x:String>
   <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">正在接受请求（本机名称: {0}）</x:String>
   <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">无法开始接受请求: {0}</x:String>
   <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">已允许的电脑</x:String>
@@ -596,4 +610,35 @@
   <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">显示名称须为 1～64 个字符，且不能包含文件名中不允许的字符。</x:String>
   <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">扩展名须为 1～16 个字符（例如 md），且不能包含句点、空格或文件名中不允许的字符。</x:String>
   <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">扩展名 {0} 的项目已存在。</x:String>
+  <x:String x:Key="Text.VideoEnhance.OnCpu" xml:space="preserve">GPU 不可用，正在使用 CPU 处理，所需时间会长得多。</x:String>
+  <x:String x:Key="Text.Shell.NameSkipped" xml:space="preserve">由于名称会被解释为其他项目，已跳过: {0}</x:String>
+  <x:String x:Key="Text.Shell.AuthenticationDenied" xml:space="preserve">共享文件夹拒绝了登录，已停止: {0}</x:String>
+  <x:String x:Key="Text.FileOperation.ExitConfirmation" xml:space="preserve">正在进行文件操作。退出将中断该操作。是否退出？</x:String>
+  <x:String x:Key="Text.Update.FileOperationRunning" xml:space="preserve">正在进行文件操作。更新会重启 Kiriha 并中断该操作，请在完成后再次检查。</x:String>
+  <x:String x:Key="Text.Update.WaitingForFileOperation" xml:space="preserve">文件操作完成后将立即更新</x:String>
+  <x:String x:Key="Text.Startup.Detail.Internal" xml:space="preserve">内部检查失败。</x:String>
+  <x:String x:Key="Text.Startup.Detail.Busy" xml:space="preserve">等待其他 Kiriha 或安装程序进程超时。请将其关闭后重试。</x:String>
+  <x:String x:Key="Text.Startup.Detail.LinkedPath" xml:space="preserve">此位置经过链接（联接点或符号链接），无法使用:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFolder" xml:space="preserve">应为文件夹的位置存在一个文件。请检查后重试:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFile" xml:space="preserve">应为文件的位置存在一个文件夹。请检查后重试:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.DuplicateData" xml:space="preserve">旧数据和新数据同时存在，无法继续。请检查以下位置的内容:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.SourceChanged" xml:space="preserve">迁移期间原始数据发生了变化。请关闭使用此文件夹的程序后重试:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.RegistrationUnverified" xml:space="preserve">无法确认新安装位置的注册信息。数据仍保留在原位置。请重新运行安装程序。</x:String>
+  <x:String x:Key="Text.Startup.Detail.AppNotExited" xml:space="preserve">Kiriha 仍在运行。请将其关闭后重新运行安装程序。</x:String>
+  <x:String x:Key="Text.Startup.Detail.UpdaterRunning" xml:space="preserve">更新仍在进行，因此未移动数据。请在更新完成后重试。</x:String>
+  <x:String x:Key="Text.Startup.Detail.LegacyInstall" xml:space="preserve">仍存在以前的安装。请先在不指定安装位置的情况下运行安装程序。</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallerExit" xml:space="preserve">安装程序以退出代码 {0} 结束。请重新运行同一安装程序。已移动的应用保留在 Kiriha\App\current。</x:String>
+  <x:String x:Key="Text.Startup.Detail.RestartFailed" xml:space="preserve">移动数据后无法启动 Kiriha。请从“开始”菜单打开。</x:String>
+  <x:String x:Key="Text.A11y.ResizeSidebar" xml:space="preserve">调整导航窗格宽度</x:String>
+  <x:String x:Key="Text.A11y.ResizeFilmstrip" xml:space="preserve">调整胶片栏高度</x:String>
+  <x:String x:Key="Text.A11y.ResizePreview" xml:space="preserve">调整预览窗格宽度</x:String>
+  <x:String x:Key="Text.Settings.DefaultView.SortOrder" xml:space="preserve">排序顺序</x:String>
+  <x:String x:Key="Text.Startup.Detail.InvalidArguments" xml:space="preserve">安装参数无效: {0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallOverlap" xml:space="preserve">安装位置与用户数据或其备份位置重叠。请选择其他位置:
+{0}</x:String>
 </ResourceDictionary>

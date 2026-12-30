@@ -18,7 +18,6 @@
 
     <Window.Styles>
         <StyleInclude Source="avares://Kiriha/Views/MainWindowStyles.axaml" />
-        <!-- 見た目の文字を持たない・状態で役割が変わる部品の読み上げ名 -->
         <Style Selector="Button.galleryfullscreen">
             <Setter Property="AutomationProperties.Name" Value="{DynamicResource Text.Gallery.FullScreenLabel}" />
         </Style>
@@ -34,7 +33,6 @@
     </Window.Styles>
 
     <Window.Resources>
-        <!-- 通常表示のサイドパネルと全画面の操作パネルで、同じ操作とタブを使う。 -->
         <DataTemplate x:Key="GalleryActionsTemplate" x:DataType="vm:TabViewModel">
             <StackPanel Spacing="6">
                 <Button Classes="galleryaction galleryfullscreen" Click="GalleryFullScreen_Click"
@@ -68,9 +66,6 @@
     </Window.Resources>
 
     <Panel>
-        <!-- Lhamiel / RealTimeTranslator と同等のアクリル背景（設定 > 表示 でON/OFF）。
-             実際にぼかしが乗るには Window.Background 側（TabStripBg）が透明である必要があり、
-             ON/OFF の色差し替えは ThemeService.ApplyAcrylicBackgrounds が担う。 -->
         <ExperimentalAcrylicBorder IsHitTestVisible="False"
                                    IsVisible="{Binding OptUseAcrylicBackground}">
             <ExperimentalAcrylicBorder.Material>
@@ -79,20 +74,10 @@
             </ExperimentalAcrylicBorder.Material>
         </ExperimentalAcrylicBorder>
 
-        <!-- ぼかしの上に重ねるテーマ色の膜。BackgroundSource="Digger" はウィンドウの描画を
-             背後の合成面まで掘り抜くので、Window.Background を半透明にしても濃さは変えられず、
-             MaterialOpacity / TintOpacity も Win32 のアクリル経路ではほとんど効かない
-             （0.85→0.97 に上げても実測で 1 段しか変わらなかった）。濃さの調整はこの膜で行う。
-             ここが無いと、透ける部分だけ壁紙の色に染まって不透明な面から浮いて見える。
-             濃さは ThemeService.AcrylicScrimBrush が現在のテーマ色から作る。 -->
         <Border Background="{DynamicResource AcrylicScrimBrush}" IsHitTestVisible="False" />
 
-    <!-- 先頭行（タイトルバー）の高さは、ギャラリーの全画面表示で 0 に畳む
-         （MainWindow.ApplyGalleryFullScreen が RowDefinitions[0] を書き換える）。 -->
     <Grid x:Name="RootGrid" RowDefinitions="32,*" ColumnDefinitions="Auto,*">
 
-        <!-- タブのドラッグ中に、掴んだタブがカーソルへ追従して浮くゴースト表示のオーバーレイ。
-             ヒットテストは無効（下の操作を邪魔しない）で、全面に最前面で重ねる。 -->
         <Canvas x:Name="TabDragOverlay" Grid.Row="0" Grid.RowSpan="2" Grid.ColumnSpan="2"
                 IsHitTestVisible="False" ZIndex="1000">
             <Border x:Name="TabDragGhost" IsVisible="False"
@@ -111,14 +96,12 @@
             </Border>
         </Canvas>
 
-        <!-- ===== 垂直タブ専用タイトルバー ===== -->
         <Grid Grid.Row="0" Grid.ColumnSpan="2" ColumnDefinitions="Auto,*,Auto"
               Background="Transparent"
               IsVisible="{Binding IsGalleryChromeVisible}"
               PointerPressed="TitleBar_PointerPressed"
               DoubleTapped="TitleBar_DoubleTapped">
 
-            <!-- タブバーと同じ幅の領域にアプリ名と現在のタブ名をまとめ、左ペインの起点を揃える。 -->
             <Grid Grid.Column="0" Width="{Binding VerticalTabWidth}" Margin="12,0,10,0"
                   ColumnDefinitions="Auto,Auto,*" IsHitTestVisible="False">
                 <TextBlock Grid.Column="0" Text="Kiriha" FontSize="12.5" FontWeight="SemiBold"
@@ -130,7 +113,6 @@
                            TextTrimming="CharacterEllipsis" />
             </Grid>
 
-            <!-- キャプションボタン（WindowDecorations=BorderOnly のためシステム側は描画されない） -->
             <StackPanel Grid.Column="2" Orientation="Horizontal"
                         HorizontalAlignment="Right" VerticalAlignment="Top">
                 <Button Classes="caption" Content="&#xE921;" Click="Minimize_Click" AutomationProperties.Name="{DynamicResource Text.Caption.Minimize}" />
@@ -139,13 +121,11 @@
             </StackPanel>
         </Grid>
 
-        <!-- ===== 垂直タブバー ===== -->
         <Grid x:Name="VerticalTabStrip" Grid.Row="1" Grid.Column="0" ColumnDefinitions="*,Auto"
               Width="{Binding VerticalTabWidth}"
               IsVisible="{Binding IsGalleryChromeVisible}"
               DragDrop.AllowDrop="True">
             <Grid Grid.Column="0" ClipToBounds="True">
-                <!-- ON/OFFともにタイトルバーと同じウィンドウ背景をそのまま見せる。 -->
                 <Border Background="{DynamicResource VerticalTabsSurfaceBg}">
                     <Grid RowDefinitions="*,Auto">
                     <ListBox x:Name="VerticalTabsListBox" Grid.Row="0" Classes="verticaltabs"
@@ -161,23 +141,11 @@
                              PointerReleased="Tabs_PointerReleased">
                         <ListBox.ItemTemplate>
                             <DataTemplate x:DataType="vm:TabViewModel">
-                                <!-- 読み上げ名はここではなく ListBoxItem 側（MainWindowStyles.axaml）に付ける。
-                                     Grid は自動化ピアを持たないので、ここに書いても UI ツリーに出てこない。 -->
-                                <!-- 右クリックメニューはここには置かない。他の 5 か所と同じ組み立て
-                                     （MainWindow.UnifiedMenu.cs）を通すため Tabs_PointerReleased で作る。 -->
                                 <Grid Height="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).VerticalTabHeight}"
                                       ColumnDefinitions="36,*,Auto"
                                       Opacity="{Binding TabRowOpacity}"
                                       DoubleTapped="TabRow_DoubleTapped"
                                       Background="Transparent" ToolTip.Tip="{Binding PathText}">
-                                    <!-- 固定タブの目印。色相（アクセントの青）ではなく、テーマ内の明暗差で示す。
-                                         行全体へ半透明のベール（TabPinnedOverlay: ライトは黒、ダーク系は白）を
-                                         重ね、左端に太めのバーを出す。ベールが半透明なので、下の
-                                         通常／マウスオーバー／選択の背景色はそのまま透けて状態変化が残り、
-                                         どの状態でも「固定は地より一段違う明るさ」の関係だけが一貫して乗る。
-                                         選択中の印（ContentPresenter 側の左 2px 枠 = TabSelectedBar）とは
-                                         幅も色も違う（選択はテーマ内で一番強い明るさ、固定は一段控えめ）ので、
-                                         同じ左端に並んで出ても 2 本の帯として見分けがつく。 -->
                                     <Border Grid.Column="0" Grid.ColumnSpan="3"
                                             IsVisible="{Binding IsPinned}"
                                             Background="{DynamicResource TabPinnedOverlay}"
@@ -201,8 +169,6 @@
                                                Foreground="{DynamicResource TextPrimary}"
                                                VerticalAlignment="Center"
                                                TextTrimming="CharacterEllipsis" />
-                                    <!-- Segoe Fluent Icons のピンは輪郭型しかないため、塗りつぶしの
-                                         ベクターパスで固定状態を小さくても読み取りやすくする。 -->
                                     <Path Grid.Column="2" Width="14" Height="14"
                                           Margin="0,0,10,0" VerticalAlignment="Center"
                                           Data="M16 9V4L17 3V2H7V3L8 4V9C8 10.66 6.66 12 5 12V14H10.97V21L12 22L13.03 21V14H19V12C17.34 12 16 10.66 16 9Z"
@@ -222,8 +188,6 @@
                         </ListBox.ItemTemplate>
                     </ListBox>
 
-                    <!-- ギャラリー表示中はタブ一覧の場所に、表示操作と選択中画像の Exif・メタ情報を出す。
-                         新しいタブ / 設定のフッター（下 2 行）はそのまま残す。 -->
                     <Border Grid.Row="0" Padding="12,10,10,8"
                             IsVisible="{Binding SelectedTab.IsGalleryView}">
                         <Grid RowDefinitions="Auto,*">
@@ -233,15 +197,9 @@
                             <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto"
                                           HorizontalScrollBarVisibility="Disabled">
                                 <StackPanel Spacing="2">
-                                    <!-- 回転と拡大縮小の操作は、メイン画像へ重なる共通コントロールバーへ集約した
-                                         （MainWindow.axaml の Border.gallerybar）。表示の切替と終了は上の固定ボタンで行う。 -->
                                     <TextBlock Text="{DynamicResource Text.Gallery.ImageInfo}" FontSize="11" FontWeight="SemiBold"
                                                Margin="0,0,0,8"
                                                Foreground="{DynamicResource TextSecondary}" />
-                                    <!-- ファイル名は Exif の読み取りを待たずに出したいので、メタ情報の一覧
-                                         （GalleryMetadata）へ混ぜず独立して置く。混ぜると読み込み中は消え、
-                                         Exif を持たないファイルでは「情報なし」の案内が出せなくなる。
-                                         ラベルは詳細表示の「名前」列と同じキーを使い回す。 -->
                                     <StackPanel Margin="0,0,0,9"
                                                 IsVisible="{Binding SelectedTab.SelectedEntry, Converter={x:Static ObjectConverters.IsNotNull}}">
                                         <TextBlock Text="{DynamicResource Text.Column.Name}" FontSize="10.5"
@@ -273,8 +231,6 @@
                         </Grid>
                     </Border>
 
-                    <!-- タブ一覧のフッター。アイコンだけを横に並べ、意味はツールチップで伝える。
-                         幅の狭いタブ列でも操作が縦に伸びないようにするため。 -->
                     <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="2"
                                 Margin="8,4,3,10" HorizontalAlignment="Left">
                         <Button x:Name="VerticalNewTabButton"
@@ -286,7 +242,6 @@
                                        HorizontalAlignment="Center" VerticalAlignment="Center" />
                         </Button>
 
-                        <!-- 並べ替え。固定タブと通常タブは、それぞれのブロック内だけで並び替わる。 -->
                         <Button x:Name="TabSortButton"
                                 Classes="verticaltabaction verticaltabicon"
                                 AutomationProperties.Name="{DynamicResource Text.Tab.SortTip}"
@@ -323,12 +278,6 @@
                    DragDelta="VerticalTabsThumb_DragDelta" />
         </Grid>
 
-        <!-- ===== 選択中タブの中身 =====
-             左マージンだけ 0。タブ列側の余白 (3) と掴み代の Thumb (5) で 8px の隙間が
-             できており、ここに更に 6 を足すとウィンドウ左端側の 8px と幅が揃わなくなる。
-             ギャラリーを画面いっぱいで見ているあいだは余白ごと落とす（MainWindowViewModel
-             .IsGalleryEdgeToEdge）。この 6px と下の輪郭線が、最大化時にディスプレイの端へ
-             走って「ウィンドウ枠」に見えていたもの。 -->
         <ContentControl Grid.Row="1" Grid.Column="1"
                         Margin="{Binding ContentIslandMargin}"
                         Content="{Binding SelectedTab}">
@@ -339,28 +288,17 @@
                             Background="{DynamicResource ContentBg}"
                             CornerRadius="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ContentIslandCornerRadius}">
                     <Border.Clip>
-                        <!-- ClipToBounds は矩形なので、実寸へ追従する角丸ジオメトリで子要素まで切り抜く。
-                             Geometry は論理ツリーに乗らないので $parent や DataContext が届かない。
-                             角丸は Border 自身から ElementName でもらう（値が 2 か所に散らない利点もある）。 -->
                         <RectangleGeometry Rect="{Binding Bounds, ElementName=ContentIsland}"
                                            RadiusX="{Binding CornerRadius.TopLeft, ElementName=ContentIsland}"
                                            RadiusY="{Binding CornerRadius.TopLeft, ElementName=ContentIsland}" />
                     </Border.Clip>
                     <Panel>
 
-                    <!-- 設定タブの中身。Lhamiel / Shisui / RealTimeTranslator の実装を直接調査し、
-                         浮遊カード状サイドバー TabControl + HeaderedContentControl 積みの数値を実測値どおりに再現。 -->
                     <v:SettingsView IsVisible="{Binding IsSettingsTab}" />
 
-                    <!-- アドレスバー・コマンドバー行はいずれも Auto（高さは各要素側で指定）。
-                         ギャラリー表示で隠したとき行ごと畳むため -->
-                    <!-- 最終行（ステータスバー）も Auto。高さは要素側の 28 で決め、隠したときは
-                         行ごと畳む（固定 28 にすると、非表示でも下端に空の帯が残る）。 -->
                     <Grid RowDefinitions="Auto,Auto,*,Auto" Background="{DynamicResource ContentBg}"
                           IsVisible="{Binding IsNormalTab}">
 
-                        <!-- ナビゲーション + アドレスバー（パスの入力も検索語の入力も受ける）。ギャラリー表示でも残し、
-                             全画面表示のときだけ行ごと畳む（見ている場所と戻る手段を常に出しておく）。 -->
                         <Grid Grid.Row="0" Height="48" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto"
                               Background="{DynamicResource TabActiveBg}"
                               IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}">
@@ -390,23 +328,12 @@
                                     PointerReleased="BreadcrumbBar_PointerReleased">
 
                                 <Grid ColumnDefinitions="Auto,*,Auto">
-                                    <!-- エクスプローラーのアドレスバー左端と同じ、今のフォルダーを掴むための取っ手。
-                                         ここからのドラッグは通常の OLE ドラッグとして始まるので、お気に入り・タブバー・
-                                         ファイル一覧のどのドロップ先も既存の経路がそのまま受け取る
-                                         （コード側は addressdrag クラスで拾う。DataTemplate 内は x:Name が届かないため）。
-                                         Border ではなく Button なのは、Border だとオートメーションピアが作られず
-                                         UI Automation から名前で辿れない（＝画面越しの検証ができない）ため。
-                                         押しても何も起きず、ホバーの丸い強調だけが「掴める場所」の合図になる。 -->
                                     <Button Grid.Column="0" Classes="nav addressdrag"
                                             Content="&#xE8B7;" Margin="1,0,0,0" VerticalAlignment="Center"
                                             ToolTip.Tip="{DynamicResource Text.Nav.DragFolderTip}"
                                             AutomationProperties.Name="{DynamicResource Text.Nav.DragFolderTip}" />
 
                                     <Panel Grid.Column="1">
-                                    <!-- 通常表示はエクスプローラーと同じパンくず。各階層のクリックで移動し、
-                                         「›」でサブフォルダーのドロップダウンを開ける。余白のクリックで直接入力モードへ切り替わる。
-                                         幅が足りないときは BreadcrumbPanel が先頭側（浅い階層）から畳み、左端の「…」で開けるようにする。
-                                         右の余白 40 は、深いパスでも直接入力へ切り替えるクリック先を必ず残すため。 -->
                                     <Border Background="Transparent"
                                             IsVisible="{Binding IsBreadcrumbVisible}"
                                             ToolTip.Tip="{DynamicResource Text.Nav.EditPathTip}">
@@ -432,8 +359,6 @@
                                                 <ItemsControl.ItemTemplate>
                                                     <DataTemplate x:DataType="m:BreadcrumbSegment">
                                                         <StackPanel Orientation="Horizontal">
-                                                            <!-- 1 つの名前が長すぎるフォルダーでも隣を押し出さないよう、
-                                                                 上限を決めて省略表示にする（全体はツールチップで読める）。 -->
                                                             <Button Classes="crumb"
                                                                     Command="{Binding $parent[ItemsControl].((vm:TabViewModel)DataContext).NavigateToPathCommand}"
                                                                     CommandParameter="{Binding Path}"
@@ -443,7 +368,6 @@
                                                                            TextTrimming="CharacterEllipsis"
                                                                            VerticalAlignment="Center" />
                                                             </Button>
-                                                            <!-- シェブロンクリックでサブフォルダーのドロップダウン（エクスプローラーと同じ） -->
                                                             <Button Classes="crumb crumbchevron" Padding="3,5"
                                                                     IsVisible="{Binding HasSubfolders}"
                                                                     Click="CrumbMenu_Click"
@@ -460,7 +384,6 @@
                                         </Grid>
                                     </Border>
 
-                                    <!-- 検索結果の表示中は検索語を、まだ一度もフォルダーを開けていないタブは開こうとしたパスを文字で出す。 -->
                                     <Border Background="Transparent"
                                             IsVisible="{Binding IsPathTextVisible}"
                                             ToolTip.Tip="{DynamicResource Text.Nav.EditPathTip}">
@@ -471,7 +394,6 @@
                                                    VerticalAlignment="Center" Margin="4,0" />
                                     </Border>
 
-                                    <!-- 直接入力モード -->
                                     <TextBox IsVisible="{Binding IsEditingPath}"
                                              AutomationProperties.Name="{DynamicResource Text.Address.Edit}"
                                              Text="{Binding PathText}"
@@ -496,8 +418,6 @@
                                     </TextBox>
                                     </Panel>
 
-                                    <!-- 検索結果の表示中だけ出す解除ボタン（アドレスバーの入力で始めた検索を終え、
-                                         元のフォルダーの一覧へ戻す）。 -->
                                     <Button Grid.Column="2" Classes="tabclose" Content="&#xE8BB;"
                                             Margin="0,0,10,0" VerticalAlignment="Center"
                                             ToolTip.Tip="{DynamicResource Text.Search.ClearTip}"
@@ -507,9 +427,6 @@
                                 </Grid>
                             </Border>
 
-                            <!-- 今開いているフォルダーのパスをコピー。アドレスバーのクリックはクリップボードへ
-                                 触れなくなったので（パスを貼り付けたいときに上書きされてしまうため）、コピーは
-                                 このボタンで明示的に行う。選択項目のパスはコマンドバー側のボタンが担当する。 -->
                             <Button Grid.Column="5" Classes="nav" Content="&#xE71B;" Margin="0,0,12,0"
                                     ToolTip.Tip="{DynamicResource Text.Command.CopyFolderPathTip}"
                                     AutomationProperties.Name="{DynamicResource Text.Command.CopyFolderPath}"
@@ -517,11 +434,11 @@
                                     VerticalAlignment="Center" Click="CopyFolderPath_Click" />
                         </Grid>
 
-                        <!-- コマンドバー（エクスプローラー同等）。ギャラリー表示中は隠す -->
                         <Border Grid.Row="1" Height="40" Background="{DynamicResource ContentBg}"
                                 BorderBrush="{DynamicResource Divider}" BorderThickness="0,0,0,1"
                                 IsVisible="{Binding !IsGalleryView}">
-                            <StackPanel Orientation="Horizontal" Margin="10,0" Spacing="2">
+                            <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" Margin="10,0">
+                            <c:ClippingStackPanel Grid.Column="0" Spacing="2">
                                 <Button Classes="cmd cmdicon" Content="&#xE8A0;"
                                         ToolTip.Tip="{DynamicResource Text.Command.SidebarTip}"
                                         AutomationProperties.Name="{DynamicResource Text.A11y.ToggleSidebar}"
@@ -540,20 +457,12 @@
                                     </StackPanel>
                                 </Button>
 
-                                <!-- 新規ファイル。押すと作れる種類の一覧を開き（設定の項目 + この PC の ShellNew 登録）、
-                                     選んだ種類のファイルを作って名前入力へ進む。
-                                     E8A5 = Document。Segoe Fluent Icons と Segoe MDL2 Assets の両方にある。
-                                     コマンドバーには折り返しが無いため、幅を取らないアイコンのみのボタンにする。 -->
                                 <Button Classes="cmd cmdicon" Content="&#xE8A5;" VerticalAlignment="Center"
                                         Click="NewFileButton_Click"
                                         IsEnabled="{Binding CanCreateNew}"
                                         ToolTip.Tip="{DynamicResource Text.Command.NewFile}"
                                         AutomationProperties.Name="{DynamicResource Text.Command.NewFile}" />
 
-                                <!-- 今見ているフォルダーをターミナルで開く（新しいフォルダーと同じ「現在のフォルダーに効く」グループ）。
-                                     E756 = CommandPrompt。Segoe Fluent Icons と Segoe MDL2 Assets の両方にあるので
-                                     Fluent を持たない Windows 10 でも豆腐にならない。
-                                     表示名は設定「ターミナルを管理者として開く」で変わるため DynamicResource ではなくバインドで取る。 -->
                                 <Button Classes="cmd cmdicon" Content="&#xE756;"
                                         ToolTip.Tip="{Binding OpenTerminalText}"
                                         AutomationProperties.Name="{Binding OpenTerminalText}"
@@ -566,8 +475,6 @@
                                         VerticalAlignment="Center" Command="{Binding CutCommand}" />
                                 <Button Classes="cmd cmdicon" Content="&#xE8C8;" ToolTip.Tip="{DynamicResource Text.Command.CopyTip}" AutomationProperties.Name="{DynamicResource Text.Common.Copy}"
                                         VerticalAlignment="Center" Command="{Binding CopyCommand}" />
-                                <!-- 選択した項目のパスをコピー（アドレスバー隣のボタンはフォルダー専用なので、
-                                     選択項目のパスはここから取る）。選択が無いときは無効。 -->
                                 <Button Classes="cmd cmdicon" Content="&#xE71B;" ToolTip.Tip="{DynamicResource Text.Command.CopyPathTip}" AutomationProperties.Name="{DynamicResource Text.Command.CopyPath}"
                                         VerticalAlignment="Center" IsEnabled="{Binding CanCopySelectedPath}" Click="CopyPath_Click" />
                                 <Button Classes="cmd cmdicon" Content="&#xE77F;" ToolTip.Tip="{DynamicResource Text.Command.PasteTip}" AutomationProperties.Name="{DynamicResource Text.Command.Paste}"
@@ -582,7 +489,9 @@
 
                                 <Border Width="1" Height="20" Background="{DynamicResource Divider}"
                                         VerticalAlignment="Center" Margin="4,0" />
+                            </c:ClippingStackPanel>
 
+                            <StackPanel Grid.Column="1" Orientation="Horizontal" Margin="2,0,0,0" Spacing="2">
                                 <Button Classes="cmd" VerticalAlignment="Center"
                                         AutomationProperties.Name="{DynamicResource Text.Command.Sort}">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -627,8 +536,6 @@
                                     </StackPanel>
                                     <Button.Flyout>
                                         <MenuFlyout Placement="BottomEdgeAlignedLeft">
-                                            <!-- 「PC」は並べて表示に固定するので、表示方法の選択だけ無効化する
-                                                 （下のコンパクトビュー以降のトグルは PC でも使える） -->
                                             <MenuItem Header="{DynamicResource Text.View.ExtraLarge}" ToggleType="Radio"
                                                       IsChecked="{Binding IsViewExtraLarge}" IsEnabled="{Binding CanChangeViewMode}"
                                                       Command="{Binding SetViewModeCommand}" CommandParameter="ExtraLargeIcons" />
@@ -700,23 +607,20 @@
                                             <MenuItem Header="{DynamicResource Text.Common.CopyPath}" Click="CopyPath_Click" InputGesture="Ctrl+Shift+C" />
                                             <MenuItem Header="{DynamicResource Text.Common.Properties}" Command="{Binding ShowPropertiesCommand}" />
                                             <Separator />
-                                            <!-- コマンドバーに並んでいた設定ボタンの移設先（Chrome の「⋮ > 設定」相当） -->
                                             <MenuItem Header="{DynamicResource Text.Command.Options}"
                                                       Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenSettingsCommand}" />
                                             <MenuItem Header="{DynamicResource Text.Menu.CheckUpdate}" Click="CheckUpdate_Click" />
                                             <MenuItem Header="{DynamicResource Text.Menu.About}"
-                                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenSettingsCommand}" />
+                                                      Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OpenAboutCommand}" />
                                         </MenuFlyout>
                                     </Button.Flyout>
                                 </Button>
                             </StackPanel>
+                            </Grid>
                         </Border>
 
-                        <!-- 左ペイン + ファイル一覧 + プレビュー -->
                         <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
 
-                            <!-- 左ペイン: Windows のクイックアクセス + PC -->
-                            <!-- 右の仕切り線は隣の Thumb (colsplit) が描くため Border 側には引かない -->
                             <Border Grid.Column="0" Background="{DynamicResource SidebarBg}"
                                     Width="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SidebarWidth}">
                                 <Border.IsVisible>
@@ -726,10 +630,6 @@
                                     </MultiBinding>
                                 </Border.IsVisible>
                                 <Grid RowDefinitions="Auto,Auto,*">
-                                <!-- 左ペインの表示切り替え（クイックアクセス / ツリー表示 / お気に入り）。
-                                     3 つで 1 組のラジオ相当なので幅を等分する。ラベルはアイコンだけにしてある:
-                                     既定幅 230px を 3 分割すると「クイックアクセス」ですら入り切らず、17 言語には
-                                     日本語より長い表記もあるため、名前はツールチップと読み上げ名で出す。 -->
                                 <Grid Grid.Row="0" Margin="8,8,8,2" ColumnDefinitions="*,*,*" ColumnSpacing="4">
                                     <ToggleButton Grid.Column="0" Classes="chip" HorizontalAlignment="Stretch"
                                                   IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSidebarQuickAccess, Mode=TwoWay}"
@@ -751,10 +651,6 @@
                                     </ToggleButton>
                                 </Grid>
 
-                                <!-- ツリーのヘッダー操作（VSCode のエクスプローラーと同じ 4 ボタン:
-                                     新しいファイル / 新しいフォルダー / 最新の情報に更新 / すべて折りたたむ）。
-                                     アイコンは VSCode の codicon のパスデータ（CC BY 4.0、
-                                     Assets/Codicons/NOTICE.md 参照）。 -->
                                 <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="2" Margin="8,2,8,0"
                                             HorizontalAlignment="Right"
                                             IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSidebarTree}">
@@ -782,9 +678,6 @@
                                         <Path Width="16" Height="16" Fill="{DynamicResource TextSecondary}"
                                               Data="M14 4.27051C14.5999 4.62053 15 5.26009 15 6V11C15 13.21 13.21 15 11 15H6C5.26009 15 4.62053 14.5999 4.27051 14H11C12.65 14 14 12.65 14 11V4.27051Z M9.5 7C9.776 7 10 7.224 10 7.5C10 7.776 9.776 8 9.5 8H5.5C5.224 8 5 7.776 5 7.5C5 7.224 5.224 7 5.5 7H9.5Z M11 2C12.103 2 13 2.897 13 4V11C13 12.103 12.103 13 11 13H4C2.897 13 2 12.103 2 11V4C2 2.897 2.897 2 4 2H11ZM4 3C3.449 3 3 3.449 3 4V11C3 11.552 3.449 12 4 12H11C11.551 12 12 11.552 12 11V4C12 3.449 11.551 3 11 3H4Z" />
                                     </Button>
-                                    <!-- VS のソリューションエクスプローラーと同じ「アクティブ ドキュメントとの同期」トグル。
-                                         オンの間はナビゲーションへツリーが自動追従する（Path の Fill は
-                                         チェック状態でアクセント色に変えるためスタイル側で指定）。 -->
                                     <ToggleButton Classes="treehdr"
                                                   IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SidebarTreeSyncActive, Mode=TwoWay}"
                                                   ToolTip.Tip="{DynamicResource Text.Tree.SyncActive}"
@@ -794,9 +687,6 @@
                                     </ToggleButton>
                                 </StackPanel>
 
-                                <!-- お気に入りのヘッダー操作。ペイン背景の右クリックメニューと同じ操作を
-                                     アイコンから出せるようにしたもの（項目で埋まると背景を右クリックできなくなるため）。
-                                     並べ替えはコマンドバーのソートボタンと同じ「アイコン＋ドロップダウン」形にする。 -->
                                 <StackPanel Grid.Row="1" Orientation="Horizontal" Spacing="2" Margin="8,2,8,0"
                                             HorizontalAlignment="Right"
                                             IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsSidebarBookmarks}">
@@ -816,8 +706,6 @@
                                                        Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
                                         </StackPanel>
                                         <Button.Flyout>
-                                            <!-- 昇順 / 降順は基準ごとの子メニューにする。平らに 4 項目並べるより短く、
-                                                 既存の Text.Sort.* をそのまま使えるので言語ファイルの追加も要らない。 -->
                                             <MenuFlyout Placement="BottomEdgeAlignedRight">
                                                 <MenuItem Header="{DynamicResource Text.Bookmarks.SortByName}">
                                                     <MenuItem Header="{DynamicResource Text.Sort.Ascending}"
@@ -836,8 +724,6 @@
                                     </Button>
                                 </StackPanel>
 
-                                <!-- XP 風フォルダーツリー（デスクトップ > マイ ドキュメント / マイ コンピュータ） -->
-                                <!-- 表示中の行だけを実体化する（字下げ・開閉記号・読み上げは c:FolderTreeList 側） -->
                                 <c:FolderTreeList Grid.Row="2" Margin="4,2,0,0"
                                           AutomationProperties.Name="{DynamicResource Text.Sidebar.TreeView}"
                                           DragDrop.AllowDrop="True"
@@ -851,8 +737,6 @@
                                           PointerReleased="SidebarTree_PointerReleased"
                                           KeyDown="SideList_KeyDown">
                                     <ListBox.DataTemplates>
-                                        <!-- インライン新規作成の入力行（VSCode と同じ方式）。
-                                             サブクラス側のテンプレートを先に置く（先勝ちで解決されるため）。 -->
                                         <DataTemplate DataType="m:NewTreeItemNode">
                                             <c:FolderTreeRowPanel Margin="0,2">
                                                 <c:FolderTreeRowPanel Orientation="Horizontal" Spacing="6">
@@ -865,7 +749,6 @@
                                                              KeyDown="NewTreeItemBox_KeyDown"
                                                              LostFocus="NewTreeItemBox_LostFocus" />
                                                 </c:FolderTreeRowPanel>
-                                                <!-- VSCode と同じく、無効な名前や重複は入力欄の直下に出す -->
                                                 <c:FolderTreeRowBorder Margin="21,2,4,0" Padding="6,3" BorderThickness="1"
                                                         Background="{DynamicResource TreeInputErrorBg}"
                                                         BorderBrush="{DynamicResource TreeInputErrorBorder}"
@@ -924,7 +807,6 @@
                                                                Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
                                                                TextTrimming="CharacterEllipsis" />
                                                 </DockPanel>
-                                                <!-- クイックアクセスのピン留め / 並べ替えは行へ重ねず、前後の挿入線で示す。 -->
                                                 <Border Classes="dropline" VerticalAlignment="Top"
                                                         IsVisible="{Binding IsDropBefore}" />
                                                 <Border Classes="dropline" VerticalAlignment="Bottom"
@@ -934,9 +816,6 @@
                                     </ListBox.DataTemplates>
                                 </ListBox>
 
-                                <!-- お気に入り（旧お気に入りバーの内容。フォルダーノードは入れ子で畳める）。
-                                     ドロップ受け入れとその見た目は bookmarkpane クラスで拾うので、
-                                     ここは Border ごと 1 つの領域として扱う。 -->
                                 <Border Grid.Row="2" Classes="bookmarkpane" Margin="4,2,4,0"
                                         Background="Transparent" BorderThickness="0,0,0,3" BorderBrush="Transparent"
                                         DragDrop.AllowDrop="True"
@@ -947,12 +826,6 @@
                                                    FontSize="11.5" Foreground="{DynamicResource TextSecondary}"
                                                    TextWrapping="Wrap" Margin="8,10" VerticalAlignment="Top"
                                                    IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).HasNoBookmarks}" />
-                                        <!-- 下端に余白を開けて、項目でペインが埋まっても背景の右クリック
-                                             （現在のフォルダーを追加 / 並べ替え）に届く場所を必ず残す。
-                                             横スクロールバーは出さない（幅が足りない名前は末尾を省略する）。 -->
-                                        <!-- Ctrl / Shift クリックで複数選べる（まとめて削除するため）。
-                                             選んだだけで開く動きは単独選択のときだけに絞ってある
-                                             （MainWindow.axaml.cs の BookmarkTree_SelectionChanged）。 -->
                                         <TreeView Margin="0,0,0,28" Padding="0"
                                                   AutomationProperties.Name="{DynamicResource Text.Sidebar.Bookmarks}"
                                                   SelectionMode="Multiple"
@@ -963,23 +836,15 @@
                                                   KeyDown="BookmarkTree_KeyDown"
                                                   PointerReleased="BookmarkTree_PointerReleased">
                                             <TreeView.Resources>
-                                                <!-- ツリー表示側と同じくインデントは半分にする -->
                                                 <x:Double x:Key="TreeViewItemIndent">8</x:Double>
                                             </TreeView.Resources>
                                             <TreeView.Styles>
                                                 <Style Selector="TreeViewItem" x:DataType="m:BookmarkNode">
-                                                    <!-- 読み上げ名。付けないとモデルの型名になる。 -->
                                                     <Setter Property="AutomationProperties.Name" Value="{Binding DisplayName}" />
                                                     <Setter Property="IsExpanded" Value="{Binding IsExpanded, Mode=TwoWay}" />
                                                     <Setter Property="MinHeight" Value="26" />
-                                                    <!-- クイックアクセスの行と同じ位置から文字が始まるようにする（実測合わせ） -->
                                                     <Setter Property="Padding" Value="12,0,0,0" />
                                                 </Style>
-                                                <!-- Fluent の TreeViewItem は開閉シェブロンの領域として
-                                                     12px + 左右 12px マージン = 36dip を常に確保する（実測でも
-                                                     クイックアクセスより 37dip 右にずれていた）。お気に入りは
-                                                     ほぼすべてが子を持たない行なので、その場合は領域ごと畳んで
-                                                     クイックアクセスと同じ位置から並べる。 -->
                                                 <Style Selector="TreeViewItem:empty /template/ Panel#PART_ExpandCollapseChevronContainer">
                                                     <Setter Property="IsVisible" Value="False" />
                                                 </Style>
@@ -988,20 +853,12 @@
                                                 </Style>
                                             </TreeView.Styles>
                                             <TreeView.ItemTemplate>
-                                                <!-- アイコンはクイックアクセスと同じ扱い。リンク項目は実体（フォルダー /
-                                                     ファイル）のアイコンを出し、お気に入り内のグループ分けフォルダーだけが
-                                                     📁 のまま（実体を持たないノードのため）。 -->
                                                 <TreeDataTemplate DataType="m:BookmarkNode" ItemsSource="{Binding Children}">
-                                                    <!-- bookmarkrow クラスは、ドラッグ中に行の高さと位置を測るための目印でもある
-                                                         （MainWindow.axaml.cs の UpdateBookmarkDropMark）。行の余白まで当たり判定に
-                                                         入れたいので Background="Transparent" ＋ 横いっぱいに広げる。 -->
                                                     <Border Classes="bookmarkrow" Background="Transparent"
                                                             HorizontalAlignment="Stretch"
                                                             Classes.dropinto="{Binding IsDropInto}"
                                                             ToolTip.Tip="{Binding TooltipText}">
                                                         <Panel>
-                                                            <!-- 横スクロールバーを出さない代わりに、名前は残り幅で末尾を省略する。
-                                                                 横並びの StackPanel では子が無限幅で測られて省略が効かないため Grid。 -->
                                                             <Grid ColumnDefinitions="Auto,*">
                                                                 <Image Grid.Column="0" Source="{Binding IconImage}" Width="16" Height="16"
                                                                        IsVisible="{Binding HasIconImage}"
@@ -1009,8 +866,6 @@
                                                                 <TextBlock Grid.Column="0" Text="{Binding Icon}" FontSize="13"
                                                                            IsVisible="{Binding !HasIconImage}"
                                                                            VerticalAlignment="Center" />
-                                                                <!-- 名前は実体のファイル名 / フォルダー名（BookmarkNode.DisplayName）。
-                                                                     お気に入り側で名前を持たないので、実体をリネームすれば表示も追従する。 -->
                                                                 <TextBlock Grid.Column="1" Text="{Binding DisplayName}" FontSize="13" Margin="8,0,0,0"
                                                                            Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
                                                                            TextTrimming="CharacterEllipsis" />
@@ -1029,8 +884,8 @@
                                 </Grid>
                             </Border>
 
-                            <!-- 左ペイン幅の変更 -->
                             <Thumb Grid.Column="1" Classes="colsplit panesplit"
+                                   AutomationProperties.Name="{DynamicResource Text.A11y.ResizeSidebar}"
                                    DragDelta="SidebarThumb_DragDelta">
                                 <Thumb.IsVisible>
                                     <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -1041,10 +896,6 @@
                             </Thumb>
 
                             <Grid Grid.Column="2" RowDefinitions="Auto,*">
-                                <!-- 詳細表示のカラムヘッダー（クリックでソート / Thumb で幅変更） -->
-                                <!-- 行と一緒に横スクロールさせるため、ヘッダーは一覧のスクロール量だけ
-                                     RenderTransform でずらす（DetailsList_ScrollChanged）。ClipToBounds が
-                                     無いと、ずらした分がペインの外側へはみ出して描かれる。 -->
                                 <ItemsControl Grid.Row="0"
                                               ItemsSource="{Binding DetailColumns}"
                                               Margin="12,2,0,2" Background="Transparent"
@@ -1086,7 +937,6 @@
                                         IsVisible="{Binding IsDetailsView}" />
 
                                 <Panel Grid.Row="1" PointerPressed="FileListSurface_PointerPressed">
-                                    <!-- 詳細表示 -->
                                     <c:FileListBox Classes="files details"
                                              AutomationProperties.Name="{DynamicResource Text.Settings.Tab.Files}"
                                              Margin="0,0,8,0"
@@ -1117,17 +967,12 @@
                                                         <ItemsPanelTemplate><StackPanel Orientation="Horizontal" /></ItemsPanelTemplate>
                                                     </ItemsControl.ItemsPanel>
                                                     <ItemsControl.ItemTemplate>
-                                                        <!-- 列の種類ごとに必要な要素だけを作る。キーは DetailColumnViewModel.Key -->
                                                         <c:DetailCellTemplateSelector>
                                                             <DataTemplate x:Key="Name" x:DataType="vm:DetailColumnViewModel">
                                                                 <Panel Width="{Binding DisplayWidth}" IsVisible="{Binding IsVisible}">
-                                                                    <!-- 名前列だけを行の反応領域にする: 背景 Transparent で列幅全体をヒット対象にし、
-                                                                         ホバー / 選択色もこの Border（namecell）にだけ乗せる -->
                                                                     <Border Classes="namecell"
                                                                             Background="Transparent" CornerRadius="4">
                                                                         <Panel>
-                                                                            <!-- 選択ハイライト（一覧・アイコン表示の既定選択と同じアクセント青の塗り）。
-                                                                                 ListBoxItem 既定の全行ハイライトは無効化してあるため、名前列にだけこの層で描く -->
                                                                             <Border IsVisible="{Binding $parent[ListBoxItem].IsSelected}"
                                                                                     Background="{DynamicResource SystemControlHighlightListAccentLowBrush}"
                                                                                     CornerRadius="4" />
@@ -1188,19 +1033,11 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </c:FileListBox>
-                                    <!-- 選択解除の右端ストリップ。上の ListBox と同じ Panel に後から重なるので、
-                                         幅は一覧が空けている右マージン 8px ぴったりに収める。ここを広げると
-                                         一覧の内側にある縦スクロールバー（Fluent 既定 20px）まで覆ってしまい、
-                                         押下をこの Border が奪って Thumb を掴めなくなる（ポインタも届かないので
-                                         ホバーで太くなる Fluent の動きまで死ぬ）。溝を押したときの選択解除自体は
-                                         親 Panel の FileListSurface_PointerPressed が担うので、幅を詰めても
-                                         動作は変わらない。この Border はツールチップの提示が役目。 -->
                                     <Border Width="8" HorizontalAlignment="Right" Background="Transparent"
                                             IsVisible="{Binding IsDetailsView}"
                                             PointerPressed="FileListClearArea_PointerPressed"
                                             ToolTip.Tip="{DynamicResource Text.Status.ClearSelectionTip}" />
 
-                                    <!-- 一覧 / 小アイコン表示 -->
                                     <c:FileListBox Classes="files list"
                                              AutomationProperties.Name="{DynamicResource Text.Settings.Tab.Files}"
                                              Classes.smallicons="{Binding IsViewSmall}"
@@ -1248,10 +1085,6 @@
                                         </ListBox.ItemTemplate>
                                     </c:FileListBox>
 
-                                    <!-- 並べて表示（エクスプローラーの「並べて表示」）。
-                                         実機を UI Automation とキャプチャで実測した値に合わせてある:
-                                         タイル 250x55dip・左右の間隔 4・48px アイコン・行送り 16・
-                                         左から右へ流して折り返す。アイコンサイズのスライダーには追従しない（本家も固定）。 -->
                                     <c:FileListBox Classes="files tiles"
                                              AutomationProperties.Name="{DynamicResource Text.Settings.Tab.Files}"
                                              IsVisible="{Binding IsTilesView}"
@@ -1281,7 +1114,6 @@
                                                       ToolTip.Tip="{Binding RowTooltip}">
                                                     <Panel Grid.Column="0" Width="48" Height="48"
                                                            Margin="6,0,0,0" VerticalAlignment="Center">
-                                                        <!-- 優先順位はアイコン表示と同じ: 実サムネイル > 選択中のアイコンセット -->
                                                         <Image Source="{Binding Thumbnail}"
                                                                IsVisible="{Binding HasThumbnail}"
                                                                RenderOptions.BitmapInterpolationMode="HighQuality"
@@ -1293,9 +1125,6 @@
                                                                                  ScaleEmoji="True" />
                                                         </Panel>
                                                     </Panel>
-                                                    <!-- 文字は 3 行ぶん（16x3=48）で頭打ち。名前が 2 行に折り返すと
-                                                         サイズ行が枠外へ押し出されて消える = エクスプローラーと同じ挙動。
-                                                         枠より短いとき（フォルダーの 1 行）は上下中央に来る。 -->
                                                     <Border Grid.Column="1" Height="48" Margin="2,0,0,0"
                                                             VerticalAlignment="Center" ClipToBounds="True">
                                                         <StackPanel MaxHeight="48" VerticalAlignment="Center">
@@ -1303,16 +1132,11 @@
                                                                        FontSize="12" LineHeight="16" MaxLines="2"
                                                                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                                                                        Foreground="{DynamicResource TextPrimary}" />
-                                                            <!-- 通常のフォルダーは名前だけ（実機で種類・サイズが出ないことを確認済み）。
-                                                                 ドライブは 種類 の代わりに使用率ゲージが入り、
-                                                                 サイズ行が「空き領域 180 GB/475 GB」になる。 -->
                                                             <TextBlock Text="{Binding TypeText}"
                                                                        FontSize="12" LineHeight="16"
                                                                        IsVisible="{Binding !IsDirectory}"
                                                                        TextTrimming="CharacterEllipsis"
                                                                        Foreground="{DynamicResource TextSecondary}" />
-                                                            <!-- ゲージは 1 行ぶん（16）の中央へ 13 の高さで置く。
-                                                                 実測: バーは 12.8dip 高で、テキスト列の左端からタイル右端まで伸びる。 -->
                                                             <Panel Height="16" IsVisible="{Binding IsDrive}">
                                                                 <ProgressBar Minimum="0" Maximum="100"
                                                                              Value="{Binding DriveUsedPercent}"
@@ -1332,7 +1156,6 @@
                                         </ListBox.ItemTemplate>
                                     </c:FileListBox>
 
-                                    <!-- アイコン表示（特大 / 大 / 中）。スライダー最大時はギャラリー表示に譲る -->
                                     <c:FileListBox Classes="icons"
                                              AutomationProperties.Name="{DynamicResource Text.Settings.Tab.Files}"
                                              ItemsSource="{Binding Entries}"
@@ -1344,7 +1167,6 @@
                                              PointerReleased="FileList_PointerReleased"
                                              KeyDown="FileList_KeyDown"
                                              TextInput="FileList_TextInput">
-                                        <!-- ギャラリーは独立した ViewMode になったので、IsIconsView だけで排他になる -->
                                         <ListBox.IsVisible>
                                             <Binding Path="IsIconsView" />
                                         </ListBox.IsVisible>
@@ -1364,7 +1186,6 @@
                                                             Background="Transparent"
                                                             Opacity="{Binding RowOpacity}"
                                                             ToolTip.Tip="{Binding RowTooltip}">
-                                                    <!-- 優先順位: 実サムネイル > 選択中のアイコンセット -->
                                                     <Image Source="{Binding Thumbnail}"
                                                            IsVisible="{Binding HasThumbnail}"
                                                            Height="{Binding $parent[ListBox].((vm:TabViewModel)DataContext).IconFontSize}"
@@ -1383,14 +1204,7 @@
                                             </DataTemplate>
                                         </ListBox.ItemTemplate>
                                     </c:FileListBox>
-                                    <!-- ギャラリー表示（ステータスバー / 表示メニューから選ぶ独立した表示モード）:
-                                         1 枚を大きく表示し、下部フィルムストリップで送る。Esc / ✕ で直前の表示へ復帰。
-                                         ストリップの高さは境界 Thumb で変更でき、全タブ共通で永続化する。 -->
                                     <Grid IsVisible="{Binding IsGalleryView}" RowDefinitions="*,Auto,Auto" Background="#FF121212">
-                                        <!-- メイン画像。クリックでフォーカスを受け（Del / F2 等が効く）、
-                                             右クリックで通常のファイルと同じ Windows シェルメニューを出す。 -->
-                                        <!-- Background を敷かないと画像の外（レターボックス）がヒットテスト対象外になり、
-                                             背景上ではホイール送り・クリック・右クリックが効かなくなる -->
                                         <Panel x:Name="GalleryImageArea" Grid.Row="0"
                                                Margin="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).GalleryImageMargin}"
                                                Background="Transparent"
@@ -1400,37 +1214,24 @@
                                                PointerMoved="GalleryImage_PointerMoved"
                                                PointerReleased="GalleryImage_PointerReleased"
                                                PointerExited="GalleryImage_PointerExited"
+                                               GotFocus="GalleryImage_GotFocus"
                                                SizeChanged="GalleryImage_SizeChanged"
                                                DataContextChanged="GalleryImage_DataContextChanged"
                                                KeyDown="GalleryImage_KeyDown">
-                                            <!-- 拡大縮小は RenderTransform で掛ける。レイアウトを動かさないので
-                                                 Stretch="Uniform" の「領域に収める」計算をそのまま活かせ、
-                                                 拡大中も下のオーバーレイ（閉じるボタン）が動かない。
-                                                 原点は左上に固定し、「領域の中心を動かさない」平行移動は
-                                                 TabViewModel.ApplyGalleryTransform が計算して足す。 -->
                                             <Panel RenderTransform="{Binding GalleryImageTransform}"
                                                    RenderTransformOrigin="0,0">
-                                                <!-- 鮮鋭化が有効なときは表示サイズちょうどのビットマップが来る。
-                                                     そのときだけ描画先の論理サイズを明示し Stretch=Fill で 1:1 に描く
-                                                     （TabViewModel.ApplyPreviewDisplaySize）。それ以外は Width/Height が
-                                                     NaN＝自動になり、従来どおり Uniform で領域に収まる。 -->
                                                 <Image Source="{Binding PreviewBitmap}"
                                                        Width="{Binding PreviewDisplayWidth}"
                                                        Height="{Binding PreviewDisplayHeight}"
                                                        Stretch="{Binding PreviewStretch}" StretchDirection="DownOnly"
                                                        HorizontalAlignment="Center" VerticalAlignment="Center"
                                                        RenderOptions.BitmapInterpolationMode="HighQuality" />
-                                                <!-- 動画のフレーム。VideoFrame は 2 枚のバッファを交互に差し替えて更新される。
-                                                     鮮鋭化とガンマ補正は描画時の SkSL シェーダーが掛けるので、
-                                                     Image ではなく専用コントロールで描く（CPU 負荷を GPU へ逃がす）。
-                                                     静止画と違い拡大も許すので、領域いっぱいまで引き伸ばす。 -->
                                                 <c:VideoFrameView Frame="{Binding Video.VideoFrame}"
                                                                   Gamma="{Binding GalleryGamma}"
                                                                   Revision="{Binding VideoRenderRevision}"
                                                                   IsVisible="{Binding Video.IsVideoPreview}"
                                                                   HorizontalAlignment="Center" VerticalAlignment="Center" />
                                             </Panel>
-                                            <!-- 画像プレビューも動画も無いファイルはアイコン + 名前で表示する -->
                                             <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center" Spacing="12">
                                                 <StackPanel.IsVisible>
                                                     <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -1445,7 +1246,6 @@
                                                            Foreground="#DDDDDD" HorizontalAlignment="Center"
                                                            TextTrimming="CharacterEllipsis" MaxWidth="520" />
                                             </StackPanel>
-                                            <!-- 再生できなかった動画（コーデック未導入など）の案内 -->
                                             <Border IsVisible="{Binding Video.IsVideoUnavailable}"
                                                     HorizontalAlignment="Center" VerticalAlignment="Center"
                                                     Background="#99000000" CornerRadius="8" Padding="18,12">
@@ -1453,9 +1253,6 @@
                                                            Foreground="#DDDDDD" FontSize="13"
                                                            TextWrapping="Wrap" MaxWidth="420" TextAlignment="Center" />
                                             </Border>
-                                            <!-- 前後の画像へ送る大きめのボタン。コントロールバーと同じく、
-                                                 マウスを動かしている間だけ左右の端にフェード表示する
-                                                 （ホイール・← → キー・フィルムストリップと同じ操作）。 -->
                                             <Button Classes="gallerynav"
                                                     Classes.shown="{Binding IsGalleryOverlayVisible}"
                                                     IsHitTestVisible="{Binding IsGalleryOverlayVisible}"
@@ -1476,7 +1273,6 @@
                                                     ToolTip.Tip="{DynamicResource Text.Gallery.Next}">
                                                 <TextBlock Classes="fico" Text="&#xE76C;" FontSize="26" />
                                             </Button>
-                                            <!-- 全画面中は情報サイドパネルを畳むため、左上に同じ表示操作を出す。 -->
                                             <Border Classes="gallerybar"
                                                     Classes.shown="{Binding IsGalleryOverlayVisible}"
                                                     IsHitTestVisible="{Binding IsGalleryOverlayVisible}"
@@ -1486,10 +1282,6 @@
                                                 <ContentControl Content="{Binding}"
                                                                 ContentTemplate="{StaticResource GalleryActionsTemplate}" />
                                             </Border>
-                                            <!-- メディア操作のコントロールバー。左に画像の操作
-                                                 （回転・拡大縮小）、右に動画の操作（再生・シーク・音量・速度）。
-                                                 メイン画像領域でマウスを動かして
-                                                 いる間だけフェード表示するオーバーレイ（鑑賞中は画像だけが残る）。 -->
                                         <Border Classes="gallerybar"
                                                 Classes.shown="{Binding IsGalleryOverlayVisible}"
                                                 IsHitTestVisible="{Binding IsGalleryOverlayVisible}"
@@ -1498,10 +1290,6 @@
                                             <StackPanel>
                                                 <WrapPanel>
                                                     <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,3,12,3">
-                                                    <!-- 回転。静止画は無劣化回転（Exif の向きだけを書き換えて即保存）、
-                                                         動画は表示だけを回す（ファイルは書き換えない）。
-                                                         アイコンは Material Icons の rotate_left / rotate_right
-                                                         （Apache-2.0。Assets/MaterialIcons/NOTICE.md 参照）。 -->
                                                     <Button Classes="videobtn"
                                                             IsEnabled="{Binding CanRotateSelected}"
                                                             Command="{Binding RotateSelectedLeftCommand}"
@@ -1522,7 +1310,6 @@
                                                     </StackPanel>
                                                     <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,3,12,3">
 
-                                                    <!-- 表示倍率。Ctrl+ホイールと同じ値を触る。 -->
                                                     <TextBlock Classes="fico videotime" Text="&#xE71F;" FontSize="13"
                                                                Margin="4,0,6,0" />
                                                     <Slider Classes="galleryzoom" Width="140" VerticalAlignment="Center"
@@ -1530,9 +1317,6 @@
                                                             AutomationProperties.Name="{DynamicResource Text.Gallery.Zoom}"
                                                             ToolTip.Tip="{DynamicResource Text.Gallery.ZoomTip}"
                                                             Value="{Binding GalleryZoom, Mode=TwoWay}" />
-                                                    <!-- 倍率の表示そのものを「押すと 100% に戻る」ボタンにする。
-                                                         現在の倍率と 100% ボタンが並んでいると、どちらが現在値なのか
-                                                         読み取れないため、1 つにまとめてある（等倍のときは押せない）。 -->
                                                     <Button Classes="videobtn" Width="58" Margin="4,0,0,0"
                                                             Command="{Binding ResetGalleryZoomCommand}"
                                                             IsEnabled="{Binding CanResetGalleryView}"
@@ -1544,8 +1328,6 @@
                                                     </StackPanel>
                                                     <StackPanel Orientation="Horizontal" Spacing="2" Margin="0,3,12,3">
 
-                                                    <!-- ガンマ補正。暗い写真・動画の暗部を持ち上げる表示だけの調整で、
-                                                         ファイルは書き換えない。静止画と動画のどちらにも効く。 -->
                                                     <TextBlock Classes="fico videotime" Text="&#xE706;" FontSize="13"
                                                                Margin="4,0,6,0" />
                                                     <Slider Classes="galleryzoom" Width="100" VerticalAlignment="Center"
@@ -1553,7 +1335,6 @@
                                                             AutomationProperties.Name="{DynamicResource Text.Gallery.Gamma}"
                                                             ToolTip.Tip="{DynamicResource Text.Gallery.GammaTip}"
                                                             Value="{Binding GalleryGamma, Mode=TwoWay}" />
-                                                    <!-- 倍率と同じく、現在値そのものを「押すと 1.00 に戻る」ボタンにする。 -->
                                                     <Button Classes="videobtn" Width="62" Margin="4,0,0,0"
                                                             Command="{Binding ResetGalleryGammaCommand}"
                                                             IsEnabled="{Binding CanResetGalleryGamma}"
@@ -1574,7 +1355,6 @@
                                                             </MultiBinding>
                                                         </Button.IsVisible>
                                                     </Button>
-                                                    <!-- 動画の高画質化。進行中は割合を表示し、押すと中止する。 -->
                                                     <Button Classes="videobtn" Width="NaN" MinWidth="32" Padding="10,0" Margin="0,3,12,3"
                                                             Command="{Binding ToggleCommand, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
                                                             CommandParameter="{Binding SelectedEntry.FullPath}"
@@ -1597,10 +1377,9 @@
                                         </Border>
                                         </Panel>
 
-                                        <!-- ストリップとプレビューの境界。上下ドラッグでストリップの高さを変える。
-                                             全画面表示中はストリップごと畳む（画像だけを見せる）。 -->
                                         <Thumb Grid.Row="1" Classes="rowsplit"
                                                IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}"
+                                               AutomationProperties.Name="{DynamicResource Text.A11y.ResizeFilmstrip}"
                                                DragDelta="GalleryStripThumb_DragDelta" />
                                         <c:FileListBox Grid.Row="2" Classes="files gallerystrip"
                                                  AutomationProperties.Name="{DynamicResource Text.Settings.Tab.Files}"
@@ -1632,7 +1411,6 @@
                                                            Background="Transparent"
                                                            Opacity="{Binding RowOpacity}"
                                                            ToolTip.Tip="{Binding RowTooltip}">
-                                                        <!-- 角は丸めない（フィルムストリップは写真の縁をそのまま見せる） -->
                                                         <Border CornerRadius="0" ClipToBounds="True" IsVisible="{Binding HasThumbnail}">
                                                             <Image Source="{Binding Thumbnail}" Stretch="UniformToFill"
                                                                    RenderOptions.BitmapInterpolationMode="HighQuality" />
@@ -1648,7 +1426,6 @@
                                         </c:FileListBox>
                                     </Grid>
 
-                                    <!-- 空フォルダー表示 -->
                                     <TextBlock Text="{DynamicResource Text.FileList.EmptyFolder}"
                                                IsVisible="{Binding HasNoEntries}"
                                                IsHitTestVisible="False"
@@ -1658,8 +1435,8 @@
                                 </Panel>
                             </Grid>
 
-                            <!-- プレビューペイン幅の変更 -->
                             <Thumb Grid.Column="3" Classes="colsplit" Width="4"
+                                   AutomationProperties.Name="{DynamicResource Text.A11y.ResizePreview}"
                                    DragDelta="PreviewThumb_DragDelta">
                                 <Thumb.IsVisible>
                                     <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -1669,8 +1446,6 @@
                                 </Thumb.IsVisible>
                             </Thumb>
 
-                            <!-- プレビューペイン (Alt+P) -->
-                            <!-- 左の仕切り線は隣の Thumb (colsplit) が描くため Border 側には引かない -->
                             <Border Grid.Column="4"
                                     Width="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).PreviewWidth}"
                                     Background="{DynamicResource SidebarBg}">
@@ -1700,10 +1475,8 @@
                             </Border>
                         </Grid>
 
-                        <!-- ステータスバー（エクスプローラーと同じく 左: 項目数 | 選択情報 / 右: 表示の切り替え） -->
                         <Border Grid.Row="3" Height="28" Background="{DynamicResource StatusBg}"
                                 BorderBrush="{DynamicResource Divider}" BorderThickness="0,1,0,0">
-                            <!-- ギャラリーの全画面表示中は畳む（画像だけを見せる） -->
                             <Border.IsVisible>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                                     <Binding Path="$parent[Window].((vm:MainWindowViewModel)DataContext).ShowStatusBar" />
@@ -1719,17 +1492,12 @@
                                             IsVisible="{Binding SelectionText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     <TextBlock Text="{Binding SelectionText}" FontSize="11.5" Foreground="{DynamicResource TextSecondary}"
                                                VerticalAlignment="Center" />
-                                    <!-- 選択が 1 件のときだけ更新日時（サイズは選択情報に含まれる） -->
                                     <Border Width="1" Height="14" Background="{DynamicResource StatusDivider}" VerticalAlignment="Center"
                                             IsVisible="{Binding SelectionModifiedText, Converter={x:Static StringConverters.IsNotNullOrEmpty}}" />
                                     <TextBlock Text="{Binding SelectionModifiedText}" FontSize="11.5"
                                                Foreground="{DynamicResource TextSecondary}" VerticalAlignment="Center" />
                                 </StackPanel>
                                 <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
-                                    <!-- Finder 風のアイコンサイズスライダー（アイコン表示時のみ） -->
-                                    <!-- Focusable=False: フォーカスが入ると左右キーが IconSize を動かしてしまい、
-                                         一覧の選択移動を奪うため。
-                                         上下中央への配置は statuszoom クラス（MainWindowStyles.axaml）で行う。 -->
                                     <Slider Classes="statuszoom" Width="110" Minimum="24" Maximum="160"
                                             Value="{Binding IconSize}"
                                             IsVisible="{Binding IsIconsView}"
@@ -1737,7 +1505,6 @@
                                             VerticalAlignment="Center"
                                             AutomationProperties.Name="{DynamicResource Text.Status.IconSizeTip}"
                                             ToolTip.Tip="{DynamicResource Text.Status.IconSizeTip}" />
-                                    <!-- エクスプローラー右下と同じ表示切替ボタン -->
                                     <Button Classes="cmd cmdicon statusview"
                                             Classes.active="{Binding IsViewDetails}"
                                             Width="26" Height="22" FontSize="12"
@@ -1750,8 +1517,6 @@
                                             Content="&#xE8A9;" ToolTip.Tip="{DynamicResource Text.Status.LargeIconsTip}" AutomationProperties.Name="{DynamicResource Text.Status.LargeIconsTip}"
                                             IsEnabled="{Binding CanChangeViewMode}"
                                             Command="{Binding SetViewModeCommand}" CommandParameter="LargeIcons" />
-                                    <!-- ギャラリー表示。以前はサイズスライダー最大で入る隠し動作だったので、
-                                         ここに出して「表示モードのひとつ」だと分かるようにする -->
                                     <Button Classes="cmd cmdicon statusview"
                                             Classes.active="{Binding IsViewGallery}"
                                             Width="26" Height="22" FontSize="12"
@@ -1765,9 +1530,6 @@
                     </Panel>
                     </Border>
 
-                    <!-- 枠線はクリップの外側（兄弟要素）で描く。上の Border に BorderThickness を
-                         持たせると、同じ角丸ジオメトリのクリップが 1px の線をちょうど削り取ってしまい、
-                         四隅の弧だけ線が消えて見える（直線部分は残るので「角だけ切れている」ように見える）。 -->
                     <Border BorderBrush="{DynamicResource Divider}" BorderThickness="1"
                             CornerRadius="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).ContentIslandCornerRadius}"
                             IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsContentIslandOutlineVisible}"
@@ -1777,7 +1539,6 @@
             </ContentControl.ContentTemplate>
         </ContentControl>
 
-        <!-- ファイル一覧の空白部分をドラッグしたときの範囲選択。実体の選択は表示中ListBoxへ反映する。 -->
         <Canvas x:Name="FileSelectionOverlay" Grid.Row="1" Grid.Column="1" Margin="6"
                 IsHitTestVisible="False" ClipToBounds="True" ZIndex="800">
             <Border x:Name="FileSelectionRectangle" IsVisible="False"
@@ -1788,12 +1549,9 @@
 
     </Grid>
 
-    <!-- 読み上げ用。非表示の要素は読み上げの対象にならないので、見えない文字を常に置いて文言だけを変える。 -->
     <TextBlock x:Name="ActionToastAnnouncement" AutomationProperties.LiveSetting="Polite"
                Opacity="0" Width="1" Height="1" IsHitTestVisible="False"
                HorizontalAlignment="Center" VerticalAlignment="Top" />
-    <!-- 切り取り / コピー / パス・リンクのコピーの結果を知らせる一時通知トースト
-         （ドラッグ中プレビューと同じ視覚言語で、アドレスバー直下に出す）。 -->
     <Border x:Name="ActionToast" IsVisible="False" Opacity="0" ZIndex="900"
             HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,92,0,0"
             Padding="11,8" CornerRadius="13"

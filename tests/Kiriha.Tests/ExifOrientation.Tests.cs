@@ -303,6 +303,7 @@ public class ExifOrientationTests
         File.WriteAllBytes(path, [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A]);
 
         Assert.False(ExifOrientationService.CanRotate(".png"));
+        Assert.All([".JPG", ".PNG", ".TIFF"], extension => Assert.True(ImageRotationService.CanRotate(extension)));
         Assert.False(ExifOrientationService.TryRotate(path, clockwise: true));
     }
 }

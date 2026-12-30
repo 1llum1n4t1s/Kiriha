@@ -27,14 +27,26 @@ internal sealed class RemoteMlHostOptions
     /// <summary>元画像のファイルの中身・モデル・適用量から、できた PNG を返す。</summary>
     public required Func<byte[], string, int, IProgress<SuperResolutionProgress>, CancellationToken, Task<byte[]>> ComputeAsync { get; init; }
 
+    /// <summary>この PC で動画を変換する順番を取る。返した値を破棄すると次へ譲る。</summary>
+    public required Func<CancellationToken, Task<IDisposable>> AcquireVideoAsync { get; init; }
+
+    /// <summary>受け取った動画のパスとアニメかどうかから、変換の内容を決める。足りないファイルがあれば取得し、その割合を知らせる。</summary>
+    public required Func<string, bool, IProgress<double>, CancellationToken, Task<VideoEnhancePlan>> PlanVideoAsync { get; init; }
+
+    /// <summary>内容どおりに変換し、渡したパスへ保存する。元の動画を最後まで読めなかったと見られるときは true を返す。</summary>
+    public required Func<VideoEnhancePlan, string, IProgress<VideoEnhanceProgress>, CancellationToken, Task<bool>> ConvertVideoAsync { get; init; }
+
     public int Port { get; init; } = RemoteMlProtocol.DefaultPort;
 
     /// <summary>この PC の中からの接続だけを受ける（テスト用。ファイアウォールの確認を出さない）。</summary>
     public bool LoopbackOnly { get; init; }
 }
 
-/// <summary>許可した PC から超解像の演算を受け付ける。受け取った画像と結果はメモリだけで扱い、ファイルへ書かない。</summary>
-internal sealed class RemoteMlHost : IDisposable
+/// <summary>
+/// 許可した PC から演算を受け付ける。受け取った画像と結果はメモリだけで扱い、ファイルへ書かない。
+/// 動画はメモリに載らないので、終わるまで一時ファイルに置く。
+/// </summary>
+internal sealed partial class RemoteMlHost : IDisposable
 {
     private const int MaxConnections = 16;
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(10);
@@ -102,7 +114,6 @@ internal sealed class RemoteMlHost : IDisposable
         }
         catch (SocketException ex)
         {
-            // 一覧に自動で出なくなるだけで、名前を入力すれば使える。
             Logger.Log($"PC 探しへの応答を始められませんでした: {ex.SocketErrorCode}", LogLevel.Warning);
             socket.Dispose();
             return null;
@@ -116,7 +127,7 @@ internal sealed class RemoteMlHost : IDisposable
         {
             if (owner != id) continue;
             try { cancellation.Cancel(); }
-            catch (ObjectDisposedException) { /* ちょうど終わった */ }
+            catch (ObjectDisposedException) { }
         }
     }
 
@@ -236,7 +247,7 @@ internal sealed class RemoteMlHost : IDisposable
 
     private async Task RespondAsync(RemoteMlChannel channel, RemoteMlMessage request, CancellationTokenSource cancellation)
     {
-        if (request.Version != RemoteMlProtocol.Version)
+        if (request.Version != (request.Kind == "video" ? RemoteMlProtocol.VideoVersion : RemoteMlProtocol.Version))
         {
             await SendErrorAsync(channel, RemoteMlError.Version, null, cancellation.Token).ConfigureAwait(false);
             return;
@@ -247,11 +258,14 @@ internal sealed class RemoteMlHost : IDisposable
             case "pair":
                 await PairAsync(channel, RemoteMlProtocol.CleanName(request.Name), cancellation.Token).ConfigureAwait(false);
                 break;
-            case "job" when !_options.IsAllowed(channel.PeerId):
+            case "job" or "video" when !_options.IsAllowed(channel.PeerId):
                 await SendErrorAsync(channel, RemoteMlError.NotPaired, null, cancellation.Token).ConfigureAwait(false);
                 break;
             case "job":
                 await RunJobAsync(channel, request, cancellation).ConfigureAwait(false);
+                break;
+            case "video":
+                await VideoEnhanceService.ServeAsync(() => RunVideoAsync(channel, request, cancellation), cancellation).ConfigureAwait(false);
                 break;
             default:
                 throw new InvalidDataException($"想定しない要求です: {request.Kind}");
@@ -273,14 +287,11 @@ internal sealed class RemoteMlHost : IDisposable
         }
         catch (Exception ex) when (ex is IOException or OperationCanceledException or TimeoutException or InvalidDataException)
         {
-            // 閉じられたか、待つのをやめた。どちらでも接続を片付けてよい。
         }
     }
 
     private async Task PairAsync(RemoteMlChannel channel, string name, CancellationToken cancellationToken)
     {
-        // 同じネットワークの誰でも呼べるので、確認の画面は同時に 1 つだけ、断った直後は出さない。
-        // 時刻は枠を取ってから見る。先に見ると、入れ違いで終わった試行の待ち時間を見落とす。
         var acquired = Interlocked.CompareExchange(ref _pairing, 1, 0) == 0;
         if (!acquired || Environment.TickCount64 < Interlocked.Read(ref _pairingBlockedUntil))
         {
@@ -317,7 +328,6 @@ internal sealed class RemoteMlHost : IDisposable
                 try
                 {
                     if ((await confirmed.ConfigureAwait(false)).Kind != "confirm") throw new InvalidDataException("相手の確認が届きませんでした。");
-                    // 相手の確認の後も、こちらの返事を待つ間に閉じられたことを見張る。
                     next = channel.ReceiveAsync(limit.Token);
                     if (await Task.WhenAny(approval, next).ConfigureAwait(false) == next)
                     {
@@ -327,7 +337,6 @@ internal sealed class RemoteMlHost : IDisposable
                 }
                 catch
                 {
-                    // 相手がやめたら、こちらの確認画面も閉じる。
                     await dialog.CancelAsync().ConfigureAwait(false);
                     throw;
                 }
@@ -355,7 +364,6 @@ internal sealed class RemoteMlHost : IDisposable
             }
             else if (revealed)
             {
-                // 番号が分かった後の中断を続けて許すと、別の画面の番号と偶然一致するまで試せてしまう。
                 var cooldown = !refused && ++_pairingFailures <= ShortPairingCooldowns ? ShortPairingCooldown : PairingCooldown;
                 Interlocked.Exchange(ref _pairingBlockedUntil, Environment.TickCount64 + (long)cooldown.TotalMilliseconds);
             }
@@ -371,11 +379,9 @@ internal sealed class RemoteMlHost : IDisposable
         var model = GalleryMlService.NormalizeModel(request.Model);
         var strength = Math.Clamp(request.Strength, 0, 100);
         using var awake = new SleepBlocker("Kiriha: ML upscaling");
-        // 結果を送り終えて相手が閉じるまでを処理中とする。演算だけだと、送信中に更新の再起動が走り、相手の結果が失われる。
         using var held = GalleryMlService.HoldProcessing();
         byte[] result;
 
-        // 相手が閉じたことは読み取りで分かる。待っている間も演算中も、常に 1 つだけ読み取りを出しておく。
         var next = channel.ReceiveAsync(token);
         var waiting = new RemoteMlLatestSender(channel, token);
         using (var place = _queue.Enter(position => waiting.Post(new RemoteMlMessage { Kind = "queued", Position = position })))
@@ -388,7 +394,6 @@ internal sealed class RemoteMlHost : IDisposable
             await waiting.CompleteAsync().ConfigureAwait(false);
 
             await channel.SendAsync(new RemoteMlMessage { Kind = "ready" }, token).ConfigureAwait(false);
-            // 生存確認だけを送り続ける相手に、順番を持ったまま居座らせない。
             if ((await next.WaitAsync(SourceStartTimeout, token).ConfigureAwait(false)).Kind != "source") throw new InvalidDataException("元画像が届きませんでした。");
             using var buffer = new MemoryStream((int)request.Length);
             using (var receiving = CancellationTokenSource.CreateLinkedTokenSource(token))
@@ -401,7 +406,7 @@ internal sealed class RemoteMlHost : IDisposable
             _ = next.ContinueWith(_ =>
             {
                 try { cancellation.Cancel(); }
-                catch (ObjectDisposedException) { /* 既に終わった */ }
+                catch (ObjectDisposedException) { }
             }, CancellationToken.None, TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
 
             var running = new RemoteMlLatestSender(channel, token);
@@ -429,7 +434,6 @@ internal sealed class RemoteMlHost : IDisposable
             await running.CompleteAsync().ConfigureAwait(false);
         }
 
-        // 送っている間に次の PC の演算を始められるよう、順番は譲ってから送る。
         await channel.SendAsync(new RemoteMlMessage { Kind = "result", Length = result.Length }, token).ConfigureAwait(false);
         await channel.SendDataAsync(result, null, token).ConfigureAwait(false);
         await WaitForCloseAsync(next).ConfigureAwait(false);
@@ -456,7 +460,6 @@ internal sealed class RemoteMlHost : IDisposable
         }
         catch
         {
-            // 入れ違いで取れていた順番を必ず返す。返さないと以後の演算が全て止まる。
             await cancellation.CancelAsync().ConfigureAwait(false);
             _ = acquiring.ContinueWith(task =>
             {
@@ -507,7 +510,6 @@ internal sealed class RemoteMlQueue
         for (var index = 0; index < _places.Count; index++)
         {
             if (index == 0) _places[0].Start();
-            // 先頭が演算中なら 2 件目が「1 番目」。先頭もこの PC 自身の演算を待っていれば、先頭が「1 番目」。
             var position = index + (_headWaiting ? 1 : 0);
             if (position > 0) _places[index].Notify(position);
         }

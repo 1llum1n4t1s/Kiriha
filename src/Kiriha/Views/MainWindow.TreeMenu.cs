@@ -53,7 +53,6 @@ public partial class MainWindow
             ? new ContextMenuTarget(ContextMenuSource.Tree, [folder.Path], vm, screen)
             {
                 AllDirectories = true,
-                TreeNode = folder,
                 ExtendedVerbs = e.KeyModifiers.HasFlag(KeyModifiers.Shift),
             }
             : null;

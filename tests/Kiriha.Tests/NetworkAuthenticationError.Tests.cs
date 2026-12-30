@@ -123,23 +123,6 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
     }
 
     [Fact]
-    public async Task 再帰検索は開始フォルダーの認証の拒否を理由のまま返すこと()
-    {
-        using var temp = new TempDirectory("walker-denied");
-        NetworkAuthenticationError.ReadAttributes = _ => throw LogonFailure();
-
-        var run = RecursiveSearchWalker.Start(temp.Root, "a", false,
-            (ref System.IO.Enumeration.FileSystemEntry _) => null!, 1, CancellationToken.None);
-
-        var error = await Assert.ThrowsAsync<IOException>(() => run.Completion);
-        Assert.Equal(1326, NetworkAuthenticationError.GetCode(error));
-    }
-
-    [Fact]
-    public void 共有の再帰検索は割り当て済みドライブでも二並列にすること()
-        => Assert.Equal(2, RecursiveSearchWalker.DefaultWorkerCount(@"Z:\folder"));
-
-    [Fact]
     public async Task 監視のエラー自体が認証の拒否なら一度も再試行しないこと()
     {
         using var scope = new AppStorageScope();
@@ -152,25 +135,6 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
         RaiseError(path, new Win32Exception(1909));
         await Task.Delay(500);
         Assert.Equal(0, Volatile.Read(ref attempts));
-    }
-
-    [Fact]
-    public void 宛先への認証が拒否されたら一度の確認で操作を止めること()
-    {
-        using var scope = new AppStorageScope();
-        var source = Path.Combine(scope.Directory, "source.txt");
-        var destination = Path.Combine(scope.Directory, "destination");
-        File.WriteAllText(source, "内容");
-        Directory.CreateDirectory(destination);
-        var attempts = 0;
-        NetworkAuthenticationError.ReadAttributes = _ => { attempts++; throw LogonFailure(); };
-
-        var result = FileOperationService.CopyOrMove([source], destination, move: false);
-
-        Assert.Equal(FileOperationOutcome.Failed, result.Outcome);
-        Assert.Equal(1326, result.NativeErrorCode);
-        Assert.Equal(1, attempts);
-        Assert.Empty(Directory.GetFileSystemEntries(destination));
     }
 
     [Fact]

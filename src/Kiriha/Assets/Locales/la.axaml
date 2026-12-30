@@ -493,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Munera quae disciplinam machinalem adhibent configura.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Amplificatio imaginum</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Amplificatione ML utere</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Imagines in hoc computatro aut in computatro electo elaborantur. Si in hoc computatro elaborantur, cum activetur, exemplar electum deponitur.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Imagines et pelliculae in hoc computatro aut in computatro electo elaborantur. Si in hoc computatro elaborantur, cum activetur, exemplar electum deponitur.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Magnitudo deponenda</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Inactivum</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Activum</x:String>
@@ -529,7 +529,7 @@
   <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Computatrum adde…</x:String>
   <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Remove</x:String>
   <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">In hoc computatro elabora cum alterum attingi non potest</x:String>
-  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Cum aliud computatrum eligitur, imago originalis ad id occulta mittitur et imago perfecta redditur. Usus memoriae GPU optionem illius computatri sequitur.</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Cum aliud computatrum eligitur, imago vel pellicula originalis ad id occulta mittitur et opus perfectum redditur. Usus memoriae GPU optionem illius computatri sequitur.</x:String>
   <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Pelliculae emendatio</x:String>
   <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Emendare</x:String>
   <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Pelliculam bis amplificat, imagines duplicat si 30 fps vel minus est, et in fasciculo separato servat</x:String>
@@ -547,6 +547,20 @@ Magnitudo aestimata: fere {4} (vacuum: {5})
 
 Pellicula originalis manet; exitus in eodem scrinio sine ulla iactura (FFV1 in MKV) servatur. Kiriha et lectoria Windows eum exhibere non possunt; VLC vel simili utere. Pelliculae longae multas horas poscunt.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Fortasse spatium vacuum non sufficit.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
+Pellicula ad {2} mittitur et ibi emendatur.
+Genus pelliculae: {3}
+
+Pellicula originalis manet; exitus in eodem scrinio sine ulla iactura (FFV1 in MKV) servatur. Kiriha et lectoria Windows eum exhibere non possunt; VLC vel simili utere. Pelliculae longae multas horas poscunt. Pellicula perfecta multo maior est quam originalis; ergo etiam acceptio tempus poscit.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">Fortasse spatium vacuum in {0} non sufficit.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">{0} attingi non potest; pellicula in hoc computatro elaborabitur.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">Pellicula ad {0} mittitur… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteDownloading" xml:space="preserve">{0} fasciculos necessarios deponit… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessing" xml:space="preserve">{1} in {0} emendatur… {2:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessingRemaining" xml:space="preserve">{1} in {0} emendatur… {2:P0} (restant fere {3})</x:String>
+  <x:String x:Key="Text.VideoEnhance.Receiving" xml:space="preserve">Pellicula a {0} accipitur… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonSending" xml:space="preserve">Mittitur {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonReceiving" xml:space="preserve">Accipitur {0:P0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Servatum: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Emendatio defecit: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Haec forma pelliculae non sustinetur (HDR et pelliculae perlucidae converti non possunt).</x:String>
@@ -562,10 +576,10 @@ Pellicula originalis manet; exitus in eodem scrinio sine ulla iactura (FFV1 in M
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Genus pelliculae</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Vera imago / generale</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / pictura</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Pelliculam in pinacotheca vel inspectore aperi et “Emendare” preme. Computatio semper in hoc computatro fit. Imago numquam cum iactura iterum comprimitur, et sonus integer transcribitur.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Pelliculam in pinacotheca vel inspectore aperi et “Emendare” preme. Computatio in computatro fit quod sub “Computatrum quod elaborat” electum est. Imago numquam cum iactura iterum comprimitur, et sonus integer transcribitur.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Commodatio GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">GPU huius computatri aliis computatris commoda</x:String>
-  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Imagines computatrorum permissorum auget dum Kiriha currit. Imagines acceptae in fasciculis non servantur. Si Windows Firewall rogat, aditum permitte.</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Imagines computatrorum permissorum auget et pelliculas emendat dum Kiriha currit. Imagines acceptae in fasciculis non servantur. Pelliculae in fasciculis temporariis tantum dum elaborantur manent, deinde delentur. Si Windows Firewall rogat, aditum permitte.</x:String>
   <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">Petitiones accipiuntur (nomen huius computatri: {0})</x:String>
   <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Petitiones accipi coeptae non sunt: {0}</x:String>
   <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">Computatra permissa</x:String>
@@ -596,4 +610,35 @@ Pellicula originalis manet; exitus in eodem scrinio sine ulla iactura (FFV1 in M
   <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Nomen ostensum ex 1 ad 64 litteris constare debet nec notas in nominibus fasciculorum vetitas continere potest.</x:String>
   <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">Extensio ex 1 ad 16 litteris constare debet (exempli gratia, md) nec punctum, spatium, nec notas in nominibus fasciculorum vetitas continere potest.</x:String>
   <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Res pro extensione {0} iam exstat.</x:String>
+  <x:String x:Key="Text.VideoEnhance.OnCpu" xml:space="preserve">GPU praesto non est; CPU adhibetur. Hoc multo diutius durat.</x:String>
+  <x:String x:Key="Text.Shell.NameSkipped" xml:space="preserve">Praetermissa, quia nomen aliam rem significaret: {0}</x:String>
+  <x:String x:Key="Text.Shell.AuthenticationDenied" xml:space="preserve">Intermissum, quia capsa communis aditum recusavit: {0}</x:String>
+  <x:String x:Key="Text.FileOperation.ExitConfirmation" xml:space="preserve">Opus in fasciculis agitur. Si exieris, interrumpetur. Exire vis?</x:String>
+  <x:String x:Key="Text.Update.FileOperationRunning" xml:space="preserve">Opus in fasciculis agitur. Renovatio Kiriha iterum incipit et opus interrumpat; finito opere iterum inspice.</x:String>
+  <x:String x:Key="Text.Update.WaitingForFileOperation" xml:space="preserve">Renovatio incipiet cum opus in fasciculis finitum erit</x:String>
+  <x:String x:Key="Text.Startup.Detail.Internal" xml:space="preserve">Probatio interna defecit.</x:String>
+  <x:String x:Key="Text.Startup.Detail.Busy" xml:space="preserve">Tempus exspectandi alterum processum Kiriha vel Setup exactum est. Eum claude et iterum conare.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LinkedPath" xml:space="preserve">Hic locus adhiberi non potest, quia per nexum transit:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFolder" xml:space="preserve">Fasciculus est ubi capsa exspectatur. Inspice et iterum conare:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFile" xml:space="preserve">Capsa est ubi fasciculus exspectatur. Inspice et iterum conare:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.DuplicateData" xml:space="preserve">Pergi non potest, quia et vetera et nova data exstant. Haec loca inspice:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.SourceChanged" xml:space="preserve">Data originalia inter translationem mutata sunt. Claude programmata quae hac capsa utuntur et iterum conare:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.RegistrationUnverified" xml:space="preserve">Novus locus institutionis probari non potuit. Data tua in priore loco manent. Setup iterum exsequere.</x:String>
+  <x:String x:Key="Text.Startup.Detail.AppNotExited" xml:space="preserve">Kiriha adhuc currit. Claude eam et Setup iterum exsequere.</x:String>
+  <x:String x:Key="Text.Startup.Detail.UpdaterRunning" xml:space="preserve">Data mota non sunt, quia renovatio adhuc currit. Renovatione perfecta iterum conare.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LegacyInstall" xml:space="preserve">Prior institutio manet. Primum Setup exsequere nullo loco designato.</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallerExit" xml:space="preserve">Instrumentum institutionis codice {0} desiit. Idem Setup iterum exsequere. Applicatio mota in Kiriha\App\current servatur.</x:String>
+  <x:String x:Key="Text.Startup.Detail.RestartFailed" xml:space="preserve">Kiriha post data mota incipere non potuit. Eam ex indice Initii aperi.</x:String>
+  <x:String x:Key="Text.A11y.ResizeSidebar" xml:space="preserve">Latitudinem tabulae navigationis muta</x:String>
+  <x:String x:Key="Text.A11y.ResizeFilmstrip" xml:space="preserve">Altitudinem taeniae imaginum muta</x:String>
+  <x:String x:Key="Text.A11y.ResizePreview" xml:space="preserve">Latitudinem tabulae praevisionis muta</x:String>
+  <x:String x:Key="Text.Settings.DefaultView.SortOrder" xml:space="preserve">Ordo dispositionis</x:String>
+  <x:String x:Key="Text.Startup.Detail.InvalidArguments" xml:space="preserve">Argumentum institutionis non validum: {0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallOverlap" xml:space="preserve">Locus institutionis cum datis usoris vel eorum exemplari congruit. Alium locum elige:
+{0}</x:String>
 </ResourceDictionary>

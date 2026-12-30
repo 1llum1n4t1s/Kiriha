@@ -92,15 +92,31 @@ public sealed class TerminalLauncherTryOpenTests
     {
         var (launches, start) = Recorder(new FileNotFoundException("wt なし"));
 
-        var message = TerminalLauncher.TryOpen(@"C:\work", true, start);
+        var message = TerminalLauncher.TryOpen(@"C:\work", false, start);
 
         Assert.Null(message);
         Assert.Equal(
             [
-                new Launch("wt.exe", "-d\nC:\\work", @"C:\work", true),
-                new Launch("cmd.exe", string.Empty, @"C:\work", true),
+                new Launch("wt.exe", "-d\nC:\\work", @"C:\work", false),
+                new Launch("cmd.exe", string.Empty, @"C:\work", false),
             ],
             launches);
+    }
+
+    [Fact]
+    public void 管理者でWindowsTerminalが無ければ移動コマンドで開く()
+    {
+        var (launches, start) = Recorder(new FileNotFoundException("wt なし"));
+
+        var message = TerminalLauncher.TryOpen(@"C:\work", true, start);
+
+        Assert.Null(message);
+        var fallback = launches[1];
+        Assert.Equal("powershell.exe", fallback.FileName);
+        var encoded = fallback.Arguments.Split('\n')[^1];
+        Assert.Equal(
+            @"Set-Location -LiteralPath 'C:\work'",
+            System.Text.Encoding.Unicode.GetString(Convert.FromBase64String(encoded)));
     }
 
     [Fact]

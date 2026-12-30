@@ -76,13 +76,11 @@ internal sealed partial class RemoteMlIdentity : IDisposable
     {
         using var key = ECDsa.Create(ECCurve.NamedCurves.nistP256);
         var request = new CertificateRequest("CN=Kiriha", key, HashAlgorithmName.SHA256);
-        // 相手の確認は証明書そのものの一致で行うため、期限では切れないようにする。
         using var certificate = request.CreateSelfSigned(
             new DateTimeOffset(2020, 1, 1, 0, 0, 0, TimeSpan.Zero), new DateTimeOffset(2120, 1, 1, 0, 0, 0, TimeSpan.Zero));
         return certificate.Export(X509ContentType.Pkcs12);
     }
 
-    // Windows の TLS はメモリだけの鍵（EphemeralKeySet）を使えないため、既定の読み込み方にする。
     private static X509Certificate2 LoadCertificate(byte[] pkcs12)
         => X509CertificateLoader.LoadPkcs12(pkcs12, password: null);
 
@@ -109,7 +107,6 @@ internal sealed partial class RemoteMlIdentity : IDisposable
 
     public void Dispose()
     {
-        // 証明書を放すと Windows が鍵のファイルを消すので、控えはその後で消す。
         Certificate.Dispose();
         _record.Forget();
     }
@@ -122,7 +119,6 @@ internal sealed partial class RemoteMlIdentity : IDisposable
     private sealed class KeyRecord : IDisposable
     {
         private readonly string _path;
-        // 開いている間だけ存在する名前付きの印。プロセスがどう終わっても Windows が片付ける。
         private Mutex? _owner;
 
         private KeyRecord(string path, Mutex? owner) => (_path, _owner) = (path, owner);

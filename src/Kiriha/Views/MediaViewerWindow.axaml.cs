@@ -275,6 +275,7 @@ internal sealed partial class MediaViewerWindow : Window
     private void OnWindowClosed(object? sender, EventArgs e)
     {
         ScalingChanged -= OnWindowScalingChanged;
+        ReleaseSlideshowAwake();
         _overlayTimer.Stop();
         _overlayTimer.Tick -= OnOverlayTimerTick;
         _slideshowTimer.Stop();
@@ -306,7 +307,8 @@ internal sealed partial class MediaViewerWindow : Window
         }
 
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var ctrl = ShortcutKeys.IsControl(e.KeyModifiers);
+        var controlDown = e.KeyModifiers.HasFlag(KeyModifiers.Control);
         switch (e.Key)
         {
             case Key.Escape:
@@ -341,8 +343,8 @@ internal sealed partial class MediaViewerWindow : Window
                 if (!_viewModel.Video.IsVideoPreview) return;
                 _viewModel.Video.SeekVideoBy(VideoPlayerViewModel.SeekStepSeconds);
                 break;
-            case Key.Left when !ctrl && _viewModel.TryHandleVideoArrow(-1):
-            case Key.Right when !ctrl && _viewModel.TryHandleVideoArrow(1):
+            case Key.Left when !controlDown && _viewModel.TryHandleVideoArrow(-1):
+            case Key.Right when !controlDown && _viewModel.TryHandleVideoArrow(1):
                 break;
             case Key.Left:
             case Key.PageUp:
@@ -379,7 +381,7 @@ internal sealed partial class MediaViewerWindow : Window
             case Key.Y when ctrl:
                 _ = _viewModel.ExecuteHistoryAsync(undo: false);
                 break;
-            case Key.Enter when e.KeyModifiers.HasFlag(KeyModifiers.Alt):
+            case Key.Enter when ShortcutKeys.IsAlt(e.KeyModifiers):
                 if (_viewModel.Current is { } entry)
                 {
                     ShellContextMenuService.ShowProperties(0, [entry.FullPath]);
@@ -488,7 +490,17 @@ internal sealed partial class MediaViewerWindow : Window
         }
 
         _viewModel.IsOverlayVisible = false;
+        _slideshowAwake ??= new SleepBlocker("Kiriha: slideshow", display: true);
         ArmSlideshow();
+    }
+
+    /// <summary>スライドショー中だけ、画面の消灯とスリープを抑える。</summary>
+    private SleepBlocker? _slideshowAwake;
+
+    private void ReleaseSlideshowAwake()
+    {
+        _slideshowAwake?.Dispose();
+        _slideshowAwake = null;
     }
 
     private void StopSlideshow()
@@ -499,6 +511,7 @@ internal sealed partial class MediaViewerWindow : Window
         }
 
         _viewModel.IsSlideshow = false;
+        ReleaseSlideshowAwake();
         _slideshowTimer.Stop();
         _viewModel.IsInfoVisible = _slideshowHadInfo;
         _viewModel.IsFilmstripVisible = _slideshowHadFilmstrip;
@@ -718,7 +731,43 @@ internal sealed partial class MediaViewerWindow : Window
 
         StopSlideshow();
         var releasedVideo = _viewModel.ReleaseVideoForExternalOperation();
-        ShellContextMenuService.Show(handle, entry.FullPath, screenPoint.X, screenPoint.Y);
+
+        var action = ViewerShellAction.None;
+        ShellContextMenuService.Show(handle, [entry.FullPath], screenPoint.X, screenPoint.Y,
+            onShellCommandInvoked: null, extendedVerbs: false, tryHandleShellCommand: verb =>
+            {
+                var requested = ResolveShellAction(verb);
+                if (requested == ViewerShellAction.None)
+                {
+                    return false;
+                }
+
+                if (ReferenceEquals(_viewModel.Current, entry) && !_viewModel.IsFileBusy)
+                {
+                    action = requested;
+                }
+
+                return true;
+            }, isBackground: false);
+        switch (action)
+        {
+            case ViewerShellAction.Delete:
+                await _viewModel.DeleteCurrentAsync(permanent: false);
+                break;
+            case ViewerShellAction.Rename:
+                await RenameCurrentAsync();
+                break;
+            case ViewerShellAction.Cut:
+                _viewModel.CutCurrent();
+                break;
+            case ViewerShellAction.Copy:
+                _viewModel.CopyCurrent();
+                break;
+            case ViewerShellAction.CopyPath:
+                await CopyCurrentPathAsync();
+                break;
+        }
+
         await _viewModel.RemoveIfMissingAsync(entry);
         if (releasedVideo && ReferenceEquals(_viewModel.Current, entry))
         {
@@ -727,6 +776,19 @@ internal sealed partial class MediaViewerWindow : Window
 
         _afterFileChange?.Invoke();
     }
+
+    internal enum ViewerShellAction { None, Delete, Rename, Cut, Copy, CopyPath }
+
+    /// <summary>シェルの正規 verb のうち、ビューアー側で実行するもの。</summary>
+    internal static ViewerShellAction ResolveShellAction(string? verb) => verb?.ToLowerInvariant() switch
+    {
+        "delete" => ViewerShellAction.Delete,
+        "rename" => ViewerShellAction.Rename,
+        "cut" => ViewerShellAction.Cut,
+        "copy" => ViewerShellAction.Copy,
+        "copyaspath" => ViewerShellAction.CopyPath,
+        _ => ViewerShellAction.None,
+    };
 
     private void ImageArea_SizeChanged(object? sender, SizeChangedEventArgs e)
     {
@@ -844,9 +906,24 @@ internal sealed partial class MediaViewerWindow : Window
 
     private void ImageArea_PointerExited(object? sender, PointerEventArgs e)
     {
-        if (ReferenceEquals(e.Source, sender))
+        if (ReferenceEquals(e.Source, sender) && !IsOverlayHeldByKeyboard)
         {
             _viewModel.IsOverlayVisible = false;
+        }
+    }
+
+    private bool _overlayKeyboardFocus;
+
+    /// <summary>キーボードでオーバーレイを操作している間は、時間やポインターの退出で隠さない。</summary>
+    private bool IsOverlayHeldByKeyboard => _overlayKeyboardFocus && ImageArea.IsKeyboardFocusWithin;
+
+    private void ImageArea_GotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        _overlayKeyboardFocus = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional
+            && IsOverlaySource(e.Source);
+        if (_overlayKeyboardFocus)
+        {
+            ShowOverlay();
         }
     }
 
@@ -890,7 +967,8 @@ internal sealed partial class MediaViewerWindow : Window
     {
         _overlayTimer.Stop();
 
-        if (ImageArea.GetVisualDescendants().OfType<Control>().Any(c => IsOverlayControl(c) && c.IsPointerOver))
+        if (IsOverlayHeldByKeyboard
+            || ImageArea.GetVisualDescendants().OfType<Control>().Any(c => IsOverlayControl(c) && c.IsPointerOver))
         {
             _overlayTimer.Start();
             return;

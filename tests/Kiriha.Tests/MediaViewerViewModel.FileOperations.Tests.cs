@@ -31,7 +31,6 @@ public sealed class MediaViewerViewModelFileOperationsTests : IDisposable
 
     private string PathOf(string name) => Path.Combine(_directory, name);
 
-    // Size を渡さないのでデコードには進まず、並びとファイルだけを確かめられる。
     private FileSystemEntry Open(string current, params string[] names)
     {
         var items = names.Select(name =>
@@ -72,14 +71,12 @@ public sealed class MediaViewerViewModelFileOperationsTests : IDisposable
         {
             LocalizationService.ResolverOverride = key => "old " + key;
             Open("a.bmp", "a.bmp");
-            // 1×1・24bit の BMP。画像として読める中身でないと情報が 1 件も返らない。
             File.WriteAllBytes(PathOf("a.bmp"), Convert.FromHexString(
                 "424D3A0000000000000036000000280000000100000001000000010018000000000004000000000000000000000000000000000000000000FF00"));
             _viewer.IsInfoVisible = true;
             await TestWait.WaitUntilAsync(() => _viewer.Metadata.Count > 0, "画像情報の取得");
             Assert.All(_viewer.Metadata, item => Assert.StartsWith("old ", item.Label));
 
-            // テストには言語の資源が無く切り替えの通知が起きないので、通知の受け口を直接呼ぶ。
             LocalizationService.ResolverOverride = key => "new " + key;
             typeof(MediaViewerViewModel).GetMethod("OnLocalizationChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
                 .Invoke(_viewer, [null, EventArgs.Empty]);

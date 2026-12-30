@@ -43,6 +43,18 @@ internal static partial class FileOperationService
     public static void SetOwnerWindow(nint owner)
         => Interlocked.Exchange(ref _ownerWindow, owner);
 
+    /// <summary>実行中のファイル操作。</summary>
+    internal static RunningOperations Operations { get; } = new();
+
+    /// <summary>改名のような一瞬の操作で確認を出さないための猶予。</summary>
+    private static readonly TimeSpan ConfirmationGrace = TimeSpan.FromMilliseconds(500);
+
+    /// <summary>終了や更新の前に利用者へ確かめるべき操作が実行中か。</summary>
+    internal static bool IsRunning => Operations.HasOlderThan(ConfirmationGrace, Stopwatch.GetTimestamp());
+
+    /// <summary>猶予なしの実行中。確認なしで再起動する直前はこちらで待つ。</summary>
+    internal static bool HasPending => Operations.HasPending;
+
     /// <summary>開始したファイル操作の通し番号。ステータスバーの操作エラーが「その後に別の操作が始まっていない
     /// 最新の結果」かを判定するために使う（新しい操作の成功が監視の差分だけで反映される経路でも、
     /// 古いエラー表示を残さない）。</summary>
@@ -517,6 +529,12 @@ internal static partial class FileOperationService
     /// <summary>エクスプローラーの「プロパティ」ダイアログを表示する。</summary>
     public static void ShowProperties(string path)
     {
+        if (NetworkAuthenticationError.HasRecentAccessDenial(path) || !ShellContextMenuService.IsExactTarget(path))
+        {
+            ShellContextMenuService.ReportUnavailable(path);
+            return;
+        }
+
         var info = new ShellExecuteInfo
         {
             Size = (uint)Marshal.SizeOf<ShellExecuteInfo>(),
@@ -587,6 +605,7 @@ internal static partial class FileOperationService
         string? firstItem)
     {
         Interlocked.Increment(ref _operationSequence);
+        using var running = Operations.Begin(Stopwatch.GetTimestamp());
         var timer = Stopwatch.StartNew();
         var result = new FileOperationResult(FileOperationOutcome.Failed, 0);
         Exception? error = null;
@@ -849,7 +868,7 @@ internal static partial class FileOperationService
         => name.EndsWith('.') || name.EndsWith(' ');
 
     /// <summary>途中の階層に、末尾が「.」や空白の名前があるか。「.」「..」は含めない。</summary>
-    private static bool HasTrimmableFolder(string path)
+    internal static bool HasTrimmableFolder(string path)
         => Path.IsPathFullyQualified(path)
            && AsWritten(path).Split('\\')[..^1].Any(name => name is not ("." or "..") && IsTrimmable(name));
 
@@ -1111,6 +1130,29 @@ internal static partial class FileOperationService
     [LibraryImport("shell32.dll")]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool ShellExecuteExW(ref ShellExecuteInfo info);
+}
+
+/// <summary>実行中の操作と、その開始時刻（<see cref="Stopwatch"/> の値）。</summary>
+internal sealed class RunningOperations
+{
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<Token, long> _started = new();
+
+    public bool HasPending => !_started.IsEmpty;
+
+    public bool HasOlderThan(TimeSpan age, long now)
+        => _started.Values.Any(started => Stopwatch.GetElapsedTime(started, now) >= age);
+
+    public IDisposable Begin(long timestamp)
+    {
+        var token = new Token(this);
+        _started[token] = timestamp;
+        return token;
+    }
+
+    private sealed class Token(RunningOperations owner) : IDisposable
+    {
+        public void Dispose() => owner._started.TryRemove(this, out _);
+    }
 }
 
 /// <summary>Explorer 本体と同じファイル操作 COM。メソッドは vtable 順に並べる必要があるため、

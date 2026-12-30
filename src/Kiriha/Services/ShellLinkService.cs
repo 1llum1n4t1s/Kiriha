@@ -49,8 +49,18 @@ internal static partial class ShellLinkService
 
         try
         {
+            var skipped = new List<string>();
+            var total = 0;
             foreach (var target in targets)
             {
+                total++;
+                if (target.IdList is null && !ShellContextMenuService.IsExactTarget(target.Path))
+                {
+                    Logger.Log($"名前が別の項目になるためショートカットを作りません: {target.Path}", LogLevel.Warning);
+                    skipped.Add(target.Path);
+                    continue;
+                }
+
                 var hr = CreateOne(target.Path, target.IdList, destDir, out var createdPath);
                 if (hr < 0)
                 {
@@ -66,7 +76,8 @@ internal static partial class ShellLinkService
                 }
             }
 
-            return new FileOperationResult(FileOperationOutcome.Success, 0);
+            return FileOperationService.ReportSkipped(
+                new FileOperationResult(FileOperationOutcome.Success, 0), skipped, total);
         }
         catch (Exception ex)
         {

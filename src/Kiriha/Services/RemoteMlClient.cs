@@ -8,7 +8,7 @@ using System.Security.Cryptography.X509Certificates;
 namespace Kiriha.Services;
 
 /// <summary>超解像の演算を別の PC に任せる側。</summary>
-internal static class RemoteMlClient
+internal static partial class RemoteMlClient
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
@@ -67,7 +67,6 @@ internal static class RemoteMlClient
                             await channel.ReceiveDataAsync(output, message.Length,
                                 fraction => Report(GalleryMlPhase.Receiving, fraction), cancellationToken).ConfigureAwait(false);
                             await output.FlushAsync(cancellationToken).ConfigureAwait(false);
-                            // 閉じてから開き直すと、同期ソフトなどが読んでいて失敗することがある。書いたまま確定する。
                             if (output is FileStream file) file.Flush(flushToDisk: true);
                         }
 
@@ -119,7 +118,6 @@ internal static class RemoteMlClient
             var decision = confirm(name, code, dialog.Token);
             if (await Task.WhenAny(reply, decision).ConfigureAwait(false) == reply)
             {
-                // こちらの確認より先に届くのは、拒否・時間切れ・切断だけ。
                 await dialog.CancelAsync().ConfigureAwait(false);
                 await reply.ConfigureAwait(false);
                 throw new InvalidDataException("確認の前に登録が完了しました。");
@@ -139,6 +137,7 @@ internal static class RemoteMlClient
     {
         var message = await channel.ReceiveAsync(cancellationToken).ConfigureAwait(false);
         if (message.Kind != "error") return message;
+        if (VideoFailure(message.Reason, computer) is { } failure) throw failure;
         var error = Enum.TryParse<RemoteMlError>(message.Error, out var parsed) && Enum.IsDefined(parsed)
                     && parsed != RemoteMlError.Unreachable ? parsed : RemoteMlError.Failed;
         throw new RemoteMlException(error, computer, RemoteMlProtocol.Clean(message.Detail ?? message.Error, 200));
@@ -155,7 +154,7 @@ internal static class RemoteMlClient
         {
             throw new RemoteMlException(RemoteMlError.Failed, computer, ex.Message, ex);
         }
-        catch (Exception ex) when (ex is EndOfStreamException or IOException { InnerException: SocketException or OperationCanceledException or ObjectDisposedException })
+        catch (Exception ex) when (RemoteMlProtocol.IsDisconnect(ex))
         {
             throw new RemoteMlException(RemoteMlError.Disconnected, computer, inner: ex);
         }
@@ -190,7 +189,6 @@ internal static class RemoteMlClient
                 }
                 catch (RemoteMlException ex)
                 {
-                    // 相手が居なければ「届かない」と伝え、この PC での処理へ切り替えられるようにする。ほかは入力した住所の失敗のまま。
                     if (ex.Error == RemoteMlError.Unreachable) failure = ex;
                 }
             }
@@ -212,7 +210,6 @@ internal static class RemoteMlClient
         {
             var channel = await ConnectAsync(identity, address, peer.Name, cancellationToken).ConfigureAwait(false);
             if (channel.PeerId == peer.Id) return channel;
-            // 画像を送る前に必ず確かめる。同じ住所を別の PC が使っていることがある。
             await channel.DisposeAsync().ConfigureAwait(false);
             throw new RemoteMlException(RemoteMlError.IdentityMismatch, peer.Name);
         }
@@ -240,7 +237,6 @@ internal static class RemoteMlClient
                     TargetHost = "Kiriha",
                     ClientCertificates = [identity.Certificate],
                     LocalCertificateSelectionCallback = (_, _, _, _, _) => identity.Certificate,
-                    // 認証局は使わない。証明書の識別子を、登録済みの値か両画面の番号で確かめる。
                     RemoteCertificateValidationCallback = (_, certificate, _, _) => certificate is not null,
                     EnabledSslProtocols = SslProtocols.Tls12 | SslProtocols.Tls13,
                     CertificateRevocationCheckMode = X509RevocationMode.NoCheck,

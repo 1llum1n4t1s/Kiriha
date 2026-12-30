@@ -2,13 +2,15 @@ using System.Runtime.InteropServices;
 
 namespace Kiriha.Services;
 
-/// <summary>破棄するまで、操作が無いことによる PC のスリープを防ぐ（画面の消灯は妨げない）。</summary>
+/// <summary>破棄するまで、操作が無いことによる PC のスリープを防ぐ。</summary>
 internal sealed partial class SleepBlocker : IDisposable
 {
+    private const int DisplayRequired = 0;
     private const int SystemRequired = 1;
     private nint _request;
 
-    public SleepBlocker(string reason)
+    /// <param name="display">画面の消灯も防ぐか。</param>
+    public SleepBlocker(string reason, bool display = false)
     {
         var text = Marshal.StringToHGlobalUni(reason);
         try
@@ -22,7 +24,7 @@ internal sealed partial class SleepBlocker : IDisposable
             }
 
             _request = request;
-            if (!PowerSetRequest(request, SystemRequired))
+            if (!PowerSetRequest(request, SystemRequired) || (display && !PowerSetRequest(request, DisplayRequired)))
                 Logger.Log($"スリープを防げませんでした: {Marshal.GetLastPInvokeError()}", LogLevel.Warning);
         }
         finally
@@ -33,7 +35,6 @@ internal sealed partial class SleepBlocker : IDisposable
 
     public void Dispose()
     {
-        // ハンドルを閉じると要求も取り消される。
         var request = Interlocked.Exchange(ref _request, 0);
         if (request != 0) CloseHandle(request);
     }

@@ -238,6 +238,33 @@ public sealed class TrailingNamePathTests : IDisposable
     }
 
     [Theory]
+    [InlineData("x.")]
+    [InlineData("x ")]
+    public void 末尾が点や空白の項目はShellの解析と起動とショートカットから外し残りは処理すること(string name)
+    {
+        var plain = Create("x");
+        var path = Create(name);
+        var dest = Directory.CreateDirectory(PathOf("dest")).FullName;
+
+        var parsed = ShellContextMenuService.ParsePaths([plain, path]);
+        foreach (var pidl in parsed.Pidls)
+        {
+            System.Runtime.InteropServices.Marshal.FreeCoTaskMem(pidl);
+        }
+
+        var links = new List<string>();
+        var result = ShellLinkService.Create([path, plain], dest, links);
+
+        Assert.Equal([plain], parsed.Parsed);
+        Assert.Equal([path], parsed.Skipped);
+        Assert.False(ShellContextMenuService.HasShellTarget([path]));
+        Assert.Throws<IOException>(() => FileLauncher.CreateStartInfo(path));
+        Assert.Equal(123, result.NativeErrorCode);
+        Assert.Single(links);
+        AssertUntouched("x", name);
+    }
+
+    [Theory]
     [InlineData("y.")]
     [InlineData("y ")]
     public void 宛先が点や空白で終わるときは移動しないこと(string name)

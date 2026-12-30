@@ -15,7 +15,7 @@ internal static class UserDataMigration
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(localAppData);
         if (!Path.IsPathFullyQualified(localAppData))
-            throw new ArgumentException("ユーザーデータの基点が絶対パスではありません。", nameof(localAppData));
+            throw StartupErrorReporter.Tag(new ArgumentException("ユーザーデータの基点が絶対パスではありません。", nameof(localAppData)));
         return StorageLayout.Data(localAppData);
     }
 
@@ -34,11 +34,11 @@ internal static class UserDataMigration
         ArgumentException.ThrowIfNullOrWhiteSpace(legacyDirectory);
         ArgumentException.ThrowIfNullOrWhiteSpace(dataDirectory);
         if (!Path.IsPathFullyQualified(legacyDirectory) || !Path.IsPathFullyQualified(dataDirectory))
-            throw new ArgumentException("ユーザーデータの移行には絶対パスが必要です。");
+            throw StartupErrorReporter.Tag(new ArgumentException("ユーザーデータの移行には絶対パスが必要です。"));
         var source = Path.TrimEndingDirectorySeparator(Path.GetFullPath(legacyDirectory));
         var destination = Path.TrimEndingDirectorySeparator(Path.GetFullPath(dataDirectory));
         if (StorageLayout.IsWithin(source, destination) || (StorageLayout.IsWithin(destination, source) && !allowChild))
-            throw new IOException("旧データと新データの保存先が同じ、または入れ子になっています。");
+            throw StartupErrorReporter.Tag(new IOException("旧データと新データの保存先が同じ、または入れ子になっています。"));
 
         var identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(destination.ToUpperInvariant())));
         using var mutex = new Mutex(false, @"Global\Kiriha.UserDataMigration." + identity);
@@ -47,7 +47,8 @@ internal static class UserDataMigration
         {
             try { acquired = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
             catch (AbandonedMutexException) { acquired = true; }
-            if (!acquired) throw new IOException("別のプロセスがユーザーデータを移行しています。");
+            if (!acquired)
+                throw StartupErrorReporter.Tag(new IOException("別のプロセスがユーザーデータを移行しています。"), "Text.Startup.Detail.Busy");
 
             EnsureSafePath(source);
             EnsureSafePath(destination);
@@ -56,7 +57,7 @@ internal static class UserDataMigration
             var sourceAttributes = GetAttributesOrNull(source);
             if (sourceAttributes is null) return;
             if ((sourceAttributes.Value & FileAttributes.Directory) == 0)
-                throw new IOException("旧データの保存先がフォルダーではありません。");
+                throw StartupErrorReporter.Tag(new IOException("旧データの保存先がフォルダーではありません。"), "Text.Startup.Detail.NotFolder", source);
 
             MigrateFiles(source, destination, allFiles);
         }
@@ -81,7 +82,8 @@ internal static class UserDataMigration
                 if (attributes is not null)
                 {
                     if ((attributes.Value & FileAttributes.Directory) != 0)
-                        throw new IOException($"データファイルの移行先にフォルダーがあります: {target}");
+                        throw StartupErrorReporter.Tag(new IOException($"データファイルの移行先にフォルダーがあります: {target}"),
+                            "Text.Startup.Detail.NotFile", target);
                     continue;
                 }
                 var original = Path.Combine(source, relative);
@@ -104,11 +106,13 @@ internal static class UserDataMigration
                 original.Position = 0;
                 copy.Position = 0;
                 if (!SHA256.HashData(original).AsSpan().SequenceEqual(SHA256.HashData(copy)))
-                    throw new IOException($"ユーザーデータのコピー内容が一致しません: {relative}");
+                    throw StartupErrorReporter.Tag(new IOException($"ユーザーデータのコピー内容が一致しません: {relative}"),
+                        "Text.Startup.Detail.SourceChanged", source);
             }
 
             if (!files.SequenceEqual(EnumerateFiles(source, allFiles), StringComparer.OrdinalIgnoreCase))
-                throw new IOException("移行中に旧データのファイル構成が変更されました。");
+                throw StartupErrorReporter.Tag(new IOException("移行中に旧データのファイル構成が変更されました。"),
+                    "Text.Startup.Detail.SourceChanged", source);
 
             foreach (var (temporary, target) in staged)
             {
@@ -116,10 +120,12 @@ internal static class UserDataMigration
                 var attributes = GetAttributesOrNull(target);
                 if (attributes is null) File.Move(temporary, target, overwrite: false);
                 else if ((attributes.Value & FileAttributes.Directory) != 0)
-                    throw new IOException($"データファイルの移行先にフォルダーがあります: {target}");
+                    throw StartupErrorReporter.Tag(new IOException($"データファイルの移行先にフォルダーがあります: {target}"),
+                        "Text.Startup.Detail.NotFile", target);
             }
             if (!files.SequenceEqual(EnumerateFiles(source, allFiles), StringComparer.OrdinalIgnoreCase))
-                throw new IOException("移行中に旧データのファイル構成が変更されました。");
+                throw StartupErrorReporter.Tag(new IOException("移行中に旧データのファイル構成が変更されました。"),
+                    "Text.Startup.Detail.SourceChanged", source);
         }
         finally
         {
@@ -148,7 +154,7 @@ internal static class UserDataMigration
             {
                 EnsureSafePath(entry);
                 if ((File.GetAttributes(entry) & FileAttributes.Directory) == 0)
-                    throw new IOException("旧ログの保存先がフォルダーではありません。");
+                    throw StartupErrorReporter.Tag(new IOException("旧ログの保存先がフォルダーではありません。"), "Text.Startup.Detail.NotFolder", entry);
                 EnumerateLogs(source, entry, files);
             }
         }
@@ -185,7 +191,7 @@ internal static class UserDataMigration
     {
         EnsureSafePath(path);
         if ((File.GetAttributes(path) & FileAttributes.Directory) != 0)
-            throw new IOException($"旧データファイルがフォルダーになっています: {path}");
+            throw StartupErrorReporter.Tag(new IOException($"旧データファイルがフォルダーになっています: {path}"), "Text.Startup.Detail.NotFile", path);
     }
 
     private static FileAttributes? GetAttributesOrNull(string path)

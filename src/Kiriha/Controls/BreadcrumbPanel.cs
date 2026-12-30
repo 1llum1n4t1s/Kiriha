@@ -93,6 +93,7 @@ public sealed class BreadcrumbPanel : Panel
         for (var i = 0; i < Children.Count; i++)
         {
             var child = Children[i];
+            ClippingStackPanel.SetReachable(child, i >= _firstVisible);
             if (i < _firstVisible)
             {
                 child.Arrange(default);

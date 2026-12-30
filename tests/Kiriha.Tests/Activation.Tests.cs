@@ -96,12 +96,10 @@ public sealed class ActivationTests
         var sending = Task.Run(() => Program.TrySendActivation(name, [@"C:\作業"], LongWait));
         await server.WaitForConnectionAsync();
 
-        // 受付を止めた後は読み取りも打ち切る。どちらも受領を書かずに閉じる。
         try { await Program.ServeActivationAsync(server, inbox, LongWait); }
         catch (OperationCanceledException) when (closed) { }
         await server.DisposeAsync();
 
-        // 受領なしの切断は、書き込み中に起きれば IOException になる。送信側はどちらも渡し直す。
         bool sent;
         try { sent = await sending; }
         catch (IOException) when (closed) { sent = false; }
@@ -133,7 +131,6 @@ public sealed class ActivationTests
         var name = UniquePipeName();
         var inbox = new ActivationInbox();
         await using var server = Program.CreateActivationServer(name);
-        // 入力バッファがないので、書き込みは受信側が読むまで終わらない。別スレッドで送る。
         var sending = Task.Run(() =>
         {
             using var client = new NamedPipeClientStream(".", name, PipeDirection.Out);
@@ -149,7 +146,6 @@ public sealed class ActivationTests
     }
 
     [Theory]
-    // 単一起動を引き継げる / Setup が後から始まる / 受領される / 期限切れ
     [InlineData("free", "BecomeFirst", 0, false)]
     [InlineData("setup-after-acquire", "SetupRunning", 0, true)]
     [InlineData("setup", "SetupRunning", 1, false)]
@@ -187,11 +183,46 @@ public sealed class ActivationTests
     }
 
     [Fact]
+    public async Task 相手が読まなければ書き込みを期限で打ち切ること()
+    {
+        var name = UniquePipeName();
+        await using var server = Program.CreateActivationServer(name);
+        var sending = Task.Run(() => Program.TrySendActivation(name, ["work"], TimeSpan.FromMilliseconds(200)));
+
+        await Assert.ThrowsAsync<TimeoutException>(() => sending.WaitAsync(LongWait));
+        Assert.True(sending.IsFaulted);
+    }
+
+    [Theory]
+    [InlineData(30, false)]
+    [InlineData(Timeout.Infinite, true)]
+    public void 一瞬だけの保持はSetupの実行中とみなさないこと(int holdMilliseconds, bool expected)
+    {
+        var name = $@"Local\Kiriha.Tests.Setup.{Guid.NewGuid():N}";
+        using var held = new ManualResetEventSlim();
+        using var release = new ManualResetEventSlim();
+        var holder = new Thread(() =>
+        {
+            using var mutex = new Mutex(initiallyOwned: true, name);
+            held.Set();
+            release.Wait(holdMilliseconds);
+            mutex.ReleaseMutex();
+        });
+        holder.Start();
+        held.Wait();
+
+        var running = Program.IsMutexHeld(name);
+
+        release.Set();
+        holder.Join();
+        Assert.Equal(expected, running);
+    }
+
+    [Fact]
     public void 再起動の引数はコマンドラインの長さに収まる分だけにすること()
     {
         string[] args = [@"C:\a", @"C:\b b\", new string('x', 100), "y"];
 
-        // 1 件目は 4+3、2 件目は 7+3+1（末尾の \ の倍化）。
         Assert.Equal(args[..2], Program.FitCommandLine(args, 18));
         Assert.Equal(args[..1], Program.FitCommandLine(args, 17));
         Assert.Equal(args, Program.FitCommandLine(args, Program.MaxRestartArgumentsLength));

@@ -35,9 +35,7 @@ internal static class AutomaticStorageMigration
         try
         {
             var cache = Path.Combine(Path.GetTempPath(), "Kiriha.StorageMigration");
-            StorageLayout.EnsureSafePath(cache);
-            if (Directory.Exists(cache)) Cleanup(cache);
-            if (!IsRequired(local, Environment.ProcessPath)) return false;
+            if (!PrepareCache(cache, () => IsRequired(local, Environment.ProcessPath))) return false;
             Directory.CreateDirectory(cache);
             directory = Path.Combine(cache, Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(directory);
@@ -90,8 +88,22 @@ internal static class AutomaticStorageMigration
             throw new IOException("移行用Setupの取得が完了していません。");
     }
 
+    /// <summary>残った一時物を清掃し、移行が必要かを返す。不要なときの清掃失敗は移行の失敗にしない。</summary>
+    internal static bool PrepareCache(string cache, Func<bool> isRequired)
+    {
+        var required = isRequired();
+        try { Cleanup(cache); }
+        catch (Exception ex) when (!required && ex is IOException or UnauthorizedAccessException)
+        {
+            Logger.Log($"移行用Setupの一時ファイルを清掃できませんでした: {ex.Message}");
+        }
+        return required;
+    }
+
     private static void Cleanup(string root)
     {
+        StorageLayout.EnsureSafePath(root);
+        if (!Directory.Exists(root)) return;
         foreach (var directory in Directory.EnumerateDirectories(root))
             if (Guid.TryParseExact(Path.GetFileName(directory), "N", out _)) CleanupDirectory(directory);
     }

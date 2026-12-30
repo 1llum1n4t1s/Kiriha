@@ -54,9 +54,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// （非表示のタブで音が鳴り続けるのを防ぐ）。</summary>
     partial void OnSelectedTabChanged(TabViewModel? oldValue, TabViewModel? newValue)
     {
-        // 並べ替え中は ListBox の選択バインディングが一時的に選択を落とす（→直後に復元する）。
-        // その往復に反応してツリー同期や動画の停止・再開を走らせると、同期の折り返しで
-        // 選択中タブが別フォルダーへ飛ばされるなどの副作用が出るため、確定するまで何もしない。
         if (_isMovingTab)
         {
             return;
@@ -72,7 +69,6 @@ public partial class MainWindowViewModel : ObservableObject
         oldValue?.SuspendGalleryVideo();
         newValue?.ResumeGalleryVideo();
 
-        // 全画面はギャラリー表示中だけの状態。別のタブへ移ったら通常のウィンドウへ戻す。
         if (newValue is not { IsGalleryView: true })
         {
             IsGalleryFullScreen = false;
@@ -319,7 +315,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            // 呼び出し元は fire-and-forget のため、ここで握りつぶさず必ずログへ残す
             Logger.LogException("サイドバーツリーの現在地同期に失敗しました", ex);
         }
     }
@@ -337,7 +332,6 @@ public partial class MainWindowViewModel : ObservableObject
         var userSelection = _treeUserSelectionVersion;
         var node = SidebarTreeRoots[0];
 
-        // PC（ドライブ一覧）はルートそのもの
         if (path == FileSystemService.ComputerPath)
         {
             SelectTreeNode(node);
@@ -351,10 +345,34 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        // ルートの PC からドライブ → 実フォルダーへと、物理パスをそのまま 1 段ずつ降りる
+        var reloaded = false;
         while (!WindowsPathIdentity.Instance.Equals(node.Path, path))
         {
             var next = node.Children.FirstOrDefault(c => IsSelfOrAncestorOf(c.Path, path));
+            if (next is null && !reloaded && !node.LoadFailed)
+            {
+                reloaded = true;
+                var parent = node;
+                if (await Task.Run(() => HasUnlistedTreeChild(parent, path, parent.ShowHidden())))
+                {
+                    if (generation != _treeSyncGeneration || userSelection != _treeUserSelectionVersion)
+                    {
+                        return;
+                    }
+
+                    node = await ReloadTreeNodeAsync(parent);
+                    ReselectTreeNodeByPath(SidebarTreeRoots[0]);
+                    ClearDiscardedTreeSelection();
+                }
+
+                if (generation != _treeSyncGeneration || userSelection != _treeUserSelectionVersion)
+                {
+                    return;
+                }
+
+                continue;
+            }
+
             if (next is null)
             {
                 Logger.Log(
@@ -375,6 +393,61 @@ public partial class MainWindowViewModel : ObservableObject
         SelectTreeNode(node);
     }
 
+    /// <summary>path へ降りる直下の 1 段が、ツリーに出る条件を満たして実在するか（背景で呼ぶ）。
+    /// PC の下は準備済みのドライブだけを対象にする。</summary>
+    private static bool HasUnlistedTreeChild(Models.FolderTreeNode node, string path, bool showHidden)
+    {
+        if (node.Kind == Models.FolderTreeNode.NodeKind.Computer)
+        {
+            return HasUnlistedDrive(path, static root => FileSystemService.IsDriveReady(new DriveInfo(root)));
+        }
+
+        if (node.Path.Length == 0 || !IsSelfOrAncestorOf(node.Path, path))
+        {
+            return false;
+        }
+
+        var segments = Path.GetRelativePath(node.Path, path)
+            .Split(TreeInputSeparators, StringSplitOptions.RemoveEmptyEntries);
+        if (segments.Length == 0)
+        {
+            return false;
+        }
+
+        var child = Path.Combine(node.Path, segments[0]);
+        try
+        {
+            NetworkAuthenticationError.ThrowIfDenied(child, automatic: true);
+            var directory = new DirectoryInfo(child);
+            return directory.Exists && FileSystemService.IsListed(directory.Attributes, showHidden);
+        }
+        catch (Exception ex)
+        {
+            NetworkAuthenticationError.RecordDenial(child, ex);
+            Logger.LogException($"ツリー同期の移動先を確認できませんでした: {child}", ex);
+            return false;
+        }
+    }
+
+    /// <summary>path のドライブが準備済みか。移動先と関係のないドライブは、切断や認証の拒否があり得るので調べない。</summary>
+    internal static bool HasUnlistedDrive(string path, Func<string, bool> isReady)
+    {
+        if (Path.GetPathRoot(path) is not [var letter, ':', '\\'] root || !char.IsAsciiLetter(letter))
+        {
+            return false;
+        }
+
+        try
+        {
+            return isReady(root);
+        }
+        catch (Exception ex)
+        {
+            Logger.LogException($"ツリー同期の移動先のドライブを確認できませんでした: {root}", ex);
+            return false;
+        }
+    }
+
     private void SelectTreeNode(Models.FolderTreeNode? node)
     {
         if (node is null)
@@ -382,7 +455,11 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        node.IsExpanded = true;
+        if (!node.LoadFailed)
+        {
+            node.IsExpanded = true;
+        }
+
         if (ReferenceEquals(SidebarTreeSelectedItem, node))
         {
             return;
@@ -428,21 +505,18 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        // ツリーの階層は物理パスと一致させる（PC > C: > Users > … ）。仮想フォルダーは挟まない。
         var root = new Models.FolderTreeNode
         {
             Name = LocalizationService.Text("Text.Tree.Computer"),
             Path = FileSystemService.ComputerPath,
             Icon = "💻",
             Kind = Models.FolderTreeNode.NodeKind.Computer,
+            ShowHidden = () => Options.ShowHidden,
         };
         SidebarTreeRoots.Add(root);
         SidebarTreeRows.SetRoot(root);
-        // 既定でドライブ一覧まで開く（子はここで遅延ロードされる）
         root.IsExpanded = true;
     }
-
-    // ===== ツリーのヘッダー操作（VSCode のエクスプローラーと同じ 4 ボタン） =====
 
     /// <summary>表示中のインライン新規作成入力行（無ければ null）。</summary>
     private Models.NewTreeItemNode? _treeInputNode;
@@ -497,7 +571,6 @@ public partial class MainWindowViewModel : ObservableObject
             Logger.LogException($"新規作成先の子フォルダーを列挙できませんでした: {target.Path}", ex);
         }
 
-        // 列挙を待つ間に始め直しや取り消しがあれば、この入力は出さない
         if (generation != _treeInputGeneration || target.IsDiscarded)
         {
             return;
@@ -551,7 +624,6 @@ public partial class MainWindowViewModel : ObservableObject
             }
             catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
             {
-                // 入力中の確認なので表示はせず、拒否を控えて以後の自動の確認を止める
                 NetworkAuthenticationError.RecordDenial(parentPath, ex);
                 return false;
             }
@@ -583,7 +655,6 @@ public partial class MainWindowViewModel : ObservableObject
         var parent = _treeInputParent;
         _treeInputNode = null;
         _treeInputParent = null;
-        // 行を取り除くとその場で LostFocus の確定が呼ばれるため、先に入力状態を無効にする
         parent?.Children.Remove(node);
     }
 
@@ -620,7 +691,6 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 try
                 {
-                    // 確定は利用者の操作なので、直前の拒否があっても一度は試す
                     NetworkAuthenticationError.ThrowIfDenied(parent.Path, automatic: false);
                     return ((string?)null, NewTreeItemExists(parent.Path, name));
                 }
@@ -630,7 +700,6 @@ public partial class MainWindowViewModel : ObservableObject
                     return (ex.Message, false);
                 }
             });
-            // 待つ間に取り消されたか、別の入力が始まっていれば何も作らない
             if (!ReferenceEquals(node, _treeInputNode))
             {
                 return true;
@@ -666,16 +735,12 @@ public partial class MainWindowViewModel : ObservableObject
                         current = Path.Combine(current, segment);
                         if (FileSystemService.TryCreateDirectory(current))
                         {
-                            // 入力が a/b/c なら、最初に新規作成した a だけをごみ箱へ送れば
-                            // その下の b/c も一緒に戻せる。中間項目を個別に履歴へ積んで、
-                            // Undo 時に親子を二重削除しないようにする。
                             firstCreatedDirectory ??= current;
                         }
                     }
 
                     if (isFile)
                     {
-                        // CreateNew: 検証後に外から同名ファイルが作られていても上書きしない
                         var filePath = Path.Combine(dirPath, segments[^1]);
                         using var stream = new FileStream(filePath, FileMode.CreateNew);
                         return firstCreatedDirectory ?? filePath;
@@ -693,7 +758,6 @@ public partial class MainWindowViewModel : ObservableObject
             {
                 Logger.LogException($"ツリーからの新規作成に失敗しました: {parent.Path} / {name}", ex);
                 node.ValidationError = LocalizationService.Text("Text.Tree.CreateFailed", ex.Message);
-                // 途中まで作れたフォルダーは、元に戻せるようにしてツリーへ出す
                 if (firstCreatedDirectory is not null)
                 {
                     FileUndoService.RecordCreated([firstCreatedDirectory]);
@@ -704,8 +768,6 @@ public partial class MainWindowViewModel : ObservableObject
                 return false;
             }
 
-            // 成功: 入力行を外し、親を再列挙して作成したフォルダーを選択状態で見せる
-            // （ファイル自体はツリーに出ないため、フォルダー階層ぶんだけ辿る）
             RemoveTreeInput(node);
             var current = await ReloadTreeNodeAsync(parent);
             var walked = parent.Path;
@@ -803,7 +865,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         CancelNewTreeItem();
-        // 更新中の要求は 1 本にまとめ、今の回が終わってから 1 回だけやり直す
         _treeRefreshRequested = true;
         if (_treeRefreshTask is not { IsCompleted: false })
         {
@@ -838,7 +899,6 @@ public partial class MainWindowViewModel : ObservableObject
                 Logger.LogException($"ツリーの再列挙に失敗しました: {target.Path}", ex);
             }
 
-            // 待つ間に届いた全体の更新
             await RunTreeRefreshAsync();
         }
     }
@@ -853,11 +913,9 @@ public partial class MainWindowViewModel : ObservableObject
             _treeRefreshRequested = false;
             try
             {
-                // Windows のフォルダー画像の変化も拾う
                 RefreshTreeIcons();
                 var root = SidebarTreeRoots[0];
                 await ReloadNodeRecursivelyAsync(root, root);
-                // 待つ間に利用者が選び直していれば、そのパスを引き継ぐ
                 ReselectTreeNodeByPath(root);
             }
             catch (Exception ex)
@@ -887,12 +945,20 @@ public partial class MainWindowViewModel : ObservableObject
             }
         }
 
-        // 新しい子が列挙済みなら、更新中に利用者が開いたもの。結果は新しいので列挙し直さない
         await (ReferenceEquals(fresh, previous) || !fresh.HasLoadedChildren
             ? fresh.ReloadChildrenAsync()
             : fresh.EnsureChildrenAsync());
 
-        // 待つ間に Children が変わっても列挙が壊れないように控える
+        if (fresh.FailedAt is not null)
+        {
+            if (!ReferenceEquals(fresh, previous) && fresh.TryAdoptChildren(previous) && previous.IsExpanded)
+            {
+                fresh.IsExpanded = true;
+            }
+
+            return;
+        }
+
         foreach (var child in fresh.Children.ToArray())
         {
             if (ReloadKeyOf(child) is not { } key || !old.TryGetValue(key, out var prev))
@@ -900,9 +966,7 @@ public partial class MainWindowViewModel : ObservableObject
                 continue;
             }
 
-            // 利用者が先に開いた（その後畳んだ）ノードは、展開状態を変えない
             var openedByUser = child.HasLoadedChildren;
-            // 列挙を始めてから展開する（展開は始まった列挙を使うので、二重に列挙しない）
             var reload = ReloadNodeRecursivelyAsync(child, prev);
             if (prev.IsExpanded && !openedByUser)
             {
@@ -974,17 +1038,17 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnPreviewWidthChanged(double value)
     {
-        _settings.PreviewWidth = value; // 保存自体は終了時の SaveWindowBounds でまとめて行う
+        _settings.PreviewWidth = value;
     }
 
     partial void OnGalleryStripHeightChanged(double value)
     {
-        _settings.GalleryStripHeight = value; // 保存自体は終了時の SaveWindowBounds でまとめて行う
+        _settings.GalleryStripHeight = value;
     }
 
     partial void OnSidebarWidthChanged(double value)
     {
-        _settings.SidebarWidth = value; // 保存自体は終了時の SaveWindowBounds でまとめて行う
+        _settings.SidebarWidth = value;
     }
 
     /// <summary>垂直タブバーの幅の下限。ファイル一覧を広く使いたいときのために、
@@ -996,7 +1060,7 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnVerticalTabWidthChanged(double value)
     {
-        _settings.VerticalTabWidth = value; // 保存自体は終了時の SaveWindowBounds でまとめて行う
+        _settings.VerticalTabWidth = value;
     }
 
     /// <summary>タブ 1 行の高さの下限。行の中身（18px の閉じるボタン、14px のピン、12.5px の文字）が
@@ -1068,7 +1132,6 @@ public partial class MainWindowViewModel : ObservableObject
                 _ => Avalonia.Styling.ThemeVariant.Default,
             };
 
-            // テーマ（明暗）が変わると背景の基準色も変わるため、アクリル半透明色を現在の設定で再計算する
             Services.ThemeService.SetAcrylicEnabled(app, _settings.UseAcrylicBackground);
         }
     }
@@ -1102,7 +1165,6 @@ public partial class MainWindowViewModel : ObservableObject
             _settings.RunTerminalAsAdmin = value;
             SaveSettings();
             Services.TerminalLauncher.RunAsAdmin = value;
-            // コマンドバーのボタンと「…」メニューの表示名が「管理者として〜」に変わるので取り直させる。
             foreach (var tab in Tabs)
             {
                 tab.NotifyTerminalOptionChanged();
@@ -1121,7 +1183,6 @@ public partial class MainWindowViewModel : ObservableObject
             _settings.SharpenGallery = value;
             SaveSettings();
             Services.ContrastAdaptiveSharpenService.Enabled = value;
-            // 動画は次のフレームから変わるが、静止画は表示済みのビットマップが残るので読み直す。
             foreach (var tab in Tabs)
             {
                 tab.ReloadGalleryPreview();
@@ -1298,7 +1359,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>設定タブ: 起動フォルダー。</summary>
     public string OptStartupPath
     {
-        // 整えた値を入力中の欄へ返すとカーソルがずれるので、入力したままを返す。欄は確定時に View がそろえる。
         get => _startupPathInput is { } input && input.Trim() == _settings.StartupPath ? input : _settings.StartupPath;
         set
         {
@@ -1416,18 +1476,15 @@ public partial class MainWindowViewModel : ObservableObject
     {
         var defaults = new AppSettings();
 
-        // 超解像は先に無効化する。有効なままモデルを戻すと、ダウンロードが始まる。
         OptGalleryMlEnabled = false;
         OptGalleryMlModel = defaults.GalleryMlModel;
         OptGalleryMlStrengthPercent = defaults.GalleryMlStrengthPercent;
         OptGalleryMlMemoryMode = defaults.GalleryMlMemoryMode;
         OptVideoEnhanceKind = defaults.VideoEnhanceKind;
-        // 登録・許可した PC は残す（消すと、両方の PC で番号の確認からやり直しになる）。
         SelectMlComputer(defaults.GalleryMlRemoteId);
         OptGalleryMlFallbackToLocal = defaults.GalleryMlFallbackToLocal;
         OptGalleryMlLend = defaults.GalleryMlLend;
 
-        // 鮮鋭化は切り替えるたびに全タブのプレビューを読み直すので、違うときだけ戻す。
         if (OptSharpenGallery != defaults.SharpenGallery) OptSharpenGallery = defaults.SharpenGallery;
         if (OptSharpenStrength != defaults.SharpenStrength) OptSharpenStrength = defaults.SharpenStrength;
 
@@ -1470,7 +1527,6 @@ public partial class MainWindowViewModel : ObservableObject
         GalleryStripHeight = AppSettings.DefaultGalleryStripHeight;
         ShowStatusBar = true;
 
-        // コンパクトビューは開いているタブへも反映する（タブ側の変更通知が _settings.CompactView も既定へ戻す）
         foreach (var tab in Tabs.Where(t => !t.IsSettingsTab))
         {
             tab.IsCompactView = false;
@@ -1478,8 +1534,6 @@ public partial class MainWindowViewModel : ObservableObject
 
         _settings.CompactView = false;
 
-        // 詳細表示の列幅・列の表示/非表示・既定の表示モード/アイコンサイズ/並べ替えも既定へ戻す
-        // （AppSettings の初期値と一致させる。新規タブに反映される）。
         _settings.ColNameWidth = AppSettings.DefaultColNameWidth;
         _settings.ColModifiedWidth = AppSettings.DefaultColModifiedWidth;
         _settings.ColCreatedWidth = AppSettings.DefaultColCreatedWidth;
@@ -1494,7 +1548,6 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.DefaultIconSize = 28;
         _settings.DefaultSortKey = SortKeys.Name;
         _settings.DefaultSortAscending = true;
-        // setter を通さず書いたので、設定画面のドロップダウンへは通知する。
         OnPropertyChanged(nameof(OptDefaultViewMode));
         OnPropertyChanged(nameof(OptDefaultSortKey));
         OnPropertyChanged(nameof(OptDefaultSortOrder));
@@ -1515,7 +1568,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
         catch (Exception ex)
         {
-            // 開けなくても致命的ではないが、ボタンが無反応になる理由は記録に残す。
             Logger.LogException("ログフォルダーを開けませんでした", ex);
         }
     }
@@ -1523,8 +1575,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>設定タブ: クイックアクセスを再読み込み。</summary>
     [RelayCommand]
     private void ReloadSidebar() => RefreshSidebar();
-
-    // ===== オプションパネル用のバインディングプロパティ =====
 
     public bool OptShowHidden
     {
@@ -1579,13 +1629,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>右クリックメニューの実装方式（View が右クリック時に読む）。</summary>
     public ContextMenuStyle ContextMenuStyle { get; private set; } = Models.ContextMenuStyle.Modern;
 
-    // ===== フォルダーの既定表示（表示設定を保存していないフォルダーで使う） =====
-    //
-    // フォルダーごとの記憶（folder-views.json）が無いフォルダーは、ここで決めた表示方法と
-    // 並べ替えで開く。以前は「最後に使った表示方法」を自動で既定にしていたが、設定画面から
-    // 明示的に決められるようにしたので、操作に追従して勝手に書き換わらないようにしてある。
-    // 値は ViewMode / SortKeys の名前そのままで、表示ラベルは XAML 側の ComboBoxItem が持つ。
-
     public string? OptDefaultViewMode
     {
         get => _settings.DefaultViewMode;
@@ -1594,8 +1637,6 @@ public partial class MainWindowViewModel : ObservableObject
             if (value is null || !Enum.TryParse<ViewMode>(value, out var mode) || !Enum.IsDefined(mode)) return;
             if (_settings.DefaultViewMode == value) return;
             _settings.DefaultViewMode = value;
-            // アイコン系の既定は「最後に使った大きさ」を引き継ぐと意図と食い違うので、
-            // 表示方法を選び直したらプリセットの大きさへ揃える（表示メニューと同じ値）。
             _settings.DefaultIconSize = mode switch
             {
                 ViewMode.ExtraLargeIcons => 96,
@@ -1647,19 +1688,15 @@ public partial class MainWindowViewModel : ObservableObject
     {
         _folderViewSettings.Clear();
 
-        // 既定を当て直す。ApplyFolderViewSettings は適用中フラグで保存を止めるので、
-        // ここで消したばかりの記憶が書き戻されることはない。
         foreach (var tab in Tabs.Where(tab => !tab.IsSettingsTab))
         {
             var defaults = CreateDefaultFolderViewSettings(tab.CurrentPath);
             if (tab.CurrentPath == FileSystemService.ComputerPath)
             {
-                // 「PC」はドライブの容量バーを読める並べて表示に固定する。
                 defaults.ViewMode = nameof(ViewMode.Tiles);
             }
 
             tab.ApplyFolderViewSettings(defaults);
-            // 並べ替えキーを替えただけでは一覧の順序は変わらないので、並べ直す。
             tab.ResortEntries();
         }
 
@@ -1712,6 +1749,21 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedTab = tab;
     }
 
+    /// <summary>設定タブで表示中のカテゴリ（SettingsView の TabControl の並び）。</summary>
+    [ObservableProperty]
+    private int _settingsCategoryIndex;
+
+    /// <summary>SettingsView の「アプリ情報」の位置。</summary>
+    internal const int AboutSettingsCategoryIndex = 7;
+
+    /// <summary>「Kiriha について」: 設定タブを開いて「アプリ情報」を選ぶ。</summary>
+    [RelayCommand]
+    private void OpenAbout()
+    {
+        OpenSettings();
+        SettingsCategoryIndex = AboutSettingsCategoryIndex;
+    }
+
     /// <summary>Ctrl+Shift+T: 最後に閉じたタブを開き直す（Chrome 互換）。</summary>
     [RelayCommand]
     private void ReopenClosedTab()
@@ -1719,7 +1771,6 @@ public partial class MainWindowViewModel : ObservableObject
         if (_closedTabPaths.Count > 0)
         {
             var path = _closedTabPaths.Pop();
-            // 消失・切断パスの確認はタブのバックグラウンド列挙へ任せる。
             OpenInNewTab(path);
         }
     }
@@ -1769,7 +1820,6 @@ public partial class MainWindowViewModel : ObservableObject
     public MainWindowViewModel()
     {
         _settings = SettingsService.Load();
-        // 表示言語はウィンドウ構築前に確定させる（MainWindow の DynamicResource が初回解決される前）。
         LocalizationService.SetLocale(_settings.Locale);
         LocalizationService.Changed += OnLocalizationChanged;
         MaterialIconService.ThemeChanged += OnIconThemeChanged;
@@ -1782,7 +1832,6 @@ public partial class MainWindowViewModel : ObservableObject
             ShowExtensions = _settings.ShowExtensions,
         };
         Options.ShowCheckBoxes = _settings.ShowCheckBoxes;
-        // Enum.TryParse は "5" のような数値文字列も成功扱いにするため IsDefined で未定義値を弾く
         Options.IconSet = Enum.TryParse<FileIconSet>(_settings.IconSet, out var iconSet) && Enum.IsDefined(iconSet)
             ? iconSet
             : _settings.UseMaterialIcons ? FileIconSet.Material : FileIconSet.Original;
@@ -1800,12 +1849,15 @@ public partial class MainWindowViewModel : ObservableObject
             _settings.IconSet = Options.IconSet.ToString();
             _settings.UseMaterialIcons = false;
             SaveSettings();
-            // サイドバー（クイックアクセス・ツリー）とお気に入りのアイコンもセット設定に追従させる
             if (e.Kind == ShellOptionKind.IconSet)
             {
                 RefreshSidebar();
                 RefreshTreeIcons();
                 _ = RefreshBookmarkIconsAsync();
+            }
+            else if (e.Kind == ShellOptionKind.ShowHidden)
+            {
+                _ = RefreshSidebarTreeAsync();
             }
         };
 
@@ -1814,10 +1866,8 @@ public partial class MainWindowViewModel : ObservableObject
         _verticalTabWidth = _settings.VerticalTabWidth is >= MinVerticalTabWidth and <= MaxVerticalTabWidth
             ? Math.Round(_settings.VerticalTabWidth)
             : AppSettings.DefaultVerticalTabWidth;
-        // 旧バージョンが保存した小数幅はレイアウト丸めで線がぼやけない整数値へ移行する。
         _settings.SidebarWidth = _sidebarWidth;
         _settings.VerticalTabWidth = _verticalTabWidth;
-        // タブの高さも壊れた値・旧版の未設定を既定へ寄せてから使う（プロパティ経由だと保存が走るので直接入れる）。
         _settings.VerticalTabHeight =
             _settings.VerticalTabHeight is >= MinVerticalTabHeight and <= MaxVerticalTabHeight
                 ? Math.Round(_settings.VerticalTabHeight)
@@ -1826,17 +1876,13 @@ public partial class MainWindowViewModel : ObservableObject
         _previewWidth = _settings.PreviewWidth is >= 180 and <= 600 ? _settings.PreviewWidth : AppSettings.DefaultPreviewWidth;
         _galleryStripHeight = _settings.GalleryStripHeight is >= 54 and <= 460 ? _settings.GalleryStripHeight : AppSettings.DefaultGalleryStripHeight;
 
-        // ターミナルの昇格も全タブ共通なので、鮮鋭化と同じくサービス側へ反映しておく。
         Services.TerminalLauncher.RunAsAdmin = _settings.RunTerminalAsAdmin;
 
-        // 鮮鋭化も全タブ・動画で共通の状態なので、設定の値をサービス側へ反映しておく。
         Services.ContrastAdaptiveSharpenService.Enabled = _settings.SharpenGallery;
         Services.ContrastAdaptiveSharpenService.Strength = ParseSharpenStrength(_settings.SharpenStrength);
         InitializeGalleryMl();
         VideoPlayerViewModel.SeekStepSeconds = _settings.VideoSeekSeconds is >= 0.1 and <= 60 ? _settings.VideoSeekSeconds : 1.0;
 
-        // ギャラリー動画の音量・ミュート・速度は全タブ共通かつ次回起動へ持ち越す。
-        // タブ側は AppSettings を持たないので、読み込みと保存の経路をここから渡す。
         VideoPlayerViewModel.LoadVideoPreferences(_settings.VideoVolume, _settings.VideoMuted, _settings.VideoRate);
         VideoPlayerViewModel.VideoPreferencesChanged = (volume, muted, rate) =>
         {
@@ -1846,7 +1892,6 @@ public partial class MainWindowViewModel : ObservableObject
             _settings.VideoRate = rate;
             if (onlyVolume)
             {
-                // 音量はスライダー操作中に連続して届くので、落ち着いてから 1 回だけ保存する。
                 ScheduleSettingsSave();
                 return;
             }
@@ -1854,8 +1899,6 @@ public partial class MainWindowViewModel : ObservableObject
             SaveSettings();
         };
         _showStatusBar = _settings.ShowStatusBar;
-        // 左ペインの表示内容。旧バージョンは bool の SidebarShowTree だけを持っていたので、
-        // 未設定（空文字）なら旧フラグから引き継ぐ。IconSet と同じく移行後は旧フィールドを寝かせる。
         _sidebarMode = Models.SidebarModes.Resolve(_settings.SidebarMode, _settings.SidebarShowTree);
         _settings.SidebarMode = _sidebarMode.ToString();
         _settings.SidebarShowTree = false;
@@ -1867,14 +1910,8 @@ public partial class MainWindowViewModel : ObservableObject
         ApplyTheme(_settings.ThemePreference);
 
         RefreshBookmarks();
-        // 起動時はドライブ列挙（ブロックしうる I/O）をせず、フォールバックのクイックアクセスだけで即描画する。
-        // ドライブと画像アイコンはウィンドウ表示直後の RefreshSidebarAsync（バックグラウンド）で埋まる。
         BuildSidebar(QuickAccessService.GetFallbackSnapshot(), [], [], ownsIcons: false);
 
-        // 終了時に選択していたタブを次回も選択状態で復元するため、これから作るタブの中から該当するものを
-        // 追いかける。NavigateToAsync は非同期のため、作成直後は CurrentPath がまだ反映されていない
-        // （既定値のまま）。よってタブの実際の CurrentPath ではなく、AddTab に渡した「復元先パス」自体で
-        // 照合する（同期的に確定しているため、非同期のタイミング競合を受けない）。
         TabViewModel? lastSelectedCandidate = null;
 
         if (_settings.PinnedSettingsTab)
@@ -1886,13 +1923,6 @@ public partial class MainWindowViewModel : ObservableObject
             }
         }
 
-        // 前回の固定タブを復元してから通常タブを開く。
-        // ここで Directory.Exists による存在確認はしない: コンストラクタはウィンドウ生成前に UI スレッドで
-        // 同期実行されるため、切断中のネットワークパスに対する存在確認が起動全体をブロックする。
-        // 削除済みのパスは各タブの NavigateToAsync（バックグラウンド）が PC 表示へフォールバックするため、
-        // ここでは無条件に復元してよい。
-        // 保存はループ後に 1 回だけ行う（AddTab ごとの同期保存を避ける）。保存自体は省かない:
-        // タブの入口で正規化されたパスを PinnedPaths へ書き戻す役目があるため。
         var addedPinnedTab = false;
         foreach (var path in _settings.PinnedPaths)
         {
@@ -1909,7 +1939,6 @@ public partial class MainWindowViewModel : ObservableObject
             SavePinned();
         }
 
-        // 「前回開いていたタブを復元」設定（Chrome 互換）
         var restored = false;
         if (_settings.RestoreAllTabs)
         {
@@ -1936,7 +1965,6 @@ public partial class MainWindowViewModel : ObservableObject
             }
         }
 
-        // コマンドライン引数のフォルダーを開く（kiriha.exe C:\path）
         var openedFromArgs = OpenShellPaths(Program.StartupArgs);
         restored |= openedFromArgs;
 
@@ -1945,8 +1973,6 @@ public partial class MainWindowViewModel : ObservableObject
             NewTab();
         }
 
-        // シェル引数からの起動でなければ、終了時に選択していたタブを次回も選択状態で復元する
-        // （固定タブは RestoreAllTabs 設定に関わらず常に復元されるため対象になりうる）。
         if (!openedFromArgs && lastSelectedCandidate is not null)
         {
             SelectedTab = lastSelectedCandidate;
@@ -1968,9 +1994,6 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedTab = tab;
     }
 
-    // savePinned: 固定タブとして足したときに固定タブ一覧を保存するか。既定は保存する。
-    // 起動時の復元など複数をまとめて足す呼び出し側は false にし、ループ後に SavePinned を 1 回だけ呼ぶ
-    // （ウィンドウ表示前に同期保存が N 回走るのを避けるため）。並べ替え（ReorderPinned）は毎回行う。
     private TabViewModel AddTab(string path, bool pinned, TabNavigationRequest? navigationRequest = null, bool savePinned = true,
         bool openedByUser = false)
     {
@@ -1994,11 +2017,8 @@ public partial class MainWindowViewModel : ObservableObject
             IsCompactView = _settings.CompactView,
         };
 
-        // 選ばれるまでは背景のタブとして扱い、見えないところで動画を始めさせない。
         tab.SuspendGalleryVideo();
 
-        // 列幅はオブジェクト初期化子（＝コンストラクター実行後）で全体既定を入れているため、
-        // フォルダーごとに覚えた幅はここで上書きし直す。順序を入れ替えると記憶した幅が消える。
         tab.ApplyFolderViewSettings(initialViewSettings);
 
         Tabs.Add(tab);
@@ -2008,8 +2028,6 @@ public partial class MainWindowViewModel : ObservableObject
         tab.PropertyChanged += Tab_PropertyChanged;
         if (pinned)
         {
-            // 初期読み込みより先に固定状態を渡すため PropertyChanged は購読前に発火している。
-            // 従来 IsPinned の変更通知から行っていた並べ替えと保存をここで明示的に補う。
             ReorderPinned(tab);
             if (savePinned)
             {
@@ -2059,7 +2077,6 @@ public partial class MainWindowViewModel : ObservableObject
     private void Tab_RenamedByHistory(string oldPath, string newPath)
     {
         FollowRename(oldPath, newPath);
-        // 大文字・小文字だけの変更はツリーの表記が変わらないので、読み直す
         if (RenameWorkflow.IsCaseOnly(oldPath, newPath)) _ = RefreshSidebarTreeAsync();
     }
 
@@ -2072,7 +2089,6 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (e.PropertyName == nameof(TabViewModel.IsGalleryView))
         {
-            // ギャラリーを抜けたら（Esc・✕・スライダー・ホイールのいずれでも）全画面も一緒に解除する
             if (ReferenceEquals(tab, SelectedTab))
             {
                 if (!tab.IsGalleryView)
@@ -2080,7 +2096,6 @@ public partial class MainWindowViewModel : ObservableObject
                     IsGalleryFullScreen = false;
                 }
 
-                // 最大化中はギャラリーの出入りで余白の有無が変わる
                 NotifyGalleryEdgeToEdge();
             }
         }
@@ -2096,20 +2111,13 @@ public partial class MainWindowViewModel : ObservableObject
         else if (e.PropertyName == nameof(TabViewModel.IconSize))
         {
             if (tab.IsApplyingFolderViewSettings) return;
-            // アイコンの大きさだけは設定画面に項目が無いので、最後に使った値を既定として引き継ぐ。
-            // マウスホイールで連続発火するため、Col*Width と同様に即時保存はせず終了時にまとめて保存する。
-            // 表示方法と並べ替えの既定は設定画面で明示的に決めるものなので、ここでは追従させない
-            //（追従させると、設定した既定が操作のたびに勝手に書き換わってしまう）。
             _settings.DefaultIconSize = tab.IconSize;
         }
         else if (e.PropertyName is nameof(TabViewModel.ColNameWidth) or nameof(TabViewModel.ColModifiedWidth)
                  or nameof(TabViewModel.ColCreatedWidth) or nameof(TabViewModel.ColTypeWidth) or nameof(TabViewModel.ColSizeWidth)
                  or nameof(TabViewModel.ColLocationWidth))
         {
-            // フォルダーに覚えた幅の適用は、全体の既定へ写さない
             if (tab.IsApplyingFolderViewSettings) return;
-            // Thumb ドラッグ中に高頻度で発火するため、SidebarWidth と同様に即時保存はせず終了時にまとめて保存する。
-            // 変わった列だけを写し、このフォルダーの他の列の幅を既定へ持ち込まない
             switch (e.PropertyName)
             {
                 case nameof(TabViewModel.ColNameWidth): _settings.ColNameWidth = tab.ColNameWidth; break;
@@ -2122,8 +2130,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
         else if (e.PropertyName == nameof(TabViewModel.CurrentPath))
         {
-            // 「アクティブ ドキュメントとの同期」がオンのときだけ、選択中タブのフォルダー移動へ
-            // ツリービューの展開・選択を追従させる
             if (SidebarTreeSyncActive && ReferenceEquals(tab, SelectedTab))
             {
                 _ = SyncSidebarTreeToCurrentPathAsync();
@@ -2131,8 +2137,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
         else if (e.PropertyName == nameof(TabViewModel.IsCompactView))
         {
-            // コンパクトビューはアプリ一律の設定。どのタブで切り替えても全タブへ反映し、
-            // 次回起動時の状態として保存する（伝播中の再入は無視）。
             if (!_isPropagatingCompactView)
             {
                 _isPropagatingCompactView = true;
@@ -2232,14 +2236,11 @@ public partial class MainWindowViewModel : ObservableObject
         var selectPinnedTab = ReferenceEquals(SelectedTab, navigatedTab);
         if (selectPinnedTab)
         {
-            // 選択中の移動経路を固定タブへ引き継ぐ。背景タブの統合では上書きしない。
             pinnedTab.RestoreNavigationHistory(navigatedTab.BackHistory, navigatedTab.ForwardHistory);
             SelectedTab = pinnedTab;
         }
 
         RemoveTab(navigatedTab, rememberAsClosed: false);
-        // ObservableCollection.Remove の通知で ListBox 側が一時的に選択を動かす場合があるため、
-        // 遷移元が選択中だった契約を最後にもう一度固定する。
         if (selectPinnedTab && !ReferenceEquals(SelectedTab, pinnedTab))
         {
             SelectedTab = pinnedTab;
@@ -2291,7 +2292,6 @@ public partial class MainWindowViewModel : ObservableObject
             SavePinned();
         }
 
-        // Chrome と同じく最後の 1 タブを閉じたら新しいタブで維持する（ウィンドウは残す）
         if (Tabs.Count == 0)
         {
             NewTab();
@@ -2303,8 +2303,6 @@ public partial class MainWindowViewModel : ObservableObject
             SelectedTab = Tabs[Math.Min(index, Tabs.Count - 1)];
         }
     }
-
-    // ===== お気に入り =====
 
     public bool HasNoBookmarks => BookmarkItems.Count == 0;
 
@@ -2326,7 +2324,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// シェルアイコンの取得はバックグラウンドで行い、結果だけを各ノードへ書き戻す。</summary>
     public async Task RefreshBookmarkIconsAsync()
     {
-        // 実体を持たない「PC」はアイコン解決の対象外なので、ここで先に付ける
         ApplyComputerBookmarkIcons(_settings.Bookmarks);
 
         var generation = ++_bookmarkIconGeneration;
@@ -2343,7 +2340,6 @@ public partial class MainWindowViewModel : ObservableObject
         var known = nodes.Select(n => (n.ResolvedDisplayName, n.IsDirectoryTarget)).ToList();
         var resolved = await Task.Run(() => ResolveBookmarkIcons(paths, known, iconSet, preferLight));
 
-        // 並走した新しい呼び出しがある場合、こちらの（古い）結果は適用せず破棄する
         if (generation != _bookmarkIconGeneration)
         {
             if (iconSet == FileIconSet.Windows)
@@ -2415,10 +2411,7 @@ public partial class MainWindowViewModel : ObservableObject
         {
             var path = paths[i];
             var name = Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } n ? n : path;
-            // 認証を拒否した共有には触れず、分かっていた名前と種別を保つ。
             var denied = IsShareDenied(path);
-            // 実体が消えていても列挙は続ける（お気に入りは実体より長生きしうる）。
-            // その場合はファイル扱いの既定アイコンになる。
             var isDirectory = denied ? known[i].IsDirectory : SafeIsDirectory(path);
             var displayName = denied
                 ? known[i].DisplayName
@@ -2536,7 +2529,6 @@ public partial class MainWindowViewModel : ObservableObject
             }
             else if (node.Path is { } path)
             {
-                // グループ自身のパスは登録済みリンクに含めず、「PC」の空文字は含める。
                 paths.Add(path);
             }
         }
@@ -2583,7 +2575,6 @@ public partial class MainWindowViewModel : ObservableObject
 
         if (FindBookmarkByPath(bookmarks, path) is { } existing)
         {
-            // 元の位置を抜く前に挿入位置を求めてあるので、同じリスト内で前を抜いた分だけ詰める
             var sourceIndex = target.IndexOf(existing);
             if (sourceIndex >= 0 && sourceIndex < index)
             {
@@ -2618,8 +2609,6 @@ public partial class MainWindowViewModel : ObservableObject
             return;
         }
 
-        // 保存（ファイル書き込み）とお気に入り表示の再構築はパスごとではなく最後に 1 回だけ行う。
-        // 全件登録済み・空リストで何も足さなかったときは、従来どおり保存しない。
         if (InsertMissingBookmarks(_settings.Bookmarks, paths, reference, mark))
         {
             SaveBookmarks();
@@ -2641,7 +2630,6 @@ public partial class MainWindowViewModel : ObservableObject
         var current = mark;
         foreach (var path in paths)
         {
-            // 判定は毎回ツリー全体に対して行う（同じ入力内で先に足したものも登録済みとして扱う）
             if (FindBookmarkByPath(bookmarks, path) is not null)
             {
                 continue;
@@ -2650,7 +2638,6 @@ public partial class MainWindowViewModel : ObservableObject
             InsertBookmarkCore(bookmarks, path, node, current);
             inserted = true;
 
-            // 掴んだ順を保つため、2 件目以降は 1 件前の後ろへ続ける
             node = FindBookmarkByPath(bookmarks, path) ?? node;
             current = node is null ? BookmarkDropMark.None : BookmarkDropMark.After;
         }
@@ -2714,8 +2701,6 @@ public partial class MainWindowViewModel : ObservableObject
             }
             else if (node.Path is { } target && WindowsPathIdentity.Instance.Equals(target, path))
             {
-                // 空文字（「PC」）も対象にする。ここで弾くと、登録済みの「PC」を見つけられず
-                // ドロップのたびに同じ「PC」が増えていく（InsertBookmark の重複判定がここに乗っている）。
                 return node;
             }
         }
@@ -2847,7 +2832,6 @@ public partial class MainWindowViewModel : ObservableObject
             return newPath;
         }
 
-        // 親フォルダーのリネーム。配下を指すパスも同じだけ付け替える
         return path.Length > oldPath.Length
                && path[oldPath.Length] == Path.DirectorySeparatorChar
                && WindowsPathIdentity.Instance.Equals(path[..oldPath.Length], oldPath)
@@ -2876,7 +2860,6 @@ public partial class MainWindowViewModel : ObservableObject
         UpdateBookmarkPaths(oldPath, newPath);
         UpdateQuickAccessOrder(oldPath, newPath);
 
-        // 大文字・小文字だけの変更は同じ場所とみなされ、監視や読み直しでは表記が変わらないので、ここで付け替える。
         if (!RenameWorkflow.IsCaseOnly(oldPath, newPath))
         {
             return;
@@ -2896,7 +2879,6 @@ public partial class MainWindowViewModel : ObservableObject
             if (SidebarItems[i] is SidebarLink { IsQuickAccess: true } link
                 && RebasePath(link.Path, oldPath, newPath) is { } path)
             {
-                // 画像は新しい項目へ引き継ぐので、古い項目は解放しない。
                 SidebarItems[i] = new SidebarLink
                 {
                     Name = QuickAccessDisplayName(path),
@@ -2934,7 +2916,6 @@ public partial class MainWindowViewModel : ObservableObject
                 : ordered.ThenByDescending(Key, StringComparer.CurrentCultureIgnoreCase))
             .ToList();
 
-        // 名前順は表示どおり（実体名）で並べる。node.Name は実体を持たないノードだけが持つ
         string Key(BookmarkNode node) => byPath ? node.Path ?? "" : node.DisplayName;
     }
 
@@ -2947,8 +2928,6 @@ public partial class MainWindowViewModel : ObservableObject
         bool maximized,
         (int X, int Y, int Width, int Height)? monitorWorkingArea)
     {
-        // 「ウィンドウのサイズと位置を保存する」が OFF のときはウィンドウ枠の情報は書き換えず、
-        // 開いていたタブなどセッション情報だけを保存する。
         if (_settings.RememberWindowBounds)
         {
             if (!maximized)
@@ -2997,7 +2976,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// <summary>プロセス終了時に呼ぶ。保留中の記憶を書き切って遅延保存タイマーを止める。</summary>
     public void Shutdown()
     {
-        // 遅延保存の途中で終了しても、直前の操作を失わないようにする。
         if (_settingsSaveTimer is { IsEnabled: true }) SaveSettings();
         StopMlPreparation();
         GalleryMlService.Enabled = false;
@@ -3120,12 +3098,9 @@ public partial class MainWindowViewModel : ObservableObject
            && ((OptOpenImagesInGallery && TabViewModel.IsGalleryImage(entry.FullPath))
                || (OptOpenVideosInGallery && TabViewModel.IsGalleryVideo(entry.FullPath)));
 
-    // ===== タブ操作（Chrome 互換） =====
-
     /// <summary>指定パスを新しいタブで開く（サイドバー / お気に入りの中クリックなど）。</summary>
     public void OpenInNewTab(string path)
     {
-        // 利用者が開いたタブなので、アクセス拒否の確認を出せるよう印を付ける（復元・背景のタブは付けない）。
         var tab = AddTab(path, pinned: false, openedByUser: true);
         SelectedTab = tab;
     }
@@ -3371,8 +3346,6 @@ public partial class MainWindowViewModel : ObservableObject
         RefreshNewFileItemsLocale();
         FolderViewResetMessage = "";
         _ = WindowsIntegrationService.RefreshMenuLabelAsync();
-        // SidebarItem の見出し・名称・ツールチップは C# で生成済みの文字列なので、
-        // DynamicResource と違って辞書交換だけでは変わらない。現在の言語で再構築する。
         RefreshSidebar();
     }
 
@@ -3416,18 +3389,14 @@ public partial class MainWindowViewModel : ObservableObject
             case "tab.reload-right": RefreshTabs(Tabs.Skip(index + 1)); break;
             case "tab.move-first": MoveTab(anchor, anchor.IsPinned ? 0 : Tabs.Count(t => t.IsPinned)); break;
             case "tab.move-last": MoveTab(anchor, anchor.IsPinned ? Math.Max(0, Tabs.Count(t => t.IsPinned) - 1) : Tabs.Count - 1); break;
-            // 並べ替え 3 種はタブ一覧下部のボタン（RelayCommand）と同じ本体を使う。
-            // どちらも「設定タブを除く全タブ」を同じ比較子で並べるので、定義を 1 か所に保つ。
             case "tab.sort-title": SortTabsByName(); break;
             case "tab.sort-path": SortTabsByPath(); break;
             case "tab.reverse": ReverseTabOrder(); break;
             case "tab.open-parent":
-                if (anchor.CurrentPath != FileSystemService.ComputerPath && Directory.GetParent(anchor.CurrentPath) is { } parent)
-                    OpenInNewTab(parent.FullName);
+                if (anchor.CurrentPath != FileSystemService.ComputerPath)
+                    OpenInNewTab(Directory.GetParent(anchor.CurrentPath)?.FullName ?? FileSystemService.ComputerPath);
                 break;
             default:
-                // ContextActionCatalog の起動時検証はカタログ内部の整合性しか見ないため、
-                // カタログ→ハンドラーの対応漏れ（ID 追加・リネーム時の直し忘れ）はここで検出する
                 Logger.Log($"未対応のタブ操作 ID です: {actionId}", LogLevel.Warning);
                 break;
         }
@@ -3459,7 +3428,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     private void SetPinned(IEnumerable<TabViewModel> tabs, bool pinned)
     {
-        // 解除したタブは固定の並びの直後へ移るので、後ろから解除すると元の順が保たれる。
         var targets = pinned ? tabs.ToList() : tabs.Reverse().ToList();
         _isPinningTabs = true;
         try
@@ -3500,8 +3468,6 @@ public partial class MainWindowViewModel : ObservableObject
         SavePinned();
     }
 
-    // ===== サイドバー =====
-
     /// <summary>クイックアクセスのピン留め変更後などに左ペインを再構築する。</summary>
     public void RefreshSidebar()
         => _ = RefreshSidebarAsync();
@@ -3515,7 +3481,9 @@ public partial class MainWindowViewModel : ObservableObject
             .Select(link => link.Path)
             .ToList();
         var ordered = ReorderQuickAccessPaths(currentPaths, path, insertionIndex);
-        _settings.QuickAccessOrder = ordered;
+        _settings.QuickAccessOrder = _quickAccessShownIsLive
+            ? ordered
+            : MergeQuickAccessOrder(_settings.QuickAccessOrder, ordered);
         SaveSettings();
 
         var link = SidebarItems.OfType<SidebarLink>()
@@ -3546,12 +3514,34 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
+    private bool _quickAccessShownIsLive;
+
+    /// <summary>displayed の順を保ち、saved にしかないパスは saved で直前にあったパスの後ろへ残す。</summary>
+    internal static List<string> MergeQuickAccessOrder(IReadOnlyList<string> saved, IReadOnlyList<string> displayed)
+    {
+        var result = displayed.ToList();
+        var insertAt = 0;
+        foreach (var path in saved)
+        {
+            var index = result.FindIndex(item => WindowsPathIdentity.Instance.Equals(item, path));
+            if (index >= 0)
+            {
+                insertAt = index + 1;
+            }
+            else
+            {
+                result.Insert(insertAt++, path);
+            }
+        }
+
+        return result;
+    }
+
     /// <summary>ピン留め解除の成功を一覧と保存順へ即座に反映する。</summary>
     public void RemoveQuickAccessPath(string path)
     {
         _settings.QuickAccessOrder.RemoveAll(item => WindowsPathIdentity.Instance.Equals(item, path));
         SaveSettings();
-        // 反映待ちのピン留めを残すと、次の再構築で行が戻る
         _pendingQuickAccess.Remove(path);
 
         var link = SidebarItems.OfType<SidebarLink>()
@@ -3669,7 +3659,6 @@ public partial class MainWindowViewModel : ObservableObject
         var added = false;
         foreach (var path in paths.Where(path => !string.IsNullOrWhiteSpace(path)))
         {
-            // 同じパスの逆の操作は、後の方で置き換える
             _pendingQuickAccess[path] = new PendingQuickAccess(expectedPresent);
             added = true;
         }
@@ -3692,8 +3681,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     private async Task RefreshSidebarAsync(bool awaitShell)
     {
-        // クイックアクセス列挙とドライブ列挙（DriveInfo.IsReady / 空き容量は切断中の
-        // ネットワークドライブでブロックしうる）をまとめてバックグラウンドで取得してから再構築する。
         var generation = ++_sidebarRefreshGeneration;
         var iconSet = Options.IconSet;
         var preferLight = iconSet == FileIconSet.Material && MaterialIconService.IsLightTheme();
@@ -3730,7 +3717,6 @@ public partial class MainWindowViewModel : ObservableObject
             return (snap, confirmed, driveList, BuildSidebarIconImages(snap, driveList, iconSet, preferLight));
         });
 
-        // 並走した新しい呼び出しがある場合、こちらの（古い）結果は適用せず破棄する
         if (generation != _sidebarRefreshGeneration)
         {
             foreach (var image in icons.Values)
@@ -3748,10 +3734,8 @@ public partial class MainWindowViewModel : ObservableObject
             }
         }
 
-        // 待つ間の並べ替えを失わないよう、順序は反映する時点のものを使う
         snapshot = snapshot with { Folders = OrderQuickAccessFolders(snapshot.Folders, _settings.QuickAccessOrder) };
 
-        // Windows Shell アイコンはこちらが所有しているため、旧項目の分を解放してから差し替える
         foreach (var link in SidebarItems.OfType<SidebarLink>())
         {
             if (link is { OwnsIconImage: true, IconImage: Avalonia.Media.Imaging.Bitmap bitmap }) bitmap.Dispose();
@@ -3769,7 +3753,6 @@ public partial class MainWindowViewModel : ObservableObject
         if (paths.Count == 0) return true;
         if (folders.Count == 0) return !expectedPresent;
 
-        // 単一対象は索引を作らず短絡走査し、複数対象だけ一度の索引化で照合する。
         if (paths.Count == 1)
         {
             foreach (var folder in folders)
@@ -3851,7 +3834,6 @@ public partial class MainWindowViewModel : ObservableObject
         foreach (var (name, path) in quickAccess.RecentFiles) Add(path, name, isDirectory: false);
         if (iconSet == FileIconSet.Windows)
         {
-            // ドライブとごみ箱の Shell アイコンはエクスプローラー同等。Material には対応アイコンが無いため絵文字のまま
             foreach (var drive in drives) Add(drive.Path, drive.Name, isDirectory: true);
             Add("shell:RecycleBinFolder", LocalizationService.Text("Text.Sidebar.RecycleBin"), isDirectory: true);
         }
@@ -3866,8 +3848,6 @@ public partial class MainWindowViewModel : ObservableObject
     private static List<DriveDisplay> GetDriveDisplays()
     {
         var result = new List<DriveDisplay>();
-        // 列挙も容量取得もドライブ単位で失敗を隔離する（PC ビューの GetEntries と同じ契約）。
-        // ここは Task.Run の中なので、1 台の例外を漏らすとサイドバー更新ごと落ちて未観測例外になる。
         foreach (var drive in FileSystemService.GetReadyDrives())
         {
             try
@@ -3892,8 +3872,8 @@ public partial class MainWindowViewModel : ObservableObject
         Dictionary<string, Avalonia.Media.IImage> icons,
         bool ownsIcons)
     {
+        _quickAccessShownIsLive = quickAccess.IsLive;
         SidebarItems.Add(new SidebarHeader { Title = LocalizationService.Text("Text.Sidebar.QuickAccess") });
-        // 特殊フォルダーの解決は構築 1 回につき 1 度だけ行い、各行ではそれを引く
         var specialFolderIcons = ResolveSpecialFolderIcons();
         foreach (var (name, path) in quickAccess.Folders)
         {
@@ -3935,7 +3915,6 @@ public partial class MainWindowViewModel : ObservableObject
             Tooltip = LocalizationService.Text("Text.Sidebar.RecycleBinTip"),
         });
 
-        // 最近使用したファイル（クイックアクセスの列挙から。エクスプローラーのホーム相当）
         var recent = quickAccess.RecentFiles;
         if (recent.Count > 0)
         {
@@ -3966,7 +3945,6 @@ public partial class MainWindowViewModel : ObservableObject
     /// </summary>
     private static (string Path, string Icon)[] ResolveSpecialFolderIcons()
     {
-        // 起動時に UI スレッドで呼ぶので、存在は確かめない（切断中のリダイレクト先で止まる）
         static string Known(Environment.SpecialFolder folder)
             => Environment.GetFolderPath(folder, Environment.SpecialFolderOption.DoNotVerify);
 

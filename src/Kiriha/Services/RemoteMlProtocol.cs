@@ -57,6 +57,24 @@ internal sealed class RemoteMlMessage
     public string? Error { get; set; }
     public string? Detail { get; set; }
     public byte[]? Value { get; set; }
+
+    /// <summary>動画をどう変換するか。</summary>
+    public VideoEnhanceSummary? Video { get; set; }
+
+    /// <summary>残りの見込み（秒）。</summary>
+    public double? Remaining { get; set; }
+
+    /// <summary>貸す側が GPU を使えず、CPU で処理しているか。</summary>
+    public bool OnCpu { get; set; }
+
+    /// <summary>貸す側の空き容量が足りなくなる見込みか。</summary>
+    public bool LowSpace { get; set; }
+
+    /// <summary>元の動画を最後まで読み取れなかったと見られるか。</summary>
+    public bool Incomplete { get; set; }
+
+    /// <summary>動画を変換できない理由の文言のキー。受け取った側の言語で表示する。</summary>
+    public string? Reason { get; set; }
 }
 
 [JsonSourceGenerationOptions(DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingDefault)]
@@ -67,6 +85,11 @@ internal static class RemoteMlProtocol
 {
     public const int Version = 1;
 
+    /// <summary>
+    /// 動画の要求に付ける版。動画を知らない版の Kiriha は、版の違いとして断るので、利用者に更新が要ると伝わる。
+    /// </summary>
+    public const int VideoVersion = 2;
+
     /// <summary>TCP（演算）と UDP（同じネットワークの PC 探し）で共通の番号。</summary>
     public const int DefaultPort = 47623;
 
@@ -74,6 +97,11 @@ internal static class RemoteMlProtocol
 
     /// <summary>番号を見比べて許可するまでの制限時間。長く待たせて番号の一致を何度も試させない。</summary>
     public static readonly TimeSpan PairingTimeout = TimeSpan.FromMinutes(2);
+
+    /// <summary>この PC の中の失敗ではなく、相手との接続が切れたことによる失敗か。</summary>
+    public static bool IsDisconnect(Exception ex)
+        => ex is EndOfStreamException
+            or IOException { InnerException: System.Net.Sockets.SocketException or OperationCanceledException or ObjectDisposedException };
 
     public static byte[] Commit(byte[] nonce) => SHA256.HashData(nonce);
 
@@ -115,7 +143,6 @@ internal static class RemoteMlProtocol
     public static (string Host, int Port) ParseAddress(string address)
     {
         address = address.Trim();
-        // 角かっこ付きは番号が続くことがあり、TryParse はその番号を黙って捨てるので、下で分ける。
         if (!address.StartsWith('[') && System.Net.IPAddress.TryParse(address, out _)) return (address, DefaultPort);
         var colon = address.LastIndexOf(':');
         return colon > 0 && int.TryParse(address.AsSpan(colon + 1), NumberStyles.None, CultureInfo.InvariantCulture, out var port)
@@ -159,7 +186,6 @@ internal sealed class RemoteMlChannel(SslStream stream, string peerId) : IAsyncD
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
         {
-            // 切断は読み取り側が検出して処理する。
         }
     }
 
@@ -176,6 +202,41 @@ internal sealed class RemoteMlChannel(SslStream stream, string peerId) : IAsyncD
             await WriteFrameAsync(DataFrame, data.Slice(offset, count), cancellationToken).ConfigureAwait(false);
             offset += count;
             ReportPercent(progress, offset, data.Length, ref percent);
+        }
+    }
+
+    /// <summary>メモリに載らない大きさのデータを、読みながら送る。</summary>
+    public async Task SendDataAsync(Stream source, long length, Action<double>? progress, CancellationToken cancellationToken)
+    {
+        var buffer = ArrayPool<byte>.Shared.Rent(DataChunkBytes);
+        try
+        {
+            var percent = -1;
+            for (long sent = 0; sent < length;)
+            {
+                var count = await source.ReadAsync(buffer.AsMemory(0, (int)Math.Min(DataChunkBytes, length - sent)), cancellationToken).ConfigureAwait(false);
+                if (count == 0) throw new IOException("送っている間にファイルが短くなりました。");
+                await WriteFrameAsync(DataFrame, buffer.AsMemory(0, count), cancellationToken).ConfigureAwait(false);
+                sent += count;
+                ReportPercent(progress, sent, length, ref percent);
+            }
+        }
+        finally
+        {
+            ArrayPool<byte>.Shared.Return(buffer);
+        }
+    }
+
+    /// <summary>
+    /// 相手が閉じるまで、届くものを読み捨てる。読み残したまま閉じると、先に送った失敗の理由が相手へ届く前に消える。
+    /// </summary>
+    public async Task DrainAsync(CancellationToken cancellationToken)
+    {
+        var buffer = new byte[DataChunkBytes];
+        while (true)
+        {
+            var (_, length) = await ReadHeaderAsync(cancellationToken).ConfigureAwait(false);
+            await ReadExactlyAsync(buffer.AsMemory(0, length), cancellationToken).ConfigureAwait(false);
         }
     }
 
@@ -344,7 +405,6 @@ internal sealed class RemoteMlLatestSender
         }
         catch (Exception ex) when (ex is OperationCanceledException or IOException or ObjectDisposedException)
         {
-            // 切断は読み取り側が検出して処理する。
         }
     }
 }

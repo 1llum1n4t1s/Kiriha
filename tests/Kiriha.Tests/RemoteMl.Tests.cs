@@ -6,7 +6,7 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>超解像の演算を別の PC に任せる通信。この PC の中で、貸す側と任せる側を実際の TLS でつなぐ。</summary>
+/// <summary>超解像と動画の高画質化を別の PC に任せる通信。この PC の中で、貸す側と任せる側を実際の TLS でつなぐ。</summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class RemoteMlTests : IDisposable
 {
@@ -31,12 +31,15 @@ public sealed class RemoteMlTests : IDisposable
         _directory.Dispose();
     }
 
+    private delegate Task<bool> ConvertVideo(VideoEnhancePlan plan, string output, IProgress<VideoEnhanceProgress> progress, CancellationToken token);
+
     private delegate Task<byte[]> Compute(byte[] source, string model, int strength,
         IProgress<SuperResolutionProgress> progress, CancellationToken token);
 
     private RemoteMlHost StartHost(Compute? compute = null, Func<string, bool>? isAllowed = null,
         Func<string, string, CancellationToken, Task<bool>>? approve = null, Action<RemoteMlPeer>? paired = null,
-        Func<CancellationToken, Task<IDisposable>>? acquire = null)
+        Func<CancellationToken, Task<IDisposable>>? acquire = null,
+        Func<string, bool, CancellationToken, Task<VideoEnhancePlan>>? planVideo = null, ConvertVideo? convertVideo = null)
         => new(_host, new RemoteMlHostOptions
         {
             Port = 0,
@@ -51,6 +54,9 @@ public sealed class RemoteMlTests : IDisposable
             AcquireAsync = acquire ?? (_ => Task.FromResult<IDisposable>(new Slot(() => { }))),
             ComputeAsync = (source, model, strength, progress, token)
                 => compute?.Invoke(source, model, strength, progress, token) ?? Task.FromResult<byte[]>([1]),
+            AcquireVideoAsync = acquire ?? (_ => Task.FromResult<IDisposable>(new Slot(() => { }))),
+            PlanVideoAsync = (path, anime, _, token) => planVideo?.Invoke(path, anime, token) ?? Task.FromResult(PlanOf(path, anime)),
+            ConvertVideoAsync = (plan, output, progress, token) => convertVideo?.Invoke(plan, output, progress, token) ?? Task.FromResult(false),
         });
 
     private RemoteMlPeer PeerOf(RemoteMlHost host, string? id = null)
@@ -123,7 +129,6 @@ public sealed class RemoteMlTests : IDisposable
         });
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(Pair);
-        // 切断が貸す側へ届くまで、次の要求は「確認中」か「間を空けている」のどちらかで断られる。
         for (var i = 0; i < 3; i++)
         {
             Assert.Equal(RemoteMlError.Busy, (await Assert.ThrowsAsync<RemoteMlException>(Pair)).Error);
@@ -254,7 +259,6 @@ public sealed class RemoteMlTests : IDisposable
         }
 
         Assert.Equal((_host.Id, current), changed);
-        // 入力した住所は書き換えない。見つけた住所は、呼び出し側が別に保存する。
         Assert.Equal("127.0.0.1:1", peer.Address);
     }
 
@@ -326,7 +330,6 @@ public sealed class RemoteMlTests : IDisposable
                 used = File.ReadAllText(record);
                 Assert.True(CngKey.Exists(used));
 
-                // 使っている間の 2 回目の読み込み（二重起動）は、記録にも使用中の鍵にも触れない。
                 using (RemoteMlIdentity.LoadOrCreate(directory)) { }
 
                 Assert.True(CngKey.Exists(used));
@@ -597,6 +600,215 @@ public sealed class RemoteMlTests : IDisposable
             GalleryMlService.Remote = null;
             GalleryMlService.ReleaseRemoteIdentity();
         }
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 動画は貸す側で変換しできたMKVだけを元の動画の隣へ保存する(bool broken)
+    {
+        using var storage = new AppStorageScope();
+        using var files = new VideoFiles(_directory.Combine("ml"));
+        var folder = _directory.Combine("videos");
+        Directory.CreateDirectory(folder);
+        var source = Path.Combine(folder, "movie.mp4");
+        var content = RandomNumberGenerator.GetBytes(700_000);
+        await File.WriteAllBytesAsync(source, content);
+        byte[] result = [.. broken ? [0, 0, 0, 0] : (byte[])[0x1A, 0x45, 0xDF, 0xA3], .. content];
+        byte[]? received = null;
+        bool? asAnime = null;
+        var identity = GalleryMlService.GetRemoteIdentity();
+        using var host = StartHost(isAllowed: id => id == identity.Id, planVideo: async (path, anime, token) =>
+        {
+            received = await File.ReadAllBytesAsync(path, token);
+            asAnime = anime;
+            return PlanOf(path, anime);
+        }, convertVideo: async (_, output, progress, token) =>
+        {
+            progress.Report(new(VideoEnhancePhase.Processing, 0.5, TimeSpan.FromSeconds(90), OnCpu: true));
+            await File.WriteAllBytesAsync(output, result, token);
+            return true;
+        });
+        var seen = new List<VideoEnhanceProgress>();
+        var progress = new ImmediateProgress<VideoEnhanceProgress>(seen.Add);
+        try
+        {
+            await using var job = await VideoEnhanceService.SendAsync(source, PeerOf(host), null, anime: true, progress, CancellationToken.None).WaitAsync(Limit);
+            Assert.Equal("1920×1080 30 fps", job.Summary.Size);
+            Assert.Equal("3840×2160 60 fps", job.Summary.OutputSize);
+            Assert.False(job.LowSpace);
+            var receiving = VideoEnhanceService.ReceiveAsync(source, job, progress, CancellationToken.None).WaitAsync(Limit);
+            if (broken)
+            {
+                Assert.Equal(RemoteMlError.Failed, (await Assert.ThrowsAsync<RemoteMlException>(() => receiving)).Error);
+                Assert.Equal([source], Directory.GetFiles(folder));
+            }
+            else
+            {
+                var saved = await receiving;
+                Assert.Equal(Path.Combine(folder, "movie.ML-x2-60fps.mkv"), saved.Path);
+                Assert.True(saved.IsIncomplete);
+                Assert.Equal(result, await File.ReadAllBytesAsync(saved.Path));
+                Assert.Equal(2, Directory.GetFiles(folder).Length);
+            }
+        }
+        finally
+        {
+            GalleryMlService.ReleaseRemoteIdentity();
+        }
+
+        Assert.Equal(content, received);
+        Assert.True(asAnime);
+        Assert.Contains(seen, value => value is { Phase: VideoEnhancePhase.Processing, OnCpu: true, Computer: not null });
+        Assert.Equal(
+            [VideoEnhancePhase.Connecting, VideoEnhancePhase.Sending, VideoEnhancePhase.Receiving],
+            seen.Select(value => value.Phase).Distinct().Where(phase => phase is not (VideoEnhancePhase.Preparing or VideoEnhancePhase.Processing or VideoEnhancePhase.Queued)));
+        await files.WaitUntilEmptyAsync();
+    }
+
+    [Fact]
+    public async Task 変換できない動画は理由がそのまま伝わる()
+    {
+        using var files = new VideoFiles(_directory.Combine("ml"));
+        using var host = StartHost(planVideo: (_, _, _) => throw new VideoEnhanceException("Text.VideoEnhance.NotNeeded"));
+
+        var error = await Assert.ThrowsAsync<VideoEnhanceException>(() => SendVideoAsync(host));
+
+        Assert.Equal("Text.VideoEnhance.NotNeeded", error.Key);
+        await files.WaitUntilEmptyAsync();
+    }
+
+    [Fact]
+    public async Task 貸す側の別の通信が切れても任せた側には失敗の理由が届く()
+    {
+        using var files = new VideoFiles(_directory.Combine("ml"));
+        using var host = StartHost(planVideo: (_, _, _) => Task.FromException<VideoEnhancePlan>(new IOException("download", new System.Net.Sockets.SocketException())));
+
+        var error = await Assert.ThrowsAsync<RemoteMlException>(() => SendVideoAsync(host));
+
+        Assert.Equal(RemoteMlError.Failed, error.Error);
+        Assert.Contains("download", error.Message);
+    }
+
+    [Fact]
+    public async Task 許可していない相手の動画は受け取らない()
+    {
+        using var files = new VideoFiles(_directory.Combine("ml"));
+        using var host = StartHost(isAllowed: _ => false);
+
+        Assert.Equal(RemoteMlError.NotPaired, (await Assert.ThrowsAsync<RemoteMlException>(() => SendVideoAsync(host))).Error);
+        Assert.False(Directory.Exists(files.Remote));
+    }
+
+    [Theory]
+    [InlineData("client")]
+    [InlineData("revoke")]
+    [InlineData("shutdown")]
+    public async Task 動画の変換は途中でやめると止まり受け取った動画も残さない(string stoppedBy)
+    {
+        using var files = new VideoFiles(_directory.Combine("ml"));
+        var started = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var released = new TaskCompletionSource();
+        using var host = StartHost(acquire: _ => Task.FromResult<IDisposable>(new Slot(released.SetResult)), convertVideo: async (_, output, _, token) =>
+        {
+            await File.WriteAllTextAsync(output, "x", token);
+            started.SetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            return false;
+        });
+        using var cancellation = new CancellationTokenSource();
+        await using var job = await SendVideoAsync(host);
+        var running = job.ReceiveAsync(_directory.Combine("out.mkv"), null, cancellation.Token).WaitAsync(Limit);
+        await started.Task.WaitAsync(Limit);
+        Assert.Equal(2, Directory.GetFiles(files.Remote).Length);
+
+        if (stoppedBy == "client")
+        {
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+            await job.DisposeAsync();
+        }
+        else
+        {
+            if (stoppedBy == "revoke") host.Revoke(_client.Id);
+            else
+            {
+                VideoEnhanceService.Shutdown();
+                Assert.Empty(Directory.GetFiles(files.Remote));
+            }
+
+            Assert.Equal(RemoteMlError.Disconnected, (await Assert.ThrowsAsync<RemoteMlException>(() => running)).Error);
+        }
+
+        await released.Task.WaitAsync(Limit);
+        await files.WaitUntilEmptyAsync();
+    }
+
+    [Fact]
+    public async Task つながらなければこのPCで処理すると添えて確認する()
+    {
+        using var storage = new AppStorageScope();
+        using var files = new VideoFiles(_directory.Combine("ml"));
+        var source = _directory.Combine("movie.mp4");
+        await File.WriteAllTextAsync(source, "x");
+        GalleryMlService.Remote = new RemoteMlPeer { Id = _host.Id, Name = "GPU-PC", Address = "127.0.0.1:1" };
+        GalleryMlService.FallbackToLocal = true;
+        GalleryMlService.Enabled = true;
+        var asked = new List<string>();
+        var viewModel = new Kiriha.ViewModels.VideoEnhanceViewModel
+        {
+            ConfirmRequested = (_, message) =>
+            {
+                asked.Add(message);
+                return Task.FromResult(asked.Count == 1);
+            },
+        };
+        try
+        {
+            await viewModel.ToggleCommand.ExecuteAsync(source).WaitAsync(Limit);
+
+            Assert.Equal(2, asked.Count);
+            Assert.Contains("GPU-PC", asked[0]);
+            Assert.StartsWith(LocalizationService.Text("Text.VideoEnhance.Fallback", "GPU-PC"), asked[1]);
+            Assert.False(viewModel.IsBusy);
+        }
+        finally
+        {
+            GalleryMlService.Enabled = false;
+            GalleryMlService.Remote = null;
+            GalleryMlService.ReleaseRemoteIdentity();
+        }
+    }
+
+    private Task<RemoteMlClient.RemoteVideoJob> SendVideoAsync(RemoteMlHost host)
+        => RemoteMlClient.SendVideoAsync(_client, PeerOf(host), new MemoryStream(new byte[600_000]), 600_000, anime: false, null,
+            CancellationToken.None).WaitAsync(Limit);
+
+    private static VideoEnhancePlan PlanOf(string path, bool anime)
+        => VideoEnhanceService.CreatePlan(path, VideoEnhanceService.ParseProbe(
+            """{"streams":[{"index":0,"codec_type":"video","width":1920,"height":1080,"pix_fmt":"yuv420p","r_frame_rate":"30/1","avg_frame_rate":"30/1"}],"format":{"duration":"2"}}"""),
+            anime, -1);
+
+    /// <summary>貸す側が受け取った動画を置く場所を、テスト用のフォルダーにする。</summary>
+    private sealed class VideoFiles : IDisposable
+    {
+        public VideoFiles(string directory)
+        {
+            Directory.CreateDirectory(directory);
+            VideoEnhanceFiles.DirectoryOverride = directory;
+            Remote = Path.Combine(directory, "remote");
+        }
+
+        public string Remote { get; }
+
+        /// <summary>貸す側の片付けは、任せる側へ結果が届いた後になる。</summary>
+        public async Task WaitUntilEmptyAsync()
+        {
+            using var limit = new CancellationTokenSource(Limit);
+            while (Directory.GetFiles(Remote).Length > 0) await Task.Delay(20, limit.Token);
+        }
+
+        public void Dispose() => VideoEnhanceFiles.DirectoryOverride = null;
     }
 
     private static byte[] Png(int width, int height)

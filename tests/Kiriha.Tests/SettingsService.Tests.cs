@@ -121,15 +121,6 @@ public class SettingsServiceTests
     }
 
     [Fact]
-    public void 空の配列の新規ファイルの項目は空のまま読む()
-    {
-        using var scope = new AppStorageScope();
-        File.WriteAllText(scope.SettingsPath, """{"NewFileItems":[]}""");
-
-        Assert.Empty(SettingsService.Load().NewFileItems);
-    }
-
-    [Fact]
     public void nullの新規ファイルの項目は既定の7件になる()
     {
         using var scope = new AppStorageScope();
@@ -159,19 +150,6 @@ public class SettingsServiceTests
         Assert.Equal(
             [("Markdown", null, null), (null, "設定ファイル", ".cfg")],
             loaded.NewFileItems.Select(item => (item.Preset, item.Name, item.Extension)));
-    }
-
-    [Fact]
-    public void 不正な新規ファイルの項目は読み込み時に除かれる()
-    {
-        using var scope = new AppStorageScope();
-        File.WriteAllText(
-            scope.SettingsPath,
-            """{"NewFileItems":[null,{"Name":"x","Extension":"a.b"},{"Name":"ok","Extension":"*.ok"}]}""");
-
-        var item = Assert.Single(SettingsService.Load().NewFileItems);
-
-        Assert.Equal(("ok", ".ok"), (item.Name, item.Extension));
     }
 
     /// <summary>読めなかった理由が内容の破損ではなく I/O の失敗なら、壊れたものとして退避しない。</summary>

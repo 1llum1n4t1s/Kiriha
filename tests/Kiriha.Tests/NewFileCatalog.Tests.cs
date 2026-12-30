@@ -12,6 +12,15 @@ public sealed class NewFileCatalogTests
     private static ShellNewEntry Windows(string extension, string name)
         => new(extension, name, NewFileContent.Empty);
 
+    private sealed class FakeImage : IImage
+    {
+        public Avalonia.Size Size => default;
+
+        public void Draw(DrawingContext context, Avalonia.Rect sourceRect, Avalonia.Rect destRect)
+        {
+        }
+    }
+
     private sealed class Probe
     {
         public List<NewFileItemSetting> UserItems { get; set; } = NewFileItemRules.CreateDefaults();
@@ -178,8 +187,13 @@ public sealed class NewFileCatalogTests
     {
         var probe = new Probe { Entries = [Windows(".rtf", "リッチ テキスト")] };
         using var catalog = probe.Create();
+        probe.ScanFails = true;
+        var firstWait = catalog.WaitForFirstScanAsync(TimeSpan.FromMinutes(1));
         await catalog.RefreshAsync();
+        await firstWait.WaitAsync(TimeSpan.FromSeconds(10));
 
+        probe.ScanFails = false;
+        await catalog.RefreshAsync();
         probe.ScanFails = true;
         probe.Now += TimeSpan.FromMinutes(5);
         await catalog.RefreshAsync();
@@ -227,6 +241,7 @@ public sealed class NewFileCatalogTests
     public async Task アイコンは足りない拡張子だけ背景で取得して次回から使う()
     {
         var loaded = new List<string>();
+        var image = new FakeImage();
         var probe = new Probe
         {
             UserItems = [new NewFileItemSetting { Name = "ログ", Extension = ".log" }],
@@ -238,12 +253,12 @@ public sealed class NewFileCatalogTests
                 loaded.Add(extension);
             }
 
-            return null;
+            return image;
         });
 
         var first = catalog.GetChoices();
-        await WaitUntilAsync(() => { lock (loaded) { return loaded.Count == 1; } }, "アイコンの取得");
-        catalog.GetChoices();
+        await WaitUntilAsync(() => catalog.TryGetCachedIcon(".log") is not null, "アイコンの取得");
+        var second = catalog.GetChoices();
         await Task.Delay(100);
 
         lock (loaded)
@@ -252,5 +267,6 @@ public sealed class NewFileCatalogTests
         }
 
         Assert.Null(first[0].Icon);
+        Assert.Same(image, second[0].Icon);
     }
 }

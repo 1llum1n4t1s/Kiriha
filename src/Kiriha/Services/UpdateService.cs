@@ -75,11 +75,13 @@ public static class UpdateService
                     return;
                 }
 
-                if (manually && owner is not null && GalleryMlService.IsProcessing)
+                if (manually && owner is not null && (GalleryMlService.IsProcessing || FileOperationService.IsRunning))
                 {
                     await ShowInfoAsync(
                         owner, settings.UseAcrylicBackground,
-                        LocalizationService.Text("Text.Update.Processing"));
+                        LocalizationService.Text(GalleryMlService.IsProcessing
+                            ? "Text.Update.Processing"
+                            : "Text.Update.FileOperationRunning"));
                     return;
                 }
 
@@ -162,9 +164,9 @@ public static class UpdateService
                 return;
             }
 
-            if (GalleryMlService.IsProcessing)
+            if (GalleryMlService.IsProcessing || FileOperationService.IsRunning)
             {
-                Logger.Log("AI の処理中のため、更新の知らせを次の確認へ回しました");
+                Logger.Log("AI の処理かファイル操作の実行中のため、更新の知らせを次の確認へ回しました");
                 return;
             }
 
@@ -243,20 +245,27 @@ internal sealed class IdleUpdateManager(IUpdateSource source) : UpdateManager(so
     {
         await base.DownloadUpdatesAsync(updates, progress, cancelToken).ConfigureAwait(false);
         await WaitUntilIdleAsync(
-            () => GalleryMlService.IsProcessing,
+            IsBusyForRestart,
             waiting => Dispatcher.UIThread.Post(() => KirihaUpdateStrings.Instance.IsWaitingForProcessing = waiting),
             TimeSpan.FromMilliseconds(500),
             cancelToken).ConfigureAwait(false);
     }
 
+    /// <summary>再起動してはいけない処理があるか。直前の判定なので、始まったばかりの操作も待つ。</summary>
+    internal static bool IsBusyForRestart() => GalleryMlService.IsProcessing || FileOperationService.HasPending;
+
     internal static async Task WaitUntilIdleAsync(
         Func<bool> isBusy, Action<bool> setWaiting, TimeSpan interval, CancellationToken cancellationToken)
     {
         if (!isBusy()) return;
-        setWaiting(true);
         try
         {
-            while (isBusy()) await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
+            do
+            {
+                setWaiting(true);
+                await Task.Delay(interval, cancellationToken).ConfigureAwait(false);
+            }
+            while (isBusy());
         }
         finally
         {

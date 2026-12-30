@@ -493,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configure features that use machine learning.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Image upscaling</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Use ML upscaling</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Images are processed on this PC or on the PC you choose. When processing on this PC, turning this on downloads the selected model.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Images and videos are processed on this PC or on the PC you choose. When processing on this PC, turning this on downloads the selected model.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Download size</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Off</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">On</x:String>
@@ -529,7 +529,7 @@
   <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Add a PC…</x:String>
   <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Remove</x:String>
   <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Process on this PC when the other PC cannot be reached</x:String>
-  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">When another PC is selected, the original image is sent to it encrypted and the finished image is returned. GPU memory usage follows the setting on that PC.</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">When another PC is selected, the original image or video is sent to it encrypted and the finished one is returned. GPU memory usage follows the setting on that PC.</x:String>
   <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Video enhancement</x:String>
   <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Enhance</x:String>
   <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Upscale the video 2x, double the frame rate if it is 30 fps or less, and save a separate file</x:String>
@@ -547,6 +547,20 @@ Estimated size: about {4} (free: {5})
 
 The original is kept, and the result is saved in the same folder with lossless compression (FFV1 in MKV). Kiriha and the standard Windows players cannot play it, so open it with VLC or similar. Long videos take many hours.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">There may not be enough free space.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
+The video is sent to {2} and enhanced there.
+Video type: {3}
+
+The original is kept, and the result is saved in the same folder with lossless compression (FFV1 in MKV). Kiriha and the standard Windows players cannot play it, so open it with VLC or similar. Long videos take many hours. The finished video is much larger than the original, so receiving it also takes time.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0} may not have enough free space.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">Could not reach {0}, so the video will be processed on this PC.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">Sending the video to {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteDownloading" xml:space="preserve">{0} is downloading required files… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessing" xml:space="preserve">Enhancing {1} on {0}… {2:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessingRemaining" xml:space="preserve">Enhancing {1} on {0}… {2:P0} (about {3} left)</x:String>
+  <x:String x:Key="Text.VideoEnhance.Receiving" xml:space="preserve">Receiving the video from {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonSending" xml:space="preserve">Sending {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonReceiving" xml:space="preserve">Receiving {0:P0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Saved: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Enhancement failed: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">This video format is not supported (HDR and videos with transparency cannot be converted).</x:String>
@@ -562,10 +576,10 @@ The original is kept, and the result is saved in the same folder with lossless c
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Video type</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Live action / general</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / illustration</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Open a video in the gallery or viewer and press “Enhance”. Processing always runs on this PC. The picture is never recompressed with loss, and audio is copied as is.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Open a video in the gallery or viewer and press “Enhance”. Processing runs on the PC chosen under “PC that does the processing”. The picture is never recompressed with loss, and audio is copied as is.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU lending</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Lend the GPU of this PC to other PCs</x:String>
-  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Upscales images for the PCs you allow while Kiriha is running. Received images are not saved to files. If Windows Firewall asks, allow access.</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Upscales images and enhances videos for the PCs you allow while Kiriha is running. Received images are not saved to files. Videos are kept in temporary files only while they are processed, then deleted. If Windows Firewall asks, allow access.</x:String>
   <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">Accepting requests (name of this PC: {0})</x:String>
   <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Could not start accepting requests: {0}</x:String>
   <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">Allowed PCs</x:String>
@@ -596,4 +610,35 @@ The original is kept, and the result is saved in the same folder with lossless c
   <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">The display name must be 1 to 64 characters and cannot contain characters that are not allowed in file names.</x:String>
   <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">The extension must be 1 to 16 characters (for example, md) and cannot contain periods, spaces, or characters that are not allowed in file names.</x:String>
   <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">An item for the extension {0} already exists.</x:String>
+  <x:String x:Key="Text.VideoEnhance.OnCpu" xml:space="preserve">The GPU isn't available, so the CPU is being used. This takes much longer.</x:String>
+  <x:String x:Key="Text.Shell.NameSkipped" xml:space="preserve">Skipped because the name would be read as a different item: {0}</x:String>
+  <x:String x:Key="Text.Shell.AuthenticationDenied" xml:space="preserve">Stopped because the shared folder rejected the sign-in: {0}</x:String>
+  <x:String x:Key="Text.FileOperation.ExitConfirmation" xml:space="preserve">A file operation is in progress. Exiting will interrupt it. Exit?</x:String>
+  <x:String x:Key="Text.Update.FileOperationRunning" xml:space="preserve">A file operation is in progress. Updating restarts Kiriha and would interrupt it, so check again after it finishes.</x:String>
+  <x:String x:Key="Text.Update.WaitingForFileOperation" xml:space="preserve">The update will start when the file operation finishes</x:String>
+  <x:String x:Key="Text.Startup.Detail.Internal" xml:space="preserve">An internal check failed.</x:String>
+  <x:String x:Key="Text.Startup.Detail.Busy" xml:space="preserve">Timed out waiting for another Kiriha or Setup process. Close it, and then try again.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LinkedPath" xml:space="preserve">This location can't be used because it goes through a link (junction or symbolic link):
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFolder" xml:space="preserve">There is a file where a folder is expected. Check it, and then try again:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFile" xml:space="preserve">There is a folder where a file is expected. Check it, and then try again:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.DuplicateData" xml:space="preserve">Can't continue because both old and new data exist. Check the contents of these locations:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.SourceChanged" xml:space="preserve">The original data changed during migration. Close programs that use this folder, and then try again:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.RegistrationUnverified" xml:space="preserve">The new installation location couldn't be verified. Your data remains in the previous location. Run Setup again.</x:String>
+  <x:String x:Key="Text.Startup.Detail.AppNotExited" xml:space="preserve">Kiriha is still running. Close it, and then run Setup again.</x:String>
+  <x:String x:Key="Text.Startup.Detail.UpdaterRunning" xml:space="preserve">The data wasn't moved because an update is still running. Try again after the update finishes.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LegacyInstall" xml:space="preserve">A previous installation remains. First run Setup without specifying an installation location.</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallerExit" xml:space="preserve">The installer exited with code {0}. Run the same Setup again. The moved app is kept in Kiriha\App\current.</x:String>
+  <x:String x:Key="Text.Startup.Detail.RestartFailed" xml:space="preserve">Kiriha couldn't be started after the data was moved. Open it from the Start menu.</x:String>
+  <x:String x:Key="Text.A11y.ResizeSidebar" xml:space="preserve">Resize navigation pane</x:String>
+  <x:String x:Key="Text.A11y.ResizeFilmstrip" xml:space="preserve">Resize filmstrip</x:String>
+  <x:String x:Key="Text.A11y.ResizePreview" xml:space="preserve">Resize preview pane</x:String>
+  <x:String x:Key="Text.Settings.DefaultView.SortOrder" xml:space="preserve">Sort order</x:String>
+  <x:String x:Key="Text.Startup.Detail.InvalidArguments" xml:space="preserve">Invalid setup argument: {0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallOverlap" xml:space="preserve">The installation location overlaps your user data or its backup. Choose a different location:
+{0}</x:String>
 </ResourceDictionary>

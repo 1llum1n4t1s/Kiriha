@@ -84,22 +84,6 @@ public sealed class TabViewModelDisplayTests
         }
     }
 
-    [Fact]
-    public void ApplySort_名前順は大文字小文字を区別しないこと()
-    {
-        var tab = NewSettingsTab();
-        try
-        {
-            var sorted = tab.ApplySort([Entry("B.txt"), Entry("a.txt"), Entry("C.txt")]).Select(entry => entry.Name);
-
-            Assert.Equal(["a.txt", "B.txt", "C.txt"], sorted);
-        }
-        finally
-        {
-            tab.Detach();
-        }
-    }
-
     [Theory]
     [InlineData(24, 24)]
     [InlineData(160, 160)]

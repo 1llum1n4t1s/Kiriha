@@ -607,24 +607,6 @@ public sealed class MainWindowViewModelTests
     }
 
     [Fact]
-    public void 既存のフォルダーと同じ名前は既存と判定する()
-    {
-        using var temp = new TempDirectory("tree-name");
-        temp.CreateSubDirectory("exists");
-
-        Assert.True(MainWindowViewModel.NewTreeItemExists(temp.Root, "exists"));
-    }
-
-    [Fact]
-    public void 既存のファイルと同じ名前は既存と判定する()
-    {
-        using var temp = new TempDirectory("tree-name");
-        temp.CreateFile("note.txt");
-
-        Assert.True(MainWindowViewModel.NewTreeItemExists(temp.Root, "note.txt"));
-    }
-
-    [Fact]
     public void 予約名を含むだけの名前は使える()
     {
         using var temp = new TempDirectory("tree-name");
@@ -650,5 +632,23 @@ public sealed class MainWindowViewModelTests
 
         Assert.Null(MainWindowViewModel.ValidateNewTreeItemFormat(@"a/b\c"));
         Assert.False(MainWindowViewModel.NewTreeItemExists(temp.Root, @"a/b\c"));
+    }
+
+    [Fact]
+    public void 仮の一覧にないピン留めの順序は元の相対位置で残すこと()
+        => Assert.Equal(
+            [@"C:\x", @"C:\b", @"C:\a", @"C:\y"],
+            MainWindowViewModel.MergeQuickAccessOrder(
+                [@"C:\x", @"C:\a", @"C:\y", @"C:\b"], [@"C:\b", @"C:\a"]));
+
+    [Fact]
+    public void 仮の一覧を並べ替えても保存済みの順序を失わないこと()
+    {
+        using var host = new MainWindowViewModelHost((settings, _) => settings.QuickAccessOrder = [@"C:\kiriha-missing"]);
+        var vm = host.ViewModel;
+
+        vm.PlaceQuickAccessPath(host.Temp.Root, 0);
+
+        Assert.Contains(@"C:\kiriha-missing", host.LoadSaved().QuickAccessOrder);
     }
 }

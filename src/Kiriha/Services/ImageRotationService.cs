@@ -20,7 +20,10 @@ internal static class ImageRotationService
 
     /// <summary>この拡張子を無劣化回転の対象にできるか（実際に回せるかはファイル内容次第）。</summary>
     public static bool CanRotate(string extension)
-        => ExifOrientationService.CanRotate(extension) || PngRotationService.CanRotate(extension);
+    {
+        extension = extension.ToLowerInvariant();
+        return ExifOrientationService.CanRotate(extension) || PngRotationService.CanRotate(extension);
+    }
 
     /// <summary>拡張子と列挙済みサイズの両方から、回転を UI で受け付けてよいか判定する。</summary>
     public static bool CanRotate(string extension, long? fileSize)

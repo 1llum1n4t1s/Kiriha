@@ -493,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">I-configure ang mga feature na gumagamit ng machine learning.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Pagpapalaki ng larawan</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Gamitin ang ML na pagpapalaki</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Pinoproseso ang mga larawan sa PC na ito o sa piniling PC. Kung sa PC na ito magpoproseso, ida-download ang napiling modelo kapag binuksan.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Pinoproseso ang mga larawan at video sa PC na ito o sa piniling PC. Kung sa PC na ito magpoproseso, ida-download ang napiling modelo kapag binuksan.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Laki ng download</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Naka-off</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Naka-on</x:String>
@@ -529,7 +529,7 @@
   <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Magdagdag ng PC…</x:String>
   <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Alisin</x:String>
   <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Iproseso sa PC na ito kapag hindi makakonekta sa kabilang PC</x:String>
-  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Kapag ibang PC ang pinili, ipinapadala rito nang naka-encrypt ang orihinal na larawan at ibinabalik ang natapos na larawan. Sumusunod ang paggamit ng memory ng GPU sa setting ng PC na iyon.</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Kapag ibang PC ang pinili, ipinapadala rito nang naka-encrypt ang orihinal na larawan o video at ibinabalik ang natapos na resulta. Sumusunod ang paggamit ng memory ng GPU sa setting ng PC na iyon.</x:String>
   <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Pagpapaganda ng video</x:String>
   <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Pagandahin</x:String>
   <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Palakihin ang video nang 2x, doblehin ang frame rate kung 30 fps pababa, at i-save sa hiwalay na file</x:String>
@@ -547,6 +547,20 @@ Tinatayang laki: mga {4} (libre: {5})
 
 Mananatili ang orihinal, at ise-save ang resulta sa parehong folder nang walang nawawalang kalidad (FFV1 sa MKV). Hindi ito mape-play ng Kiriha at ng karaniwang player ng Windows, kaya buksan sa VLC o katulad. Inaabot ng maraming oras ang mahahabang video.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Maaaring kulang ang libreng espasyo.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
+Ipapadala ang video sa {2} at doon pagagandahin.
+Uri ng video: {3}
+
+Mananatili ang orihinal, at ise-save ang resulta sa parehong folder nang walang nawawalang kalidad (FFV1 sa MKV). Hindi ito mape-play ng Kiriha at ng karaniwang player ng Windows, kaya buksan sa VLC o katulad. Inaabot ng maraming oras ang mahahabang video. Mas malaki nang husto ang natapos na video kaysa sa orihinal, kaya matagal din ang pagtanggap nito.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">Maaaring kulang ang libreng espasyo sa {0}.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">Hindi makakonekta sa {0}, kaya sa PC na ito ipoproseso ang video.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">Ipinapadala ang video sa {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteDownloading" xml:space="preserve">Dina-download ng {0} ang mga kailangang file… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessing" xml:space="preserve">Pinapaganda ang {1} sa {0}… {2:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessingRemaining" xml:space="preserve">Pinapaganda ang {1} sa {0}… {2:P0} (mga {3} pa)</x:String>
+  <x:String x:Key="Text.VideoEnhance.Receiving" xml:space="preserve">Tinatanggap ang video mula sa {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonSending" xml:space="preserve">Ipinapadala {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonReceiving" xml:space="preserve">Tinatanggap {0:P0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Na-save: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Hindi napaganda ang video: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Hindi suportado ang format ng video na ito (hindi mako-convert ang HDR at mga video na may transparency).</x:String>
@@ -562,10 +576,10 @@ Mananatili ang orihinal, at ise-save ang resulta sa parehong folder nang walang 
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Uri ng video</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Totoong kuha / pangkalahatan</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / ilustrasyon</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Magbukas ng video sa gallery o viewer at pindutin ang “Pagandahin”. Laging sa PC na ito ang pagproseso. Hindi nire-recompress nang may bawas ang larawan, at kinokopya ang audio nang walang pagbabago.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Magbukas ng video sa gallery o viewer at pindutin ang “Pagandahin”. Ginagawa ang pagproseso sa PC na pinili sa “PC na magpoproseso”. Hindi nire-recompress nang may bawas ang larawan, at kinokopya ang audio nang walang pagbabago.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Pagpapahiram ng GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Ipahiram ang GPU ng PC na ito sa ibang PC</x:String>
-  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Nagpapalaki ng mga larawan para sa mga PC na pinayagan mo habang tumatakbo ang Kiriha. Hindi sine-save sa file ang mga natanggap na larawan. Kung magtanong ang Windows Firewall, payagan ang access.</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Nagpapalaki ng mga larawan at nagpapaganda ng mga video para sa mga PC na pinayagan mo habang tumatakbo ang Kiriha. Hindi sine-save sa file ang mga natanggap na larawan. Nasa pansamantalang file lang ang mga video habang pinoproseso, at binubura pagkatapos. Kung magtanong ang Windows Firewall, payagan ang access.</x:String>
   <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">Tumatanggap ng mga kahilingan (pangalan ng PC na ito: {0})</x:String>
   <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Hindi masimulan ang pagtanggap ng mga kahilingan: {0}</x:String>
   <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">Mga pinayagang PC</x:String>
@@ -596,4 +610,35 @@ Mananatili ang orihinal, at ise-save ang resulta sa parehong folder nang walang 
   <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Ang pangalan ay dapat 1 hanggang 64 na character at hindi maaaring maglaman ng mga character na hindi pinapayagan sa pangalan ng file.</x:String>
   <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">Ang extension ay dapat 1 hanggang 16 na character (halimbawa, md) at hindi maaaring maglaman ng tuldok, espasyo, o mga character na hindi pinapayagan sa pangalan ng file.</x:String>
   <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">May item na para sa extension na {0}.</x:String>
+  <x:String x:Key="Text.VideoEnhance.OnCpu" xml:space="preserve">Hindi magamit ang GPU, kaya CPU ang ginagamit. Mas matagal ito.</x:String>
+  <x:String x:Key="Text.Shell.NameSkipped" xml:space="preserve">Nilaktawan dahil babasahin ang pangalan bilang ibang item: {0}</x:String>
+  <x:String x:Key="Text.Shell.AuthenticationDenied" xml:space="preserve">Itinigil dahil tinanggihan ng shared folder ang pag-sign in: {0}</x:String>
+  <x:String x:Key="Text.FileOperation.ExitConfirmation" xml:space="preserve">May isinasagawang operasyon sa file. Maaantala ito kapag lumabas. Lumabas?</x:String>
+  <x:String x:Key="Text.Update.FileOperationRunning" xml:space="preserve">May isinasagawang operasyon sa file. Irerestart ng pag-update ang Kiriha at maaantala ito, kaya tumingin muli pagkatapos.</x:String>
+  <x:String x:Key="Text.Update.WaitingForFileOperation" xml:space="preserve">Magsisimula ang update kapag natapos ang operasyon sa file</x:String>
+  <x:String x:Key="Text.Startup.Detail.Internal" xml:space="preserve">Nabigo ang isang panloob na pagsusuri.</x:String>
+  <x:String x:Key="Text.Startup.Detail.Busy" xml:space="preserve">Naubos ang oras sa paghihintay sa isa pang proseso ng Kiriha o Setup. Isara ito at subukan muli.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LinkedPath" xml:space="preserve">Hindi magagamit ang lokasyong ito dahil dumadaan ito sa isang link (junction o symbolic link):
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFolder" xml:space="preserve">May file kung saan dapat ay folder. Suriin ito at subukan muli:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFile" xml:space="preserve">May folder kung saan dapat ay file. Suriin ito at subukan muli:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.DuplicateData" xml:space="preserve">Hindi makapagpatuloy dahil may luma at bagong data. Suriin ang laman ng mga lokasyong ito:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.SourceChanged" xml:space="preserve">Nagbago ang orihinal na data habang inililipat. Isara ang mga program na gumagamit ng folder na ito at subukan muli:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.RegistrationUnverified" xml:space="preserve">Hindi ma-verify ang bagong lokasyon ng pag-install. Nasa dating lokasyon pa rin ang iyong data. Patakbuhing muli ang Setup.</x:String>
+  <x:String x:Key="Text.Startup.Detail.AppNotExited" xml:space="preserve">Tumatakbo pa ang Kiriha. Isara ito at patakbuhing muli ang Setup.</x:String>
+  <x:String x:Key="Text.Startup.Detail.UpdaterRunning" xml:space="preserve">Hindi inilipat ang data dahil may tumatakbo pang update. Subukan muli pagkatapos ng update.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LegacyInstall" xml:space="preserve">May natitirang dating pag-install. Patakbuhin muna ang Setup nang hindi tinutukoy ang lokasyon ng pag-install.</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallerExit" xml:space="preserve">Nagsara ang installer na may code {0}. Patakbuhing muli ang parehong Setup. Ang inilipat na app ay nasa Kiriha\App\current.</x:String>
+  <x:String x:Key="Text.Startup.Detail.RestartFailed" xml:space="preserve">Hindi masimulan ang Kiriha pagkatapos ilipat ang data. Buksan ito mula sa Start menu.</x:String>
+  <x:String x:Key="Text.A11y.ResizeSidebar" xml:space="preserve">Baguhin ang lapad ng pane ng nabigasyon</x:String>
+  <x:String x:Key="Text.A11y.ResizeFilmstrip" xml:space="preserve">Baguhin ang taas ng filmstrip</x:String>
+  <x:String x:Key="Text.A11y.ResizePreview" xml:space="preserve">Baguhin ang lapad ng pane ng preview</x:String>
+  <x:String x:Key="Text.Settings.DefaultView.SortOrder" xml:space="preserve">Pagkakasunod ng pag-uuri</x:String>
+  <x:String x:Key="Text.Startup.Detail.InvalidArguments" xml:space="preserve">Di-wastong argument ng setup: {0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallOverlap" xml:space="preserve">Nagsasapawan ang lokasyon ng pag-install at ang iyong data o backup nito. Pumili ng ibang lokasyon:
+{0}</x:String>
 </ResourceDictionary>

@@ -98,6 +98,170 @@ internal static partial class ShellContextMenuService
     /// <summary>CMIC_MASK_UNICODE。立てると *W フィールドが使われる。</summary>
     private const uint CmicMaskUnicode = 0x0000_4000;
 
+    /// <summary>Shell の機能へ渡せなかった項目を知らせる先。第 2 引数は認証の拒否のエラー番号（拒否でなければ 0）。</summary>
+    internal static Action<IReadOnlyList<string>, int>? ReportProblem { get; set; }
+
+    /// <summary>解析名の解決。テストが認証の拒否を起こすためだけに差し替える。</summary>
+    internal delegate int ShellPathParser(string path, out nint pidl);
+
+    /// <summary>解析の結果。<paramref name="Pidls"/> は呼び出し側が解放する。認証の拒否なら空。</summary>
+    internal sealed record ShellParseResult(
+        List<nint> Pidls, List<string> Parsed, List<string> Skipped, int DenialCode);
+
+    /// <summary>
+    /// 複数パスを PIDL にする。別の項目になる名前はその項目だけを飛ばし、認証の拒否は残りを解析せずに打ち切る。
+    /// </summary>
+    internal static ShellParseResult ParsePaths(IReadOnlyList<string> paths, ShellPathParser? parse = null)
+    {
+        parse ??= ParseDisplayName;
+        var pidls = new List<nint>(paths.Count);
+        var parsed = new List<string>(paths.Count);
+        var skipped = new List<string>();
+        var checkedRoots = new HashSet<string>(WindowsPathIdentity.Instance);
+        var denial = 0;
+        foreach (var path in paths)
+        {
+            if (NetworkAuthenticationError.HasRecentAccessDenial(path))
+            {
+                denial = ProbeDenial(path);
+                if (denial != 0)
+                {
+                    break;
+                }
+            }
+
+            if (!FileOperationService.IsExactPath(path))
+            {
+                skipped.Add(path);
+                continue;
+            }
+
+            var hr = parse(path, out var pidl);
+            if (hr >= 0 && pidl != 0)
+            {
+                if (FileOperationService.HasTrimmableFolder(path) && !PidlMatchesPath(pidl, path))
+                {
+                    Marshal.FreeCoTaskMem(pidl);
+                    skipped.Add(path);
+                    continue;
+                }
+
+                pidls.Add(pidl);
+                parsed.Add(path);
+                continue;
+            }
+
+            Logger.Log($"Shell の項目を解決できません: HRESULT=0x{hr:X8}, path={path}", LogLevel.Warning);
+            var code = FileOperationService.ToErrorCode(hr);
+            if (NetworkAuthenticationError.IsDenialCode(code))
+            {
+                NetworkAuthenticationError.RecordAccessDenial(path, new IOException(path, hr));
+                denial = code;
+                break;
+            }
+
+            if (NetworkAuthenticationError.GetAccessRoot(path) is { } root && checkedRoots.Add(root)
+                && (denial = ProbeDenial(path)) != 0)
+            {
+                break;
+            }
+        }
+
+        if (denial != 0)
+        {
+            foreach (var pidl in pidls)
+            {
+                Marshal.FreeCoTaskMem(pidl);
+            }
+
+            pidls.Clear();
+            parsed.Clear();
+        }
+
+        if (denial != 0 || skipped.Count > 0)
+        {
+            ReportProblem?.Invoke(denial != 0 ? paths : skipped, denial);
+        }
+
+        return new ShellParseResult(pidls, parsed, skipped, denial);
+    }
+
+    private static int ProbeDenial(string path)
+    {
+        try
+        {
+            NetworkAuthenticationError.ThrowIfAccessDenied(path, automatic: true);
+            return 0;
+        }
+        catch (IOException ex) when (NetworkAuthenticationError.GetCode(ex) is { } code)
+        {
+            return code;
+        }
+    }
+
+    /// <summary>Shell の項目やメニューを出せる対象が 1 件でもあるか。共有へは触れない。</summary>
+    internal static bool HasShellTarget(IReadOnlyList<string> paths)
+        => paths.Count > 0
+           && !NetworkAuthenticationError.HasRecentAccessDenial(paths[0])
+           && paths.Any(FileOperationService.IsExactPath);
+
+    /// <summary>Shell へ渡した解析名が、書いたとおりの項目を指すか。</summary>
+    internal static bool IsExactTarget(string path)
+    {
+        if (!FileOperationService.IsExactPath(path))
+        {
+            return false;
+        }
+
+        if (!FileOperationService.HasTrimmableFolder(path) || ParseDisplayName(path, out var pidl) < 0 || pidl == 0)
+        {
+            return true;
+        }
+
+        try
+        {
+            return PidlMatchesPath(pidl, path);
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(pidl);
+        }
+    }
+
+    /// <summary>単独の項目を Shell へ渡さなかったことを知らせる。</summary>
+    internal static void ReportUnavailable(string path)
+    {
+        var denial = NetworkAuthenticationError.HasRecentAccessDenial(path) ? ProbeDenial(path) : 0;
+        Logger.Log($"Shell の機能を実行しませんでした: code={denial}, path={path}", LogLevel.Warning);
+        ReportProblem?.Invoke([path], denial);
+    }
+
+    private static int ParseDisplayName(string path, out nint pidl)
+        => SHParseDisplayName(path, 0, out pidl, 0, out _);
+
+    private static bool PidlMatchesPath(nint pidl, string path)
+    {
+        const uint SigdnFileSystemPath = 0x80058000;
+        if (SHGetNameFromIDList(pidl, SigdnFileSystemPath, out var name) < 0 || name == 0)
+        {
+            return false;
+        }
+
+        try
+        {
+            return WindowsPathIdentity.Instance.Equals(
+                Path.TrimEndingDirectorySeparator(Marshal.PtrToStringUni(name) ?? string.Empty),
+                Path.TrimEndingDirectorySeparator(path.Replace('/', '\\')));
+        }
+        finally
+        {
+            Marshal.FreeCoTaskMem(name);
+        }
+    }
+
+    [LibraryImport("shell32.dll")]
+    private static partial int SHGetNameFromIDList(nint idList, uint nameKind, out nint name);
+
     /// <summary>表示するシェルメニューに渡す QueryContextMenu フラグを作る。</summary>
     internal static uint CreateQueryContextMenuFlags(bool extendedVerbs)
         => CmfNormal | CmfCanRename | (extendedVerbs ? CmfExtendedVerbs : 0);
@@ -178,6 +342,12 @@ internal static partial class ShellContextMenuService
     /// </summary>
     public static bool InvokeVerb(nint hwnd, string path, string verb)
     {
+        if (!IsExactTarget(path))
+        {
+            ReportUnavailable(path);
+            return false;
+        }
+
         if (SHParseDisplayName(path, 0, out var pidl, 0, out _) < 0 || pidl == 0)
         {
             LogVerbFailure(verb, path, "SHParseDisplayName");
@@ -260,6 +430,12 @@ internal static partial class ShellContextMenuService
         if (hwnd == 0)
         {
             hwnd = GetActiveWindow();
+        }
+
+        if (!IsExactTarget(directoryPath))
+        {
+            ReportUnavailable(directoryPath);
+            return false;
         }
 
         var result = SHParseDisplayName(directoryPath, 0, out var pidl, 0, out _);
@@ -386,22 +562,15 @@ internal static partial class ShellContextMenuService
             return false;
         }
 
-        var pidls = new List<nint>(paths.Count);
+        var targets = ParsePaths(paths);
+        var pidls = targets.Pidls;
         try
         {
-            foreach (var path in paths)
-            {
-                if (SHParseDisplayName(path, 0, out var pidl, 0, out _) >= 0 && pidl != 0)
-                {
-                    pidls.Add(pidl);
-                }
-            }
-
             return pidls.Count > 0
                    && ShowForPidls(
                        hwnd, pidls, x, y,
                          [.. extraItems.Where(item => item is not null).Select(item => item!)],
-                         ResolveWorkingDirectory(paths[0], isBackground),
+                         ResolveWorkingDirectory(targets.Parsed[0], isBackground),
                          extendedVerbs,
                          isBackground,
                          onShellCommandInvoked,

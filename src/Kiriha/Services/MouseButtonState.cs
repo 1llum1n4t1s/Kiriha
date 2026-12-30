@@ -13,10 +13,16 @@ namespace Kiriha.Services;
 /// </summary>
 internal static partial class MouseButtonState
 {
+    private const int VkLButton = 0x01;
     private const int VkRButton = 0x02;
+    private const int SmSwapButton = 23;
 
-    /// <summary>右ボタンが物理的に押されているか。</summary>
-    public static bool IsRightButtonDown => (GetAsyncKeyState(VkRButton) & 0x8000) != 0;
+    /// <summary>副ボタン（通常は右ボタン）が物理的に押されているか。</summary>
+    public static bool IsRightButtonDown
+        => (GetAsyncKeyState(SecondaryButtonKey(GetSystemMetrics(SmSwapButton) != 0)) & 0x8000) != 0;
+
+    /// <summary>GetAsyncKeyState は物理ボタンを返すので、主ボタンを右にしている場合は左を見る。</summary>
+    internal static int SecondaryButtonKey(bool swapped) => swapped ? VkLButton : VkRButton;
 
     /// <summary>診断ログ用。OS から見た各マウスボタンの押下状態（L・R・M・X1・X2）を文字列にする。</summary>
     public static string Describe()
@@ -26,6 +32,9 @@ internal static partial class MouseButtonState
     private static int Down(int virtualKey) => (GetAsyncKeyState(virtualKey) & 0x8000) != 0 ? 1 : 0;
 
     private static int SyncDown(int virtualKey) => (GetKeyState(virtualKey) & 0x8000) != 0 ? 1 : 0;
+
+    [LibraryImport("user32.dll")]
+    private static partial int GetSystemMetrics(int index);
 
     [LibraryImport("user32.dll")]
     private static partial short GetKeyState(int virtualKey);

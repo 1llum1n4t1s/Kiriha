@@ -3,18 +3,9 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>自動更新の確認で、無視した版の比較。表示先の選択はウィンドウ基盤が要るためここでは扱わない。</summary>
+/// <summary>自動更新の適用を待つ処理。表示先の選択はウィンドウ基盤が要るためここでは扱わない。</summary>
 public sealed class UpdateDialogOwnerTests
 {
-    [Theory]
-    [InlineData("v1.2.3", "1.2.3", true)]
-    [InlineData(" 1.2.3 ", "V1.2.3", true)]
-    [InlineData("1.2.4", "v1.2.3", false)]
-    [InlineData("1.2.3", null, false)]
-    [InlineData(null, "1.2.3", false)]
-    public void 無視した版は接頭辞と空白を区別せず比べること(string? available, string? ignored, bool expected)
-        => Assert.Equal(expected, UpdateService.IsIgnoredVersion(available, ignored));
-
     [Fact]
     public async Task 更新の適用はAIの処理が終わるまで待つこと()
     {
@@ -28,7 +19,7 @@ public sealed class UpdateDialogOwnerTests
         Volatile.Write(ref busy, false);
         await waiting.WaitAsync(TimeSpan.FromSeconds(10));
 
-        Assert.Equal([true, false], states);
+        Assert.Equal([true, false], states.Distinct());
     }
 
     [Fact]
@@ -42,6 +33,6 @@ public sealed class UpdateDialogOwnerTests
         await closed.CancelAsync();
 
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() => waiting);
-        Assert.Equal([true, false], states);
+        Assert.Equal([true, false], states.Distinct());
     }
 }

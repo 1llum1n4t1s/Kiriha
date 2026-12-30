@@ -493,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Налаштуйте функції машинного навчання.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Збільшення зображень</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Використовувати збільшення з ML</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Зображення обробляються на цьому ПК або на вибраному ПК. Під час обробки на цьому ПК після ввімкнення вибрана модель завантажується.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Зображення та відео обробляються на цьому ПК або на вибраному ПК. Під час обробки на цьому ПК після ввімкнення вибрана модель завантажується.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Розмір завантаження</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Вимкнено</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Увімкнено</x:String>
@@ -529,7 +529,7 @@
   <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Додати ПК…</x:String>
   <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Видалити</x:String>
   <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Обробляти на цьому ПК, якщо інший ПК недоступний</x:String>
-  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Якщо вибрано інший ПК, оригінальне зображення надсилається на нього в зашифрованому вигляді, а готове зображення повертається. Використання пам’яті GPU визначається налаштуванням на тому ПК.</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Якщо вибрано інший ПК, оригінальне зображення або відео надсилається на нього в зашифрованому вигляді, а готовий результат повертається. Використання пам’яті GPU визначається налаштуванням на тому ПК.</x:String>
   <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Покращення відео</x:String>
   <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Покращити</x:String>
   <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Збільшити відео вдвічі, подвоїти частоту кадрів, якщо вона не вища за 30 к/с, і зберегти в окремий файл</x:String>
@@ -547,6 +547,20 @@
 
 Оригінал залишиться, а результат буде збережено в тій самій папці зі стисненням без втрат (FFV1 у MKV). Kiriha і стандартні програвачі Windows його не відтворюють, відкрийте його у VLC або подібній програмі. Довгі відео обробляються багато годин.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Вільного місця може не вистачити.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
+Відео буде надіслано на {2} і покращено там.
+Тип відео: {3}
+
+Оригінал залишиться, а результат буде збережено в тій самій папці зі стисненням без втрат (FFV1 у MKV). Kiriha і стандартні програвачі Windows його не відтворюють, відкрийте його у VLC або подібній програмі. Довгі відео обробляються багато годин. Готове відео набагато більше за оригінал, тому його отримання теж займе час.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">На {0} може не вистачити вільного місця.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">Не вдалося підключитися до {0}, тому відео буде оброблено на цьому ПК.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">Надсилання відео на {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteDownloading" xml:space="preserve">{0} завантажує потрібні файли… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessing" xml:space="preserve">Покращення {1} на {0}… {2:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessingRemaining" xml:space="preserve">Покращення {1} на {0}… {2:P0} (залишилося близько {3})</x:String>
+  <x:String x:Key="Text.VideoEnhance.Receiving" xml:space="preserve">Отримання відео з {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonSending" xml:space="preserve">Надсилання {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonReceiving" xml:space="preserve">Отримання {0:P0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Збережено: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Не вдалося покращити відео: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Цей формат відео не підтримується (відео HDR і відео з прозорістю перетворити не можна).</x:String>
@@ -562,10 +576,10 @@
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Тип відео</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Зйомка / загальне</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Аніме / ілюстрація</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Відкрийте відео в галереї або переглядачі й натисніть «Покращити». Обробка завжди виконується на цьому ПК. Зображення не перестискається з втратами, звук копіюється без змін.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Відкрийте відео в галереї або переглядачі й натисніть «Покращити». Обробка виконується на ПК, вибраному в розділі «ПК для обчислень». Зображення не перестискається з втратами, звук копіюється без змін.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Надання GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Надавати GPU цього ПК іншим ПК</x:String>
-  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Збільшує зображення для дозволених ПК, поки працює Kiriha. Отримані зображення не зберігаються у файли. Якщо брандмауер Windows запитає підтвердження, дозвольте доступ.</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Збільшує зображення й покращує відео для дозволених ПК, поки працює Kiriha. Отримані зображення не зберігаються у файли. Відео зберігаються в тимчасових файлах лише під час обробки, а потім видаляються. Якщо брандмауер Windows запитає підтвердження, дозвольте доступ.</x:String>
   <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">Приймання запитів увімкнено (ім’я цього ПК: {0})</x:String>
   <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Не вдалося почати приймання запитів: {0}</x:String>
   <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">Дозволені ПК</x:String>
@@ -596,4 +610,35 @@
   <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Відображувана назва має містити від 1 до 64 символів і не може містити символи, недопустимі в іменах файлів.</x:String>
   <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">Розширення має містити від 1 до 16 символів (наприклад, md) і не може містити крапку, пробіл чи символи, недопустимі в іменах файлів.</x:String>
   <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Елемент для розширення {0} уже існує.</x:String>
+  <x:String x:Key="Text.VideoEnhance.OnCpu" xml:space="preserve">Графічний процесор недоступний, тому використовується ЦП. Це триватиме значно довше.</x:String>
+  <x:String x:Key="Text.Shell.NameSkipped" xml:space="preserve">Пропущено, оскільки назву було б прочитано як інший елемент: {0}</x:String>
+  <x:String x:Key="Text.Shell.AuthenticationDenied" xml:space="preserve">Зупинено, оскільки спільна папка відхилила вхід: {0}</x:String>
+  <x:String x:Key="Text.FileOperation.ExitConfirmation" xml:space="preserve">Виконується операція з файлами. Вихід перерве її. Вийти?</x:String>
+  <x:String x:Key="Text.Update.FileOperationRunning" xml:space="preserve">Виконується операція з файлами. Оновлення перезапустить Kiriha та перерве її, тому перевірте знову після завершення.</x:String>
+  <x:String x:Key="Text.Update.WaitingForFileOperation" xml:space="preserve">Оновлення почнеться після завершення операції з файлами</x:String>
+  <x:String x:Key="Text.Startup.Detail.Internal" xml:space="preserve">Внутрішню перевірку не пройдено.</x:String>
+  <x:String x:Key="Text.Startup.Detail.Busy" xml:space="preserve">Час очікування іншого процесу Kiriha або програми встановлення минув. Закрийте його та повторіть спробу.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LinkedPath" xml:space="preserve">Це розташування не можна використовувати, оскільки шлях проходить через посилання (точку з’єднання або символічне посилання):
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFolder" xml:space="preserve">На місці папки розташовано файл. Перевірте його та повторіть спробу:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFile" xml:space="preserve">На місці файлу розташовано папку. Перевірте її та повторіть спробу:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.DuplicateData" xml:space="preserve">Неможливо продовжити, оскільки є і старі, і нові дані. Перевірте вміст цих розташувань:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.SourceChanged" xml:space="preserve">Під час перенесення вихідні дані змінилися. Закрийте програми, які використовують цю папку, і повторіть спробу:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.RegistrationUnverified" xml:space="preserve">Не вдалося перевірити нове розташування встановлення. Ваші дані залишаються в попередньому розташуванні. Запустіть програму встановлення ще раз.</x:String>
+  <x:String x:Key="Text.Startup.Detail.AppNotExited" xml:space="preserve">Kiriha досі працює. Закрийте програму та знову запустіть програму встановлення.</x:String>
+  <x:String x:Key="Text.Startup.Detail.UpdaterRunning" xml:space="preserve">Дані не переміщено, оскільки оновлення ще триває. Повторіть спробу після його завершення.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LegacyInstall" xml:space="preserve">Залишилося попереднє встановлення. Спочатку запустіть програму встановлення без зазначення розташування.</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallerExit" xml:space="preserve">Інсталятор завершив роботу з кодом {0}. Запустіть ту саму програму встановлення ще раз. Переміщений застосунок збережено в Kiriha\App\current.</x:String>
+  <x:String x:Key="Text.Startup.Detail.RestartFailed" xml:space="preserve">Не вдалося запустити Kiriha після перенесення даних. Відкрийте програму з меню «Пуск».</x:String>
+  <x:String x:Key="Text.A11y.ResizeSidebar" xml:space="preserve">Змінити ширину області переходів</x:String>
+  <x:String x:Key="Text.A11y.ResizeFilmstrip" xml:space="preserve">Змінити висоту смуги кадрів</x:String>
+  <x:String x:Key="Text.A11y.ResizePreview" xml:space="preserve">Змінити ширину області попереднього перегляду</x:String>
+  <x:String x:Key="Text.Settings.DefaultView.SortOrder" xml:space="preserve">Порядок сортування</x:String>
+  <x:String x:Key="Text.Startup.Detail.InvalidArguments" xml:space="preserve">Неприпустимий аргумент встановлення: {0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallOverlap" xml:space="preserve">Розташування встановлення перетинається з даними користувача або їх резервною копією. Виберіть інше розташування:
+{0}</x:String>
 </ResourceDictionary>

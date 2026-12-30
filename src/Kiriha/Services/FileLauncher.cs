@@ -12,9 +12,17 @@ internal static class FileLauncher
     /// 作業フォルダーはエクスプローラーと同じくファイルのある場所にする。省略すると Kiriha 自身の
     /// 作業フォルダーを継ぐため、隣のファイルを相対パスで読むバッチなどが失敗する。
     /// </summary>
-    internal static ProcessStartInfo CreateStartInfo(string path) => new(path)
+    internal static ProcessStartInfo CreateStartInfo(string path)
     {
-        UseShellExecute = true,
-        WorkingDirectory = ShellContextMenuService.ResolveWorkingDirectory(path) ?? "",
-    };
+        if (!ShellContextMenuService.IsExactTarget(path))
+        {
+            throw new IOException(LocalizationService.Text("Text.Shell.NameSkipped", Path.GetFileName(path)));
+        }
+
+        return new ProcessStartInfo(path)
+        {
+            UseShellExecute = true,
+            WorkingDirectory = ShellContextMenuService.ResolveWorkingDirectory(path) ?? "",
+        };
+    }
 }

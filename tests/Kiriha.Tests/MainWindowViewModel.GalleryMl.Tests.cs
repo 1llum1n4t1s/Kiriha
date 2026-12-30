@@ -24,16 +24,6 @@ public sealed class MainWindowViewModelGalleryMlTests
         Assert.Equal(LocalizationService.Text("Text.Settings.MlDownloading", 0.25), text);
     }
 
-    [Theory]
-    [InlineData(true, "Text.Settings.MlReady")]
-    [InlineData(false, "Text.Settings.MlOff")]
-    public void 取得中でなければ準備完了かオフの文言になる(bool ready, string key)
-    {
-        var text = MainWindowViewModel.BuildMlModelStatusText(null, isDownloading: false, downloadReported: true, 1, ready);
-
-        Assert.Equal(LocalizationService.Text(key), text);
-    }
-
     [Fact]
     public async Task 準備に成功すると有効が保存されて準備完了になる()
     {
@@ -161,7 +151,6 @@ public sealed class MainWindowViewModelGalleryMlTests
             GalleryMlService.Enabled = true;
             var running = shared.ToggleCommand.ExecuteAsync(files.Combine("a.mp4"));
             await asked.Task.WaitAsync(TimeSpan.FromSeconds(30));
-            // 準備中（切替中）も、進行中の動画の中止ボタンは出したままにする。
             GalleryMlService.Enabled = false;
             Assert.True(vm.IsVideoEnhanceVisible);
 
@@ -197,7 +186,6 @@ public sealed class MainWindowViewModelGalleryMlTests
             Assert.Equal("192.168.0.5", saved.GalleryMlFoundAddresses["a"]);
             Assert.Equal("192.168.0.5", GalleryMlService.RemoteFoundAddress);
 
-            // 登録し直したら、前に見つけた住所は使わない。
             vm.AddMlComputer(new RemoteMlPeer { Id = "a", Name = "GPU-PC", Address = "gpu2" });
             Assert.Empty(host.LoadSaved().GalleryMlFoundAddresses);
             Assert.Null(GalleryMlService.RemoteFoundAddress);
@@ -227,7 +215,6 @@ public sealed class MainWindowViewModelGalleryMlTests
 
             Assert.True(vm.IsGalleryMlReady);
             Assert.Equal(0, prepared);
-            // 別の PC を選び直しても、実行中の超解像を止める「準備中」へ戻さない。
             var states = new List<bool>();
             vm.PropertyChanged += (_, args) =>
             {

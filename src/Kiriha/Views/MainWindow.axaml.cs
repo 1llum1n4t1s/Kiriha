@@ -123,14 +123,11 @@ public partial class MainWindow : Window
         InitializeComponent();
         UpdateMaximizeRestoreGlyph(WindowState);
 
-        // DnD 受け入れ（DragDrop.AllowDrop を立てた要素からバブルしてくる）
         AddHandler(DragDrop.DragEnterEvent, OnDragOver);
         AddHandler(DragDrop.DragOverEvent, OnDragOver);
         AddHandler(DragDrop.DragLeaveEvent, OnDragLeave);
         AddHandler(DragDrop.DropEvent, OnDrop);
 
-        // ListBoxItem は選択処理で PointerPressed を Handled 済みにするため、ファイル一覧と
-        // サイドバーのドラッグ開始は Window のトンネル経路で先に記録する。
         AddHandler(PointerPressedEvent, DragSource_PointerPressed,
             RoutingStrategies.Tunnel, handledEventsToo: true);
         AddHandler(PointerPressedEvent, DismissPathEditing_PointerPressed,
@@ -142,64 +139,40 @@ public partial class MainWindow : Window
         AddHandler(PointerCaptureLostEvent, MarqueeSelection_PointerCaptureLost, handledEventsToo: true);
         AddHandler(PointerCaptureLostEvent, ReorderDrag_PointerCaptureLost, handledEventsToo: true);
 
-        // ファイル一覧のダブルクリック（FileListOpen_PointerPressed の説明を参照。
-        // DoubleTapped ジェスチャは行内要素の差し替えで不発になるため使わない）
         AddHandler(PointerPressedEvent, FileListOpen_PointerPressed,
             RoutingStrategies.Bubble, handledEventsToo: true);
 
-        // 一覧の項目を押し直して選択を外した場合の通知。ListBox の処理が終わった後に見る。
         AddHandler(PointerPressedEvent, FileListDeselect_Input, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(PointerReleasedEvent, FileListDeselect_Input, RoutingStrategies.Bubble, handledEventsToo: true);
         AddHandler(KeyDownEvent, FileListDeselect_Input, RoutingStrategies.Bubble, handledEventsToo: true);
-        // チェックボックスはスペースキーを離したときに切り替わる。
         AddHandler(KeyUpEvent, FileListDeselect_Input, RoutingStrategies.Bubble, handledEventsToo: true);
 
-        // 再読み込み・表示モード切替・タブ再選択後の複数選択復元
         TabViewModel.SelectionRestoreRequested += OnTabSelectionRestoreRequested;
 
-        // 上の階層へ戻ったとき・先頭一致ジャンプのスクロール（スクロールは ListBox 側の機能）
         TabViewModel.RevealEntryRequested += OnTabRevealEntryRequested;
 
-        // 切り取り / コピーの結果トースト
         TabViewModel.ToastRequested += OnTabToastRequested;
 
-        // 削除が使用中エラーで失敗したとき、ロック中プロセスを閉じて続行するかの確認
         DeleteWorkflow.DeleteLockedByProcessRequested += OnTabDeleteLockedByProcessRequested;
 
-        // 削除が最終的に失敗し、シェルも理由を出していないときの通知ダイアログ
         DeleteWorkflow.DeleteFailureReported += OnTabDeleteFailureReported;
 
-        // Shell で削除できない名前が NUL の項目を、Shell へ渡す前に確認して完全削除へ進めるか
         DeleteWorkflow.PermanentDeleteRequested += OnTabPermanentDeleteRequested;
 
-        // アクセス拒否のフォルダーを、Explorer と同じく確認のうえ権限を取得して開く
         TabViewModel.FolderAccessRequested += OnTabFolderAccessRequested;
 
-        // 移動で一覧を作り直したあとのキーボードフォーカス復帰
         TabViewModel.NavigationCompleted += OnTabNavigationCompleted;
         TabViewModel.DisplayRefreshStarting += OnDisplayRefreshStarting;
         TabViewModel.DisplayRefreshCompleted += OnDisplayRefreshCompleted;
 
-        // ギャラリー表示の出入りに伴うキーボードフォーカスの当て直し
         TabViewModel.GalleryTransitioned += OnTabGalleryTransitioned;
 
-        // ギャラリー表示からの Esc 復帰。ListBox が Escape を内部処理（選択解除）で消費するため、
-        // トンネル段階で先に拾う。テキスト入力中（検索・パス編集）は各自の Esc 処理を優先する。
         AddHandler(KeyDownEvent, GalleryEscape_KeyDown, RoutingStrategies.Tunnel);
 
-        // ギャラリー中の矢印キーもトンネル段階で拾い、スライダー操作後も画像送りを使えるようにする。
-        // コントロールバーの倍率・ガンマ・シーク・音量スライダーにフォーカスがあると、
-        // Slider が矢印キーを値の増減として消費してしまい、
-        // バブル段階の GalleryImage_KeyDown / FileList_KeyDown まで届かないため。
         AddHandler(KeyDownEvent, GalleryArrows_KeyDown, RoutingStrategies.Tunnel);
 
-        // 一覧とツリーは Alt 付きでも方向キーと Home を標準の移動・開閉として消費するため、
-        // 履歴の戻る / 進む、上へ、ホームへはトンネル段階で先に拾う。
         AddHandler(KeyDownEvent, ListAltNavigation_KeyDown, RoutingStrategies.Tunnel);
 
-        // ListBoxItem が選択処理で PointerPressed を Handled 済みにするため、
-        // 通常のバブル購読（XAML の PointerPressed="..."）ではタブの並べ替え開始を検知できない。
-        // handledEventsToo: true で Handled 後も確実に拾う。
         VerticalTabsListBox.AddHandler(PointerPressedEvent, Tabs_PointerPressed, handledEventsToo: true);
         AddHandler(PointerPressedEvent, DetailColumn_PointerPressed, handledEventsToo: true);
         AddHandler(PointerMovedEvent, DetailColumn_PointerMoved, handledEventsToo: true);
@@ -224,8 +197,6 @@ public partial class MainWindow : Window
                     }
                     else if (args.PropertyName == nameof(MainWindowViewModel.IsGalleryFullScreen))
                     {
-                        // 解除経路（Esc・✕・タブ切り替え）が複数あるため、ウィンドウ状態の反映は
-                        // プロパティ側へ一本化する。
                         ApplyGalleryFullScreen(vm.IsGalleryFullScreen);
                     }
                     else if (args.PropertyName is nameof(MainWindowViewModel.OptSharpenGallery)
@@ -240,17 +211,12 @@ public partial class MainWindow : Window
                     else if (args.PropertyName == nameof(MainWindowViewModel.SelectedTab))
                     {
                         UpdateGallerySidebarWidth();
-                        // 設定タブでアイコンセットを切り替えた後にタブへ戻った場合など、
-                        // 表示済みの行へ Windows アイコンを確実に読み込む（レイアウト確定後に実行）
                         Dispatcher.UIThread.Post(() => LoadRealizedWindowsIcons(vm), DispatcherPriority.Background);
                         if (vm.SelectedTab is { Selection.Count: > 1 } selectedTab)
                         {
                             QueueSelectionRestore(selectedTab, selectedTab.Selection);
                         }
 
-                        // 前のタブの一覧ごとフォーカスが消えるため、新しいタブの一覧へ当て直す。
-                        // 判定はここで同期的に行う（切替後はフォーカスの出所が分からなくなる）。
-                        // タブ一覧やサイドバーをクリックして切り替えた場合はそちらに残るので奪わない。
                         if (vm.SelectedTab is { IsGalleryView: false } && IsKeyboardFocusLostOrInFileList())
                         {
                             FocusFileList();
@@ -259,15 +225,10 @@ public partial class MainWindow : Window
                 };
             }
         };
-        // Opened はトレイ格納からの Show() 復元でも再発火するため、初回起動時の
-        // サイドバー更新は最初の1回だけに限定する（購読解除して多重実行を防ぐ）。
         EventHandler? onFirstOpened = null;
         onFirstOpened = (_, _) =>
         {
             Opened -= onFirstOpened;
-            // 最大化状態で復元した場合、ウィンドウを作る前に書いた WindowDecorations は
-            // プラットフォーム側へ届かない（実測: 枠ぶん 7px はみ出した 2062x1118 のまま）。
-            // ハンドルができたここでもう一度そろえる。
             ApplyWindowDecorations(WindowState);
             if (TryGetPlatformHandle() is { } handle)
             {
@@ -277,8 +238,6 @@ public partial class MainWindow : Window
         };
         Opened += onFirstOpened;
 
-        // 非アクティブのまま一定時間たったら、ヒープを圧縮して作業セットを OS へ返す。
-        // 動画・スライドショーの再生中とギャラリー超解像の処理中は見送る（述語は UI スレッドで評価される）。
         var memoryTrimmer = _memoryTrimmer = new Services.BackgroundMemoryTrimmer(() =>
             Services.GalleryMlService.IsProcessing
             || (_mediaViewer?.ViewModel is { } viewer && (viewer.IsSlideshow || viewer.Video.IsVideoPlaying))
@@ -287,9 +246,6 @@ public partial class MainWindow : Window
         Closed += (_, _) => memoryTrimmer.Dispose();
         ScalingChanged += OnGalleryScalingChanged;
 
-        // ウィンドウ復帰時: 貼り付け活性の再評価 + 切り取り表示の再同期 + PC ビューのドライブ情報更新。
-        // エクスプローラー側で別の切り取り/コピーが行われても、Kiriha に戻った時点で半透明表示が
-        // 実際のクリップボード状態に追従する（古い「切り取り中」表示が残らない）。
         Activated += (_, _) =>
         {
             UseAsFileOperationOwner(this);
@@ -299,7 +255,6 @@ public partial class MainWindow : Window
             if (ViewModel?.SelectedTab is { IsSettingsTab: false } tab
                 && tab.CurrentPath == FileSystemService.ComputerPath)
             {
-                // 利用者が頼んだ読み直しではないので、確定したばかりの移動を打ち消さない。
                 tab.ReloadForExternalChange();
             }
         };
@@ -317,8 +272,6 @@ public partial class MainWindow : Window
 
     private MainWindowViewModel? ViewModel => DataContext as MainWindowViewModel;
 
-    // ===== ウィンドウサイズの復元 / 保存 =====
-
     /// <summary>初回表示より前に保存済みのサイズ・位置・最大化状態を適用する。</summary>
     public void ApplySavedWindowPlacementBeforeShow()
     {
@@ -327,7 +280,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 「ウィンドウのサイズと位置を保存する」が OFF なら復元せず、XAML 既定のサイズ・位置で起動する。
         if (!vm.OptRememberWindowBounds)
         {
             return;
@@ -339,9 +291,6 @@ public partial class MainWindow : Window
             Height = size.Height;
         }
 
-        // 最大化で終了した場合は、通常時の復元座標とは別に保存したモニターを優先する。
-        // 最大化ウィンドウだけを別モニターへ移動しても通常座標は変わらないため、通常座標だけを
-        // 基準にすると再起動後に元のモニターで最大化されてしまう。
         MonitorWorkingArea? maximizedWorkingArea = null;
         if (vm.SavedWindowMaximized
             && vm.SavedWindowMonitorWorkingArea is { } savedMonitor
@@ -355,14 +304,9 @@ public partial class MainWindow : Window
             maximizedWorkingArea = resolvedMonitor;
         }
 
-        // 外部モニターを外した等でモニター構成が変わっていた場合、保存位置をそのまま復元すると
-        // ウィンドウが画面外に開いて見失うことがあるため、現在接続中のどれかの画面に
-        // タイトルバー付近が収まる場合のみ復元する（収まらなければ既定の起動位置に任せる）。
         PixelPoint? initialPosition = null;
         if (maximizedWorkingArea is { } wa)
         {
-            // 最大化先を OS に確実に認識させるため、最大化前の通常ウィンドウを対象モニター内へ置く。
-            // 端から少し内側なら解像度や DPI が異なるモニターでも確実にその画面へ所属する。
             initialPosition = new PixelPoint(wa.X + Math.Min(80, wa.Width / 4),
                 wa.Y + Math.Min(80, wa.Height / 4));
         }
@@ -383,8 +327,6 @@ public partial class MainWindow : Window
             WindowState = WindowState.Maximized;
         }
 
-        // OnPropertyChanged 経由の反映は ViewModel がまだ載っていない時点でも起こりうるので、
-        // 復元直後にここでも一度そろえておく。
         ApplyWindowDecorations(WindowState);
         vm.IsWindowMaximized = WindowState is WindowState.Maximized or WindowState.FullScreen;
     }
@@ -400,18 +342,14 @@ public partial class MainWindow : Window
 
         if (change.Property == WindowStateProperty && change.NewValue is WindowState state)
         {
-            // 最小化中は Win32 が Position をセンチネル値 (-32000,-32000) で返すため、
-            // 最小化に入る直前の最大化状態を覚えておき、閉じるときの保存に使う。
             if (state != WindowState.Minimized)
             {
                 _stateBeforeHide = state;
-                // 全画面は、入る前が最大化だったかを引き継ぐ。
                 _lastKnownMaximized = state == WindowState.Maximized
                     || (state == WindowState.FullScreen && _stateBeforeFullScreen == WindowState.Maximized);
             }
             else if (ViewModel is { OptMinimizeToTray: true })
             {
-                // 「最小化時にタスクトレイに格納する」ON: タスクバーからも消し、トレイアイコンのみにする（Discord 相当）。
                 Hide();
             }
 
@@ -419,7 +357,6 @@ public partial class MainWindow : Window
             UpdateMaximizeRestoreGlyph(state);
             if (ViewModel is { } vm)
             {
-                // 最大化中はギャラリーの余白・角丸・輪郭を落として画面の端まで使う
                 vm.IsWindowMaximized = state is WindowState.Maximized or WindowState.FullScreen;
             }
         }
@@ -439,10 +376,8 @@ public partial class MainWindow : Window
 
     private void UpdateGallerySidebarWidth()
     {
-        // 生成フィールドを直接使う（名前検索は不要）。InitializeComponent 前の呼び出しに備えて null 判定は残す。
         if (VerticalTabStrip is { } strip)
         {
-            // 幅の設定は保ち、ギャラリー中だけ再生操作に必要な領域を確保する。
             strip.MaxWidth = ViewModel?.SelectedTab?.IsGalleryView == true
                 ? Math.Max(MainWindowViewModel.MinVerticalTabWidth, Bounds.Width - 360)
                 : double.PositiveInfinity;
@@ -468,8 +403,8 @@ public partial class MainWindow : Window
     internal static string GetMaximizeRestoreGlyph(WindowState state)
         => state == WindowState.Maximized ? RestoreGlyph : MaximizeGlyph;
 
-    private bool _confirmingMlExit;
-    private bool _mlExitConfirmed;
+    private bool _confirmingExit;
+    private bool _exitConfirmed;
 
     private Services.BackgroundMemoryTrimmer? _memoryTrimmer;
 
@@ -478,16 +413,15 @@ public partial class MainWindow : Window
 
     protected override void OnClosing(WindowClosingEventArgs e)
     {
-        if (!_mlExitConfirmed && GalleryMlService.IsProcessing)
+        if (!_exitConfirmed
+            && ExitConfirmationKey(GalleryMlService.IsProcessing, FileOperationService.IsRunning) is { } key)
         {
             e.Cancel = true;
-            if (!_confirmingMlExit) _ = ConfirmMlExitAsync();
+            if (!_confirmingExit) _ = ConfirmExitAsync(key);
             base.OnClosing(e);
             return;
         }
 
-        // ビューアーが残るとプロセスが終わらない（ShutdownMode が既定のため）ので、
-        // 終了が確定したここで閉じる。ビューアー自身の保存は Closing で走る。
         _mediaViewer?.CloseNow();
         SaveSession();
         base.OnClosing(e);
@@ -512,7 +446,6 @@ public partial class MainWindow : Window
         }
         else if (WindowState == WindowState.FullScreen)
         {
-            // 全画面の寸法は通常サイズにしない。通常表示から入ったときは、入る直前の寸法を保存する。
             if (_stateBeforeFullScreen == WindowState.Normal && _boundsBeforeFullScreen is { } normal)
             {
                 ViewModel?.SaveWindowBounds(normal.Width, normal.Height, normal.Position.X, normal.Position.Y,
@@ -545,21 +478,27 @@ public partial class MainWindow : Window
         return parts.Confirmed && !cancellationToken.IsCancellationRequested;
     }
 
-    private async Task ConfirmMlExitAsync()
+    /// <summary>終了の前に尋ねる文言のキー。尋ねる理由が無ければ null。両方のときは AI の文面で 1 回だけ尋ねる。</summary>
+    internal static string? ExitConfirmationKey(bool mlProcessing, bool fileOperationRunning)
+        => mlProcessing ? "Text.Gallery.MlExitConfirmation"
+            : fileOperationRunning ? "Text.FileOperation.ExitConfirmation"
+            : null;
+
+    private async Task ConfirmExitAsync(string key)
     {
-        _confirmingMlExit = true;
+        _confirmingExit = true;
         try
         {
             if (await ConfirmAsync(LocalizationService.Text("Text.Tray.Exit"),
-                LocalizationService.Text("Text.Gallery.MlExitConfirmation"),
+                LocalizationService.Text(key),
                 LocalizationService.Text("Text.Tray.Exit"), cancelByDefault: true))
             {
-                _mlExitConfirmed = true;
+                _exitConfirmed = true;
                 try { Close(); }
-                finally { _mlExitConfirmed = false; }
+                finally { _exitConfirmed = false; }
             }
         }
-        finally { _confirmingMlExit = false; }
+        finally { _confirmingExit = false; }
     }
 
     protected override void OnClosed(EventArgs e)
@@ -570,8 +509,6 @@ public partial class MainWindow : Window
         base.OnClosed(e);
     }
 
-    // ===== タスクトレイ =====
-
     /// <summary>タスクトレイに格納された状態から、最小化前の状態（通常 / 最大化 / 全画面）に復元して最前面に出す。</summary>
     public void RestoreFromTray()
     {
@@ -581,11 +518,8 @@ public partial class MainWindow : Window
         Activate();
     }
 
-    // ===== キーボードショートカット / マウスの戻る・進むボタン =====
-
     protected override void OnKeyDown(KeyEventArgs e)
     {
-        // 開いたドロップダウンが使わなかったキー（Delete など）も、背後のファイル操作へ回さない
         if (ViewModel is not { } vm
             || MediaViewerWindow.IsForOpenDropDown(e.Source, FocusManager?.GetFocusedElement()))
         {
@@ -594,13 +528,11 @@ public partial class MainWindow : Window
         }
 
         var tab = vm.SelectedTab;
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var ctrl = ShortcutKeys.IsControl(e.KeyModifiers);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
+        var altOnly = ShortcutKeys.IsAlt(e.KeyModifiers);
 
-        // ファイル一覧にフォーカスがある時は FileList_KeyDown が先に処理して消費するため、ここは
-        // アドレスバーやサイドバー等フォーカスが別の場所にある時のフォールバック（エクスプローラーは
-        // どこにフォーカスがあってもウィンドウ内であれば効く）。
         if (TryHandleFileOperationKey(tab, e))
         {
             e.Handled = true;
@@ -632,8 +564,6 @@ public partial class MainWindow : Window
                 if (tab is { IsSettingsTab: false } && tab.PasteCommand.CanExecute(null)) tab.PasteCommand.Execute(null);
                 break;
             case Key.A when ctrl:
-                // ファイル一覧の外（背景クリック後やツールバー操作後など）にフォーカスがあっても
-                // 全選択できるようにするフォールバック。テキストボックス内は各自の Ctrl+A が先に消費する。
                 if (tab is { IsSettingsTab: false })
                 {
                     FindActiveFileList()?.SelectAll();
@@ -641,7 +571,6 @@ public partial class MainWindow : Window
 
                 break;
             case Key.F11:
-                // ギャラリー表示中はギャラリーの全画面（コントロールをオーバーレイに畳む）を切り替える。
                 if (tab is { IsGalleryView: true } || vm.IsGalleryFullScreen)
                 {
                     vm.IsGalleryFullScreen = !vm.IsGalleryFullScreen;
@@ -660,7 +589,6 @@ public partial class MainWindow : Window
 
                 break;
             case Key.D0 when ctrl:
-                // Ctrl+0 で表示ズームをリセット（詳細表示）
                 if (tab is { CanChangeViewMode: true })
                 {
                     tab.ViewMode = ViewMode.Details;
@@ -702,7 +630,6 @@ public partial class MainWindow : Window
                 vm.SelectAdjacentTab(-1);
                 break;
             case >= Key.D1 and <= Key.D8 when ctrl:
-                // Ctrl+1..8 で n 番目のタブ（Chrome 互換）
                 var index = e.Key - Key.D1;
                 if (index < vm.Tabs.Count)
                 {
@@ -711,7 +638,6 @@ public partial class MainWindow : Window
 
                 break;
             case Key.D9 when ctrl:
-                // Ctrl+9 は最後のタブ（Chrome 互換）
                 if (vm.Tabs.Count > 0)
                 {
                     vm.SelectedTab = vm.Tabs[^1];
@@ -719,9 +645,6 @@ public partial class MainWindow : Window
 
                 break;
             case Key.D when ctrl:
-                // Ctrl+D で現在の場所をお気に入りに追加（Chrome 互換）。
-                // 「PC」（ドライブ一覧）も登録できる。設定タブは CurrentPath が「PC」と同じ空文字なので、
-                // ここで弾かないと設定画面から「PC」が登録されてしまう。
                 if (tab is { IsSettingsTab: false })
                 {
                     vm.AddBookmark(tab.CurrentPath);
@@ -732,7 +655,7 @@ public partial class MainWindow : Window
             case Key.N when ctrl && shift:
                 tab?.CreateNewFolder();
                 break;
-            case Key.P when alt:
+            case Key.P when altOnly:
                 vm.TogglePreviewPaneCommand.Execute(null);
                 break;
             case Key.F4 when !alt:
@@ -740,14 +663,12 @@ public partial class MainWindow : Window
                 FocusPathBox(tab);
                 break;
             case Key.F1:
-                // F1 でヘルプ（設定タブのショートカット一覧）
                 vm.OpenSettingsCommand.Execute(null);
                 break;
             case Key.L when ctrl:
-            case Key.D when alt:
+            case Key.D when altOnly:
             case Key.F when ctrl:
             case Key.E when ctrl:
-                // 検索もアドレスバーへ入力する（パスの形でない語は検索になる）。
                 FocusPathBox(tab);
                 break;
             case Key.F5:
@@ -792,7 +713,7 @@ public partial class MainWindow : Window
     /// <summary>場所を移動する Alt ショートカット。該当するキーなら true を返し、呼び出し側で消費する。</summary>
     private static bool TryHandleAltNavigationKey(TabViewModel? tab, KeyEventArgs e)
     {
-        if (!e.KeyModifiers.HasFlag(KeyModifiers.Alt))
+        if (!ShortcutKeys.IsAlt(e.KeyModifiers))
         {
             return false;
         }
@@ -820,21 +741,17 @@ public partial class MainWindow : Window
     /// ファイル操作キー（切り取り / コピー / 元に戻す / やり直し / 削除 / 完全削除 / 名前変更）の共通処理。
     /// 該当するキーなら実行できなくても true を返し、呼び出し側で消費する。貼り付けは呼び出し側ごとに扱う。
     /// </summary>
-    private static bool TryHandleFileOperationKey(TabViewModel? tab, KeyEventArgs e)
+    internal static bool TryHandleFileOperationKey(TabViewModel? tab, KeyEventArgs e)
     {
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var ctrl = ShortcutKeys.IsControl(e.KeyModifiers);
         var shift = e.KeyModifiers.HasFlag(KeyModifiers.Shift);
         var target = tab is { IsSettingsTab: false } ? tab : null;
 
-        // RelayCommand.Execute は CanExecute を見ないので、破壊的な操作はここで活性を確かめる。
-        // ドライブ選択中（PC ビュー）の切り取り / 削除 / 名前変更を素通りさせないため。
         switch (e.Key)
         {
             case Key.X when ctrl:
                 ExecuteIfEnabled(target?.CutCommand);
                 return true;
-            // Ctrl+Shift+C は「パスのコピー」。ここで消費すると Window.OnKeyDown の CopySelectedPaths まで
-            // 届かず、一覧にフォーカスがある間だけ通常のコピーになってしまうため Shift 付きは通す。
             case Key.C when ctrl && !shift:
                 ExecuteIfEnabled(target?.CopyCommand);
                 return true;
@@ -844,7 +761,6 @@ public partial class MainWindow : Window
             case Key.Y when ctrl:
                 _ = target?.RedoLastOperationAsync();
                 return true;
-            // Shift+Delete で完全削除（エクスプローラー互換）
             case Key.Delete when shift:
                 ExecuteIfEnabled(target?.DeletePermanentCommand);
                 return true;
@@ -866,7 +782,6 @@ public partial class MainWindow : Window
 
     protected override void OnPointerReleased(PointerReleasedEventArgs e)
     {
-        // マウスの「戻る / 進む」ボタン
         if (ViewModel?.SelectedTab is { } tab)
         {
             if (e.InitialPressMouseButton == MouseButton.XButton1)
@@ -886,15 +801,10 @@ public partial class MainWindow : Window
 
     protected override void OnPointerWheelChanged(PointerWheelEventArgs e)
     {
-        // ギャラリー表示中の非 Ctrl ホイール:
-        //   下部サムネイルストリップ上 → 縦ホイールを横スクロールに変換
-        //   メイン画像上             → 前後の画像へ切り替え
         if (!e.KeyModifiers.HasFlag(KeyModifiers.Control)
             && e.Source is Visual gallerySource
             && ViewModel?.SelectedTab is { IsSettingsTab: false, IsGalleryView: true } galleryTab)
         {
-            // 画像やサムネイルの「外側」（レターボックス等の余白）にカーソルがあるときは
-            // e.Source がその入れ物自身になるため、祖先だけでなく自分自身も判定に含める。
             var strip = gallerySource.GetSelfAndVisualAncestors().OfType<ListBox>()
                 .FirstOrDefault(l => l.Classes.Contains("gallerystrip"));
             if (strip is not null)
@@ -910,7 +820,6 @@ public partial class MainWindow : Window
             else if (gallerySource.GetSelfAndVisualAncestors().OfType<Panel>()
                      .Any(p => p.Name == "GalleryImageArea"))
             {
-                // ホイール上で前の画像、下で次の画像へ（横ホイールは Delta.Y が 0）
                 if (e.Delta.Y != 0)
                 {
                     galleryTab.MoveGallerySelection(e.Delta.Y > 0 ? -1 : 1);
@@ -921,9 +830,6 @@ public partial class MainWindow : Window
             }
         }
 
-        // ギャラリーのプレビュー領域（レターボックスの余白を含む）での Ctrl+ホイールは、
-        // 表示モードの切り替えではなく表示中の画像そのものの拡大縮小に割り当てる。
-        // ギャラリーを抜けたいときは Esc / ✕ / フィルムストリップ上の Ctrl+ホイールを使う。
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control)
             && ViewModel?.SelectedTab is { IsSettingsTab: false, IsGalleryView: true } zoomTab
             && e.Source is Visual zoomSource
@@ -934,13 +840,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Ctrl+ホイールで表示ズーム（アイコン表示中は Finder 同様の無段階、他は表示モードを段階切替）
         if (e.KeyModifiers.HasFlag(KeyModifiers.Control)
             && ViewModel?.SelectedTab is { IsSettingsTab: false } tab
             && (e.Source as Visual)?.FindAncestorOfType<ListBox>() is { } list
             && (list.Classes.Contains("files") || list.Classes.Contains("icons")))
         {
-            // 「PC」は並べて表示に固定（TabViewModel.CanChangeViewMode）。ホイールでも動かさない。
             if (!tab.CanChangeViewMode)
             {
                 e.Handled = true;
@@ -949,8 +853,6 @@ public partial class MainWindow : Window
 
             if (tab.IsGalleryView)
             {
-                // ギャラリー中にここへ来るのはフィルムストリップ上だけ（画像領域は上の分岐で拡大縮小）。
-                // 縮小方向はギャラリーを抜ける操作に割り当て、拡大方向は行き先が無いので何もしない。
                 if (e.Delta.Y < 0)
                 {
                     tab.LeaveGallery();
@@ -962,7 +864,6 @@ public partial class MainWindow : Window
             }
             else if (e.Delta.Y != 0)
             {
-                // 並べて表示はエクスプローラーの Ctrl+ホイールでも詳細のひとつ下に来る
                 var order = new[]
                 {
                     ViewMode.Tiles, ViewMode.Details, ViewMode.List, ViewMode.SmallIcons,
@@ -1035,8 +936,6 @@ public partial class MainWindow : Window
         try
         {
             await Clipboard.SetTextAsync(text);
-            // 切り取り / コピーと同じくステータスバーで結果を返す（ツールバーのボタンからだと
-            // 見た目が変わらず、コピーできたのか分からないため）。
             var message = LocalizationService.Text("Text.Clipboard.CopiedToClipboard");
             tab.SetStatus("Text.Clipboard.CopiedToClipboard");
             ShowActionToast(LocalizationService.Text(labelKey), message);
@@ -1064,11 +963,6 @@ public partial class MainWindow : Window
     /// </summary>
     private void FocusPathBox(TabViewModel? tab)
     {
-        // アドレス行が表示されない状態では編集モードにしない。行の可視性は MainWindow.axaml の
-        // IsNormalTab（設定タブでは畳む）と IsGalleryChromeVisible（ギャラリー全画面で畳む）が決めるので、同じ条件にそろえる。
-        // 入力欄の IsVisible は IsEditingPath 自身にバインドされていて循環するため判定に使わない。
-        // ここで止めないと、フォーカスできない IsEditingPath が残ってギャラリーの Esc / 矢印処理が素通りしたり、
-        // 下の検索が設定画面の TextBox にフォーカスと全選択を当てたりする。
         if (tab is null || !tab.IsNormalTab || ViewModel?.IsGalleryFullScreen == true)
         {
             return;
@@ -1097,7 +991,6 @@ public partial class MainWindow : Window
     {
         if (ViewModel is { } vm)
         {
-            // プレビューは右側なので左ドラッグで拡大
             vm.PreviewWidth = Math.Clamp(vm.PreviewWidth - e.Vector.X, 180, 600);
         }
     }
@@ -1106,7 +999,6 @@ public partial class MainWindow : Window
     {
         if (ViewModel is { } vm)
         {
-            // ストリップは下側なので上ドラッグ（Y マイナス）で拡大
             vm.GalleryStripHeight = Math.Round(Math.Clamp(vm.GalleryStripHeight - e.Vector.Y, 54, 460));
         }
     }
@@ -1168,14 +1060,13 @@ public partial class MainWindow : Window
     /// （エクスプローラーの「列の幅を自動調整」相当）。大量ファイル時はサンプリングで近似する。</summary>
     private static void AutoFitColumn(TabViewModel tab, DetailColumnViewModel column)
     {
-        // 画面と同じフォントで測らないと、字幅の違う言語環境で列が狭すぎ・広すぎになる
         var typeface = new Typeface(SystemUiFontService.FamilyName);
 
         double Measure(string text, double fontSize) => string.IsNullOrEmpty(text)
             ? 0
             : new FormattedText(text, CultureInfo.CurrentCulture, FlowDirection.LeftToRight, typeface, fontSize, Brushes.Black).Width;
 
-        var headerWidth = Measure(column.Title, 12) + 27; // ヘッダーの左右パディング + ソート矢印分の余白
+        var headerWidth = Measure(column.Title, 12) + 27;
 
         var entries = tab.Entries;
         double contentWidth = 0;
@@ -1183,7 +1074,7 @@ public partial class MainWindow : Window
         {
             var isName = column.Key == SortKeys.Name;
             var fontSize = isName ? 13.0 : 12.5;
-            var padding = isName ? 46.0 : 16.0; // Name: アイコン+余白+チェックボックス分 / その他: 左右パディング
+            var padding = isName ? 46.0 : 16.0;
             Func<FileSystemEntry, string> selector = column.Key switch
             {
                 SortKeys.Name => entry => entry.DisplayName,
@@ -1194,7 +1085,6 @@ public partial class MainWindow : Window
                 _ => _ => "",
             };
 
-            // 行数が上限を超えたら等間隔サンプリング（stride）で近似し、O(n) の FormattedText 生成を抑える。
             var stride = entries.Count > AutoFitSampleLimit ? entries.Count / AutoFitSampleLimit : 1;
             var maxText = 0.0;
             for (var i = 0; i < entries.Count; i += stride)
@@ -1208,8 +1098,6 @@ public partial class MainWindow : Window
 
         column.Width = Math.Min(600, Math.Max(headerWidth, contentWidth));
     }
-
-    // ===== ツリーのヘッダー操作（VSCode のエクスプローラーと同じ 4 ボタン） =====
 
     private void TreeNewFile_Click(object? sender, RoutedEventArgs e)
         => _ = ViewModel?.BeginNewTreeItemAsync(isFile: true);
@@ -1240,14 +1128,11 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 確定・取り消しのどちらでも入力欄は視覚ツリーから消え、フォーカスの行き先が無くなる。
-        // 消える前に所属ツリーを控えておき、あとで選択ノードへ戻す（控えないと祖先をたどれない）。
         var tree = (sender as Visual)?.FindAncestorOfType<FolderTreeList>();
 
         if (e.Key is Key.Enter)
         {
             e.Handled = true;
-            // 検証エラー時は false（入力継続）。エラーは入力欄の下に表示済み
             if (await vm.CommitNewTreeItemAsync())
             {
                 FocusTreeSelection(tree);
@@ -1316,13 +1201,6 @@ public partial class MainWindow : Window
     /// <summary>ツリービューの選択で選択中タブを該当フォルダーへ移動する（XP のツリーと同じ操作感）。</summary>
     private void SidebarTree_SelectionChanged(object? sender, SelectionChangedEventArgs e)
     {
-        // ツリーはタブごとのテンプレート内にあるため、選択タブが変わるたびに作り直される。
-        // 生成直後は SelectedItem の双方向バインディングが保存済みノードを新しいツリーへ
-        // 流し込み、その初期プッシュでも SelectionChanged が発火する（実測: set_SelectedTab →
-        // ContentPresenter.UpdateChild → 論理ツリー接続 → バインディング購読 → SelectSingleItem）。
-        // ユーザー操作と取り違えると、切り替え先のタブが前のタブのフォルダーへ飛ばされ、
-        // 固定タブなら「移動先を新しいタブで開く」規則でタブが増えてしまう。
-        // 実際のクリックは Loaded 後に来るため、読み込み前の通知は無視する。
         if (sender is not FolderTreeList { IsLoaded: true })
         {
             return;
@@ -1334,19 +1212,12 @@ public partial class MainWindow : Window
             return;
         }
 
-        // プレースホルダー（読み込み中）ノードや同一パスへの再選択は無視する
         if (node is { Path: "", Kind: FolderTreeNode.NodeKind.Folder }
             || WindowsPathIdentity.Instance.Equals(node.Path, tab.CurrentPath))
         {
             return;
         }
 
-        // SelectionChanged はユーザーのクリック以外でも発火する: 現在地同期がノードを選び直したとき、
-        // その選択が双方向バインディング経由で折り返し通知されたとき、展開でコンテナが生成されたとき。
-        // これらをユーザー操作と取り違えると、選択中タブが同期先のフォルダーへ勝手に移動し、
-        // 固定タブなら「移動先を新しいタブで開く」規則が働いて一番下にタブが増えてしまう。
-        // 折り返しは SelectedItem の代入中に同期的に届くので、同期区間の判定だけで足りる。
-        // 区間の後まで同じノードを読み捨てると、利用者が次にそのノードを選んでも移動しなくなる。
         if (vm.IsSyncingSidebarTree)
         {
             return;
@@ -1362,8 +1233,6 @@ public partial class MainWindow : Window
             tab.ClearSearch();
         }
     }
-
-    // ===== タブの RenameRequested 購読 =====
 
     private void WireTabs()
     {
@@ -1383,8 +1252,6 @@ public partial class MainWindow : Window
 
     private void Tabs_CollectionChanged(object? sender, NotifyCollectionChangedEventArgs e)
     {
-        // 解除を先に行う。Move では同じタブが OldItems と NewItems の両方に入るため、
-        // 購読を先に付けると直後の解除で外れ、名前変更の入力欄が出なくなる。
         if (e.OldItems is not null)
         {
             foreach (var item in e.OldItems.OfType<TabViewModel>())
@@ -1412,7 +1279,6 @@ public partial class MainWindow : Window
 
         if (!ReferenceEquals(ViewModel?.SelectedTab, tab) && IsTypingAddress())
         {
-            // 作成を待つ間に移った別のタブの入力を、名前入力で遮らない。作った項目は既定の名前で残す。
             tab.KeepPendingNewItem(entry);
             return;
         }
@@ -1422,26 +1288,17 @@ public partial class MainWindow : Window
         var newName = await PromptTextAsync(LocalizationService.Text("Text.Command.Rename"), entry.Name, selectionLength);
         if (newName is not null)
         {
-            // 改名できたら、お気に入りなど元のパスを持つ表示も付け替える
             if (await tab.CommitRenameAsync(entry, newName) is { } newPath && ViewModel is { } vm)
             {
                 vm.FollowRename(entry.FullPath, newPath);
-                // 大文字・小文字だけの変更は、ツリーが古い表記のまま残るので読み直す。
                 if (RenameWorkflow.IsCaseOnly(entry.FullPath, newPath)) await vm.RefreshSidebarTreeAsync();
             }
         }
         else
         {
-            // キャンセル時、新規作成直後なら作ったばかりの空フォルダー・空ファイルはここで消える
             await tab.CancelPendingNewItemAsync(entry);
         }
 
-        // ダイアログを閉じると Avalonia は「開く直前にフォーカスがあった要素」へ戻す。
-        // 起点がコマンドバーの「新規フォルダー」「新規ファイル」「名前の変更」ボタンだと、確定直後の Enter が
-        // そのボタンを再実行してしまう（新しいダイアログが開く）ため、一覧へ返す。
-        // 戻し先は選択行に任せる: 改名成功なら新しい名前の行、失敗なら元の行、
-        // 新規作成のキャンセルなら作った行は消えているので残っている選択行が正解になる。
-        // 処理を待つ間に始めたアドレスバーの入力は FocusFileList が残す。
         FocusFileList();
     }
 
@@ -1457,11 +1314,8 @@ public partial class MainWindow : Window
         return await dialog.ShowDialog<string?>(this);
     }
 
-    // ===== タイトルバー / タブストリップ =====
-
     private void TitleBar_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        // タブやボタンの上はそれぞれの操作に任せる（ここで掴むとタブ操作を阻害する）
         if (e.Source is Visual visual
             && (visual.FindAncestorOfType<ListBoxItem>() is not null
                 || visual.FindAncestorOfType<Button>() is not null))
@@ -1492,10 +1346,9 @@ public partial class MainWindow : Window
         PixelPoint screen,
         bool extendedVerbs)
     {
-        // 設定タブと「PC」タブは実体のあるフォルダーを持たないので共通部を出さない
         var target = tab is { IsSettingsTab: false, CurrentPath.Length: > 0 }
             ? new ContextMenuTarget(ContextMenuSource.Tab, [tab.CurrentPath], vm, screen)
-            { AllDirectories = true, ContextTab = tab, ExtendedVerbs = extendedVerbs }
+            { AllDirectories = true, ExtendedVerbs = extendedVerbs }
             : null;
 
         ShowUnifiedContextMenu(anchor, target, BuildTabOwnEntries(tab, vm), screen, ownEntriesFirst: true);
@@ -1598,29 +1451,39 @@ public partial class MainWindow : Window
     private async Task ExecuteTabContextActionAsync(ContextAction action, TabViewModel tab)
     {
         if (ViewModel is not { } vm) return;
-        string? text = action.Id switch
+        Func<string>? text = action.Id switch
         {
-            "tab.copy-title" => tab.Title,
-            "tab.copy-uri" => tab.CurrentPath == FileSystemService.ComputerPath ? "PC" : new Uri(tab.CurrentPath).AbsoluteUri,
-            "tab.copy-markdown" => $"[{tab.Title}]({(tab.CurrentPath == FileSystemService.ComputerPath ? "PC" : new Uri(tab.CurrentPath).AbsoluteUri)})",
-            "tab.copy-all-paths" => string.Join(Environment.NewLine, vm.Tabs.Where(t => !t.IsSettingsTab).Select(t => t.CurrentPath)),
+            "tab.copy-title" => () => tab.Title,
+            "tab.copy-uri" => () => TabUriText(tab.CurrentPath),
+            "tab.copy-markdown" => () => $"[{tab.Title}]({TabUriText(tab.CurrentPath)})",
+            "tab.copy-all-paths" => () => string.Join(Environment.NewLine, vm.Tabs.Where(t => !t.IsSettingsTab).Select(t => t.CurrentPath)),
             _ => null,
         };
-        if (text is not null && Clipboard is not null)
+        if (text is not null && Clipboard is { } clipboard)
         {
-            try
-            {
-                await Clipboard.SetTextAsync(text);
-                tab.SetStatus("Text.Clipboard.CopiedToClipboard");
-            }
-            catch (Exception ex)
-            {
-                ReportTextCopyFailure(ex);
-            }
-
+            await CopyGeneratedTextAsync(text, value => clipboard.SetTextAsync(value),
+                () => tab.SetStatus("Text.Clipboard.CopiedToClipboard"), ReportTextCopyFailure);
             return;
         }
         vm.ExecuteTabManagement(action.Id, tab);
+    }
+
+    internal static string TabUriText(string path)
+        => path == FileSystemService.ComputerPath ? "PC" : new Uri(path).AbsoluteUri;
+
+    /// <summary>文字列を作るところも失敗に含める（<c>\\wsl$</c> などは Uri にできず例外になる）。</summary>
+    internal static async Task CopyGeneratedTextAsync(
+        Func<string> build, Func<string, Task> copy, Action succeeded, Action<Exception> failed)
+    {
+        try
+        {
+            await copy(build());
+            succeeded();
+        }
+        catch (Exception ex)
+        {
+            failed(ex);
+        }
     }
 
     private void Minimize_Click(object? sender, RoutedEventArgs e)
@@ -1637,15 +1500,10 @@ public partial class MainWindow : Window
             ? WindowState.Normal
             : WindowState.Maximized;
 
-    // ===== タブのドラッグ並べ替え / 中クリック閉じ / コンテキストメニュー =====
-
     private static TabViewModel? TabUnderPointer(RoutedEventArgs e)
         => (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>()?.DataContext as TabViewModel;
 
 
-    // PointerMoved 中はドラッグ元の ListBoxItem がポインターをキャプチャしたままになり、
-    // e.Source がドラッグ開始時の要素に固定され続けて動かない（現在地の要素に更新されない）。
-    // そのため座標ベースで都度ヒットテストし直す必要がある。
     private TabViewModel? TabUnderPoint(Point point)
     {
         var item = (this.InputHitTest(point) as Visual)?.FindAncestorOfType<ListBoxItem>();
@@ -1656,7 +1514,6 @@ public partial class MainWindow : Window
     /// <summary>離さずにキャプチャを失ったドラッグは、確定せずに状態だけを片付ける。</summary>
     private void ReorderDrag_PointerCaptureLost(object? sender, PointerCaptureLostEventArgs e)
     {
-        // ライブ並べ替えではキャプチャの移り先があるので、ドラッグを続ける。
         if (e.Pointer.Captured is null)
         {
             EndTabDrag();
@@ -1699,8 +1556,6 @@ public partial class MainWindow : Window
 
         MoveTabDragGhost(position);
 
-        // お気に入りペインの上へ持っていったら、そこが行き先になる（登録 / リンク先へのコピー・移動）。
-        // タブのドラッグは OLE ではないので、ペインの目印は座標のヒットテストから出す。
         var hit = this.InputHitTest(position) as Visual;
         if (IsOnBookmarkPane(hit))
         {
@@ -1715,8 +1570,6 @@ public partial class MainWindow : Window
             ClearBookmarkDropMark();
         }
 
-        // フォルダードロップの仮配置と同じ表現: 掴んだタブ自体を半透明のままライブで並べ替え、
-        // ドロップ後の並びをそのまま見せる（挿入ラインは使わない）。
         if (TabUnderPoint(position) is { } target && target != _tabDragTab && ViewModel is { } vm)
         {
             var targetContainer = TabContainer(target);
@@ -1738,7 +1591,6 @@ public partial class MainWindow : Window
 
     private void Tabs_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        // お気に入りペインの上で離したら、並べ替えではなくそちらへのドロップとして扱う
         if (_tabDragActive && _tabDragOverBookmark && _tabDragTab is { } droppedTab)
         {
             DropTabOnBookmarkPane(droppedTab, e.KeyModifiers);
@@ -1751,12 +1603,10 @@ public partial class MainWindow : Window
         {
             if (TabUnderPointer(e) is { } tab)
             {
-                // 既定は Chrome と同じく閉じる。設定でピン留め / 何もしないへ変更できる。
                 ExecuteTabClickAction(tab, ViewModel?.OptTabMiddleClickAction);
             }
             else
             {
-                // タブバーの空き領域の中クリックで新規タブ（Chrome 互換）
                 ViewModel?.NewTabCommand.Execute(null);
             }
 
@@ -1773,7 +1623,6 @@ public partial class MainWindow : Window
             }
             else
             {
-                // タブバー背景。対象のフォルダーが無いので共通部は出さない
                 var flyout = new MenuFlyout();
                 var newTab = new MenuItem { Header = LocalizationService.Text("Text.Tab.New"), InputGesture = new KeyGesture(Key.T, KeyModifiers.Control) };
                 newTab.Click += (_, _) => vm.NewTabCommand.Execute(null);
@@ -1787,7 +1636,6 @@ public partial class MainWindow : Window
             e.Handled = true;
         }
 
-        // 並べ替えはドラッグ中にライブで反映済みのため、ここでは後片付けだけ行う
         EndTabDrag();
     }
 
@@ -1805,7 +1653,6 @@ public partial class MainWindow : Window
         var mark = _bookmarkDropMark;
         ClearBookmarkDropMark();
 
-        // 設定タブは場所を持たないので落とせない（CurrentPath は「PC」と同じ空文字）
         if (tab.IsSettingsTab)
         {
             return;
@@ -1813,8 +1660,6 @@ public partial class MainWindow : Window
 
         var path = tab.CurrentPath;
 
-        // 「PC」（ドライブ一覧）は実体を持たないので、フォルダーへのファイル操作にはできない。
-        // お気に入りへの登録・並べ替えだけを通す。
         List<string> files = [path];
         if (path != FileSystemService.ComputerPath
             && mark == BookmarkDropMark.Into && node is { } into && IsFileDropTargetBookmark(into)
@@ -1828,8 +1673,6 @@ public partial class MainWindow : Window
         ViewModel?.InsertBookmarks(files, node, mark);
     }
 
-    // ItemsSource は Tabs（ドロップ仮タブも InsertTransientTab で Tabs に入る）なので、
-    // ビジュアルツリーを全走査せず項目からコンテナーを直接引く。未実体化なら従来どおり null。
     private ListBoxItem? TabContainer(TabViewModel tab)
         => (_tabDragListBox ?? VerticalTabsListBox).ContainerFromItem(tab) as ListBoxItem;
 
@@ -1863,8 +1706,6 @@ public partial class MainWindow : Window
         Canvas.SetLeft(TabDragGhost, position.X - 24);
         Canvas.SetTop(TabDragGhost, position.Y - 14);
     }
-
-    // ===== 履歴メニュー（戻る / 進むボタンの右クリック、Chrome 互換） =====
 
     private void NavBack_PointerReleased(object? sender, PointerReleasedEventArgs e)
         => ShowHistoryMenu(sender, e, back: true);
@@ -1931,7 +1772,6 @@ public partial class MainWindow : Window
         e.Handled = true;
         var screen = this.PointToScreen(e.GetPosition(this));
 
-        // 対象は「今表示しているフォルダー」。「PC」は実体を持たないので共通部を出さない。
         var target = tab is { IsSettingsTab: false, CurrentPath.Length: > 0 }
             ? new ContextMenuTarget(ContextMenuSource.AddressBar, [tab.CurrentPath], vm, screen)
             {
@@ -1994,7 +1834,6 @@ public partial class MainWindow : Window
 
         e.Handled = true;
         var flyout = new MenuFlyout { Placement = PlacementMode.BottomEdgeAlignedLeft };
-        // 現在地を除く祖先（近い順）
         foreach (var segment in tab.Breadcrumbs.Reverse().Skip(1))
         {
             flyout.Items.Add(CreateFolderNavigationItem(
@@ -2071,16 +1910,12 @@ public partial class MainWindow : Window
     private void CopyFolderPath_Click(object? sender, RoutedEventArgs e)
         => CopyFolderPath(ViewModel?.SelectedTab);
 
-    // ===== アドレスバー（パンくず / 直接入力） =====
-
     /// <summary>
     /// アドレスバーの余白のクリックで直接入力モードへ切り替える（パンくずのボタンは移動・ドロップダウンに使う）。
     /// クリップボードへは触れない（<see cref="FocusPathBox"/> と同じ理由）。
     /// </summary>
     private void BreadcrumbBar_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        // 左端の取っ手はフォルダーを掴むための場所なので、押しても直接入力へは切り替えない
-        // （ドラッグを始めるたびに編集モードへ落ちてしまうため）。
         if (e.Source is Visual visual
             && (visual.FindAncestorOfType<Button>() is not null || FindAddressDragHandle(visual) is not null))
         {
@@ -2115,14 +1950,10 @@ public partial class MainWindow : Window
             tab.NavigateToPathText();
             tab.IsEditingPath = false;
             e.Handled = true;
-            // 確定すると入力欄そのものが視覚ツリーから消え、フォーカスが宙に浮く。
-            // 移動が成功すれば NavigationCompleted 側でも拾えるが、無効なパスで移動しなかった
-            // 場合は通知が来ないので、ここでも一覧へ返してキーボード操作を続けられるようにする。
             FocusFileList();
         }
         else if (e.Key is Key.Escape)
         {
-            // 入力途中のテキストが次の編集や検索結果の表示に残らないよう、現在地の表記へ戻す
             tab.CancelPathEditing();
             e.Handled = true;
             FocusFileList();
@@ -2131,15 +1962,11 @@ public partial class MainWindow : Window
 
     private void PathBox_LostFocus(object? sender, RoutedEventArgs e)
     {
-        // Enter 確定後のフォーカス移動では入力を戻さない。
-        // 存在確認を待つ移動要求は、PathText が変わると古い入力として破棄される。
         if (sender is TextBox { DataContext: TabViewModel { IsEditingPath: true } tab })
         {
             tab.CancelPathEditing();
         }
     }
-
-    // ===== 左ペイン =====
 
     /// <summary>サイドバーの右クリックで選択（＝フォルダー遷移）が起きないようにする。選択は ListBoxItem の
     /// PointerPressed で起こるため、それより先に走るトンネルフェーズのハンドラを各インスタンスに登録する
@@ -2164,7 +1991,6 @@ public partial class MainWindow : Window
 
     private void SideRows_KeyDownTunnel(object? sender, KeyEventArgs e)
     {
-        // 右クリックで立てた抑止は、続くキー操作の移動には効かせない。
         _suppressSidebarNav = false;
         _selectingByNavigationKey = e.Key is Key.Up or Key.Down or Key.Left or Key.Right
             or Key.Home or Key.End or Key.PageUp or Key.PageDown;
@@ -2174,7 +2000,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 方向キーで選んだ行は選択済みで、押し直しても選択変更が起きないため、ここで開く。
         if (e.Source is ListBoxItem { DataContext: SidebarLink link }
             && sender is ListBox { DataContext: TabViewModel tab })
         {
@@ -2189,7 +2014,6 @@ public partial class MainWindow : Window
         }
     }
 
-    // 端の行では選択が変わらないので、印はキー処理の終わりに必ず下ろす。
     private void SideRows_KeyDownBubble(object? sender, KeyEventArgs e)
         => _selectingByNavigationKey = false;
 
@@ -2233,7 +2057,6 @@ public partial class MainWindow : Window
         }
 
         var selected = listBox.SelectedItem;
-        // 方向キーで通るだけのファイルとシェル項目は、選択を残して起動しない。
         if (_selectingByNavigationKey && selected is SidebarLink passed && (passed.IsFile || passed.IsShellCommand))
         {
             return;
@@ -2241,7 +2064,6 @@ public partial class MainWindow : Window
 
         listBox.SelectedItem = null;
 
-        // 右クリックでの選択はフォルダー遷移させない（右クリックメニューだけを出す）。
         if (_suppressSidebarNav)
         {
             _suppressSidebarNav = false;
@@ -2258,7 +2080,6 @@ public partial class MainWindow : Window
 
     private static void OpenSidebarLink(SidebarLink link, TabViewModel tab)
     {
-        // 最近使用したファイルは関連付けアプリで起動
         if (link.IsFile)
         {
             try
@@ -2267,14 +2088,12 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                // 起動失敗はUIには出さないが、原因調査（パス消失/権限/関連付け欠如の切り分け）のためログには残す
                 Logger.LogException($"最近使用したファイルを開けませんでした: {link.Path}", ex);
             }
 
             return;
         }
 
-        // ごみ箱などの shell: 項目はエクスプローラーに委譲して開く
         if (link.IsShellCommand)
         {
             try
@@ -2284,7 +2103,6 @@ public partial class MainWindow : Window
             }
             catch (Exception ex)
             {
-                // 開けない場合もUIには出さないが、同上の理由でログには残す
                 Logger.LogException($"シェル項目を開けませんでした: {link.Path}", ex);
             }
 
@@ -2303,8 +2121,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 中クリックでバックグラウンドの新しいタブに開く（Chrome 互換）。最近使ったファイルは
-        // TabViewModel が親フォルダーを開き、そのファイルを選択する（左クリックの関連付け起動とは別契約）。
         if (e.InitialPressMouseButton == MouseButton.Middle && !link.IsShellCommand)
         {
             ViewModel?.OpenInNewTabBackground(link.Path);
@@ -2317,7 +2133,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 右ボタンドラッグを終えた直後のリリースではメニューを出さない
         if (_suppressContextMenuAfterDrag)
         {
             _suppressContextMenuAfterDrag = false;
@@ -2331,24 +2146,24 @@ public partial class MainWindow : Window
         }
 
         e.Handled = true;
-        var screen = this.PointToScreen(e.GetPosition(this));
+        ShowQuickAccessMenu(listBox, link, vm, this.PointToScreen(e.GetPosition(this)),
+            e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+    }
 
-        // ごみ箱（シェルコマンド）と「PC」は実パスを持たないので共通部を出さない。
-        // それ以外はファイル一覧と同じ共通部を出す。最近使ったファイルだけはファイル扱いにし、
-        // タブ固定・貼り付け・ターミナルなどのフォルダー専用項目を混ぜない。
+    private void ShowQuickAccessMenu(
+        Control anchor, SidebarLink link, MainWindowViewModel vm, PixelPoint screen, bool extendedVerbs)
+    {
         var target = link is { IsShellCommand: false, Path.Length: > 0 }
             ? new ContextMenuTarget(ContextMenuSource.QuickAccess, [link.Path], vm, screen)
             {
                 AllDirectories = AreSidebarContextPathsDirectories(link),
                 SidebarLink = link,
-                // 既にピン留めされている行にシェルの「クイック アクセスにピン留めする」が並ぶと、
-                // すぐ下の自前の「ピン留めを外す」と噛み合わない（実測で並んだ）
                 ExcludedShellVerbs = link.IsQuickAccess ? ["pintohome"] : [],
-                ExtendedVerbs = e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+                ExtendedVerbs = extendedVerbs,
             }
             : null;
 
-        ShowUnifiedContextMenu(listBox, target, BuildQuickAccessOwnEntries(link, vm), screen);
+        ShowUnifiedContextMenu(anchor, target, BuildQuickAccessOwnEntries(link, vm), screen);
     }
 
     internal static bool AreSidebarContextPathsDirectories(SidebarLink link)
@@ -2360,7 +2175,6 @@ public partial class MainWindow : Window
         var entries = new List<ExplorerMenuEntry>();
         if (link.IsShellCommand)
         {
-            // ごみ箱: 開く / 空にする。実パスではないので共通部は出ておらず、開くもここが唯一の入口。
             entries.Add(new ExplorerMenuEntry
             {
                 Text = LocalizationService.Text("Text.Common.Open"),
@@ -2386,7 +2200,6 @@ public partial class MainWindow : Window
 
         if (link.Path == FileSystemService.ComputerPath)
         {
-            // 「PC」はドライブ一覧の仮想パス。開く以外に意味のある操作が無い
             entries.Add(new ExplorerMenuEntry
             {
                 Text = LocalizationService.Text("Text.Common.OpenInNewTab"),
@@ -2401,7 +2214,6 @@ public partial class MainWindow : Window
         {
             entries.Add(new ExplorerMenuEntry
             {
-                // グリフ無し。「ピン留めを外す」に当たる字が Segoe MDL2 Assets 側にあるか未確認のため
                 Text = LocalizationService.Text("Text.Common.UnpinFromQuickAccess"),
                 Invoke = () => _ = UnpinQuickAccessAsync(link, vm),
             });
@@ -2417,7 +2229,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Quick Access の Shell 列挙は停止しうるため、UI スレッドでは待たない。
         var invoked = await Task.Run(() =>
             QuickAccessService.InvokeItemVerb(handle.Handle, link.Path, "unpinfromhome"));
         vm.RemoveQuickAccessPath(link.Path);
@@ -2427,13 +2238,9 @@ public partial class MainWindow : Window
         }
         else
         {
-            // Shell 未反映の仮行や表記差のある行は外すが、本物のピンを解除済みとは決めつけない。
-            // 期待状態を強制しない再列挙なら、Shell 側に残っている項目だけが自然に戻る。
             await vm.RefreshSidebarAsync();
         }
     }
-
-    // ===== 左ペインのお気に入り表示 =====
 
     /// <summary>お気に入りの項目を選んだときの動作。フォルダーはそのまま移動、ファイルは関連付けアプリで
     /// 起動する（お気に入りにはファイルも登録できるため）。グループ分けのフォルダーノードは開閉のみ。
@@ -2460,15 +2267,86 @@ public partial class MainWindow : Window
     private static List<BookmarkNode> SelectedBookmarkNodes(TreeView tree)
         => tree.SelectedItems?.OfType<BookmarkNode>().ToList() ?? [];
 
+    /// <summary>メニューキー / Shift+F10 で、フォーカスのある行の右クリックメニューをその行の位置に出す。</summary>
+    private bool TryShowSideMenu(object? sender, KeyEventArgs e)
+    {
+        if (!ShortcutKeys.IsContextMenu(e.Key, e.KeyModifiers)
+            || e.Source is not Visual source
+            || source is TextBox
+            || ViewModel is not { } vm)
+        {
+            return false;
+        }
+
+        if (sender is FolderTreeList tree)
+        {
+            if (source.FindAncestorOfType<FolderTreeRow>(true) is not { Node: { } node } row || node is NewTreeItemNode)
+            {
+                return false;
+            }
+
+            ShowAtRow(row, tree, screen =>
+            {
+                var target = node.Path is { Length: > 0 } path
+                    ? new ContextMenuTarget(ContextMenuSource.Tree, [path], vm, screen) { AllDirectories = true }
+                    : null;
+                ShowUnifiedContextMenu(tree, target, BuildTreeOwnEntries(vm, node), screen);
+            });
+            return true;
+        }
+
+        if (sender is TreeView bookmarks)
+        {
+            if (source.FindAncestorOfType<TreeViewItem>(true) is not { DataContext: BookmarkNode node } item)
+            {
+                return false;
+            }
+
+            ShowAtRow(item, item, screen => ShowBookmarkMenu(bookmarks, item, node, vm, screen, false));
+            return true;
+        }
+
+        if (sender is not Control list || source.FindAncestorOfType<ListBoxItem>(true) is not { } listItem)
+        {
+            return false;
+        }
+
+        switch (listItem.DataContext)
+        {
+            case SidebarLink link:
+                ShowAtRow(listItem, list, screen => ShowQuickAccessMenu(list, link, vm, screen, false));
+                return true;
+            case TabViewModel tab:
+                ShowAtRow(listItem, list, screen => ShowTabContextMenu(list, tab, vm, screen, false));
+                return true;
+            default:
+                return false;
+        }
+    }
+
+    private static void ShowAtRow(Control row, Control anchor, Action<PixelPoint> show)
+    {
+        var bounds = new Rect(
+            row.TranslatePoint(default, anchor) ?? default,
+            new Size(row.Bounds.Width, Math.Min(row.Bounds.Height, 32)));
+        var screen = row.PointToScreen(new Point(0, bounds.Height));
+        ExplorerContextMenu.ShowAnchored(bounds, () => show(screen));
+    }
+
     /// <summary>お気に入りツリーのキー操作。Delete で選択中の項目をまとめて削除する。</summary>
     private void BookmarkTree_KeyDown(object? sender, KeyEventArgs e)
     {
+        if (TryShowSideMenu(sender, e))
+        {
+            e.Handled = true;
+            return;
+        }
+
         if (e.Key != Key.Delete)
         {
             return;
         }
 
-        // フォーカスはお気に入りにあるので、何もしない場合もファイル一覧側の削除（Window.OnKeyDown）へ流さない
         e.Handled = true;
         if (e.KeyModifiers == KeyModifiers.None
             && sender is TreeView tree
@@ -2483,7 +2361,7 @@ public partial class MainWindow : Window
     /// フォーカスの無いファイル一覧の選択を消さないようここで止める。</summary>
     private void SideList_KeyDown(object? sender, KeyEventArgs e)
     {
-        if (e.Key == Key.Delete)
+        if (e.Key == Key.Delete || TryShowSideMenu(sender, e))
         {
             e.Handled = true;
         }
@@ -2516,7 +2394,6 @@ public partial class MainWindow : Window
         var request = ++_bookmarkRequest;
         var tab = vm.SelectedTab;
 
-        // 「PC」（ドライブ一覧）は実体を持たない特別なパスなので存在確認をしない
         if (path == FileSystemService.ComputerPath)
         {
             tab?.NavigateTo(path);
@@ -2526,7 +2403,6 @@ public partial class MainWindow : Window
         var destination = tab?.DestinationGeneration;
         var plan = await Task.Run(() => PlanBookmarkOpen(path, launch));
 
-        // 確認を待つ間のタブ切替・別のお気に入り・別の場所への移動を、古い要求で上書きしない。
         if (request != _bookmarkRequest
             || !ReferenceEquals(vm.SelectedTab, tab)
             || tab?.DestinationGeneration != destination)
@@ -2546,7 +2422,6 @@ public partial class MainWindow : Window
                 await ConfirmRemoveMissingBookmarkAsync(node, path, vm);
                 break;
             case BookmarkOpenAction.ReportDenied:
-                // 移動すると同じ共有を試し直すので、控えた拒否の内容だけを知らせる。
                 ReportPathFailure(vm, "Text.Sidebar.Bookmarks", "Text.Nav.OpenFailed", plan.Denial!.Message);
                 break;
         }
@@ -2565,7 +2440,6 @@ public partial class MainWindow : Window
     /// <param name="launch">false（方向キーでの通過）なら、フォルダーへの移動だけを行う。</param>
     internal static (BookmarkOpenAction Action, Exception? Denial) PlanBookmarkOpen(string path, bool launch)
     {
-        // 拒否を控えた共有は確かめず、利用者が開いたときの移動 1 回だけに任せる。
         if (NetworkAuthenticationError.HasRecentDenial(path))
         {
             return (launch ? BookmarkOpenAction.Navigate : BookmarkOpenAction.Ignore, null);
@@ -2575,7 +2449,6 @@ public partial class MainWindow : Window
         Exception? denial;
         try
         {
-            // 同じ共有への確認を 1 回に合流させ、方向キーの通過では参照先の拒否の控えも使う。
             NetworkAuthenticationError.ThrowIfDenied(path, automatic: !launch);
             kind = ResolveBookmarkTargetKind(path, out denial);
         }
@@ -2686,7 +2559,6 @@ public partial class MainWindow : Window
     {
         var parts = ConfirmDialog.Build(
             title, message, ViewModel?.OptUseAcrylicBackground ?? false, confirmText, cancelByDefault, showCancel);
-        // ビューアーから始めた操作の確認は、そちらへ出す（こちらが最小化・トレイ格納中だと見えない・出せない）
         Window owner = _mediaViewer is { IsActive: true } viewer ? viewer : this;
         if (ReferenceEquals(owner, this))
         {
@@ -2715,7 +2587,6 @@ public partial class MainWindow : Window
         }
         catch (Exception ex)
         {
-            // 起動失敗は UI に出さないが、原因調査（パス消失 / 権限 / 関連付け欠如の切り分け）のためログには残す
             Logger.LogException($"お気に入りのファイルを開けませんでした: {path}", ex);
         }
     }
@@ -2730,8 +2601,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 通常クリックで開いたリンクの選択表示を残さず、同じ項目も再びクリックで開けるようにする。
-        // 修飾キーによる複数選択と、グループの開閉に使う選択は維持する。
         if (e.InitialPressMouseButton == MouseButton.Left
             && e.KeyModifiers == KeyModifiers.None
             && !node.IsFolder
@@ -2742,8 +2611,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 中クリックでバックグラウンドの新しいタブに開く（Chrome 互換）。
-        // 対象がファイルのお気に入りではタブに開けないので何もしない。
         if (e.InitialPressMouseButton == MouseButton.Middle
             && node is { IsFolder: false, IsDirectoryTarget: true, Path: { } midPath })
         {
@@ -2758,25 +2625,24 @@ public partial class MainWindow : Window
         }
 
         e.Handled = true;
-        var screen = this.PointToScreen(e.GetPosition(this));
+        ShowBookmarkMenu(tree, item, node, vm, this.PointToScreen(e.GetPosition(this)),
+            e.KeyModifiers.HasFlag(KeyModifiers.Shift));
+    }
 
-        // 複数選択した中の 1 つを右クリックしたときは、選択全体に効くメニューを出す
-        // （選択外の項目を右クリックした場合は、その押下で選択がその項目だけに戻っている）。
+    private void ShowBookmarkMenu(
+        TreeView tree, TreeViewItem item, BookmarkNode node, MainWindowViewModel vm,
+        PixelPoint screen, bool extendedVerbs)
+    {
         var selection = SelectedBookmarkNodes(tree);
         var nodes = selection.Count > 1 && selection.Contains(node) ? selection : [node];
 
-        // 共通部が効くのは実体を指す行だけ。グループ分けフォルダーと「PC」（Path が空文字）は
-        // ファイル操作の対象にならないので、お気に入り固有の項目だけを出す。
         var paths = nodes.Where(n => n is { IsFolder: false, Path.Length: > 0 }).Select(n => n.Path!).ToList();
         var target = paths.Count > 0
             ? new ContextMenuTarget(ContextMenuSource.Bookmarks, paths, vm, screen)
             {
-                // IsDirectoryTarget は最後のアイコン解決時点の値。ここで Directory.Exists を
-                // 呼び直すと切断されたネットワークパスでメニューが固まるので、そのまま信じる
-                // （外れていても「共有」の活性が変わる程度で、実行時はシェル側が正しく弾く）。
                 AllDirectories = nodes.All(n => n.IsDirectoryTarget),
                 BookmarkNodes = nodes,
-                ExtendedVerbs = e.KeyModifiers.HasFlag(KeyModifiers.Shift),
+                ExtendedVerbs = extendedVerbs,
             }
             : null;
 
@@ -2806,7 +2672,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 項目行の上は BookmarkTree_PointerReleased が処理済み
         if ((e.Source as Visual)?.FindAncestorOfType<TreeViewItem>() is not null)
         {
             return;
@@ -2821,7 +2686,6 @@ public partial class MainWindow : Window
 
         flyout.Items.Add(new Separator());
 
-        // 昇順 / 降順はヘッダーの並べ替えボタンと同じ入れ子構成にそろえる
         flyout.Items.Add(BuildBookmarkSortMenu(vm, "Text.Bookmarks.SortByName", byPath: false));
         flyout.Items.Add(BuildBookmarkSortMenu(vm, "Text.Bookmarks.SortByPath", byPath: true));
 
@@ -2904,8 +2768,6 @@ public partial class MainWindow : Window
     private void BookmarkSortByPathDesc_Click(object? sender, RoutedEventArgs e)
         => ViewModel?.SortBookmarks(byPath: true, ascending: false);
 
-    // ===== 詳細表示のカラム幅変更 =====
-
     /// <summary>
     /// 詳細表示を横スクロールしたとき、列ヘッダーを同じ量だけずらして行と揃える。
     ///
@@ -2923,8 +2785,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 同じ大きさのままタブだけ切り替えると ScrollChanged は発火しない。
-        // DataContext の伝播中にテンプレートのビジュアルツリーを読まず、レイアウト後へ送る。
         Dispatcher.UIThread.Post(() => UpdateDetailsListMetrics(list), DispatcherPriority.Background);
     }
 
@@ -3027,8 +2887,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // Thumb の Vector は押下開始点からの累積値で、しかも Thumb 自身がレイアウトで動くと
-        // その移動量まで混ざる。現在のローカル座標を Window 座標へ戻し、実カーソル差分だけを使う。
         var currentLocalPoint = new Point(
             _columnResizeStartPoint.X + e.Vector.X,
             _columnResizeStartPoint.Y + e.Vector.Y);
@@ -3107,7 +2965,6 @@ public partial class MainWindow : Window
         if (_columnDragActive)
         {
             e.Handled = true;
-            // 最後の移動通知のあとに位置が変わることがあるので、離した位置で決め直す
             SetColumnDropTarget(ColumnDropTargetAt(e.GetPosition(this)));
         }
 
@@ -3124,8 +2981,6 @@ public partial class MainWindow : Window
         _columnDropTarget = null;
         _columnDragActive = false;
     }
-
-    // ===== ファイル一覧 =====
 
     /// <summary>
     /// ファイル一覧のダブルクリックは DoubleTapped ジェスチャではなく ClickCount で判定して開く。
@@ -3150,9 +3005,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 対象はファイル一覧の 5 つの ListBox（details/list/tiles は files、アイコン表示は icons、
-        // フィルムストリップは files gallerystrip）。同じタブテンプレート内のサイドバー（sidebar）や
-        // タブ一覧（verticaltabs）はクラスで外れる。
         var list = source.FindAncestorOfType<ListBox>(includeSelf: true);
         if (list is null
             || !(list.Classes.Contains("files") || list.Classes.Contains("icons"))
@@ -3166,7 +3018,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 行内・背景の操作コントロールの連打では開かない（チェックボックス、スクロールバー等）
         if (IsEmbeddedFileListControl(source, list))
         {
             return;
@@ -3175,7 +3026,6 @@ public partial class MainWindow : Window
         if (!IsDetailsBackgroundColumnHit(list, e.Source)
             && source.FindAncestorOfType<ListBoxItem>(includeSelf: true)?.DataContext is FileSystemEntry entry)
         {
-            // フィルムストリップ上は既にギャラリーの中なので、ウィンドウを重ねず従来どおり全画面にする
             var inStrip = list.Classes.Contains("gallerystrip");
             if (inStrip ? !TryOpenInGalleryFullScreen(tab, entry) : !TryOpenInViewer(tab, entry))
             {
@@ -3185,7 +3035,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 背景のダブルクリック（設定で動作を選択）
         ExecuteBackgroundClickAction(tab, ViewModel?.OptBackgroundDoubleClickAction);
     }
 
@@ -3217,16 +3066,13 @@ public partial class MainWindow : Window
             return false;
         }
 
-        // 送り先は開いた時点のタブの一覧（フォルダーを除く画像・動画を表示順のまま）
         var (items, index) = MediaViewerViewModel.BuildItems(tab.Entries, entry);
 
-        // 回転・削除のあとは、開いた元のタブの一覧を読み直してもらう（フォルダー監視が使えないタブの保険）
         void AfterFileChange() => RefreshAfterShellOperation(tab);
 
         async void FollowRename(string oldPath, string newPath)
         {
             vm.FollowRename(oldPath, newPath);
-            // 大文字・小文字だけの変更は、ツリーが古い表記のまま残るので読み直す
             if (RenameWorkflow.IsCaseOnly(oldPath, newPath))
             {
                 await vm.RefreshSidebarTreeAsync();
@@ -3251,17 +3097,13 @@ public partial class MainWindow : Window
 
             UseAsFileOperationOwner(this);
         };
-        // シェルの確認（完全な削除など）は、操作を始めたウィンドウの上へ出す。メインのままだと、
-        // 最小化・トレイ格納中に確認が見えず、操作が止まったままになる
         viewer.Activated += (_, _) =>
         {
             UseAsFileOperationOwner(viewer);
             _memoryTrimmer?.OnActivated();
         };
-        // ビューアーから他のアプリへ移ったときも、裏に回ったものとして整理を予約する
         viewer.Deactivated += (_, _) => _memoryTrimmer?.OnDeactivated();
 
-        // 表示前にサイズ・位置・最大化を復元する（メインウィンドウのある画面の作業領域を基準にする）
         var workArea = Screens.ScreenFromWindow(this)?.WorkingArea;
         var frame = MediaViewerPlacement.Resolve(
             vm.MediaViewerPlacement,
@@ -3321,7 +3163,6 @@ public partial class MainWindow : Window
                 tab.TogglePinCommand.Execute(null);
                 break;
             case "Close":
-                // Chrome と同じく固定タブは閉じない
                 if (!tab.IsPinned)
                 {
                     ViewModel?.CloseTabCommand.Execute(tab);
@@ -3366,7 +3207,6 @@ public partial class MainWindow : Window
 
         if (vm.IsGalleryFullScreen)
         {
-            // 全画面中の Esc は全画面の解除だけ（ギャラリー自体は続ける）
             vm.IsGalleryFullScreen = false;
         }
         else
@@ -3453,14 +3293,12 @@ public partial class MainWindow : Window
     /// <summary>ギャラリーの全画面表示をウィンドウへ反映する（タイトルバーとタブバーの畳みは XAML 側）。</summary>
     private void ApplyGalleryFullScreen(bool fullScreen)
     {
-        // タイトルバーは IsVisible だけでは行の高さ（32px）が残るので、行ごと畳む
         RootGrid.RowDefinitions[0].Height = new GridLength(fullScreen ? 0 : 32);
 
         if (fullScreen)
         {
             if (WindowState == WindowState.FullScreen)
             {
-                // F11 で既に全画面だった場合は、解除時に勝手にウィンドウ表示へ戻さない
                 _galleryOwnsFullScreen = false;
                 return;
             }
@@ -3489,22 +3327,15 @@ public partial class MainWindow : Window
     {
         _galleryImageArea = sender as Panel;
 
-        // オーバーレイ（コントロールバー・閉じるボタン）の上での押下は、そのコントロールの操作。
-        // ここでフォーカスを奪ったり手のひらドラッグを始めたりすると、拡大中にスライダーを
-        // 掴んだだけで画像が動いてしまう。
         if (IsGalleryOverlaySource(e.Source))
         {
             return;
         }
 
-        // メイン画像へフォーカスを移す。以降のキー操作は GalleryImage_KeyDown が直接処理するため、
-        // フォーカスさえこのパネルに乗れば、ファイル一覧の外でも Del / F2 などが確実に効く。
         (sender as Control)?.Focus();
 
         var isVideo = ViewModel?.SelectedTab is { IsSettingsTab: false, Video.IsVideoPreview: true };
 
-        // 動画は「画面をクリックで再生 / 一時停止」を優先する。手のひらドラッグは始めない。
-        // 実際の切り替えは PointerReleased 側（押しっぱなしの誤爆を避けるため）。
         _galleryPanOrigin = !isVideo
             && e.GetCurrentPoint(this).Properties.IsLeftButtonPressed
             && ViewModel?.SelectedTab is { IsSettingsTab: false, IsGalleryZoomed: true }
@@ -3540,10 +3371,8 @@ public partial class MainWindow : Window
             }
         }
 
-        // 手のひらカーソルは領域へ入った時点で出す（ドラッグを始めなくても操作方法が分かるように）
         UpdateGalleryCursor(sender as Control);
 
-        // 閉じるボタンは「近づいたら」ではなく「この領域でマウスを動かしている間」出す。
         ShowGalleryOverlay(tab);
     }
 
@@ -3556,8 +3385,6 @@ public partial class MainWindow : Window
 
         _galleryImageArea = imageArea as Panel;
 
-        // ギャラリー同士のタブ切替では領域サイズが変わらず SizeChanged が発火しないため、
-        // 新しいタブへ現在の領域をレイアウト後に明示的に渡す。
         Dispatcher.UIThread.Post(
             () => ApplyGalleryViewportMetrics(imageArea, imageArea.Bounds.Size),
             DispatcherPriority.Background);
@@ -3586,7 +3413,6 @@ public partial class MainWindow : Window
     {
         if (imageArea.DataContext is TabViewModel tab)
         {
-            // 画面の拡大率（125% なら 1.25）も渡す。表示サイズちょうどでデコードするのに要る。
             ApplyGalleryViewportMetrics(tab, size, RenderScaling);
         }
     }
@@ -3597,16 +3423,31 @@ public partial class MainWindow : Window
     /// <summary>領域から出たらオーバーレイを畳む（別の場所を操作しているときに残さない）。</summary>
     private void GalleryImage_PointerExited(object? sender, PointerEventArgs e)
     {
-        // PointerExited はバブルするため、内側のボタンやコントロールバーから出ただけでも
-        // ここへ届く。領域そのものから出たとき（Source が領域自身）だけ畳む。
         if (!ReferenceEquals(e.Source, sender))
         {
             return;
         }
 
-        if ((sender as Control)?.DataContext is TabViewModel tab)
+        if ((sender as Control)?.DataContext is TabViewModel tab && !IsGalleryOverlayHeldByKeyboard)
         {
             tab.IsGalleryOverlayVisible = false;
+        }
+    }
+
+    private bool _galleryOverlayKeyboardFocus;
+
+    /// <summary>キーボードでオーバーレイを操作している間は、時間やポインターの退出で隠さない。</summary>
+    private bool IsGalleryOverlayHeldByKeyboard
+        => _galleryOverlayKeyboardFocus && _galleryImageArea?.IsKeyboardFocusWithin == true;
+
+    private void GalleryImage_GotFocus(object? sender, FocusChangedEventArgs e)
+    {
+        _galleryImageArea = sender as Panel;
+        _galleryOverlayKeyboardFocus = e.NavigationMethod is NavigationMethod.Tab or NavigationMethod.Directional
+            && IsGalleryOverlaySource(e.Source);
+        if (_galleryOverlayKeyboardFocus && ViewModel?.SelectedTab is { IsSettingsTab: false } tab)
+        {
+            ShowGalleryOverlay(tab);
         }
     }
 
@@ -3657,11 +3498,9 @@ public partial class MainWindow : Window
                 return;
             }
 
-            // オーバーレイを操作している最中（その上でカーソルが止まった、スライダーを掴んだまま
-            // 動かしていない、前後送りボタンを連打している）なら消さない。
             var overlays = _galleryImageArea?.GetVisualDescendants().OfType<Control>()
                 .Where(IsGalleryOverlayControl);
-            if (overlays?.Any(c => c.IsPointerOver) == true)
+            if (IsGalleryOverlayHeldByKeyboard || overlays?.Any(c => c.IsPointerOver) == true)
             {
                 timer.Start();
                 return;
@@ -3705,7 +3544,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var ctrl = ShortcutKeys.IsControl(e.KeyModifiers);
         var alt = e.KeyModifiers.HasFlag(KeyModifiers.Alt);
         if (TryHandleFileOperationKey(tab, e))
         {
@@ -3715,11 +3554,6 @@ public partial class MainWindow : Window
 
         switch (e.Key)
         {
-            // 左右キーでの画像送り。フォーカスがストリップにあるときは ListBox 標準のキーナビが
-            // 担うが、メイン画像をクリックしてこちらにフォーカスが来ると届かなくなるため補う。
-            // Alt+← / Alt+→ は履歴の戻る / 進むなので、ここでは消費せず Window.OnKeyDown へ通す。
-            // 動画再生中は Space で再生 / 一時停止、Shift+← / → はビューアーと同じ幅でシーク。
-            // 素の ← / → はファイル送りのままにしたいので、シークには Shift を要求する。
             case Key.Space when tab.Video.IsVideoPreview:
                 if (tab.Video.ToggleVideoPlaybackCommand.CanExecute(null)) tab.Video.ToggleVideoPlaybackCommand.Execute(null);
                 break;
@@ -3729,8 +3563,6 @@ public partial class MainWindow : Window
             case Key.Right when tab.Video.IsVideoPreview && e.KeyModifiers.HasFlag(KeyModifiers.Shift):
                 tab.Video.SeekVideoBy(VideoPlayerViewModel.SeekStepSeconds);
                 break;
-            // ギャラリー中の通常の矢印キーと Ctrl+← / Ctrl+→（ファイル送り）は
-            // GalleryArrows_KeyDown がトンネル段階で確定させるので、ここには置かない。
             case Key.Left when !alt && TryHandleGalleryVideoArrow(tab, -1):
                 break;
             case Key.Right when !alt && TryHandleGalleryVideoArrow(tab, 1):
@@ -3760,12 +3592,9 @@ public partial class MainWindow : Window
 
     private void GalleryImage_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
-        // 手のひらを開いた状態へ戻す（ドラッグ終了）
         _galleryPanOrigin = null;
         UpdateGalleryCursor(sender as Control);
 
-        // 動画は画面クリックで再生 / 一時停止（プレイヤーの一般的な操作）。
-        // 押した位置からほとんど動いていないときだけ「クリック」と見なす。
         var clickOrigin = _galleryVideoClickOrigin;
         _galleryVideoClickOrigin = null;
         if (clickOrigin is { } origin
@@ -3781,7 +3610,6 @@ public partial class MainWindow : Window
             }
         }
 
-        // 表示中の画像の右クリックは、通常のファイル右クリックと同じ Windows シェルメニューを出す。
         if (e.InitialPressMouseButton != MouseButton.Right
             || ViewModel?.SelectedTab is not { IsSettingsTab: false } tab
             || tab.SelectedEntry is not { } entry)
@@ -3801,7 +3629,7 @@ public partial class MainWindow : Window
             return;
         }
 
-        var ctrl = e.KeyModifiers.HasFlag(KeyModifiers.Control);
+        var ctrl = ShortcutKeys.IsControl(e.KeyModifiers);
         if (TryHandleFileOperationKey(tab, e))
         {
             e.Handled = true;
@@ -3810,11 +3638,7 @@ public partial class MainWindow : Window
 
         switch (e.Key)
         {
-            // ギャラリー中の通常の矢印キーと Ctrl+← / Ctrl+→（ファイル送り）は
-            // GalleryArrows_KeyDown がトンネル段階で確定させるので、ここには置かない。
-            // フィルムストリップにフォーカスがあると ListBox 標準のキーナビが選択を動かしてしまう。
-            // 動画を大きく見ている間の ← / → はシーク・コマ送りなので、ここで先に消費する。
-            case Key.Left or Key.Right when !ctrl
+            case Key.Left or Key.Right when !e.KeyModifiers.HasFlag(KeyModifiers.Control)
                                             && !e.KeyModifiers.HasFlag(KeyModifiers.Alt)
                                             && !e.KeyModifiers.HasFlag(KeyModifiers.Shift)
                                             && listBox.Classes.Contains("gallerystrip")
@@ -3829,15 +3653,13 @@ public partial class MainWindow : Window
                 listBox.SelectAll();
                 e.Handled = true;
                 break;
-            case Key.Enter when e.KeyModifiers.HasFlag(KeyModifiers.Alt):
-                // Alt+Enter でプロパティ（エクスプローラー互換）
+            case Key.Enter when ShortcutKeys.IsAlt(e.KeyModifiers):
                 tab.ShowPropertiesCommand.Execute(null);
                 e.Handled = true;
                 break;
             case Key.Escape:
                 if (listBox.Classes.Contains("gallerystrip"))
                 {
-                    // ギャラリー表示からの復帰（入る前の表示モードへ戻す）
                     tab.LeaveGallery();
                 }
                 else
@@ -3858,7 +3680,6 @@ public partial class MainWindow : Window
             case Key.Enter:
                 if (listBox.Classes.Contains("gallerystrip"))
                 {
-                    // フィルムストリップの Enter は何もしない（表示中の画像を外部アプリで開かない）
                     e.Handled = true;
                 }
                 else if (GetListSelection(listBox).Count > 0)
@@ -3923,7 +3744,6 @@ public partial class MainWindow : Window
     /// </summary>
     private void FileList_TextInput(object? sender, TextInputEventArgs e)
     {
-        // ギャラリーのフィルムストリップは 1 枚ずつ見る場所なので、名前での飛び先変更はしない。
         if (sender is not ListBox { DataContext: TabViewModel tab } listBox
             || listBox.Classes.Contains("gallerystrip")
             || e.Text is not { Length: > 0 } text)
@@ -3933,21 +3753,15 @@ public partial class MainWindow : Window
 
         if (tab.TypeAheadSelect(text))
         {
-            // ListBox 既定の Space（選択トグル）などに二重処理させない。
             e.Handled = true;
         }
     }
 
-    // ===== DnD（ドラッグ開始） =====
-
     private void DragSource_PointerPressed(object? sender, PointerPressedEventArgs e)
     {
-        // 前回のリリースが OLE ドラッグ等で届かなかった場合も、次の押下へ対象を持ち越さない。
         _fileContextPressList = null;
         _fileContextPressSelection = null;
 
-        // 前回の右ボタンドラッグの抑止フラグは、次の押下までに必ず落とす
-        // （OLE のドラッグループを抜けたあと PointerReleased が届かない環境があるため）。
         _suppressContextMenuAfterDrag = false;
 
         var properties = e.GetCurrentPoint(this).Properties;
@@ -3967,17 +3781,13 @@ public partial class MainWindow : Window
         if (listBox is not null && isFileList && source is not null
             && IsEmbeddedFileListControl(source, listBox))
         {
-            // チェックボックス等の固有操作をドラッグ候補・クリック確定へ持ち込まない。
-            // 特にチェックボックスは IsSelected の TwoWay バインディングによるトグルへ任せる。
             ResetDragSource();
             return;
         }
 
-        // 詳細表示の「名前」列より右は行として扱わず、背景と同じく範囲選択を開始する
         if (listBox is not null && isFileList && item is not null
             && IsDetailsBackgroundColumnHit(listBox, e.Source))
         {
-            // 範囲選択は左ドラッグだけ。右ドラッグは背景メニュー（リリース時）に任せる。
             if (isRightPress || !TryStartMarqueeSelection(listBox, e))
             {
                 ResetDragSource();
@@ -3993,17 +3803,11 @@ public partial class MainWindow : Window
             _dragListBox = listBox;
             _dragSidebarLink = null;
             _dragButton = isRightPress ? MouseButton.Right : MouseButton.Left;
-            // 複数選択済みの項目を押すとListBox既定処理が選択を1件へ縮めるため、
-            // トンネル段階の選択状態を保持してExplorer同様にまとめてドラッグする。
-            // Ctrl/Shift 併用時はトグル・範囲選択の既定動作を尊重して保持しない。
             var noSelectionModifiers = !e.KeyModifiers.HasFlag(KeyModifiers.Control)
                                        && !e.KeyModifiers.HasFlag(KeyModifiers.Shift);
             var currentSelection = GetSelectedEntries(listBox);
             if (isRightPress)
             {
-                // 右押下は Kiriha 側で対象を同期的に確定し、ListBoxItem の既定選択処理へ渡さない。
-                // 既定処理後に Dispatcher で戻す方式では、選択外の項目にフォーカス枠が残って
-                // 選択表示と食い違う。選択済みなら集合を維持し、未選択ならその1件へ替える。
                 _dragSelectionSnapshot = item.IsSelected && currentSelection is { Count: > 0 } rightSelection
                     ? rightSelection
                     : [pressedEntry];
@@ -4030,13 +3834,7 @@ public partial class MainWindow : Window
 
             if (!isRightPress && _dragSelectionSnapshot is not null)
             {
-                // Explorer と同じく、押下では複数選択を崩さない（クリック確定＝リリース時に1件へ縮める）。
-                // 右押下と同様、既定の選択処理をここで止める（SelectingItemsControl の
-                // UpdateSelectionFromEvent は先頭で e.Handled を見て何もしない）。
-                // 既定処理に一度1件へ縮めさせてから Dispatcher で復元する方式では、押下のたびに
-                // 選択表示が「1件へ縮む → 元に戻る」とちらつき、ドラッグ開始時の乱れとして見えていた。
                 _dragPressCollapseEntry = pressedEntry;
-                // 既定処理が担っていた分（フォーカスと、次の Shift+クリックの起点）を引き継ぐ
                 listBox.Selection.AnchorIndex = listBox.IndexFromContainer(item);
                 item.Focus();
                 e.Handled = true;
@@ -4047,8 +3845,6 @@ public partial class MainWindow : Window
 
         if (listBox is not null && isFileList)
         {
-            // 空白部分の左ドラッグは、エクスプローラーと同じ範囲選択へ切り替える。
-            // スクロールバー上では開始せず、通常のスクロール操作を維持する。
             if (isRightPress || !TryStartMarqueeSelection(listBox, e))
             {
                 ResetDragSource();
@@ -4075,7 +3871,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // フォルダーツリーのノード（実パスを持つものだけ）。設定で禁止できる。
         if (ViewModel?.OptSidebarTreeDragDisabled != true
             && source?.FindAncestorOfType<FolderTreeRow>(true)?.Node is { Path.Length: > 0 } treeNode
             && treeNode.Path != FileSystemService.ComputerPath)
@@ -4091,7 +3886,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // アドレスバー左端の取っ手。今開いているフォルダーそのものを掴む（エクスプローラーと同じ）。
         if (FindAddressDragHandle(source) is { DataContext: TabViewModel { CurrentPath.Length: > 0 } addressTab }
             && addressTab.CurrentPath != FileSystemService.ComputerPath)
         {
@@ -4207,14 +4001,10 @@ public partial class MainWindow : Window
 
         if (!_dragInProgress)
         {
-            // 複数選択中の項目を（ドラッグせず）単にクリックした場合、Explorer と同じく
-            // リリース時点でその1件だけの選択へ縮める。対象は押下時に確定済み
-            // （ポインタキャプチャにより e.Source が押下要素と一致しない環境があるため再判定しない）。
             if (_dragPressCollapseEntry is { } collapseTo
                 && _dragListBox is { } pressList
                 && e.InitialPressMouseButton == MouseButton.Left)
             {
-                // SelectedItem への同値代入は no-op になり複数選択が残るため、選択集合ごと差し替える
                 ApplyBulkSelection(pressList, [collapseTo]);
             }
 
@@ -4273,7 +4063,6 @@ public partial class MainWindow : Window
     {
         var revision = ++_actionToastRevision;
         ActionToastLabel.Text = label;
-        // 読み上げは文字が変わったときに通知されるので、同じ文言が続いても読まれるよう一度空にする
         ActionToastAnnouncement.Text = null;
         ActionToastAnnouncement.Text = message;
         ActionToastText.Text = message;
@@ -4307,26 +4096,29 @@ public partial class MainWindow : Window
         var resolveWatch = System.Diagnostics.Stopwatch.StartNew();
         try
         {
-            // 同じパスを 2 回渡すと、受け取り側では同じファイルを 2 つドロップされたことになる
-            // （WinMerge なら 3 つ目のペインが開く）。選択の作り方は押下時のスナップショット・
-            // ListBox の SelectedItems・一括選択の復元と経路が複数あるため、渡す直前で一意にする。
             var transfer = new DataTransfer();
             var previewEntries = new List<(string Path, bool IsDirectory)>();
-            foreach (var entry in DistinctByPath(entries))
-            {
-                // ドライブ直下（PC 階層や左ペインの C: など）は掴ませない。掴めてしまうと
-                // フォルダーへのドロップがドライブ中身の移動・コピーになり得るため。
-                // ドラッグ元は「ファイル一覧 / 左ペイン / ツリー」の 3 経路あるが、
-                // どれもここを通るので塞ぐのはこの 1 か所でよい。
-                // 全部が除外されたら previewEntries が空になり、下でドラッグごと中止される。
-                if (IsDriveRoot(entry.Path))
-                {
-                    continue;
-                }
 
+            var paths = entries.Select(entry => entry.Path).Where(path => !IsDriveRoot(path)).ToList();
+            if (paths.Any(path => NetworkAuthenticationError.GetAccessRoot(path) is not null)
+                && await Task.Run(() => FileOperationService.CheckShareAuthentication(paths)) is { } denied)
+            {
+                ShellContextMenuService.ReportProblem?.Invoke(paths, denied.NativeErrorCode);
+                return;
+            }
+
+            var (candidates, skipped) = SelectDragEntries(entries);
+            if (skipped.Count > 0)
+            {
+                Logger.Log($"名前が別の項目として解釈されるためドラッグから外しました: {skipped.Count} 件", LogLevel.Warning);
+                ShellContextMenuService.ReportProblem?.Invoke(skipped, 0);
+            }
+
+            foreach (var entry in candidates)
+            {
                 IStorageItem? item = entry.IsDirectory
-                    ? await StorageProvider.TryGetFolderFromPathAsync(new Uri(entry.Path))
-                    : await StorageProvider.TryGetFileFromPathAsync(new Uri(entry.Path));
+                    ? await StorageProvider.TryGetFolderFromPathAsync(entry.Path)
+                    : await StorageProvider.TryGetFileFromPathAsync(entry.Path);
                 if (item is not null)
                 {
                     transfer.Add(DataTransferItem.CreateFile(item));
@@ -4336,8 +4128,7 @@ public partial class MainWindow : Window
 
             if (previewEntries.Count == 0)
             {
-                // 掴める項目が 1 つも解決できなかった（ドライブ直下だけの選択は意図した中止なので記録しない）。
-                if (entries.Any(entry => !IsDriveRoot(entry.Path)))
+                if (candidates.Count > 0)
                 {
                     Logger.Log(
                         $"ドラッグを開始できませんでした: 項目をシェルから取得できません（{resolveWatch.ElapsedMilliseconds}ms）",
@@ -4349,7 +4140,6 @@ public partial class MainWindow : Window
 
             var resolveMs = resolveWatch.ElapsedMilliseconds;
 
-            // 右ドラッグのメニューと左ドラッグの Ctrl+Shift / Alt の両方でリンク作成を許可する。
             var allowed = FileDropPolicy.AllEffects;
             if (rightDrag)
             {
@@ -4359,8 +4149,6 @@ public partial class MainWindow : Window
 
             _activeDragEntries = previewEntries;
 
-            // 追従カードは見た目だけの補助。透過ウィンドウの生成や表示が環境（GPU・ドライバー・
-            // 常駐ソフト）で失敗しても、ドラッグ本体は続ける。
             try
             {
                 _fileDragPreview = new DragPreviewWindow(previewEntries);
@@ -4372,9 +4160,6 @@ public partial class MainWindow : Window
                 CloseFileDragPreview();
             }
 
-            // OLE は開始直後にボタンが 0 個または 2 個以上に見えると、即座にドロップ / 中止として戻る。
-            // Avalonia はさらに、プライマリでないポインター（複数接点のタッチなど）を即座に拒否する。
-            // どれに当たったかを切り分けるため、開始前の状態を控える。
             var beforeButtons = MouseButtonState.Describe();
             var pointerType = pressArgs.Pointer.Type;
             var pointerPrimary = pressArgs.Pointer.IsPrimary;
@@ -4382,8 +4167,6 @@ public partial class MainWindow : Window
             var effect = await DragDrop.DoDragDropAsync(pressArgs, transfer, allowed);
             if (dragWatch.ElapsedMilliseconds < 200 && effect == DragDropEffects.None)
             {
-                // 押下から OLE ドラッグ開始までにボタンが離れていると、即座に中止として戻る。
-                // 項目の解決が遅い環境（シェル拡張の不調など）の切り分けに使う。
                 Logger.Log(
                     $"ドラッグが即座に終了しました: 項目の取得 {resolveMs}ms, ドラッグ {dragWatch.ElapsedMilliseconds}ms,"
                     + $" ポインター={pointerType}, プライマリ={pointerPrimary}, 開始前={beforeButtons}, 終了後={MouseButtonState.Describe()}",
@@ -4396,13 +4179,11 @@ public partial class MainWindow : Window
 
             if (refreshTab is not null && effect.HasFlag(DragDropEffects.Move))
             {
-                // 移動元フォルダーの反映はフォルダー監視が正本。監視が使えないタブだけ保険の時限再読み込み
                 RefreshAfterShellOperation(refreshTab);
             }
         }
         catch (Exception ex)
         {
-            // 呼び出し側は結果を待たずに捨てるため、ここで記録しないと失敗が誰にも見えない。
             Logger.LogException("ファイルのドラッグに失敗しました", ex);
         }
         finally
@@ -4412,6 +4193,23 @@ public partial class MainWindow : Window
             ClearFileDropVisual();
             ResetDragSource();
         }
+    }
+
+    /// <summary>ドラッグで渡す項目を選ぶ。ドライブ直下（PC 階層や左ペインの C: など）は、フォルダーへのドロップが
+    /// ドライブ中身の移動・コピーになり得るので外す。名前が別の項目になるものは別に返す。
+    /// ドラッグ元の 3 経路（ファイル一覧 / 左ペイン / ツリー）はすべてここを通る。</summary>
+    internal static (List<(string Path, bool IsDirectory)> Entries, List<string> Skipped) SelectDragEntries(
+        IReadOnlyList<(string Path, bool IsDirectory)> entries)
+    {
+        var selected = new List<(string Path, bool IsDirectory)>();
+        var skipped = new List<string>();
+        foreach (var entry in DistinctByPath(entries).Where(entry => !IsDriveRoot(entry.Path)))
+        {
+            if (ShellContextMenuService.IsExactTarget(entry.Path)) selected.Add(entry);
+            else skipped.Add(entry.Path);
+        }
+
+        return (selected, skipped);
     }
 
     /// <summary>同じパスの重複を取り除く（Windows のパスは大文字小文字を区別しない）。</summary>
@@ -4459,8 +4257,6 @@ public partial class MainWindow : Window
         _rightButtonDragObserved = false;
     }
 
-    // ===== 背景ドラッグによる範囲選択 =====
-
     /// <summary>
     /// 詳細表示で「名前」列より右（更新日時〜サイズ）のセルを指しているか。
     /// この領域は行の選択判定に含めず、背景と同じ扱い（範囲選択の開始・背景メニュー等）にする。
@@ -4481,9 +4277,6 @@ public partial class MainWindow : Window
 
     private bool TryStartMarqueeSelection(ListBox? listBox, PointerPressedEventArgs e)
     {
-        // ギャラリー表示中はメイン画像やストリップの余白クリックで選択が外れ、
-        // プレビューが消えて「閉じた」ように見えてしまう。ギャラリーの終了は
-        // 右上の閉じるボタン / Esc / スライダーに任せ、ここでは矩形選択を始めない。
         if (ViewModel?.SelectedTab is { IsGalleryView: true })
         {
             return false;
@@ -4508,7 +4301,6 @@ public partial class MainWindow : Window
         _marqueePointer = e.Pointer;
         _marqueeModifiers = e.KeyModifiers;
         _marqueeSelectionBaseline = [.. GetSelectedEntries(listBox)];
-        // 表示順の索引は、ドラッグが実際に始まった最初の選択適用まで作らない（単なるクリックで全件走査しない）。
         _marqueeDisplayOrder = null;
 
         if (GetMarqueeSurfaceBounds() is not { } surfaceBounds)
@@ -4567,8 +4359,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 実体化された行を ItemsPanel 座標で記録する。自動スクロールで仮想化された行が
-        // 入れ替わっても、通過済みの行は同じコンテンツ座標の矩形として判定し続けられる。
         if (listBox.ItemsPanelRoot is not { } itemsPanel)
         {
             return;
@@ -4622,8 +4412,6 @@ public partial class MainWindow : Window
             selected = intersecting;
         }
 
-        // 選択集合が前回と同一なら、順序復元の全件走査と選択の再適用を省略する
-        // （PointerMoved は高頻度で、大量ファイルのフォルダーでは毎回の全走査が応答性に響く）
         if (_lastMarqueeSelected is not null && _lastMarqueeSelected.SetEquals(selected))
         {
             return;
@@ -4766,8 +4554,6 @@ public partial class MainWindow : Window
         }
     }
 
-    // ===== DnD（ドロップ受け入れ） =====
-
     /// <summary>左ペインの「お気に入り」表示の上のドラッグかどうか（落とすとお気に入りに登録される）。</summary>
     private static bool IsOnBookmarkPane(RoutedEventArgs e) => IsOnBookmarkPane(e.Source as Visual);
 
@@ -4783,10 +4569,6 @@ public partial class MainWindow : Window
     private BookmarkNode? _bookmarkDropNode;
     private BookmarkDropMark _bookmarkDropMark;
 
-    // ===== お気に入りペインのドラッグ自動スクロール =====
-    // 登録数がペインの高さを超えると、ドラッグ中は見えている行にしか落とせない
-    // （OLE ドラッグ中はホイールも効かない）。エクスプローラーと同じく、ペインの
-    // 上下端へ寄せている間だけリストを送る。
     private const double BookmarkAutoScrollZone = 32;
     private const double BookmarkAutoScrollStep = 12;
     private Control? _bookmarkAutoScrollPane;
@@ -4805,7 +4587,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // ScrollViewer の解決はペインが差し替わったときだけ（タブ切り替えでツリーごと作り直される）
         if (!ReferenceEquals(pane, _bookmarkAutoScrollPane))
         {
             _bookmarkAutoScrollPane = pane;
@@ -4839,7 +4620,6 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                // Offset は ScrollViewer 側で [0, extent - viewport] に丸められる
                 viewer.Offset = new Vector(
                     viewer.Offset.X,
                     viewer.Offset.Y + BookmarkAutoScrollStep * _bookmarkAutoScrollDirection);
@@ -4883,7 +4663,6 @@ public partial class MainWindow : Window
 
         if (row?.DataContext is not BookmarkNode node || row.Bounds.Height <= 0)
         {
-            // 余白へのドロップは末尾へ。最後の項目の下に線を出して「ここに入る」ことを見せる。
             var last = vm.BookmarkItems.LastOrDefault();
             _bookmarkDropNode = last;
             _bookmarkDropMark = last is null ? BookmarkDropMark.None : BookmarkDropMark.After;
@@ -4948,7 +4727,6 @@ public partial class MainWindow : Window
             return tabs.IndexOf(tab) + (after ? 1 : 0);
         }
 
-        // タブ行以外（下の空き領域や新しいタブボタン周辺）は末尾に追加
         return tabs.Count;
     }
 
@@ -4975,7 +4753,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 既に居る自分を除いた並びでの目標位置へ移動する
         var target = current < insertIndex ? insertIndex - 1 : insertIndex;
         target = Math.Clamp(target, pinnedCount, tabs.Count - 1);
         if (target != current)
@@ -5028,7 +4805,6 @@ public partial class MainWindow : Window
         var revision = _tabHoverSwitchRevision;
         DispatcherTimer.RunOnce(() =>
         {
-            // 待機中に対象が変わった / タブが閉じられた場合は何もしない
             if (revision != _tabHoverSwitchRevision
                 || ViewModel is not { } vm
                 || !vm.Tabs.Contains(hovered)
@@ -5059,9 +4835,6 @@ public partial class MainWindow : Window
         pendingLink = null;
         var source = e.Source as Visual;
 
-        // フォルダーツリーのノードへのドロップ = そのフォルダーへ（設定で禁止できる）。
-        // ツリーは ListBox で DataContext はタブなので、余白を含めここで確定させる
-        // （下のファイル一覧の分岐へ流すと、表示中のフォルダーが宛先になる）。
         if (source?.FindAncestorOfType<FolderTreeList>(true) is not null)
         {
             if (source.FindAncestorOfType<FolderTreeRow>(true)?.Node is not { Path.Length: > 0 } treeNode
@@ -5077,7 +4850,6 @@ public partial class MainWindow : Window
 
         var listBox = source?.FindAncestorOfType<ListBox>();
 
-        // アドレスバーのパンくずへのドロップ = その階層のフォルダーへ（エクスプローラーと同じ）
         if (FindBreadcrumbButton(source) is { DataContext: BreadcrumbSegment crumb } crumbButton)
         {
             if (crumb.Path == FileSystemService.ComputerPath)
@@ -5089,11 +4861,6 @@ public partial class MainWindow : Window
             return crumb.Path;
         }
 
-        // タブバーへのドロップ = そのタブのフォルダーへ
-        // サイドバーのフォルダー項目へのドロップ。
-        // ここで Directory.Exists を呼ばない: DragOver はポインタ移動のたびに発火するため、切断中の
-        // ネットワークパスに対する存在確認が毎回 UI スレッドをブロックしうる。実際のドロップは
-        // DropFilesAsync（バックグラウンド）が担い、存在しない宛先はそちらでエラー処理される。
         if (listBox?.Classes.Contains("sidebar") == true)
         {
             if ((e.Source as Visual)?.FindAncestorOfType<ListBoxItem>()?.DataContext
@@ -5106,7 +4873,6 @@ public partial class MainWindow : Window
             return null;
         }
 
-        // ファイル一覧
         if (listBox?.DataContext is TabViewModel tab)
         {
             var target = ResolveDropTarget(e, tab, out pendingLink);
@@ -5144,10 +4910,6 @@ public partial class MainWindow : Window
 
         var path = files[0];
         var storageItems = e.DataTransfer.TryGetFiles();
-        // アプリ内ドラッグは開始時点で種類を確定済みなので、バックグラウンドの
-        // Directory.Exists を待たずにクイックアクセスの挿入判定へ入れる。
-        // 短いドラッグでは非同期判定の完了前に Drop が来るため、ここを使わないと
-        // ピン行そのものへのファイル移動として確定してしまう。
         var isKnownFolder = storageItems is { Length: 1 } && storageItems[0] is IStorageFolder
                             || _dragSidebarLink is { IsFile: false } sourceLink
                                 && WindowsPathIdentity.Instance.Equals(sourceLink.Path, path)
@@ -5166,10 +4928,6 @@ public partial class MainWindow : Window
             return false;
         }
 
-        // DragEventArgs の Source は AllowDrop 先の実要素を指す。一方、環境によっては
-        // Window まで上がることもあるので、その場合だけ座標ヒットテストで補う。
-        // ドラッグプレビューが別ウィンドウとしてポインター付近に出るため、座標側を
-        // 先に使うとサイドバーを取り逃がすことがある。
         var listBox = (e.Source as Visual)?.GetSelfAndVisualAncestors()
             .OfType<ListBox>()
             .FirstOrDefault(list => list.Classes.Contains("sidebar"));
@@ -5186,8 +4944,6 @@ public partial class MainWindow : Window
             return false;
         }
 
-        // 実体化済みコンテナーだけを列挙する（ビジュアルツリーの全走査はしない）。
-        // 再利用待ちなどで索引を持たないものは下の Index >= 0 で除く。
         var containers = listBox.GetRealizedContainers().OfType<ListBoxItem>()
             .Select(item => new
             {
@@ -5348,18 +5104,13 @@ public partial class MainWindow : Window
 
     private void OnDragOver(object? sender, DragEventArgs e)
     {
-        // DragOver は高頻度で届くため、ドロップされるパスの取得はここで 1 回だけにして両方へ渡す。
         var files = GetDroppedPaths(e);
         UpdateDragOver(e, files);
-        // ドロップ不可の行でも、その先へ移動するためのスクロールは必要。
-        // 宛先表示のクリアより後で更新し、一覧外へ移った場合もここで停止する。
         UpdateFileDragAutoScroll(e, files);
     }
 
     private void UpdateDragOver(DragEventArgs e, List<string> files)
     {
-        // ドロップ時点では既にボタンが離れているため、ドラッグ中に一度でも右ボタンを観測したら
-        // このセッションは右ボタンドラッグとして扱う（アプリ外から来たドラッグもこれで判定できる）。
         if (!_rightButtonDragObserved && MouseButtonState.IsRightButtonDown)
         {
             _rightButtonDragObserved = true;
@@ -5371,27 +5122,20 @@ public partial class MainWindow : Window
             return;
         }
 
-        // タブに重ね続けたらそのタブへ切り替える。別のタブの中のフォルダーへ落とすための導線。
         UpdateTabHoverSwitch(IsOnVerticalTabStrip(e) ? ResolveHoveredTab(e) : null);
 
         if (IsOnBookmarkPane(e))
         {
             ClearQuickAccessDropMark();
-            // お気に入りを狙っている間はタブバーへ一切反応させない。タブバーはお気に入りペインの
-            // すぐ左隣にあり、そこを通ってきたドラッグのプレビュータブが残ったままになると
-            // 「お気に入りに入れようとしただけでタブが増える」ように見える。
             RemoveTabDropPreview();
             UpdateBookmarkDropMark(e);
             UpdateBookmarkAutoScroll(e);
 
-            // リンク先フォルダーの中央へ落とすときは登録ではなくファイル操作
-            // （行の強調は DropMark.Into のバインドが出す。バッジは移動 / コピーに切り替える）。
             if (_bookmarkDropMark == BookmarkDropMark.Into
                 && _bookmarkDropNode is { } intoTarget && IsFileDropTargetBookmark(intoTarget))
             {
                 if (IsSelfDrop(files, intoTarget.Path!))
                 {
-                    // 自分自身のお気に入り行へは落とせない（エクスプローラーと同じ）
                     ClearBookmarkDropMark();
                     e.DragEffects = DragDropEffects.None;
                     UpdateFileDropVisual(e, DragDropEffects.None, isBookmark: false);
@@ -5425,10 +5169,8 @@ public partial class MainWindow : Window
 
         ClearQuickAccessDropMark();
         ClearBookmarkDropMark();
-        // お気に入りペインの縁から直接ほかの領域へ移ったときも、ペインの自動スクロールを止める。
         StopBookmarkAutoScroll();
 
-        // タブバー全域は「新しいタブで開く」（タブ行の上下どちら寄りかで挿入位置を決める）
         if (IsOnVerticalTabStrip(e))
         {
             if (TryGetDraggedFolders(files, out var folders))
@@ -5447,9 +5189,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // pendingLink は「ショートカット行だがリンク先がまだ分からない」状態。ここで現在のフォルダーを
-        // 宛先として案内すると、直後に解決してドロップ先が変わり、見せた宛先と実際の宛先が食い違う。
-        // 解決が終わるまでは落とせないものとして扱う（DragOver は繰り返し来るので、済み次第切り替わる）。
         if (ResolveAnyDropTarget(e, out _, out var pendingLink) is not { } dest
             || pendingLink is not null
             || IsSelfDrop(files, dest))
@@ -5506,7 +5245,6 @@ public partial class MainWindow : Window
 
     private void OnDragLeave(object? sender, DragEventArgs e)
     {
-        // 子要素間の移動でも DragLeave は発火する。直後に別要素の DragOver が来なかった場合だけ消す。
         var revision = _fileDropVisualRevision;
         DispatcherTimer.RunOnce(() =>
         {
@@ -5515,7 +5253,6 @@ public partial class MainWindow : Window
                 UpdateTabHoverSwitch(null);
                 ClearFileDropVisual();
                 ResetDropResolutionCaches();
-                // 取り消した右ドラッグの印を次の左ドラッグへ持ち越さない（戻ってきた場合は DragOver で取り直す）
                 _rightButtonDragObserved = false;
             }
         }, TimeSpan.FromMilliseconds(45));
@@ -5523,7 +5260,6 @@ public partial class MainWindow : Window
 
     private void OnDrop(object? sender, DragEventArgs e)
     {
-        // 他のアプリからのドロップではこのウィンドウがアクティブにならず、所有者がビューアーのまま残っている
         UseAsFileOperationOwner(this);
         var rightDrop = _rightButtonDragObserved;
         _rightButtonDragObserved = false;
@@ -5535,21 +5271,13 @@ public partial class MainWindow : Window
             return;
         }
 
-        // ドロップ先の領域判定は ClearFileDropVisual より先に確定させる。プレビュータブの上で
-        // 離した場合、ClearFileDropVisual がそのタブを取り除くと e.Source が視覚ツリーから外れ、
-        // 祖先をたどる IsOnVerticalTabStrip / IsOnBookmarkPane が後から false に変わってしまう。
         var isOnBookmarkPane = IsOnBookmarkPane(e);
         var isOnTabStrip = IsOnVerticalTabStrip(e);
         var tabStripDropZone = isOnTabStrip ? ResolveTabStripDropZone(e) : 0;
 
-        // プレビュータブが仮配置済みなら、ユーザーが見ているその位置をそのまま挿入位置にする
-        // （ClearFileDropVisual でプレビューが取り除かれる前に確定させる）
         var previewIndex = _tabDropPreviewTab is { } preview ? ViewModel?.Tabs.IndexOf(preview) : null;
         var bookmarkDropNode = _bookmarkDropNode;
         var bookmarkDropMark = _bookmarkDropMark;
-        // 短いドラッグや一部の外部 DnD では、目的地上の DragOver を経ずに Drop が来る。
-        // 見た目の更新時だけでなく確定時にも同じ境界判定を行い、ピン行へのファイル操作へ
-        // 誤ってフォールスルーしないようにする。
         if (_quickAccessDropIndex < 0)
         {
             TryUpdateQuickAccessDropMark(e, files, out _);
@@ -5563,8 +5291,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // クイックアクセスへのフォルダードロップは、その行へファイルを移す操作ではなく
-        // ドラッグ中に示した境界へのピン留め / 並べ替えとして確定する。
         if (quickAccessDropIndex >= 0 && files is [var quickAccessPath] && ViewModel is { } quickAccessVm)
         {
             e.Handled = true;
@@ -5586,13 +5312,10 @@ public partial class MainWindow : Window
             return;
         }
 
-        // お気に入りペインへのドロップは登録（アプリ内 / アプリ外どちらの DnD も可）
         if (isOnBookmarkPane)
         {
             e.Handled = true;
 
-            // リンク先フォルダーの中央へ落としたときは、そのフォルダーへのファイル操作
-            // （エクスプローラーのサイドバーと同じ。右ボタンドラッグなら操作メニューを出す）。
             if (bookmarkDropMark == BookmarkDropMark.Into
                 && bookmarkDropNode is { } intoTarget && IsFileDropTargetBookmark(intoTarget)
                 && !IsSelfDrop(files, intoTarget.Path!)
@@ -5609,13 +5332,10 @@ public partial class MainWindow : Window
                 return;
             }
 
-            // ドラッグ中に見せていた挿入位置へそのまま入れる
-            // （複数まとめて落としたときは登録済みを飛ばして不足分だけ足す。順序も含めて VM 側の規則）。
             ViewModel?.InsertBookmarks(files, bookmarkDropNode, bookmarkDropMark);
             return;
         }
 
-        // タブバー全域はフォルダーを新しいタブで開く（ファイルは対象外）
         if (isOnTabStrip)
         {
             e.Handled = true;
@@ -5634,7 +5354,6 @@ public partial class MainWindow : Window
 
         e.Handled = true;
 
-        // DragEventArgs は await をまたいで触らない（視覚ツリーが動く）。必要な値はここで取り出す。
         var allowedEffects = e.DragEffects;
         var preferredEffect = FileDropPolicy.GetPreferredEffect(e.DataTransfer);
         e.DragEffects = ResolveDropEffect(e.KeyModifiers, files, destDir, allowedEffects, preferredEffect);
@@ -5663,8 +5382,6 @@ public partial class MainWindow : Window
     {
         if (pendingLink is not null)
         {
-            // リンク先がフォルダーとしてたどれないショートカット（ファイルへのリンク・リンク切れ）は
-            // 他のファイル行と同じ扱いのまま、現在のフォルダーへ落とす（エクスプローラーと同じ）。
             if (await pendingLink is { Length: > 0 } linked)
             {
                 destDir = linked;
@@ -5676,7 +5393,6 @@ public partial class MainWindow : Window
             }
         }
 
-        // 右ボタンドラッグはドロップ時に操作を選ばせる（エクスプローラーと同じ）
         if (rightDrop)
         {
             ShowRightDragDropMenu(tab, files, destDir, position, allowedEffects);
@@ -5745,7 +5461,6 @@ public partial class MainWindow : Window
         flyout.Items.Add(move);
         flyout.Items.Add(shortcut);
         flyout.Items.Add(new Separator());
-        // キャンセルは閉じるだけ（何もしない項目を置くのがエクスプローラーと同じ形）
         flyout.Items.Add(new MenuItem { Header = LocalizationService.Text("Text.Common.Cancel") });
 
         flyout.ShowAt(this);
@@ -5836,7 +5551,6 @@ public partial class MainWindow : Window
         var idLists = _shellDropIdLists;
         var allowed = e.DragEffects & DragDropEffects.Link;
         var effect = FileDropPolicy.Resolve(e.KeyModifiers, DragDropEffects.Link, allowed);
-        // タブ・お気に入りへの登録はパス付き項目の既存契約のままにする。
         TabViewModel? tab = null;
         Task<string?>? pendingLink = null;
         var target = IsOnVerticalTabStrip(e) || IsOnBookmarkPane(e)
@@ -5937,7 +5651,6 @@ public partial class MainWindow : Window
             || !WindowsPathIdentity.Instance.Equals(shortcutPath, _dropTargetLinkCheckKey))
         {
             _dropTargetLinkCheckKey = shortcutPath;
-            // Directory.Exists は切断中のネットワーク先で数秒ブロックしうるため UI スレッドでは呼ばない。
             _dropTargetLinkTask = Task.Run(() =>
                 !NetworkAuthenticationError.HasRecentDenial(shortcutPath)
                 && ShellLinkService.TryResolveTarget(shortcutPath, out var target) && IsExistingDirectory(target)
@@ -5981,8 +5694,6 @@ public partial class MainWindow : Window
         return sameRoot ? DragDropEffects.Move : DragDropEffects.Copy;
     }
 
-    // ===== 右クリックメニュー =====
-
     private void FileList_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (sender is not ListBox { DataContext: TabViewModel tab } listBox)
@@ -5990,7 +5701,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 中クリックでフォルダーを新しいタブで開く（Chrome のリンク中クリック相当）
         if (e.InitialPressMouseButton == MouseButton.Middle)
         {
             var middleItem = IsDetailsBackgroundColumnHit(listBox, e.Source)
@@ -6004,7 +5714,6 @@ public partial class MainWindow : Window
             else if (middleItem is null
                      && (e.Source as Visual)?.FindAncestorOfType<ScrollBar>() is null)
             {
-                // 背景のホイールクリック（設定で動作を選択）
                 ExecuteBackgroundClickAction(tab, ViewModel?.OptBackgroundMiddleClickAction);
                 e.Handled = true;
             }
@@ -6023,7 +5732,6 @@ public partial class MainWindow : Window
         _fileContextPressList = null;
         _fileContextPressSelection = null;
 
-        // 右ボタンドラッグを終えた直後のリリースではメニューを出さない（ドロップ側のメニューが出ている）
         if (_suppressContextMenuAfterDrag)
         {
             _suppressContextMenuAfterDrag = false;
@@ -6033,8 +5741,6 @@ public partial class MainWindow : Window
 
         if (pressedSelection is { Count: > 0 })
         {
-            // 右押下時に対象は確定済み。リリース時の e.Source が ListBox へ変わっても
-            // フォルダー背景のメニューへ誤分類せず、押した項目のメニューを出す。
             ShowShellContextMenu(tab, pressedSelection.Select(entry => entry.FullPath).ToList(), e);
             e.Handled = true;
             return;
@@ -6045,8 +5751,6 @@ public partial class MainWindow : Window
             : (e.Source as Visual)?.FindAncestorOfType<ListBoxItem>();
         if (item?.DataContext is FileSystemEntry entry)
         {
-            // Explorer と同じく、複数選択中の項目を右クリックした場合は選択を維持し、
-            // メニューの verb（削除・コピー・送る等）を選択全体に対して実行する。
             var selected = ResolveContextSelection(listBox, entry);
             if (selected.Count > 1)
             {
@@ -6060,7 +5764,6 @@ public partial class MainWindow : Window
         }
         else if (tab.CurrentPath != FileSystemService.ComputerPath)
         {
-            // 選択が残っていても背景のメニュー。現在のフォルダー自身を項目として扱わない。
             ShowShellContextMenu(tab, [tab.CurrentPath], this.PointToScreen(e.GetPosition(this)),
                 e.KeyModifiers.HasFlag(KeyModifiers.Shift), isBackground: true);
         }
@@ -6133,7 +5836,6 @@ public partial class MainWindow : Window
         visible &= control.IsVisible && list.IsVisible;
         _thumbnailViewportControls[control] = (tab, visible);
         tab.SetThumbnailViewport(control, entry, visible);
-        // レイアウト中の非同期継続を積まず、画像メソッド内で重複読込を抑える。
         _ = tab.EnsureWindowsIconAsync(entry);
         if (visible)
         {
@@ -6162,7 +5864,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 一覧の差し替え後に、再利用された行の新しい DataContext を登録し直す。
         Dispatcher.UIThread.Post(() =>
         {
             foreach (var (control, state) in _thumbnailViewportControls.ToArray())
@@ -6201,7 +5902,6 @@ public partial class MainWindow : Window
         var indices = new List<int>(materialized.Count);
         if (materialized.Count > 0)
         {
-            // 表示順の索引を 1 回だけ作る（項目ごとの IndexOf は O(n^2) 相当になるため）
             var indexOf = new Dictionary<FileSystemEntry, int>(source.Count);
             for (var i = 0; i < source.Count; i++)
             {
@@ -6252,7 +5952,6 @@ public partial class MainWindow : Window
         if (list.IsVisible && list.DataContext is TabViewModel tab)
         {
             tab.SetSelection(materialized);
-            // 空の集合を渡すのは利用者の操作だけで、復元は 2 件以上のときしか呼ばない。
             if (materialized.Count == 0)
             {
                 tab.NoteUserClearedSelection();
@@ -6302,15 +6001,12 @@ public partial class MainWindow : Window
         }
 
         var snapshot = entries.ToList();
-        // 入力より低い優先度へ遅らせると、先に処理された利用者の選び直しを元の複数選択で上書きし、
-        // 続く削除などが選んでいない項目へ向く。
         Dispatcher.UIThread.Post(() =>
         {
             if (ReferenceEquals(ViewModel?.SelectedTab, tab)
                 && tab.Selection.Count > 0
                 && (tab.SelectedEntry is not { } anchor || snapshot.Contains(anchor)))
             {
-                // タブや表示モードを切り替えた直後は、新しい一覧がまだ組み上がっていない。
                 UpdateLayout();
                 if (FindActiveFileList() is { DataContext: TabViewModel activeTab } listBox
                     && ReferenceEquals(activeTab, tab))
@@ -6402,8 +6098,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 通常タブが固定タブと同じ場所へ移動し終えた場合は、一覧構築の途中ではなくここで統合する。
-        // バックグラウンドタブの統合では現在の選択を奪わず、選択中タブだけ固定タブへ切り替わる。
         var wasSelected = ReferenceEquals(vm.SelectedTab, tab);
         if (vm.MergeDuplicateTabIntoPinned(tab) is { } pinnedTab)
         {
@@ -6415,9 +6109,6 @@ public partial class MainWindow : Window
             tab = pinnedTab;
         }
 
-        // 判定はここで同期的に行う（IsKeyboardFocusLost の説明を参照）。
-        // 一覧を作り直さない再読み込み（フォルダー監視の自動更新など）ではフォーカスが行に
-        // 残ったままなので false になり、ユーザーが見ている行からフォーカスを動かさない。
         if (!ReferenceEquals(vm.SelectedTab, tab) || tab.IsGalleryView || !IsKeyboardFocusLost())
         {
             return;
@@ -6448,8 +6139,6 @@ public partial class MainWindow : Window
 
                 if (entered)
                 {
-                    // GalleryImageArea はタブごとの DataTemplate 内なので x:Name のフィールドは無い。
-                    // 表示中のものを名前で 1 つだけ拾う。
                     this.GetVisualDescendants()
                         .OfType<Panel>()
                         .FirstOrDefault(p => p.Name == "GalleryImageArea" && p.IsEffectivelyVisible)
@@ -6471,8 +6160,6 @@ public partial class MainWindow : Window
             return;
         }
 
-        // 一覧の差し替え直後は行がまだ実体化しておらず ScrollIntoView が効かないため、
-        // レイアウトが一巡してから実行する。
         Dispatcher.UIThread.Post(() => RevealEntryInList(tab, request), DispatcherPriority.Background);
     }
 
@@ -6487,9 +6174,6 @@ public partial class MainWindow : Window
 
         listBox.ScrollIntoView(request.Entry);
 
-        // スクロールで行のコンテナが作り直されるとフォーカスがウィンドウへ落ち、続けて打った文字が
-        // 一覧へ届かなくなる（先頭一致ジャンプが 1 文字目しか効かない）。移動先の行へ必ず戻す。
-        // 中央寄せはさらにスクロールするため、寄せ終えてからフォーカスを当てる。
         Dispatcher.UIThread.Post(
             () =>
             {
@@ -6498,7 +6182,6 @@ public partial class MainWindow : Window
                     CenterListItem(listBox, request.Entry);
                 }
 
-                // アドレスバーの入力中にフォーカスを移すと、入力が消え、続きの文字が一覧へ流れる。
                 if (!IsTypingAddress() && !IsTypingNewTreeItem())
                 {
                     FocusListItem(listBox, request.Entry);
@@ -6520,18 +6203,6 @@ public partial class MainWindow : Window
         }
     }
 
-    // ===== 操作後のキーボードフォーカス復帰 =====
-    //
-    // 一覧の行コンテナは移動・再読み込み・表示切替で作り直され、そのたびにフォーカスを持っていた
-    // 行ごと消える。またダイアログを閉じると Avalonia（FocusManager.SetFocusScope）は
-    // 「開く直前にフォーカスがあった要素」＝押したボタンへフォーカスを戻す。どちらも放置すると
-    // 続けて押した Enter / 矢印キーが一覧へ届かず、ボタンの再実行などの誤爆になる。
-    //
-    // 方針は「奪う」ではなく「落ちたものを拾う」。戻してよいかの判断は
-    // IsKeyboardFocusLost / IsKeyboardFocusLostOrInFileList の 2 つに集約する。ユーザーが
-    // サイドバーやアドレスバーで操作を続けている最中に一覧へ奪い返さないための線引きがここにある。
-    // 操作の対象が明らかに一覧の項目である場合（改名ダイアログの確定など）だけ無条件に戻す。
-
     /// <summary>
     /// 表示中のファイル一覧へキーボードフォーカスを戻す。
     /// entry を指定するとその行、無ければ選択行、それも無ければ一覧自体へ当てる。
@@ -6551,7 +6222,6 @@ public partial class MainWindow : Window
                     return;
                 }
 
-                // 待つ間に始まったものも含め、アドレスバーの入力はフォーカスを移すと消えるので残す。
                 if (IsTypingAddress() || IsTypingNewTreeItem())
                 {
                     return;
@@ -6648,8 +6318,6 @@ public partial class MainWindow : Window
             return false;
         }
 
-        // マウス位置ではなくフォーカスのある領域を基準にする。
-        // Shift+F10 の Shift は開く操作の一部であり、拡張 verb の要求ではない。
         var origin = anchor.TranslatePoint(new Point(80, 80), this) ?? new Point(200, 200);
         ShowShellContextMenu(tab, target.Paths, this.PointToScreen(origin),
             extendedVerbs: false, anchor: new Rect(origin, new Size(1, 1)), isBackground: target.IsBackground);
@@ -6685,7 +6353,7 @@ public partial class MainWindow : Window
         bool isBackground = false)
     {
         var style = ViewModel?.ContextMenuStyle ?? ContextMenuStyle.Modern;
-        if (style != ContextMenuStyle.System
+        if ((style != ContextMenuStyle.System || !ShellContextMenuService.HasShellTarget(paths))
             && TryShowCustomContextMenu(tab, paths, style, extendedVerbs, screen, anchor, isBackground))
         {
             return;
@@ -6709,9 +6377,6 @@ public partial class MainWindow : Window
         }
 
         string? invokedVerb = null;
-        // フォルダー向けの 4 項目は同じ「全件が実在フォルダーか」を条件にする。Directory.Exists は
-        // UNC / クラウド先で同期的に待つことがあるため、対象のコピーと判定をメニューごとに
-        // 繰り返さず、この表示につき 1 回だけ行う。
         var directoryTargets = CollectDirectoryTargets(paths);
         var invoked = ShellContextMenuService.Show(handle.Handle, paths, screen.X, screen.Y,
             verb => invokedVerb = verb,
@@ -6744,8 +6409,6 @@ public partial class MainWindow : Window
             return false;
         }
 
-        // ごみ箱・ライブラリなど実パスを持たない Shell 名前空間は、この層で完了項目を安全に
-        // 追跡できない。従来どおり Windows 側へ委譲する。
         if (paths.Any(IsMissingPath))
         {
             return false;
@@ -6774,12 +6437,9 @@ public partial class MainWindow : Window
                 _ = CopyPathsTextAsync(vm, paths);
                 return true;
             case "delete":
-                // ドライブは Kiriha 側の全削除防止を優先する。空なら Shell へも渡さない。
                 _ = DeletePathsAsync(vm, modifiable);
                 return true;
             case "rename":
-                // Kiriha の名前変更は 1 件だけを安全に扱う。複数やドライブへの Shell 直行は
-                // 履歴・保護規則をすり抜けるので実行しない。
                 if (modifiable.Count == 1 && paths.Count == 1)
                 {
                     _ = RenamePathAsync(vm, modifiable[0]);
@@ -6887,7 +6547,6 @@ public partial class MainWindow : Window
 
     private void OpenInExplorerOrReport(TabViewModel tab, string path)
     {
-        // 設定タブではステータスが見えないので、ダイアログで知らせる。
         if (tab.OpenFolderInExplorer(path) is { } error && tab.IsSettingsTab && ViewModel is { } vm)
         {
             ReportPathFailure(vm, "Text.Common.OpenInExplorer", "Text.Launch.ExplorerFailed", error);
@@ -6947,14 +6606,11 @@ public partial class MainWindow : Window
             {
                 if (tab.NeedsShellRefreshBackup && tab.LastListLoadStartUtc <= invokedAtUtc)
                 {
-                    // 監視の代わりの保険なので外部変更として読み直し、直前の操作エラー表示を消さない。
                     tab.ReloadForExternalChange();
                 }
             }, TimeSpan.FromMilliseconds(delay));
         }
     }
-
-    // ===== コマンドバー =====
 
     private void CheckUpdate_Click(object? sender, RoutedEventArgs e)
     {

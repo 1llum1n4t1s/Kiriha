@@ -5,24 +5,10 @@
              xmlns:services="using:Kiriha.Services"
              x:Class="Kiriha.Views.SettingsView"
              x:DataType="vm:TabViewModel">
-    <!-- 設定タブの中身。DataContext は TabViewModel、ウィンドウ設定へは $parent[Window] 経由。
-         表示文字列は Assets/Locales の Text.* を DynamicResource で引く（言語切り替えで即時反映される）。
-
-         タブの分け方は「その設定が何に効くか」で切っている:
-           全般        … アプリ全体の入り口（言語・起動・ウィンドウ・常駐）
-           外観        … 見た目そのもの（テーマ・アイコン）
-           ファイル一覧 … 一覧とツリーの中身（表示項目・既定表示・ツリー・右クリック）
-           操作        … 入力の割り当て（マウス・キーボード）
-           ギャラリー   … 画像と動画を見るとき
-           AI 機能      … 機械学習を使う機能
-           Windows 連携 … Kiriha の外（エクスプローラー・スタートアップ・ターミナル）
-           アプリ情報   … 版とデータ（バージョン・サポート・保守）
-         本文幅は TabControl.settingsnav のテンプレート（MaxWidth 960）で頭打ちにしているので、
-         各タブ側では幅を指定しない。 -->
     <Border Background="{DynamicResource SettingsPageBg}">
-        <TabControl Classes="settingsnav" Margin="24">
+        <TabControl Classes="settingsnav" Margin="24"
+                    SelectedIndex="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SettingsCategoryIndex, Mode=TwoWay}">
 
-            <!-- ===== 全般 ===== -->
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" Spacing="10">
@@ -48,9 +34,6 @@
                                         </DataTemplate>
                                     </ComboBox.ItemTemplate>
                                 </ComboBox>
-                                <!-- settingscaption の既定マージンはチェックボックスの下へ潜り込ませる前提
-                                     （インデント 28・上マージン -4）なので、ドロップダウンの下に置くときは
-                                     アイコンセットの注記と同じく上余白を戻す（重なり防止）。 -->
                                 <TextBlock Classes="settingscaption" TextWrapping="Wrap"
                                            Margin="0,6,0,0"
                                            Text="{DynamicResource Text.Settings.Language.Note}" />
@@ -97,7 +80,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ===== 外観 ===== -->
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" Spacing="10">
@@ -113,8 +95,6 @@
 
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Theme}">
                             <StackPanel Spacing="12">
-                                <!-- 表示はロケール文字列、内部値（settings.json / ApplyTheme の switch）は英語のまま。
-                                     SelectedValueBinding=Tag で ComboBoxItem.Tag を選択値として扱う。 -->
                                 <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Theme}"
                                           Classes="settingsfield"
                                           SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptTheme}"
@@ -124,7 +104,6 @@
                                     <ComboBoxItem Tag="Light" Content="{DynamicResource Text.Settings.Theme.Light}" />
                                     <ComboBoxItem Tag="Dark" Content="{DynamicResource Text.Settings.Theme.Dark}" />
                                     <ComboBoxItem Tag="OneDark">One Dark</ComboBoxItem>
-                                    <!-- One Dark と同じく配色名なので翻訳しない -->
                                     <ComboBoxItem Tag="Dim">Dim</ComboBoxItem>
                                 </ComboBox>
                                 <CheckBox Content="{DynamicResource Text.Settings.Acrylic}"
@@ -169,7 +148,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ===== ファイル一覧 ===== -->
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" Spacing="10">
@@ -194,8 +172,6 @@
                             </StackPanel>
                         </HeaderedContentControl>
 
-                        <!-- フォルダーごとの記憶が無いフォルダーで使う既定。表示方法と並べ替えは
-                             ここで明示的に決める（操作に追従して勝手に変わらない）。 -->
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.DefaultView}">
                             <StackPanel Spacing="10">
                                 <TextBlock Text="{DynamicResource Text.Settings.DefaultView.Mode}" FontSize="13" />
@@ -223,7 +199,7 @@
                                         <ComboBoxItem Tag="Type" Content="{DynamicResource Text.Column.Type}" />
                                         <ComboBoxItem Tag="Size" Content="{DynamicResource Text.Column.Size}" />
                                     </ComboBox>
-                                    <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.DefaultView.Sort}"
+                                    <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.DefaultView.SortOrder}"
                                               Classes="settingsfield" MinWidth="120"
                                               SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptDefaultSortOrder}"
                                               SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
@@ -270,8 +246,6 @@
                             </StackPanel>
                         </HeaderedContentControl>
 
-                        <!-- 「新規ファイル作成」の一覧（コマンドバーと背景の右クリック）に出す項目。
-                             ここの項目は空のファイルを作る。この PC の ShellNew 登録は自動で後ろへ並ぶ。 -->
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.NewFile}">
                             <StackPanel Spacing="10">
                                 <TextBlock Classes="settingscaption" Margin="0" TextWrapping="Wrap"
@@ -296,15 +270,20 @@
                                                 <Button Grid.Column="3" Classes="cmd cmdicon" Content="&#xE74D;"
                                                         VerticalAlignment="Center"
                                                         ToolTip.Tip="{DynamicResource Text.Common.Delete}"
-                                                        AutomationProperties.Name="{DynamicResource Text.Common.Delete}"
                                                         Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveNewFileItemCommand}"
-                                                        CommandParameter="{Binding}" />
+                                                        CommandParameter="{Binding}">
+                                                    <AutomationProperties.Name>
+                                                        <MultiBinding StringFormat="{}{0}: {1}">
+                                                            <DynamicResource ResourceKey="Text.Common.Delete" />
+                                                            <Binding Path="DisplayName" />
+                                                        </MultiBinding>
+                                                    </AutomationProperties.Name>
+                                                </Button>
                                             </Grid>
                                         </DataTemplate>
                                     </ItemsControl.ItemTemplate>
                                 </ItemsControl>
 
-                                <!-- 追加の入力。プレースホルダーは使わず、ラベルを上に置く。Enter でも追加できる。 -->
                                 <StackPanel Orientation="Horizontal" Spacing="8" Margin="0,6,0,0">
                                     <StackPanel Spacing="4">
                                         <TextBlock Text="{DynamicResource Text.Settings.NewFile.NameLabel}" FontSize="13" />
@@ -347,7 +326,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ===== 操作（マウスの割り当てとキーボードショートカット） ===== -->
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" Spacing="10">
@@ -363,7 +341,6 @@
 
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Mouse}">
                             <StackPanel Spacing="10">
-                                <!-- 表示はロケール文字列、内部値（settings.json）は英語（テーマ設定と同じ Tag 方式） -->
                                 <TextBlock Text="{DynamicResource Text.Settings.Mouse.TabDoubleClick}" FontSize="13" />
                                 <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Mouse.TabDoubleClick}"
                                           Classes="settingsfield" MinWidth="240" HorizontalAlignment="Left"
@@ -403,7 +380,6 @@
                             </StackPanel>
                         </HeaderedContentControl>
 
-                        <!-- ここから下はキーボードショートカットの一覧（読み取り専用） -->
                         <HeaderedContentControl Classes="settingscard" Header="{DynamicResource Text.Settings.Shortcuts.Tabs}">
                             <TextBlock FontSize="12.5" Foreground="{DynamicResource TextSecondary}" LineHeight="24"
                                        TextWrapping="Wrap"
@@ -423,7 +399,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ===== ギャラリー ===== -->
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" Spacing="10">
@@ -441,7 +416,6 @@
                             <StackPanel Classes="settingsfields">
                                 <CheckBox Content="{DynamicResource Text.Settings.Sharpen}"
                                           IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptSharpenGallery}" />
-                                <!-- 強さ。表示はロケール文字列、内部値（settings.json）は英語のまま。 -->
                                 <ComboBox AutomationProperties.Name="{DynamicResource Text.Settings.Sharpen}"
                                           Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left"
                                           Margin="0,8,0,0"
@@ -457,7 +431,6 @@
                                            TextWrapping="Wrap"
                                            Text="{DynamicResource Text.Settings.Sharpen.Note}" />
 
-                                <!-- 動画の早送り・巻き戻し 1 回あたりの秒数（コントロールバーのボタンと ← / →） -->
                                 <TextBlock Classes="settingscaption" Margin="0,14,0,0"
                                            Text="{DynamicResource Text.Settings.VideoSeekSeconds}" />
                                 <NumericUpDown Classes="settingsfield" Margin="0,4,0,0"
@@ -467,8 +440,6 @@
                                                AutomationProperties.Name="{DynamicResource Text.Settings.VideoSeekSeconds}"
                                                Value="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptVideoSeekSeconds}" />
 
-                                <!-- Kiriha 内でのダブルクリック動作（別ウィンドウのビューアーで開く）。
-                                     Windows の関連付けには関与しない。 -->
                                 <CheckBox Margin="0,14,0,0"
                                           Content="{DynamicResource Text.Settings.OpenImagesInGallery}"
                                           IsChecked="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptOpenImagesInGallery}" />
@@ -483,7 +454,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ===== AI 機能 ===== -->
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" Spacing="10">
@@ -535,7 +505,6 @@
                                     <ComboBoxItem Tag="RealHatGan" Content="Real-HAT-GAN" />
                                     <ComboBoxItem Tag="RealHatGanSharper" Content="Real-HAT-GAN Sharper" />
                                 </ComboBox>
-                                <!-- 選ぶ前に比べられるよう、選択中のものだけでなく 3 つとも出す。 -->
                                 <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
                                            Text="{DynamicResource Text.Settings.MlModelHint.RealEsrgan}" />
                                 <TextBlock Classes="settingscaption" Margin="0,2,0,0" TextWrapping="Wrap"
@@ -590,7 +559,6 @@
                                 </ComboBox>
                                 <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
                                            Text="{DynamicResource Text.Settings.VideoHint}" />
-                                <!-- 変換はタブを閉じても続くので、ここからも進み具合を見て中止できるようにする。 -->
                                 <StackPanel Margin="0,10,0,0" IsVisible="{Binding IsBusy, Source={x:Static vm:VideoEnhanceViewModel.Shared}}">
                                     <TextBlock Classes="settingscaption" Margin="0" TextWrapping="Wrap"
                                                Text="{Binding StatusText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}" />
@@ -625,7 +593,14 @@
                                                     <Button Grid.Column="1" Classes="cmd" Margin="12,0,0,0"
                                                             Content="{DynamicResource Text.Settings.MlRemovePc}"
                                                             Command="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).RemoveMlClientCommand}"
-                                                            CommandParameter="{Binding}" />
+                                                            CommandParameter="{Binding}">
+                                                        <AutomationProperties.Name>
+                                                            <MultiBinding StringFormat="{}{0}: {1}">
+                                                                <DynamicResource ResourceKey="Text.Settings.MlRemovePc" />
+                                                                <Binding Path="Name" />
+                                                            </MultiBinding>
+                                                        </AutomationProperties.Name>
+                                                    </Button>
                                                 </Grid>
                                             </DataTemplate>
                                         </ItemsControl.ItemTemplate>
@@ -637,7 +612,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ===== Windows 連携（Kiriha の外側と噛み合う設定） ===== -->
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" Spacing="10">
@@ -681,7 +655,6 @@
                 </ScrollViewer>
             </TabItem>
 
-            <!-- ===== アプリ情報（バージョン・権利・保守） ===== -->
             <TabItem>
                 <TabItem.Header>
                     <StackPanel Orientation="Horizontal" Spacing="10">

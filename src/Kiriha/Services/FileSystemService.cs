@@ -263,20 +263,21 @@ public static partial class FileSystemService
         }
     }
 
+    /// <summary>一覧・ツリーに出すか。隠しは設定に従い、隠し + システム（保護された OS 項目）は常に出さない。</summary>
+    internal static bool IsListed(FileAttributes attributes, bool showHidden)
+        => (attributes & FileAttributes.Hidden) == 0
+           || (showHidden && (attributes & FileAttributes.System) == 0);
+
     /// <summary>フォルダー 1 件ぶんの行。表示対象外なら null。</summary>
     private static FileSystemEntry? CreateEntry(DirectoryInfo dir, ShellOptions options, bool useMaterialIcons, bool preferLight)
     {
         var attributes = dir.Attributes;
-        var hidden = (attributes & FileAttributes.Hidden) != 0;
-        if (!options.ShowHidden && hidden)
+        if (!IsListed(attributes, options.ShowHidden))
         {
             return null;
         }
 
-        if (hidden && (attributes & FileAttributes.System) != 0)
-        {
-            return null;
-        }
+        var hidden = (attributes & FileAttributes.Hidden) != 0;
 
         return new FileSystemEntry
         {

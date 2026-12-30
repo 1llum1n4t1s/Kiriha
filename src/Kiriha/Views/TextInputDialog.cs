@@ -18,6 +18,7 @@ internal sealed class TextInputDialog : ThemedDialogWindow
         WindowStartupLocation = WindowStartupLocation.CenterOwner;
 
         var input = new TextBox { Text = initial, CornerRadius = new CornerRadius(10) };
+        Avalonia.Automation.AutomationProperties.SetName(input, title);
         var ok = new Button { Content = "OK", MinWidth = 100, IsDefault = true };
         var cancel = new Button
         {

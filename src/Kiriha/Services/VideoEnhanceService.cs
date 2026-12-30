@@ -4,6 +4,7 @@ using System.Globalization;
 using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace Kiriha.Services;
 
@@ -30,6 +31,15 @@ internal static partial class VideoEnhanceService
     private static CancellationTokenSource? _job;
     private static Task _running = Task.CompletedTask;
 
+    /// <summary>別の PC から受けて進めている変換。</summary>
+    private static readonly List<(CancellationTokenSource Cancellation, Task Work)> Served = [];
+
+    /// <summary>
+    /// この PC での変換は同時に 1 件だけ（別の PC から受けた分も含む）。2 件を重ねると GPU のメモリが足りなくなる。
+    /// 別の PC に任せている間は持たない。持ったまま待つと、互いに貸し合う 2 台が同時に任せたとき、どちらも相手を待ち続ける。
+    /// </summary>
+    private static readonly SemaphoreSlim ConversionGate = new(1, 1);
+
     public static bool IsRunning
     {
         get { lock (StateLock) return _job is not null; }
@@ -48,7 +58,8 @@ internal static partial class VideoEnhanceService
         lock (StateLock)
         {
             _job?.Cancel();
-            running = _running;
+            foreach (var (cancellation, _) in Served.ToArray()) cancellation.Cancel();
+            running = Task.WhenAll([_running, .. Served.Select(item => item.Work)]);
         }
 
         try { running.Wait(TimeSpan.FromSeconds(10)); }
@@ -91,8 +102,6 @@ internal static partial class VideoEnhanceService
         if (info.IsUnsupported) throw new VideoEnhanceException("Text.VideoEnhance.Unsupported");
         if (info.IsTransport || info.Duration <= 0 || !info.Rate.IsValid || info.Rate.Value > MaximumPlausibleRate)
         {
-            // ブラウザーの録画などは、長さもコマ数も書かれていないので数える。TS・PS は、つなぎ合わせたものだと
-            // 書かれた長さが実際と大きく違い、途中で切れたかを見分けられない。
             var times = await ReadProbeAsync(VideoEnhanceFiles.Ffprobe,
                 ["-v", "error", .. InputLimits, "-select_streams", info.StreamIndex.ToString(CultureInfo.InvariantCulture),
                     "-show_entries", "packet=dts_time,pts_time", "-print_format", "csv=p=0", "file:" + source],
@@ -100,7 +109,6 @@ internal static partial class VideoEnhanceService
             info = MeasureTiming(info, times);
         }
 
-        // 断る動画では、音声と字幕の試し保存をしない。
         _ = ChooseProcessing(info);
         info = info with { Extras = await ResolveExtrasAsync(source, info.Extras, cancellationToken).ConfigureAwait(false) };
         return CreatePlan(source, info, anime, FreeBytes(source));
@@ -113,14 +121,12 @@ internal static partial class VideoEnhanceService
         long count = 0, segments = 0;
         foreach (var line in times.AsSpan().EnumerateLines())
         {
-            // 並べ替えのあるコマは pts が前後する。どちらか片方しか無い形式もある。
             var comma = line.IndexOf(',');
             var hasTime = Parse(comma < 0 ? line : line[..comma], out var time);
             var hasOrder = Parse(comma < 0 ? line : line[(comma + 1)..].TrimEnd(','), out var order);
             if (!hasTime && !hasOrder) continue;
             if (!hasTime) time = order;
             if (!hasOrder) order = time;
-            // つなぎ目で時刻が飛ぶところは、ffmpeg が続きとして直すのと同じように、飛んだ分を数えない。
             if (segments == 0 || (info.IsTransport && (order < previous - 1 || order > previous + 10)))
             {
                 spans += last - first;
@@ -175,7 +181,6 @@ internal static partial class VideoEnhanceService
     {
         try
         {
-            // TS の AAC などは、最初のデータを読むまで写せるかが決まらない。字幕は末尾まで現れないことがあるので読まない。
             await FfmpegProcess.ReadOutputAsync(VideoEnhanceFiles.Ffmpeg,
                 ["-hide_banner", "-nostdin", "-v", "error", .. InputLimits, "-i", "file:" + source,
                     "-map", $"0:{extra.Index}", "-c", encoder, .. extra.IsAudio ? (string[])["-frames:a", "1"] : ["-t", "0"],
@@ -184,7 +189,6 @@ internal static partial class VideoEnhanceService
         }
         catch (IOException ex)
         {
-            // 共有の切断や認証の拒否を「保存できない形式」と取り違えないよう、元のファイルを開けることを確かめる。
             await Task.Run(() => EnsureReadable(source), cancellationToken).ConfigureAwait(false);
             Logger.Log($"MKV へ保存できない形式です（{extra.Codec} → {encoder}）: {ex.Message}", LogLevel.Warning);
             return false;
@@ -218,7 +222,6 @@ internal static partial class VideoEnhanceService
         if (info.IsUnsupported) throw new VideoEnhanceException("Text.VideoEnhance.Unsupported");
         if (!Fits(info.Width, info.Height)) throw new VideoEnhanceException("Text.VideoEnhance.TooLarge");
         var scale = Fits(info.Width * 2, info.Height * 2) ? 2 : 1;
-        // 30 fps までを 2 倍（最大 60 fps）にする。60 fps の動画は、もう十分に滑らか。
         var interpolate = info.Rate.Value <= 31;
         if (scale == 1 && !interpolate) throw new VideoEnhanceException("Text.VideoEnhance.NotNeeded");
         return (scale, interpolate);
@@ -242,12 +245,10 @@ internal static partial class VideoEnhanceService
             if (type is "audio" or "subtitle")
             {
                 var codec = Text(stream, "codec_name");
-                // MP4 の字幕だけは MKV に同じ形式が無いため、文字の字幕へ置き換える。
                 extras.Add(new VideoExtraStream(stream.GetProperty("index").GetInt32(), type == "audio", codec,
                     codec == "mov_text" ? "srt" : "copy", Text(stream, "sample_fmt")));
             }
 
-            // 曲のジャケットなどの静止画は、動画として扱わない。
             if (type != "video" || video is not null
                 || (stream.TryGetProperty("disposition", out var disposition)
                     && disposition.TryGetProperty("attached_pic", out var attached) && attached.GetInt32() == 1)) continue;
@@ -270,7 +271,6 @@ internal static partial class VideoEnhanceService
                 if (item.TryGetProperty("rotation", out var rotation))
                     rotated = Math.Abs((int)Math.Round(rotation.GetDouble())) % 180 == 90;
                 dolbyVision |= Text(item, "side_data_type").Contains("DOVI", StringComparison.Ordinal);
-                // 容器の指定による切り抜きは、ffmpeg が読み取るときに済ませる。
                 width -= Number(item, "crop_left") + Number(item, "crop_right");
                 height -= Number(item, "crop_top") + Number(item, "crop_bottom");
             }
@@ -287,11 +287,9 @@ internal static partial class VideoEnhanceService
 
         var interlaced = Text(v, "field_order") is "tt" or "bb" or "tb" or "bt";
         var duration = Seconds(v, "duration");
-        // MKV の映像の長さは、タグにだけ書かれている。
         if (duration <= 0 && TimeSpan.TryParse(Tag(v, "DURATION").Split('.')[0], CultureInfo.InvariantCulture, out var tagged))
             duration = tagged.TotalSeconds;
         if (duration <= 0 && hasFormat) duration = Seconds(container, "duration");
-        // MKV の長さは終わりの時刻のことも実際の長さのこともあり、途中から始まる動画では当てにならないので数えさせる。
         if (formatName.StartsWith("matroska", StringComparison.Ordinal) && startTime > 1) duration = 0;
 
         var real = VideoRational.Parse(Text(v, "r_frame_rate"));
@@ -303,15 +301,12 @@ internal static partial class VideoEnhanceService
             real.IsValid || average.IsValid ? ChooseRate(real, average, interlaced) : default,
             aspect, interlaced, isRgb, matrix ?? "bt709",
             Known(Text(v, "color_primaries"), KnownPrimaries), Known(transfer, KnownTransfers),
-            // HDR は明るさの情報を、透明度つきは透明度を失うので、劣化させるより断る。
-            // WebM の透明度は画素の形式に現れず、タグにだけ書かれる。色の規格が扱えないものは、色が変わってしまう。
             IsUnsupported: dolbyVision || transfer is "smpte2084" or "arib-std-b67" || HasAlpha(format)
                 || Tag(v, "alpha_mode") == "1" || (matrix is null && !isRgb), extras, startTime, formatName is "mpegts" or "mpeg");
 
         static string? Known(string value, string[] names) => names.Contains(value) ? value : null;
     }
 
-    // ffmpeg の setparams が受け付ける名前だけを引き継ぐ。それ以外を渡すと、変換を始められない。
     private static readonly string[] KnownPrimaries =
         ["bt709", "bt470m", "bt470bg", "smpte170m", "smpte240m", "film", "bt2020", "smpte428", "smpte431", "smpte432", "ebu3213"];
     private static readonly string[] KnownTransfers =
@@ -400,7 +395,6 @@ internal static partial class VideoEnhanceService
         {
             if (_job is not null) throw new VideoEnhanceException("Text.VideoEnhance.Busy");
             _job = job;
-            // UI スレッドへ戻らずに進めて、終了時に UI スレッドから待てるようにする。
             _running = task = Task.Run(() => work(job.Token), CancellationToken.None);
         }
 
@@ -417,35 +411,44 @@ internal static partial class VideoEnhanceService
     private static async Task<VideoEnhanceResult> ConvertAsync(VideoEnhancePlan plan, string memoryMode, IProgress<VideoEnhanceProgress>? progress,
         CancellationToken cancellationToken)
     {
-        // 確認している間に差し替えられた実行ファイルやモデルを使わないよう、直前にも確かめる。
-        await VideoEnhanceFiles.EnsureAsync(null, cancellationToken).ConfigureAwait(false);
         NetworkAuthenticationError.ThrowIfDenied(plan.Source, automatic: false);
         using var awake = new SleepBlocker("Kiriha: video enhancement");
-        var temporary = GalleryMlService.TemporaryPath(plan.Source);
-        var pending = RememberTemporary(temporary);
+        using var temporary = new TemporaryFile(plan.Source);
         try
         {
-            var isIncomplete = await ProcessFramesAsync(plan, memoryMode, temporary, progress, cancellationToken).ConfigureAwait(false);
-            progress?.Report(new(VideoEnhancePhase.Processing, 1));
-            await using (var stream = new FileStream(temporary, FileMode.Open, FileAccess.ReadWrite, FileShare.Read))
+            if (!await ConversionGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
             {
-                if (stream.Length == 0) throw ReadFailure("動画の出力が空です。");
-                stream.Flush(flushToDisk: true);
+                progress?.Report(new(VideoEnhancePhase.Queued, 0, Computer: Environment.MachineName, Position: 1));
+                await ConversionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+                progress?.Report(new(VideoEnhancePhase.Preparing, 0));
             }
 
-            var label = "ML" + (plan.Scale == 2 ? "-x2" : "")
-                + (plan.Interpolate ? "-" + plan.OutputRate.Display + "fps" : "");
-            return new(GalleryMlService.PublishFile(temporary, plan.Source, label, ".mkv", cancellationToken), isIncomplete);
+            bool isIncomplete;
+            try { isIncomplete = await ConvertCoreAsync(plan, memoryMode, temporary.Path, progress, cancellationToken).ConfigureAwait(false); }
+            finally { ConversionGate.Release(); }
+            progress?.Report(new(VideoEnhancePhase.Processing, 1));
+            return new(Publish(temporary.Path, plan.Source, plan.Summary, cancellationToken), isIncomplete);
         }
-        catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(temporary, ex))
+        catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(temporary.Path, ex))
         {
             throw;
         }
-        finally
-        {
-            // 消せなかったものは控えに残し、次の起動で消す。
-            if (DeleteTemporary(pending)) ForgetTemporary(pending);
-        }
+    }
+
+    /// <summary>変換して <paramref name="output"/> へ保存する。元の動画を最後まで読めなかったと見られるときは true を返す。</summary>
+    private static async Task<bool> ConvertCoreAsync(VideoEnhancePlan plan, string memoryMode, string output,
+        IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
+    {
+        await VideoEnhanceFiles.EnsureAsync(null, cancellationToken).ConfigureAwait(false);
+        var isIncomplete = await ProcessFramesAsync(plan, memoryMode, output, progress, cancellationToken).ConfigureAwait(false);
+        return new FileInfo(output).Length > 0 ? isIncomplete : throw ReadFailure("動画の出力が空です。");
+    }
+
+    /// <summary>完成した一時ファイルをディスクへ確定し、元の動画の隣の正式な名前へ変える。</summary>
+    private static string Publish(string temporary, string source, VideoEnhanceSummary summary, CancellationToken cancellationToken)
+    {
+        using (var stream = new FileStream(temporary, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) stream.Flush(flushToDisk: true);
+        return GalleryMlService.PublishFile(temporary, source, summary.Label, ".mkv", cancellationToken);
     }
 
     /// <summary>
@@ -474,18 +477,18 @@ internal static partial class VideoEnhanceService
 
         using var decoder = new FfmpegProcess(VideoEnhanceFiles.Ffmpeg, DecodeArguments(plan), readsInput: false, writesOutput: true);
         using var encoder = new FfmpegProcess(VideoEnhanceFiles.Ffmpeg, EncodeArguments(plan, output), readsInput: true, writesOutput: false);
-        using var upscaler = plan.Scale == 2
-            ? new VideoUpscaler(VideoEnhanceFiles.Upscaling(plan.Anime), info.Width, info.Height,
-                GalleryMlService.NormalizeMemoryMode(memoryMode) switch
-                {
-                    "Low" => 448,
-                    "High" when GpuAdapters.FindPreferred().DedicatedBytes >= LargeTileMemory => 2048,
-                    _ => 960,
-                })
-            : null;
-        using var interpolator = plan.Interpolate ? new VideoInterpolator(VideoEnhanceFiles.Interpolation, layout) : null;
+        using var runner = new VideoModelRunner<VideoModels>(
+            (tile, gpu) => VideoModels.Open(plan.Scale == 2 ? VideoEnhanceFiles.Upscaling(plan.Anime) : null,
+                plan.Interpolate ? VideoEnhanceFiles.Interpolation : null, info.Width, info.Height, layout, tile, gpu),
+            GalleryMlService.NormalizeMemoryMode(memoryMode) switch
+            {
+                "Low" => 448,
+                "High" when GpuAdapters.FindPreferred().DedicatedBytes >= LargeTileMemory => 2048,
+                _ => 960,
+            });
 
         await using var writer = new FrameWriter(encoder, outputBytes);
+        using var need = new ConversionNeed(output, EstimateBytes(plan));
         var total = Math.Max(1, (long)Math.Round(info.Duration * info.Rate.Value));
         var clock = Stopwatch.StartNew();
         var lastCheck = TimeSpan.Zero;
@@ -495,7 +498,6 @@ internal static partial class VideoEnhanceService
             var repeated = frames > 0 && rawInput.AsSpan().SequenceEqual(previousRaw);
             if (repeated)
             {
-                // 同じ絵が続くところは、計算せずに同じコマを繰り返す。
                 if (plan.Interpolate) await writer.RepeatAsync(cancellationToken).ConfigureAwait(false);
                 await writer.RepeatAsync(cancellationToken).ConfigureAwait(false);
             }
@@ -503,25 +505,24 @@ internal static partial class VideoEnhanceService
             {
                 float[] thumbnail;
                 var hasMiddle = false;
-                // 演算の順番は 1 コマごとに取り、長い変換の間も画像の超解像や貸し出しを挟めるようにする。
                 using (await GalleryMlService.AcquireComputeAsync(cancellationToken).ConfigureAwait(false))
                 {
-                    var target = upscaler is null ? current : source;
+                    var target = plan.Scale == 1 ? current : source;
                     VideoFrameMath.Load(rawInput, info.Width, info.Height, bits, target, sourceLayout);
                     thumbnail = VideoFrameMath.Thumbnail(target, sourceLayout);
-                    upscaler?.Run(source, current, layout, cancellationToken);
-                    if (interpolator is not null)
+                    var interpolates = plan.Interpolate && frames > 0 && !VideoFrameMath.IsSceneChange(previousThumbnail, thumbnail);
+                    var (before, after) = (previous, current);
+                    runner.Run(models =>
                     {
-                        VideoFrameMath.FillPadding(current, layout);
-                        if (frames > 0 && !VideoFrameMath.IsSceneChange(previousThumbnail, thumbnail))
-                        {
-                            interpolator.Run(previous, current, middle, cancellationToken);
-                            hasMiddle = true;
-                        }
-                    }
+                        models.Upscaler?.Run(source, after, layout, cancellationToken);
+                        if (models.Interpolator is not { } interpolator) return;
+                        VideoFrameMath.FillPadding(after, layout);
+                        if (interpolates) interpolator.Run(before, after, middle, cancellationToken);
+                    }, cancellationToken);
+                    hasMiddle = interpolates;
                 }
 
-                if (interpolator is not null && frames > 0)
+                if (plan.Interpolate && frames > 0)
                 {
                     if (hasMiddle) await writer.WriteAsync(buffer => VideoFrameMath.Store(middle, layout, bits, buffer), cancellationToken).ConfigureAwait(false);
                     else await writer.RepeatAsync(cancellationToken).ConfigureAwait(false);
@@ -530,28 +531,26 @@ internal static partial class VideoEnhanceService
                 var frame = current;
                 await writer.WriteAsync(buffer => VideoFrameMath.Store(frame, layout, bits, buffer), cancellationToken).ConfigureAwait(false);
                 previousThumbnail = thumbnail;
-                if (interpolator is not null) (previous, current) = (current, previous);
+                if (plan.Interpolate) (previous, current) = (current, previous);
                 (previousRaw, rawInput) = (rawInput, previousRaw);
             }
 
             frames++;
             var remaining = Math.Max(0, total - frames);
             progress?.Report(new(VideoEnhancePhase.Processing, Math.Min(0.999, (double)frames / total),
-                frames >= 5 ? clock.Elapsed / frames * remaining : null));
+                frames >= 5 ? clock.Elapsed / frames * remaining : null, OnCpu: !runner.OnGpu));
             if (clock.Elapsed - lastCheck > TimeSpan.FromSeconds(5))
             {
                 lastCheck = clock.Elapsed;
-                CheckFreeSpace(output, frames, remaining);
+                CheckFreeSpace(output, frames, remaining, need);
             }
         }
 
         await decoder.CompleteAsync(cancellationToken).ConfigureAwait(false);
         if (frames == 0) throw ReadFailure("動画からコマを読み取れませんでした。");
-        // 最後のコマの後ろには補う相手が無いので、同じコマを足して元の長さに合わせる。
         if (plan.Interpolate) await writer.RepeatAsync(cancellationToken).ConfigureAwait(false);
         await writer.CompleteAsync(cancellationToken).ConfigureAwait(false);
         await encoder.CompleteAsync(cancellationToken).ConfigureAwait(false);
-        // 途中で切れた動画でも ffmpeg は成功で終わるので、コマの数で見分ける。
         if (!IsIncomplete(frames, total, info.Rate.Value)) return false;
         Logger.Log($"動画のコマ数が見込みより少なくなりました（{frames}/{total}）: {plan.Source}", LogLevel.Warning);
         return true;
@@ -567,11 +566,12 @@ internal static partial class VideoEnhanceService
     }
 
     /// <summary>何時間も進めてから容量不足で失敗しないよう、足りなくなると分かった時点で止める。</summary>
-    private static void CheckFreeSpace(string output, long frames, long remaining)
+    private static void CheckFreeSpace(string output, long frames, long remaining, ConversionNeed need)
     {
+        var needed = frames >= 60 ? (double)new FileInfo(output).Length / frames * remaining : 0;
+        if (frames >= 60) need.Bytes = (long)needed;
         var free = FreeBytes(output);
         if (free < 0) return;
-        var needed = frames >= 60 ? (double)new FileInfo(output).Length / frames * remaining : 0;
         if (free < ReservedBytes || needed > free * 1.5) throw new VideoEnhanceException("Text.VideoEnhance.NoSpace");
     }
 
@@ -583,11 +583,8 @@ internal static partial class VideoEnhanceService
         filters.Append($"scale=w={info.Width}:h={info.Height}");
         if (!info.IsRgb) filters.Append($":in_color_matrix={info.Matrix}");
         filters.Append($":flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,format={PixelFormat(info.BitDepth)}");
-        // -copyts は使わない。つなぎ合わせた TS の時刻の飛びが直されなくなり、後半が失われる。
         return ["-hide_banner", "-nostdin", "-v", "error", .. InputLimits, "-i", "file:" + plan.Source,
             "-map", $"0:{info.StreamIndex}", "-vf", filters.ToString(),
-            // 一定の間隔へは出力側でそろえる。fps フィルターは、途中で寸法や色の情報が変わると作り直され、
-            // それまでの経過時間を同じ絵で埋め直してしまう。
             "-fps_mode", "cfr", "-r", info.Rate.ToString(), "-f", "rawvideo", "pipe:1", .. AlignmentOutput(info, input: 0)];
     }
 
@@ -614,9 +611,7 @@ internal static partial class VideoEnhanceService
             "-f", "rawvideo", "-pixel_format", PixelFormat(info.BitDepth), "-video_size", $"{plan.OutputWidth}x{plan.OutputHeight}",
             "-framerate", plan.OutputRate.ToString(), "-i", "pipe:0",
             .. InputLimits, "-i", "file:" + plan.Source, "-map_metadata", "1", "-map_chapters", "1", "-map", "0:v:0",
-            // 音声・字幕・添付は作り直さずに写す。
             "-c", "copy", "-c:v", "ffv1", "-level", "3", "-coder", "range_def", "-context", "0", "-g", "1", "-slices", "16", "-slicecrc", "1",
-            // FFV1 の 8 bit の RGB は bgr0 だけ。並べ替えるだけなので値は変わらない。
             "-vf", color, "-pix_fmt", info.BitDepth == 8 ? "bgr0" : PixelFormat(info.BitDepth)];
         var number = 0;
         foreach (var extra in info.Extras)
@@ -631,20 +626,63 @@ internal static partial class VideoEnhanceService
 
     private static string PixelFormat(int bits) => bits == 8 ? "gbrp" : $"gbrp{bits}le";
 
-    internal static long EstimateBytes(VideoEnhancePlan plan)
+    private static long EstimateBytes(VideoEnhancePlan plan)
         => (long)((double)plan.OutputWidth * plan.OutputHeight * 3 * plan.Info.BitDepth / 8
                   * plan.OutputRate.Value * plan.Info.Duration * CompressionEstimate);
 
+    internal static VideoEnhanceSummary Summarize(VideoEnhancePlan plan)
+        => new(plan.Info.Width, plan.Info.Height, plan.Info.Rate.Value, plan.Scale, plan.Interpolate, EstimateBytes(plan),
+            plan.Info.Extras.Any(extra => extra.Encoder is null));
+
     /// <summary>容量が足りずに途中で止まる見込みか。確認の画面で知らせる。</summary>
-    internal static bool MayRunOutOfSpace(VideoEnhancePlan plan)
-        => plan.FreeBytes >= 0 && EstimateBytes(plan) + ReservedBytes > plan.FreeBytes;
+    internal static bool MayRunOutOfSpace(long estimatedBytes, long freeBytes)
+        => freeBytes >= 0 && estimatedBytes + ReservedBytes > freeBytes;
+
+    /// <summary>
+    /// 残り <paramref name="length"/> バイトを受け取れるだけの空きがあるか確かめる。受け取りは変換やほかの受け取りと重なるので、途中でも確かめる。
+    /// </summary>
+    /// <param name="spareForConversion">先に受け取りのほうを止め、進んでいる変換を空きの不足で失わないよう、変換がこの後使う分を残すか。</param>
+    internal static void EnsureRoom(string path, long length, bool spareForConversion)
+    {
+        if (length == 0) return;
+        var free = FreeBytes(path);
+        var needed = spareForConversion && _conversionNeed is { } need && need.Volume == VolumeSerial(path) ? need.Bytes : 0;
+        if (!HasRoom(length, free, needed, spareForConversion)) throw new VideoEnhanceException("Text.VideoEnhance.NoSpace");
+    }
+
+    internal static bool HasRoom(long length, long freeBytes, long conversionBytes, bool spareForConversion)
+        => freeBytes < 0 || length <= freeBytes - conversionBytes - (spareForConversion ? 2 : 1) * ReservedBytes;
+
+    private static volatile ConversionNeed? _conversionNeed;
+
+    /// <summary>進んでいる変換がこの後使う見込みの大きさ。変換は同時に1件（<see cref="ConversionGate"/>）なので1つだけ持つ。</summary>
+    private sealed class ConversionNeed : IDisposable
+    {
+        private long _bytes;
+
+        public ConversionNeed(string output, long bytes)
+        {
+            Volume = NetworkAuthenticationError.GetAccessRoot(output) is null ? VolumeSerial(output) : "";
+            _bytes = bytes;
+            _conversionNeed = this;
+        }
+
+        public string Volume { get; }
+
+        public long Bytes
+        {
+            get => Interlocked.Read(ref _bytes);
+            set => Interlocked.Exchange(ref _bytes, value);
+        }
+
+        public void Dispose() => _conversionNeed = null;
+    }
 
     /// <summary>保存先の空き容量。分からなければ -1。</summary>
     private static long FreeBytes(string path)
     {
         if (Path.GetDirectoryName(path) is not { } directory) return -1;
         if (GetDiskFreeSpaceEx(directory.TrimEnd('\\') + "\\", out var available, out _, out _)) return (long)Math.Min(available, long.MaxValue);
-        // 共有への認証の拒否は「分からない」に変えず、続けて試さないように止める。
         var error = new System.ComponentModel.Win32Exception(Marshal.GetLastPInvokeError());
         if (NetworkAuthenticationError.RecordAccessDenial(path, error)) throw error;
         return -1;
@@ -661,29 +699,57 @@ internal static partial class VideoEnhanceService
 
     private static string PendingFile => Path.Combine(VideoEnhanceFiles.Directory, "pending.txt");
     private static readonly Lock PendingLock = new();
-    private static string? _activeTemporary;
+
+    /// <summary>今使っている一時ファイルの控え。別の PC から受けた分と自分の分が同時にあり得る。</summary>
+    private static readonly HashSet<string> ActiveTemporaries = [];
 
     /// <summary>
-    /// 書きかけの場所を控え、控えた行を返す。強制終了で数十 GB のファイルが残ったとき、次の起動で消すため。
-    /// 同じドライブ文字に別の USB が挿さっていても見分けられるよう、「ボリュームの番号|パス」の形で書く。
+    /// 書きかけの動画。場所を控えておき、破棄すると消す。強制終了で数十 GB のファイルが残ったとき、次の起動で消すため。
+    /// 同じドライブ文字に別の USB が挿さっていても見分けられるよう、「ボリュームの番号|パス」の形で控える。
     /// </summary>
-    private static string RememberTemporary(string path)
+    internal sealed class TemporaryFile : IDisposable
     {
-        var entry = VolumeSerial(path) + "|" + path;
-        lock (PendingLock)
+        private readonly string _entry;
+
+        /// <summary><paramref name="sourcePath"/> と同じフォルダーに置く場所を決めて控える。ファイルは作らない。</summary>
+        public TemporaryFile(string sourcePath)
         {
-            _activeTemporary = entry;
-            UpdatePending(lines => lines.Add(entry));
+            Path = GalleryMlService.TemporaryPath(sourcePath);
+            _entry = VolumeSerial(Path) + "|" + Path;
+            if (NetworkAuthenticationError.HasRecentAccessDenial(Path)) NetworkAuthenticationError.ThrowIfAccessDenied(Path, automatic: true);
+            lock (PendingLock)
+            {
+                ActiveTemporaries.Add(_entry);
+                UpdatePending(lines => lines.Add(_entry));
+            }
         }
 
-        return entry;
+        public string Path { get; }
+
+        /// <summary>別の PC から受けた変換で使う、この PC の中の置き場。</summary>
+        public static TemporaryFile ForRemote()
+        {
+            var directory = System.IO.Path.Combine(VideoEnhanceFiles.Directory, "remote");
+            System.IO.Directory.CreateDirectory(directory);
+            return new TemporaryFile(System.IO.Path.Combine(directory, "video"));
+        }
+
+        public void Dispose()
+        {
+            if (DeleteTemporary(_entry)) ForgetTemporary(_entry);
+            lock (PendingLock) ActiveTemporaries.Remove(_entry);
+        }
     }
 
-    /// <summary>ボリュームの番号。分からなければ空。</summary>
+    /// <summary>ボリュームの番号。分からなければ空。共有への認証の拒否は控え、続けて試さないようにする。</summary>
     internal static string VolumeSerial(string path)
-        => Path.GetPathRoot(path) is { Length: > 0 } root
-           && GetVolumeInformation(root.TrimEnd('\\') + "\\", 0, 0, out var serial, out _, out _, 0, 0)
-            ? serial.ToString("X8", CultureInfo.InvariantCulture) : "";
+    {
+        if (Path.GetPathRoot(path) is not { Length: > 0 } root) return "";
+        if (GetVolumeInformation(root.TrimEnd('\\') + "\\", 0, 0, out var serial, out _, out _, 0, 0))
+            return serial.ToString("X8", CultureInfo.InvariantCulture);
+        NetworkAuthenticationError.RecordAccessDenial(path, new System.ComponentModel.Win32Exception(Marshal.GetLastPInvokeError()));
+        return "";
+    }
 
     private static void ForgetTemporary(string entry)
     {
@@ -698,7 +764,11 @@ internal static partial class VideoEnhanceService
             var lines = File.Exists(PendingFile) ? File.ReadAllLines(PendingFile).ToList() : [];
             change(lines);
             if (lines.Count == 0) File.Delete(PendingFile);
-            else File.WriteAllLines(PendingFile, lines);
+            else
+            {
+                Directory.CreateDirectory(VideoEnhanceFiles.Directory);
+                File.WriteAllLines(PendingFile, lines);
+            }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
@@ -712,7 +782,6 @@ internal static partial class VideoEnhanceService
         var separator = entry.IndexOf('|');
         var path = entry[(separator + 1)..];
         if (NetworkAuthenticationError.HasRecentAccessDenial(path)) return false;
-        // 控えたときと違うボリュームなら、書きかけはここには無い。元のものが戻るまで控えを残す。
         if (separator > 0 && VolumeSerial(path) != entry[..separator]) return false;
         try
         {
@@ -723,7 +792,6 @@ internal static partial class VideoEnhanceService
         {
             NetworkAuthenticationError.RecordAccessDenial(path, ex);
             Logger.Log($"書きかけの動画を削除できませんでした: {ex.Message}", LogLevel.Warning);
-            // フォルダーごと消された後なら、控えを残しても消すものが無い。ドライブや共有が無いだけのときは残す。
             return ex is DirectoryNotFoundException && NetworkAuthenticationError.GetAccessRoot(path) is null
                 && Directory.Exists(Path.GetPathRoot(path));
         }
@@ -738,12 +806,11 @@ internal static partial class VideoEnhanceService
             lock (PendingLock)
             {
                 if (!File.Exists(PendingFile)) return;
-                entries = [.. File.ReadAllLines(PendingFile).Where(entry => !IsRunning || entry != _activeTemporary)];
+                entries = [.. File.ReadAllLines(PendingFile).Where(entry => !ActiveTemporaries.Contains(entry))];
             }
 
             foreach (var entry in entries)
             {
-                // 控えが壊れていても、この機能が作る名前のファイル以外は消さない。
                 var path = entry[(entry.IndexOf('|') + 1)..];
                 if (!Path.IsPathFullyQualified(path) || !GalleryMlService.IsTemporaryName(Path.GetFileName(path)))
                 {
@@ -789,7 +856,6 @@ internal static partial class VideoEnhanceService
 
         public async ValueTask DisposeAsync()
         {
-            // 失敗は書き込みを待つ側で伝わっている。ここでは領域を使い終わるのだけを待つ。
             encoder.Stop();
             try { await _pending.ConfigureAwait(false); }
             catch (Exception ex) when (ex is IOException or InvalidOperationException or OperationCanceledException) { }
@@ -842,7 +908,6 @@ internal static partial class VideoEnhanceService
             }
             catch (IOException) when (!cancellationToken.IsCancellationRequested)
             {
-                // 書き込めないのは ffmpeg が先に終わったとき。理由は ffmpeg の出力にある。
                 await CompleteAsync(cancellationToken).ConfigureAwait(false);
                 throw;
             }
@@ -906,7 +971,9 @@ internal readonly record struct VideoRational(long Numerator, long Denominator)
     public double Value => (double)Numerator / Denominator;
 
     /// <summary>画面とファイル名に出す値。端数は 2 桁まで。</summary>
-    public string Display => Value.ToString("0.##", CultureInfo.InvariantCulture);
+    public string Display => Format(Value);
+
+    public static string Format(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
 
     public static VideoRational Parse(string text)
         => text.Split('/') is [var numerator, var denominator]
@@ -931,7 +998,6 @@ internal sealed record VideoExtraStream(int Index, bool IsAudio, string Codec, s
         "u8" or "u8p" or "s16" or "s16p" => "pcm_s16le",
         "flt" or "fltp" => "pcm_f32le",
         "dbl" or "dblp" => "pcm_f64le",
-        // ディスクの 20・24 bit の音声は、32 bit の入れ物に伸長される。
         _ => Codec is "pcm_bluray" or "pcm_dvd" ? "pcm_s24le" : "pcm_s32le",
     };
 }
@@ -945,15 +1011,47 @@ internal sealed record VideoEnhancePlan(string Source, VideoSourceInfo Info, boo
     public int OutputWidth => Info.Width * Scale;
     public int OutputHeight => Info.Height * Scale;
     public VideoRational OutputRate => Interpolate ? new(Info.Rate.Numerator * 2, Info.Rate.Denominator) : Info.Rate;
+    public VideoEnhanceSummary Summary => VideoEnhanceService.Summarize(this);
+}
+
+/// <summary>確認の画面と保存する名前に使う、変換の内容。別の PC に任せたときは、その PC から届く。</summary>
+/// <param name="TracksDropped">MKV に入れられず、除く音声か字幕があるか。</param>
+internal sealed record VideoEnhanceSummary(int Width, int Height, double Rate, int Scale, bool Interpolate, long EstimatedBytes, bool TracksDropped)
+{
+    [JsonIgnore]
+    public string Size => $"{Width}×{Height} {VideoRational.Format(Rate)} fps";
+
+    [JsonIgnore]
+    public string OutputSize => $"{Width * Scale}×{Height * Scale} {VideoRational.Format(OutputRate)} fps";
+
+    /// <summary>保存する名前に足す部分。</summary>
+    [JsonIgnore]
+    public string Label => "ML" + (Scale == 2 ? "-x2" : "") + (Interpolate ? "-" + VideoRational.Format(OutputRate) + "fps" : "");
+
+    /// <summary>届いた値が、画面と名前に使える範囲か。</summary>
+    [JsonIgnore]
+    public bool IsValid => Width is > 0 and <= ushort.MaxValue && Height is > 0 and <= ushort.MaxValue && Rate is > 0 and < 1e6
+        && Scale is (1 or 2) && EstimatedBytes >= 0;
+
+    private double OutputRate => Interpolate ? Rate * 2 : Rate;
 }
 
 internal enum VideoEnhancePhase
 {
+    Preparing,
+    Connecting,
+    Sending,
     Downloading,
+    Queued,
     Processing,
+    Receiving,
 }
 
-internal sealed record VideoEnhanceProgress(VideoEnhancePhase Phase, double Fraction, TimeSpan? Remaining = null);
+/// <param name="Computer">任せた PC の名前。この PC での処理なら null。順番待ちでは、待っている PC の名前。</param>
+/// <param name="Position">順番待ちで何番目か。</param>
+/// <param name="OnCpu">GPU を使えず、CPU で処理しているか。</param>
+internal sealed record VideoEnhanceProgress(VideoEnhancePhase Phase, double Fraction, TimeSpan? Remaining = null, string? Computer = null,
+    int Position = 0, bool OnCpu = false);
 
 /// <summary>利用者へ理由を伝える失敗。</summary>
 internal sealed class VideoEnhanceException(string key) : InvalidOperationException(LocalizationService.Text(key))

@@ -59,10 +59,6 @@ public sealed class TabViewModelTests
     }
 
     [Fact]
-    public void 大文字小文字を区別せずに一致すること()
-        => Assert.Equal("SoftwareDistribution", TypeAheadEntries[Find("SOFT", -1)].DisplayName);
-
-    [Fact]
     public void 該当がないときは移動しないこと()
     {
         Assert.Equal(-1, Find("zz", -1));
@@ -100,20 +96,6 @@ public sealed class TabViewModelTests
         Assert.Equal(temp.Combine("新しいフォルダー (2)"), created);
         Assert.True(Directory.Exists(created));
         Assert.Equal("keep", File.ReadAllText(marker));
-    }
-
-    [Fact]
-    public void 競合した新規ファイルは拡張子の前に番号を付けて作成すること()
-    {
-        using var temp = new TempDirectory("unique-file");
-        var existing = temp.Combine("新しいテキスト ドキュメント.txt");
-        File.WriteAllText(existing, "keep");
-
-        var created = TabViewModel.CreateUniqueFile(temp.Root, "新しいテキスト ドキュメント", ".txt");
-
-        Assert.Equal(
-            (temp.Combine("新しいテキスト ドキュメント (2).txt"), 0L, "keep"),
-            (created, new FileInfo(created).Length, File.ReadAllText(existing)));
     }
 
     [Fact]

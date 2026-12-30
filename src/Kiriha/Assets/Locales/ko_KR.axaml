@@ -493,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">머신러닝을 사용하는 기능을 설정합니다.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">이미지 초해상도</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML 초해상도 사용</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">이미지는 이 PC 또는 선택한 PC에서 처리됩니다. 이 PC에서 처리하는 경우 켜면 선택한 모델을 다운로드합니다.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">이미지와 동영상은 이 PC 또는 선택한 PC에서 처리됩니다. 이 PC에서 처리하는 경우 켜면 선택한 모델을 다운로드합니다.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">다운로드 크기</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">끔</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">켬</x:String>
@@ -529,7 +529,7 @@
   <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">PC 추가…</x:String>
   <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">등록 해제</x:String>
   <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">다른 PC에 연결할 수 없으면 이 PC에서 처리</x:String>
-  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">다른 PC를 선택하면 원본 이미지를 암호화하여 그 PC로 보내고 완성된 이미지를 받습니다. GPU 메모리 사용량은 상대 PC의 설정을 따릅니다.</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">다른 PC를 선택하면 원본 이미지나 동영상을 암호화하여 그 PC로 보내고 완성된 결과를 받습니다. GPU 메모리 사용량은 상대 PC의 설정을 따릅니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">동영상 화질 향상</x:String>
   <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">화질 향상</x:String>
   <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">동영상을 2배로 확대하고, 30fps 이하이면 프레임도 2배로 늘려 별도 파일로 저장</x:String>
@@ -547,6 +547,20 @@
 
 원본은 그대로 두고, 화질 손실이 없는 압축(FFV1 MKV)으로 같은 폴더에 저장합니다. Kiriha와 Windows 기본 플레이어에서는 재생할 수 없으므로 VLC 등으로 여십시오. 긴 동영상은 몇 시간씩 걸립니다.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">여유 공간이 부족할 수 있습니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
+동영상을 {2}(으)로 보내 화질을 향상합니다.
+동영상 종류: {3}
+
+원본은 그대로 두고, 화질 손실이 없는 압축(FFV1 MKV)으로 같은 폴더에 저장합니다. Kiriha와 Windows 기본 플레이어에서는 재생할 수 없으므로 VLC 등으로 여십시오. 긴 동영상은 몇 시간씩 걸립니다. 완성된 동영상은 원본보다 훨씬 커서 받는 데도 시간이 걸립니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">{0}의 여유 공간이 부족할 수 있습니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">{0}에 연결할 수 없어 이 PC에서 처리합니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">{0}(으)로 동영상 보내는 중… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteDownloading" xml:space="preserve">{0}에서 필요한 파일을 다운로드 중… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessing" xml:space="preserve">{0}에서 {1} 화질 향상 중… {2:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessingRemaining" xml:space="preserve">{0}에서 {1} 화질 향상 중… {2:P0}(약 {3} 남음)</x:String>
+  <x:String x:Key="Text.VideoEnhance.Receiving" xml:space="preserve">{0}에서 동영상 받는 중… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonSending" xml:space="preserve">보내는 중 {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonReceiving" xml:space="preserve">받는 중 {0:P0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">저장했습니다: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">화질 향상에 실패했습니다: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">지원하지 않는 동영상 형식입니다(HDR 및 투명도가 있는 동영상은 변환할 수 없습니다).</x:String>
@@ -562,10 +576,10 @@
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">동영상 종류</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">실사·일반</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">애니메이션·일러스트</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">갤러리나 뷰어에서 동영상을 열고 ‘화질 향상’을 누르면 시작합니다. 연산은 항상 이 PC에서 합니다. 화면은 손실 압축을 다시 하지 않으며, 오디오는 그대로 복사합니다.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">갤러리나 뷰어에서 동영상을 열고 ‘화질 향상’을 누르면 시작합니다. 연산은 ‘연산할 PC’에서 선택한 PC에서 합니다. 화면은 손실 압축을 다시 하지 않으며, 오디오는 그대로 복사합니다.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU 대여</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">다른 PC에 이 PC의 GPU 빌려주기</x:String>
-  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha가 실행되는 동안 허용한 PC의 초해상도를 이 PC에서 처리합니다. 받은 이미지는 파일로 저장하지 않습니다. Windows 방화벽 확인 창이 나타나면 허용하세요.</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha가 실행되는 동안 허용한 PC의 초해상도와 동영상 화질 향상을 이 PC에서 처리합니다. 받은 이미지는 파일로 저장하지 않습니다. 동영상은 처리하는 동안만 임시 파일에 두고 끝나면 삭제합니다. Windows 방화벽 확인 창이 나타나면 허용하세요.</x:String>
   <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">요청 받는 중(이 PC의 이름: {0})</x:String>
   <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">요청 받기를 시작할 수 없습니다: {0}</x:String>
   <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">허용한 PC</x:String>
@@ -596,4 +610,35 @@
   <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">표시 이름은 1~64자여야 하며 파일 이름에 사용할 수 없는 문자는 넣을 수 없습니다.</x:String>
   <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">확장명은 1~16자여야 하며 '.', 공백, 파일 이름에 사용할 수 없는 문자는 넣을 수 없습니다. (예: md)</x:String>
   <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">확장명 {0} 항목이 이미 있습니다.</x:String>
+  <x:String x:Key="Text.VideoEnhance.OnCpu" xml:space="preserve">GPU를 사용할 수 없어 CPU로 처리하고 있습니다. 시간이 훨씬 오래 걸립니다.</x:String>
+  <x:String x:Key="Text.Shell.NameSkipped" xml:space="preserve">이름이 다른 항목으로 해석되므로 제외했습니다: {0}</x:String>
+  <x:String x:Key="Text.Shell.AuthenticationDenied" xml:space="preserve">공유 폴더에서 로그인을 거부하여 중단했습니다: {0}</x:String>
+  <x:String x:Key="Text.FileOperation.ExitConfirmation" xml:space="preserve">파일 작업이 진행 중입니다. 종료하면 작업이 중단됩니다. 종료할까요?</x:String>
+  <x:String x:Key="Text.Update.FileOperationRunning" xml:space="preserve">파일 작업이 진행 중입니다. 업데이트하면 Kiriha가 다시 시작되어 작업이 중단되므로 끝난 후 다시 확인하세요.</x:String>
+  <x:String x:Key="Text.Update.WaitingForFileOperation" xml:space="preserve">파일 작업이 끝나면 업데이트합니다</x:String>
+  <x:String x:Key="Text.Startup.Detail.Internal" xml:space="preserve">내부 확인에 실패했습니다.</x:String>
+  <x:String x:Key="Text.Startup.Detail.Busy" xml:space="preserve">다른 Kiriha 또는 Setup 작업을 기다리는 시간이 초과되었습니다. 종료한 후 다시 시도하세요.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LinkedPath" xml:space="preserve">링크(정션 또는 바로 가기 링크)를 경유하므로 이 위치를 사용할 수 없습니다:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFolder" xml:space="preserve">폴더가 있어야 할 위치에 파일이 있습니다. 확인한 후 다시 시도하세요:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFile" xml:space="preserve">파일이 있어야 할 위치에 폴더가 있습니다. 확인한 후 다시 시도하세요:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.DuplicateData" xml:space="preserve">이전 데이터와 새 데이터가 모두 있어 계속할 수 없습니다. 다음 위치의 내용을 확인하세요:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.SourceChanged" xml:space="preserve">이전하는 동안 원본 데이터가 변경되었습니다. 이 폴더를 사용하는 프로그램을 종료한 후 다시 시도하세요:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.RegistrationUnverified" xml:space="preserve">새 설치 위치의 등록을 확인할 수 없습니다. 데이터는 기존 위치에 남아 있습니다. Setup을 다시 실행하세요.</x:String>
+  <x:String x:Key="Text.Startup.Detail.AppNotExited" xml:space="preserve">Kiriha가 아직 실행 중입니다. 종료한 후 Setup을 다시 실행하세요.</x:String>
+  <x:String x:Key="Text.Startup.Detail.UpdaterRunning" xml:space="preserve">업데이트가 아직 실행 중이어서 저장 위치를 이동하지 않았습니다. 업데이트가 끝난 후 다시 시도하세요.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LegacyInstall" xml:space="preserve">이전 설치가 남아 있습니다. 먼저 설치 위치를 지정하지 않고 Setup을 실행하세요.</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallerExit" xml:space="preserve">설치 프로그램이 종료 코드 {0}(으)로 끝났습니다. 같은 Setup을 다시 실행하세요. 이동한 앱은 Kiriha\App\current에 남아 있습니다.</x:String>
+  <x:String x:Key="Text.Startup.Detail.RestartFailed" xml:space="preserve">데이터를 이동한 후 Kiriha를 시작할 수 없습니다. 시작 메뉴에서 실행하세요.</x:String>
+  <x:String x:Key="Text.A11y.ResizeSidebar" xml:space="preserve">탐색 창 너비 조절</x:String>
+  <x:String x:Key="Text.A11y.ResizeFilmstrip" xml:space="preserve">필름 스트립 높이 조절</x:String>
+  <x:String x:Key="Text.A11y.ResizePreview" xml:space="preserve">미리 보기 창 너비 조절</x:String>
+  <x:String x:Key="Text.Settings.DefaultView.SortOrder" xml:space="preserve">정렬 순서</x:String>
+  <x:String x:Key="Text.Startup.Detail.InvalidArguments" xml:space="preserve">설치 인수가 올바르지 않습니다: {0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallOverlap" xml:space="preserve">설치 위치가 사용자 데이터 또는 백업 위치와 겹칩니다. 다른 위치를 지정하세요:
+{0}</x:String>
 </ResourceDictionary>

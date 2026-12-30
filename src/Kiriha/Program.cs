@@ -128,6 +128,7 @@ internal static partial class Program
         }
         catch (Exception ex)
         {
+            Console.Error.WriteLine(ex);
             StartupErrorReporter.Show("Text.Setup.Failed", ex);
             Environment.ExitCode = 1;
             return;
@@ -148,6 +149,7 @@ internal static partial class Program
         }
         catch (Exception ex)
         {
+            Console.Error.WriteLine(ex);
             StartupErrorReporter.Show("Text.StorageMigration.Failed", ex);
             Environment.ExitCode = 1;
             return;
@@ -184,7 +186,8 @@ internal static partial class Program
         bool acquired;
         try { acquired = setup.WaitOne(TimeSpan.FromMinutes(3)); }
         catch (AbandonedMutexException) { acquired = true; }
-        if (!acquired) throw new TimeoutException("実行中の Kiriha Setup の完了を確認できませんでした。");
+        if (!acquired)
+            throw StartupErrorReporter.Tag(new TimeoutException("実行中の Kiriha Setup の完了を確認できませんでした。"), "Text.Startup.Detail.Busy");
         setup.ReleaseMutex();
     }
 
@@ -553,12 +556,14 @@ internal static partial class Program
         }
     }
 
-    private static bool IsSetupRunning()
+    private static bool IsSetupRunning() => IsMutexHeld("Local\\Kiriha.Setup");
+
+    internal static bool IsMutexHeld(string name)
     {
-        using var setup = new Mutex(initiallyOwned: false, "Local\\Kiriha.Setup");
+        using var setup = new Mutex(initiallyOwned: false, name);
         try
         {
-            if (!setup.WaitOne(0)) return true;
+            if (!setup.WaitOne(250)) return true;
         }
         catch (AbandonedMutexException)
         {
@@ -595,10 +600,17 @@ internal static partial class Program
             var safeArgs = args.Take(32)
                 .Where(arg => !arg.Contains('\n') && !arg.Contains('\r'))
                 .ToArray();
-            using (var writer = new StreamWriter(client, leaveOpen: true))
+            var message = string.Concat(safeArgs.Prepend(safeArgs.Length.ToString()).Select(line => line + Environment.NewLine));
+            using (var writeTimeout = new CancellationTokenSource(ackWait))
             {
-                writer.WriteLine(safeArgs.Length);
-                foreach (var arg in safeArgs) writer.WriteLine(arg);
+                try
+                {
+                    client.WriteAsync(System.Text.Encoding.UTF8.GetBytes(message), writeTimeout.Token).AsTask().GetAwaiter().GetResult();
+                }
+                catch (OperationCanceledException)
+                {
+                    throw new TimeoutException("起動通知を期限内に書き込めませんでした");
+                }
             }
 
             if (!expectsAck) return true;

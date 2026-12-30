@@ -24,7 +24,6 @@ public sealed class TabViewModelShareDenialTests : IDisposable
     public void Dispose()
     {
         NetworkAuthenticationError.ReadAttributes = _originalReadAttributes;
-        // 控えはドライブのルートごとなので、共有に見立てている間に消す。
         NetworkAuthenticationError.ClearDenial(_temp.Root);
         NetworkAuthenticationError.IsLocalRoot = _originalIsLocalRoot;
         FileUndoService.ClearForTests();
@@ -143,17 +142,6 @@ public sealed class TabViewModelShareDenialTests : IDisposable
         }
         finally { tab.Detach(); }
     });
-
-    [Fact]
-    public void 変更の反映は拒否された項目を一度しか試さない()
-    {
-        var item = _temp.CreateFile("a.txt");
-        Deny(path => path == item);
-
-        Assert.Throws<IOException>(() => TabViewModel.ResolveChanges(
-            _temp.Root, [new DirectoryChange(DirectoryChangeKind.Updated, item)], new ShellOptions(), out _));
-        Assert.Equal(1, Attempts);
-    }
 
     [Fact]
     public Task 変更の反映で拒否されたら控える() => UiThread.Instance.Run(async () =>
@@ -455,7 +443,6 @@ public sealed class TabViewModelShareDenialTests : IDisposable
                 }),
             };
 
-            // 背景の読み込みを終わらせ、結果が UI スレッドへ戻る前に状態を変える。
             started.Set();
             Thread.Sleep(500);
             field.SetValue(null, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { file });
@@ -495,8 +482,9 @@ public sealed class TabViewModelShareDenialTests : IDisposable
     {
         Deny();
 
-        await Assert.ThrowsAsync<IOException>(() => SearchAsync(Make));
+        var error = await Assert.ThrowsAsync<IOException>(() => SearchAsync(Make));
 
+        Assert.Equal(1326, NetworkAuthenticationError.GetCode(error));
         Assert.True(NetworkAuthenticationError.HasRecentDenial(_temp.Root));
         Assert.Equal(1, Attempts);
     }

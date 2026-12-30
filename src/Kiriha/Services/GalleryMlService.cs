@@ -104,7 +104,6 @@ internal static class GalleryMlService
             lock (StateLock)
             {
                 _enabled = value;
-                // OFFは新規実行を止め、進行中の推論もキャンセルする。取得済みモデルは残す。
                 if (!value) _activeJob?.Cancel();
             }
         }
@@ -152,7 +151,6 @@ internal static class GalleryMlService
             _ => SuperResolutionModel.RealEsrgan,
         },
         TileSize = NormalizeMemoryMode(memoryMode) switch { "Low" => 64, "High" => 256, _ => 128 },
-        // 固定の画素数上限を設けず、配列長や利用可能なメモリの範囲で処理する。
         MaximumOutputPixels = long.MaxValue,
     };
 
@@ -189,7 +187,6 @@ internal static class GalleryMlService
             {
                 if (!_enabled) throw new InvalidOperationException("ML超解像は無効です。");
                 _activeJob = job;
-                // 実行開始時の設定を固定し、途中の設定変更は次回から適用する。
                 strength = _strengthPercent;
                 memoryMode = _memoryMode;
                 remote = _remote;
@@ -199,7 +196,6 @@ internal static class GalleryMlService
             cancellationToken = job.Token;
             var fullPath = Path.GetFullPath(path);
             string? unreachable = null;
-            // 適用量 0% は通常の補間だけなので、送らずにこの PC で済ませる。
             if (remote is not null && strength != 0)
             {
                 try
@@ -215,14 +211,12 @@ internal static class GalleryMlService
 
             if (!await ComputeGate.WaitAsync(0, cancellationToken))
             {
-                // 自分の超解像は Gate で 1 件に限っているので、使用中なら別の PC に貸している。終わるのを待つ。
                 progress?.Report(new GalleryMlProgress(GalleryMlPhase.Queued, Environment.MachineName, Completed: 1));
                 await ComputeGate.WaitAsync(cancellationToken);
             }
 
             try
             {
-                // 最初のタイルが終わるまで進捗は出ない。「順番待ち」「接続中」の表示を残さない。
                 progress?.Report(new GalleryMlProgress(GalleryMlPhase.Preparing, null, Unreachable: unreachable));
                 var input = await Task.Run(() => ReadSource(fullPath, cancellationToken), cancellationToken);
                 var output = await ComputeAsync(input, model, strength, memoryMode,
@@ -322,7 +316,6 @@ internal static class GalleryMlService
         var temporary = TemporaryPath(fullPath);
         try
         {
-            // 圧縮の効かない画像でも PNG は生の画素よりわずかに大きいだけなので、それを受け取る上限にする。
             var maximum = (long)width * height * 64 / 100 * 101 + 1024 * 1024;
             await RemoteMlClient.UpscaleAsync(identity, remote, bytes, model, strength, maximum,
                 () => new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true),
@@ -342,8 +335,6 @@ internal static class GalleryMlService
     /// <summary>受け取ったものが、期待した大きさの PNG かを確かめてから公開する。</summary>
     internal static void VerifyResult(string path, int width, int height, string computer)
     {
-        // 管理側のストリームをコーデックへ渡すと、読み取りの失敗でプロセスが落ちる（ImageDecodeService の説明）。
-        // 結果は 512 MiB を超えることもあるので全体は読まず、PNG の署名と IHDR だけを照合する。
         Span<byte> header = stackalloc byte[24];
         using var stream = File.OpenRead(path);
         if (stream.ReadAtLeast(header, header.Length, throwOnEndOfStream: false) < header.Length
@@ -417,7 +408,6 @@ internal static class GalleryMlService
                 var alpha = originalAlpha * originalWeight + mlAlpha;
                 for (var channel = 0; channel < 3; channel++)
                 {
-                    // 透明な画素の隠れたRGBが縁へ混ざらないよう、乗算済みの色で補間・混合する。
                     var original = source[a + channel] * wa + source[b + channel] * wb
                         + source[c + channel] * wc + source[d + channel] * wd;
                     var value = alpha > 0
@@ -472,7 +462,6 @@ internal static class GalleryMlService
 
         CheckSourceSize(info);
 
-        // コーデックには非乗算 RGBA を要求し、モデル入力と透明度の契約をそろえる。
         using var decoded = new SKBitmap(new SKImageInfo(info.Width, info.Height, SKColorType.Rgba8888, SKAlphaType.Unpremul));
         var decodeResult = codec.GetPixels(decoded.Info, decoded.GetPixels());
         if (decodeResult != SKCodecResult.Success) throw new IOException($"元画像のデコードに失敗しました: {decodeResult}");
@@ -573,7 +562,6 @@ internal static class GalleryMlService
         var stem = Path.GetFileNameWithoutExtension(sourcePath);
         if (stem.Length > 160) stem = stem[..160];
 
-        // 完成したファイルだけを公開する。最終的な rename 自体で衝突を検出し、上書きしない。
         for (var number = 0; ; number++)
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -586,7 +574,6 @@ internal static class GalleryMlService
             }
             catch (IOException) when (File.Exists(destination) || Directory.Exists(destination))
             {
-                // 別処理が直前に作った同名ファイルも残して次の番号へ進む。
             }
         }
     }

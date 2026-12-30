@@ -147,6 +147,7 @@ public sealed class ShareDenialDeletionTests : IDisposable
 
         var result = FileOperationService.CopyOrMove([temp.CreateFile("a.txt")], destination, move: false);
 
+        Assert.Equal(FileOperationOutcome.Failed, result.Outcome);
         Assert.Equal(1326, result.NativeErrorCode);
         Assert.True(NetworkAuthenticationError.HasRecentDenial(destination));
         Assert.Equal(1, _attempts);

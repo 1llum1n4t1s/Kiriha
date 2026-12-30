@@ -66,29 +66,13 @@ internal static partial class ShellContextMenuService
 
     private static bool TryShowCombinedProperties(nint hwnd, IReadOnlyList<string> paths)
     {
-        var parsed = new List<string>(paths.Count);
-        var pidls = new List<nint>(paths.Count);
+        var targets = ParsePaths(paths);
+        var (pidls, parsed) = (targets.Pidls, targets.Parsed);
         try
         {
-            foreach (var path in paths)
-            {
-                var result = SHParseDisplayName(path, 0, out var pidl, 0, out _);
-                if (result >= 0 && pidl != 0)
-                {
-                    parsed.Add(path);
-                    pidls.Add(pidl);
-                }
-                else
-                {
-                    Logger.Log(
-                        $"プロパティの対象から除外: SHParseDisplayName, HRESULT=0x{result:X8}, path={path}",
-                        LogLevel.Warning);
-                }
-            }
-
             if (pidls.Count == 0)
             {
-                return false;
+                return targets.DenialCode != 0 || targets.Skipped.Count > 0;
             }
 
             if (pidls.Count == 1)

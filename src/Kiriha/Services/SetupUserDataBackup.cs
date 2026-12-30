@@ -59,7 +59,8 @@ internal static class SetupUserDataBackup
             EnsureSafePath(root);
             if (!Directory.Exists(root))
             {
-                if (File.Exists(root)) throw new IOException("セットアップ保全先がフォルダーではありません。");
+                if (File.Exists(root))
+                    throw StartupErrorReporter.Tag(new IOException("セットアップ保全先がフォルダーではありません。"), "Text.Startup.Detail.NotFolder", root);
                 return;
             }
             var pending = ReadMarker(root, "pending.txt");
@@ -102,7 +103,7 @@ internal static class SetupUserDataBackup
         {
             using var stream = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read);
             if (stream.Length != 1 || stream.ReadByte() != '1')
-                throw new IOException("旧データ移行の完了記録が不正です。");
+                throw StartupErrorReporter.Tag(new IOException("旧データ移行の完了記録が不正です。"));
             return true;
         }
         catch (FileNotFoundException) { return false; }
@@ -113,7 +114,7 @@ internal static class SetupUserDataBackup
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(localAppData);
         if (!Path.IsPathFullyQualified(localAppData))
-            throw new ArgumentException("ユーザーデータの基点が絶対パスではありません。", nameof(localAppData));
+            throw StartupErrorReporter.Tag(new ArgumentException("ユーザーデータの基点が絶対パスではありません。", nameof(localAppData)));
         return StorageLayout.Backup(localAppData);
     }
 
@@ -141,13 +142,15 @@ internal static class SetupUserDataBackup
         foreach (var candidate in new[] { oldRoot, flatRoot, root })
         {
             EnsureSafePath(candidate);
-            if (File.Exists(candidate)) throw new IOException("セットアップ保全先がフォルダーではありません。");
+            if (File.Exists(candidate))
+                throw StartupErrorReporter.Tag(new IOException("セットアップ保全先がフォルダーではありません。"), "Text.Startup.Detail.NotFolder", candidate);
             if (!Directory.Exists(candidate)) continue;
             EnsureSafeTree(candidate);
             existing.Add(candidate);
         }
         if (existing.Count > 1)
-            throw new IOException("旧・新の複数のセットアップ保全先があります。両方のデータを確認してください。");
+            throw StartupErrorReporter.Tag(new IOException("旧・新の複数のセットアップ保全先があります。両方のデータを確認してください。"),
+                "Text.Startup.Detail.DuplicateData", string.Join("\n", existing));
         if (existing.Count == 0 || existing[0].Equals(root, StringComparison.OrdinalIgnoreCase)) return;
         Directory.CreateDirectory(Path.GetDirectoryName(root)!);
         EnsureSafePath(root);
@@ -162,12 +165,14 @@ internal static class SetupUserDataBackup
         if (Directory.Exists(oldRoot))
         {
             if (Directory.Exists(root) || File.Exists(root))
-                throw new IOException("旧・新両方にセットアップ保全先があります。両方のデータを確認してください。");
+                throw StartupErrorReporter.Tag(new IOException("旧・新両方にセットアップ保全先があります。両方のデータを確認してください。"),
+                    "Text.Startup.Detail.DuplicateData", oldRoot + "\n" + root);
             EnsureSafeTree(oldRoot);
             Directory.CreateDirectory(Path.GetDirectoryName(root)!);
             Directory.Move(oldRoot, root);
         }
-        else if (File.Exists(oldRoot)) throw new IOException("旧セットアップ保全先がフォルダーではありません。");
+        else if (File.Exists(oldRoot))
+            throw StartupErrorReporter.Tag(new IOException("旧セットアップ保全先がフォルダーではありません。"), "Text.Startup.Detail.NotFolder", oldRoot);
 
         var snapshot = Path.Combine(root, relocatedData);
         EnsureSafePath(oldData);
@@ -192,19 +197,22 @@ internal static class SetupUserDataBackup
             }
 
             if (Directory.Exists(snapshot) || File.Exists(snapshot))
-                throw new IOException("移行元と移行中の保全データが両方あります。両方のデータを確認してください。");
+                throw StartupErrorReporter.Tag(new IOException("移行元と移行中の保全データが両方あります。両方のデータを確認してください。"),
+                    "Text.Startup.Detail.DuplicateData", oldData + "\n" + snapshot);
             Directory.CreateDirectory(root);
             EnsureSafePath(root);
             Directory.Move(oldData, snapshot);
         }
-        else if (File.Exists(oldData)) throw new IOException("旧ユーザーデータの保存先がフォルダーではありません。");
+        else if (File.Exists(oldData))
+            throw StartupErrorReporter.Tag(new IOException("旧ユーザーデータの保存先がフォルダーではありません。"), "Text.Startup.Detail.NotFolder", oldData);
 
         if (Directory.Exists(snapshot))
         {
             UserDataMigration.MigrateAll(snapshot, data);
             WriteMarker(root, relocationMarker, "1");
         }
-        else if (File.Exists(snapshot)) throw new IOException("移行中の保全データがフォルダーではありません。");
+        else if (File.Exists(snapshot))
+            throw StartupErrorReporter.Tag(new IOException("移行中の保全データがフォルダーではありません。"), "Text.Startup.Detail.NotFolder", snapshot);
         if (removeParent) RemoveEmptyOldParent(oldRoot);
     }
 
@@ -228,7 +236,8 @@ internal static class SetupUserDataBackup
         {
             try { acquired = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
             catch (AbandonedMutexException) { acquired = true; }
-            if (!acquired) throw new IOException("別のプロセスがセットアップ用データを保全しています。");
+            if (!acquired)
+                throw StartupErrorReporter.Tag(new IOException("別のプロセスがセットアップ用データを保全しています。"), "Text.Startup.Detail.Busy");
             action();
         }
         finally
@@ -246,17 +255,17 @@ internal static class SetupUserDataBackup
         catch (FileNotFoundException) { return null; }
         catch (DirectoryNotFoundException) { return null; }
         if ((attributes & FileAttributes.Directory) != 0)
-            throw new IOException("セットアップ保全の記録がファイルではありません。");
+            throw StartupErrorReporter.Tag(new IOException("セットアップ保全の記録がファイルではありません。"));
         using var stream = new FileStream(marker, FileMode.Open, FileAccess.Read, FileShare.Read);
-        if (stream.Length != 32) throw new IOException("セットアップ保全の記録が不正です。");
+        if (stream.Length != 32) throw StartupErrorReporter.Tag(new IOException("セットアップ保全の記録が不正です。"));
         using var reader = new StreamReader(stream, Encoding.ASCII, detectEncodingFromByteOrderMarks: false);
         var identity = reader.ReadToEnd();
         if (!Guid.TryParseExact(identity, "N", out var guid))
-            throw new IOException("セットアップ保全の記録が不正です。");
+            throw StartupErrorReporter.Tag(new IOException("セットアップ保全の記録が不正です。"));
         identity = guid.ToString("N");
         var snapshot = Path.Combine(root, identity);
         EnsureSafePath(snapshot);
-        if (!Directory.Exists(snapshot)) throw new IOException("セットアップ保全データが見つかりません。");
+        if (!Directory.Exists(snapshot)) throw StartupErrorReporter.Tag(new IOException("セットアップ保全データが見つかりません。"));
         return identity;
     }
 

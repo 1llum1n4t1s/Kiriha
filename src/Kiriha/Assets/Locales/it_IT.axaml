@@ -271,7 +271,7 @@
   <x:String x:Key="Text.Settings.Mouse.BackgroundMiddleClick" xml:space="preserve">Con clic della rotellina sullo sfondo della cartella</x:String>
   <x:String x:Key="Text.Settings.Mouse.CloseTab" xml:space="preserve">Chiudi la scheda</x:String>
   <x:String x:Key="Text.Settings.Mouse.None" xml:space="preserve">Non fare nulla</x:String>
-  <x:String x:Key="Text.Settings.Mouse.Pin" xml:space="preserve">Aggiungi la scheda</x:String>
+  <x:String x:Key="Text.Settings.Mouse.Pin" xml:space="preserve">Fissa la scheda</x:String>
   <x:String x:Key="Text.Settings.Mouse.Refresh" xml:space="preserve">Aggiorna</x:String>
   <x:String x:Key="Text.Settings.Mouse.TabDoubleClick" xml:space="preserve">Con doppio clic su una scheda</x:String>
   <x:String x:Key="Text.Settings.Mouse.TabMiddleClick" xml:space="preserve">Con clic della rotellina su una scheda</x:String>
@@ -371,16 +371,16 @@
   <x:String x:Key="Text.Tab.NewBelow" xml:space="preserve">Apri una nuova scheda sotto</x:String>
   <x:String x:Key="Text.Tab.NewTip" xml:space="preserve">Nuova scheda (Ctrl+T)</x:String>
   <x:String x:Key="Text.Tab.OpenInTabs" xml:space="preserve">Apri in nuove schede ({0})</x:String>
-  <x:String x:Key="Text.Tab.Pin" xml:space="preserve">Aggiungi la scheda</x:String>
+  <x:String x:Key="Text.Tab.Pin" xml:space="preserve">Fissa la scheda</x:String>
   <x:String x:Key="Text.Tab.PinInTabs" xml:space="preserve">Aggiungi come schede fissate ({0})</x:String>
-  <x:String x:Key="Text.Tab.Pinned" xml:space="preserve">Scheda aggiunta</x:String>
+  <x:String x:Key="Text.Tab.Pinned" xml:space="preserve">Scheda fissata</x:String>
   <x:String x:Key="Text.Tab.RecentlyClosed" xml:space="preserve">Schede chiuse di recente</x:String>
   <x:String x:Key="Text.Tab.Reopen" xml:space="preserve">Riapri la scheda chiusa</x:String>
   <x:String x:Key="Text.Tab.SortTip" xml:space="preserve">Ordina schede</x:String>
-  <x:String x:Key="Text.Tab.Unpin" xml:space="preserve">Rimuovi la scheda aggiunta</x:String>
+  <x:String x:Key="Text.Tab.Unpin" xml:space="preserve">Annulla il fissaggio della scheda</x:String>
   <x:String x:Key="Text.TabAction.CloseDuplicates" xml:space="preserve">Chiudi le schede duplicate della stessa cartella</x:String>
   <x:String x:Key="Text.TabAction.CloseLeft" xml:space="preserve">Chiudi le schede sovrastanti</x:String>
-  <x:String x:Key="Text.TabAction.CloseUnpinned" xml:space="preserve">Chiudi tutte le schede non aggiunte</x:String>
+  <x:String x:Key="Text.TabAction.CloseUnpinned" xml:space="preserve">Chiudi tutte le schede non fissate</x:String>
   <x:String x:Key="Text.TabAction.CopyAllPaths" xml:space="preserve">Copia i percorsi di tutte le schede</x:String>
   <x:String x:Key="Text.TabAction.CopyMarkdown" xml:space="preserve">Copia la scheda come link Markdown</x:String>
   <x:String x:Key="Text.TabAction.CopyTitle" xml:space="preserve">Copia il nome della scheda</x:String>
@@ -388,16 +388,16 @@
   <x:String x:Key="Text.TabAction.MoveFirst" xml:space="preserve">Sposta la scheda in cima</x:String>
   <x:String x:Key="Text.TabAction.MoveLast" xml:space="preserve">Sposta la scheda in fondo</x:String>
   <x:String x:Key="Text.TabAction.OpenParent" xml:space="preserve">Apri la cartella superiore in una nuova scheda</x:String>
-  <x:String x:Key="Text.TabAction.PinAll" xml:space="preserve">Aggiungi tutte le schede</x:String>
-  <x:String x:Key="Text.TabAction.PinLeft" xml:space="preserve">Aggiungi le schede sovrastanti</x:String>
-  <x:String x:Key="Text.TabAction.PinRight" xml:space="preserve">Aggiungi le schede sottostanti</x:String>
+  <x:String x:Key="Text.TabAction.PinAll" xml:space="preserve">Fissa tutte le schede</x:String>
+  <x:String x:Key="Text.TabAction.PinLeft" xml:space="preserve">Fissa le schede sovrastanti</x:String>
+  <x:String x:Key="Text.TabAction.PinRight" xml:space="preserve">Fissa le schede sottostanti</x:String>
   <x:String x:Key="Text.TabAction.ReloadAll" xml:space="preserve">Ricarica tutte le schede</x:String>
   <x:String x:Key="Text.TabAction.ReloadLeft" xml:space="preserve">Ricarica le schede sovrastanti</x:String>
   <x:String x:Key="Text.TabAction.ReloadRight" xml:space="preserve">Ricarica le schede sottostanti</x:String>
   <x:String x:Key="Text.TabAction.Reverse" xml:space="preserve">Inverti l'ordine delle schede</x:String>
   <x:String x:Key="Text.TabAction.SortByName" xml:space="preserve">Ordina le schede per nome</x:String>
   <x:String x:Key="Text.TabAction.SortByPath" xml:space="preserve">Ordina le schede per percorso</x:String>
-  <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">Rimuovi tutte le schede aggiunte</x:String>
+  <x:String x:Key="Text.TabAction.UnpinAll" xml:space="preserve">Annulla il fissaggio di tutte le schede</x:String>
   <x:String x:Key="Text.Toast.PathCopied" xml:space="preserve">Percorso copiato: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Location" xml:space="preserve">Posizione: {0}</x:String>
   <x:String x:Key="Text.Tooltip.Modified" xml:space="preserve">Ultima modifica: {0}</x:String>
@@ -493,7 +493,7 @@
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configura le funzioni che usano l’apprendimento automatico.</x:String>
   <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Ingrandimento immagini</x:String>
   <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Usa ingrandimento ML</x:String>
-  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Le immagini vengono elaborate su questo PC o sul PC selezionato. Se l’elaborazione avviene su questo PC, attivando la funzione viene scaricato il modello selezionato.</x:String>
+  <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Le immagini e i video vengono elaborati su questo PC o sul PC selezionato. Se l’elaborazione avviene su questo PC, attivando la funzione viene scaricato il modello selezionato.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Dimensioni del download</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Disattivato</x:String>
   <x:String x:Key="Text.Settings.MlOn" xml:space="preserve">Attivato</x:String>
@@ -529,7 +529,7 @@
   <x:String x:Key="Text.Settings.MlAddPc" xml:space="preserve">Aggiungi un PC…</x:String>
   <x:String x:Key="Text.Settings.MlRemovePc" xml:space="preserve">Rimuovi</x:String>
   <x:String x:Key="Text.Settings.MlFallback" xml:space="preserve">Elabora su questo PC quando l’altro PC non è raggiungibile</x:String>
-  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Se si seleziona un altro PC, l’immagine originale gli viene inviata crittografata e l’immagine finita viene restituita. L’uso della memoria GPU segue l’impostazione di quel PC.</x:String>
+  <x:String x:Key="Text.Settings.MlComputerHint" xml:space="preserve">Se si seleziona un altro PC, l’immagine o il video originale gli viene inviato crittografato e il risultato finito viene restituito. L’uso della memoria GPU segue l’impostazione di quel PC.</x:String>
   <x:String x:Key="Text.VideoEnhance.Title" xml:space="preserve">Miglioramento video</x:String>
   <x:String x:Key="Text.VideoEnhance.Button" xml:space="preserve">Migliora</x:String>
   <x:String x:Key="Text.VideoEnhance.Tip" xml:space="preserve">Ingrandisce il video 2x, raddoppia i fotogrammi se è a 30 fps o meno e salva un file separato</x:String>
@@ -547,6 +547,20 @@ Dimensione stimata: circa {4} (liberi: {5})
 
 L’originale viene conservato e il risultato è salvato nella stessa cartella con compressione senza perdita (FFV1 in MKV). Kiriha e i lettori standard di Windows non possono riprodurlo: aprilo con VLC o simili. I video lunghi richiedono molte ore.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Lo spazio libero potrebbe non bastare.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteConfirm" xml:space="preserve">{0} ({1})
+Il video viene inviato a {2} e migliorato lì.
+Tipo di video: {3}
+
+L’originale viene conservato e il risultato è salvato nella stessa cartella con compressione senza perdita (FFV1 in MKV). Kiriha e i lettori standard di Windows non possono riprodurlo: aprilo con VLC o simili. I video lunghi richiedono molte ore. Il video finito è molto più grande dell’originale, quindi anche la ricezione richiede tempo.</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteSpaceWarning" xml:space="preserve">Lo spazio libero su {0} potrebbe non bastare.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Fallback" xml:space="preserve">Impossibile raggiungere {0}: il video verrà elaborato su questo PC.</x:String>
+  <x:String x:Key="Text.VideoEnhance.Sending" xml:space="preserve">Invio del video a {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteDownloading" xml:space="preserve">{0} sta scaricando i file necessari… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessing" xml:space="preserve">Miglioramento di {1} su {0}… {2:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.RemoteProcessingRemaining" xml:space="preserve">Miglioramento di {1} su {0}… {2:P0} (circa {3} rimanenti)</x:String>
+  <x:String x:Key="Text.VideoEnhance.Receiving" xml:space="preserve">Ricezione del video da {0}… {1:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonSending" xml:space="preserve">Invio {0:P0}</x:String>
+  <x:String x:Key="Text.VideoEnhance.ButtonReceiving" xml:space="preserve">Ricezione {0:P0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Saved" xml:space="preserve">Salvato: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Failed" xml:space="preserve">Miglioramento non riuscito: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.Unsupported" xml:space="preserve">Questo formato video non è supportato (i video HDR o con trasparenza non possono essere convertiti).</x:String>
@@ -562,10 +576,10 @@ L’originale viene conservato e il risultato è salvato nella stessa cartella c
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Tipo di video</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Riprese reali / generale</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / illustrazione</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Apri un video nella galleria o nel visualizzatore e premi “Migliora”. L’elaborazione avviene sempre su questo PC. L’immagine non viene mai ricompressa con perdita e l’audio è copiato così com’è.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Apri un video nella galleria o nel visualizzatore e premi “Migliora”. L’elaborazione avviene sul PC scelto in “PC che esegue l’elaborazione”. L’immagine non viene mai ricompressa con perdita e l’audio è copiato così com’è.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Prestito della GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Presta la GPU di questo PC ad altri PC</x:String>
-  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Ingrandisce le immagini per i PC autorizzati mentre Kiriha è in esecuzione. Le immagini ricevute non vengono salvate su file. Se Windows Firewall lo chiede, consenti l’accesso.</x:String>
+  <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Ingrandisce le immagini e migliora i video per i PC autorizzati mentre Kiriha è in esecuzione. Le immagini ricevute non vengono salvate su file. I video restano in file temporanei solo durante l’elaborazione e poi vengono eliminati. Se Windows Firewall lo chiede, consenti l’accesso.</x:String>
   <x:String x:Key="Text.Settings.MlLendReady" xml:space="preserve">In attesa di richieste (nome di questo PC: {0})</x:String>
   <x:String x:Key="Text.Settings.MlLendFailed" xml:space="preserve">Impossibile iniziare ad accettare richieste: {0}</x:String>
   <x:String x:Key="Text.Settings.MlLendClients" xml:space="preserve">PC autorizzati</x:String>
@@ -596,4 +610,35 @@ L’originale viene conservato e il risultato è salvato nella stessa cartella c
   <x:String x:Key="Text.Settings.NewFile.NameInvalid" xml:space="preserve">Il nome deve contenere da 1 a 64 caratteri e non può includere caratteri non consentiti nei nomi di file.</x:String>
   <x:String x:Key="Text.Settings.NewFile.ExtensionInvalid" xml:space="preserve">L'estensione deve contenere da 1 a 16 caratteri (ad esempio, md) e non può includere punti, spazi o caratteri non consentiti nei nomi di file.</x:String>
   <x:String x:Key="Text.Settings.NewFile.Duplicate" xml:space="preserve">Esiste già un elemento per l'estensione {0}.</x:String>
+  <x:String x:Key="Text.VideoEnhance.OnCpu" xml:space="preserve">La GPU non è disponibile, quindi viene usata la CPU. L'operazione richiede molto più tempo.</x:String>
+  <x:String x:Key="Text.Shell.NameSkipped" xml:space="preserve">Ignorati perché il nome verrebbe interpretato come un altro elemento: {0}</x:String>
+  <x:String x:Key="Text.Shell.AuthenticationDenied" xml:space="preserve">Interrotto perché la cartella condivisa ha rifiutato l’accesso: {0}</x:String>
+  <x:String x:Key="Text.FileOperation.ExitConfirmation" xml:space="preserve">È in corso un’operazione sui file. Se esci verrà interrotta. Uscire?</x:String>
+  <x:String x:Key="Text.Update.FileOperationRunning" xml:space="preserve">È in corso un’operazione sui file. L’aggiornamento riavvia Kiriha e la interromperebbe: controlla di nuovo al termine.</x:String>
+  <x:String x:Key="Text.Update.WaitingForFileOperation" xml:space="preserve">L’aggiornamento inizierà al termine dell’operazione sui file</x:String>
+  <x:String x:Key="Text.Startup.Detail.Internal" xml:space="preserve">Un controllo interno non è riuscito.</x:String>
+  <x:String x:Key="Text.Startup.Detail.Busy" xml:space="preserve">Tempo scaduto in attesa di un altro processo di Kiriha o del programma di installazione. Chiudilo e riprova.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LinkedPath" xml:space="preserve">Impossibile usare questo percorso perché passa attraverso un collegamento (giunzione o collegamento simbolico):
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFolder" xml:space="preserve">C’è un file dove è prevista una cartella. Controllalo e riprova:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.NotFile" xml:space="preserve">C’è una cartella dove è previsto un file. Controllala e riprova:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.DuplicateData" xml:space="preserve">Impossibile continuare perché esistono sia dati vecchi che nuovi. Controlla il contenuto di questi percorsi:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.SourceChanged" xml:space="preserve">I dati originali sono cambiati durante la migrazione. Chiudi i programmi che usano questa cartella e riprova:
+{0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.RegistrationUnverified" xml:space="preserve">Impossibile verificare il nuovo percorso di installazione. I dati restano nel percorso precedente. Esegui di nuovo il programma di installazione.</x:String>
+  <x:String x:Key="Text.Startup.Detail.AppNotExited" xml:space="preserve">Kiriha è ancora in esecuzione. Chiudilo ed esegui di nuovo il programma di installazione.</x:String>
+  <x:String x:Key="Text.Startup.Detail.UpdaterRunning" xml:space="preserve">I dati non sono stati spostati perché è ancora in corso un aggiornamento. Riprova al termine dell’aggiornamento.</x:String>
+  <x:String x:Key="Text.Startup.Detail.LegacyInstall" xml:space="preserve">È ancora presente un’installazione precedente. Esegui prima il programma di installazione senza specificare il percorso.</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallerExit" xml:space="preserve">Il programma di installazione è terminato con il codice {0}. Esegui di nuovo lo stesso programma. L’app spostata è conservata in Kiriha\App\current.</x:String>
+  <x:String x:Key="Text.Startup.Detail.RestartFailed" xml:space="preserve">Impossibile avviare Kiriha dopo lo spostamento dei dati. Aprilo dal menu Start.</x:String>
+  <x:String x:Key="Text.A11y.ResizeSidebar" xml:space="preserve">Ridimensiona il riquadro di spostamento</x:String>
+  <x:String x:Key="Text.A11y.ResizeFilmstrip" xml:space="preserve">Ridimensiona la sequenza di immagini</x:String>
+  <x:String x:Key="Text.A11y.ResizePreview" xml:space="preserve">Ridimensiona il riquadro di anteprima</x:String>
+  <x:String x:Key="Text.Settings.DefaultView.SortOrder" xml:space="preserve">Ordinamento crescente o decrescente</x:String>
+  <x:String x:Key="Text.Startup.Detail.InvalidArguments" xml:space="preserve">Argomento di installazione non valido: {0}</x:String>
+  <x:String x:Key="Text.Startup.Detail.InstallOverlap" xml:space="preserve">Il percorso di installazione si sovrappone ai dati utente o al relativo backup. Scegli un altro percorso:
+{0}</x:String>
 </ResourceDictionary>

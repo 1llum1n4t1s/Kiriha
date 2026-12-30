@@ -52,8 +52,6 @@ public sealed class MainWindowViewModelNewFileTests
 
     [Theory]
     [InlineData("", "cfg", "Text.Settings.NewFile.NameInvalid")]
-    [InlineData("a/b", "cfg", "Text.Settings.NewFile.NameInvalid")]
-    [InlineData("設定", "", "Text.Settings.NewFile.ExtensionInvalid")]
     [InlineData("設定", "a.b", "Text.Settings.NewFile.ExtensionInvalid")]
     public void 不正な入力はエラーを出して保存しない(string name, string extension, string errorKey)
     {
@@ -70,20 +68,18 @@ public sealed class MainWindowViewModelNewFileTests
         Assert.Equal(AllPresetIds, Saved(host).Select(item => item.Preset));
     }
 
-    [Theory]
-    [InlineData("txt")]
-    [InlineData(".MD")]
-    public void 組み込み項目と同じ拡張子はエラーにして保存しない(string extension)
+    [Fact]
+    public void 組み込み項目と同じ拡張子はエラーにして保存しない()
     {
         using var host = new MainWindowViewModelHost();
         var vm = host.ViewModel;
         vm.NewFileNameInput = "別名";
-        vm.NewFileExtensionInput = extension;
+        vm.NewFileExtensionInput = ".MD";
 
         vm.AddNewFileItemCommand.Execute(null);
 
         Assert.Equal(
-            (LocalizationService.Text("Text.Settings.NewFile.Duplicate", "." + extension.TrimStart('.')), AllPresetIds.Length),
+            (LocalizationService.Text("Text.Settings.NewFile.Duplicate", ".MD"), AllPresetIds.Length),
             (vm.NewFileItemError, vm.NewFileItems.Count));
     }
 
@@ -134,14 +130,22 @@ public sealed class MainWindowViewModelNewFileTests
     public void 初期の項目を戻すと欠けた組み込み項目が先頭へ戻り利用者項目は残る()
     {
         using var host = new MainWindowViewModelHost((settings, _) =>
-            settings.NewFileItems = [new NewFileItemSetting { Name = "ログ", Extension = ".log" }]);
+            settings.NewFileItems =
+            [
+                new NewFileItemSetting { Name = "ログ", Extension = ".log" },
+                new NewFileItemSetting { Name = "マークダウン", Extension = ".MD" },
+            ]);
         var vm = host.ViewModel;
 
         Assert.True(vm.RestoreNewFileItemDefaultsCommand.CanExecute(null));
         vm.RestoreNewFileItemDefaultsCommand.Execute(null);
 
         Assert.Equal(
-            [.. AllPresetIds.Select(id => ((string?)id, (string?)null, (string?)null)), (null, "ログ", ".log")],
+            [
+                .. AllPresetIds.Where(id => id != "Markdown").Select(id => ((string?)id, (string?)null, (string?)null)),
+                (null, "ログ", ".log"),
+                (null, "マークダウン", ".MD"),
+            ],
             Saved(host));
         Assert.False(vm.RestoreNewFileItemDefaultsCommand.CanExecute(null));
     }

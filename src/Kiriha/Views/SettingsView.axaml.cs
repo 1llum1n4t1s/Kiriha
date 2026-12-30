@@ -21,7 +21,6 @@ public partial class SettingsView : UserControl
         if (sender is not TextBox box) return;
         if (box.ContextFlyout is { IsOpen: true } menu)
         {
-            // メニューは全欄で共有される。別の欄で開いたときに書き換えると閉じてしまうので、閉じてから整える。
             if (menu.Target != box) menu.Closed += OnClosed;
             return;
 
@@ -31,7 +30,6 @@ public partial class SettingsView : UserControl
                 if (!box.IsFocused && TopLevel.GetTopLevel(box) is not Window { IsActive: false }) TrimText(box);
             }
         }
-        // 別ウィンドウへ移っただけでも LostFocus が来る。書きかけの欄は整えない。
         Dispatcher.UIThread.Post(() =>
         {
             if (TopLevel.GetTopLevel(box) is not Window { IsActive: false }) TrimText(box);
@@ -50,9 +48,6 @@ public partial class SettingsView : UserControl
 
     private void CheckUpdate_Click(object? sender, RoutedEventArgs e)
     {
-        // Avalonia 12 では Window の内容が TopLevelHost 配下にホストされるため、VisualRoot は Window ではなく
-        // TopLevelHost になる。VisualRoot を Window として見ると常に外れて、ボタンが無反応になる。
-        // この画面の XAML が使っている $parent[Window] と同じく論理ツリーを辿って所有ウィンドウを得る。
         if (this.FindLogicalAncestorOfType<Window>() is not { } window)
         {
             Logger.Log("更新チェック: 所有ウィンドウを特定できませんでした", LogLevel.Warning);

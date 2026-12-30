@@ -41,6 +41,9 @@ internal static class VideoEnhanceFiles
 
     private static readonly HttpClient Client = new() { Timeout = Timeout.InfiniteTimeSpan };
 
+    /// <summary>取得と検証は同時に 1 件だけ。自分の変換と別の PC から受けた変換が重なると、互いの一時ファイルを消してしまう。</summary>
+    private static readonly SemaphoreSlim Gate = new(1, 1);
+
     /// <summary>テストで取得済みのファイルを使うために差し替える。</summary>
     internal static string? DirectoryOverride { get; set; }
 
@@ -61,8 +64,14 @@ internal static class VideoEnhanceFiles
     /// <summary>全ファイルのハッシュを確かめ、無いものと壊れたものを取得し直す。</summary>
     public static async Task EnsureAsync(IProgress<double>? progress, CancellationToken cancellationToken)
     {
+        await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        try { await EnsureCoreAsync(progress, cancellationToken).ConfigureAwait(false); }
+        finally { Gate.Release(); }
+    }
+
+    private static async Task EnsureCoreAsync(IProgress<double>? progress, CancellationToken cancellationToken)
+    {
         System.IO.Directory.CreateDirectory(Directory);
-        // 取得は同時に 1 件だけなので、残っている一時ファイルは前回の強制終了によるもの。
         foreach (var pattern in (string[])[".download-*.tmp", ".install-*.tmp"])
         foreach (var leftover in System.IO.Directory.GetFiles(Directory, pattern)) TryDelete(leftover);
 

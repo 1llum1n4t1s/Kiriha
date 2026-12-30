@@ -229,16 +229,16 @@ public sealed class MainWindowViewModelInstanceTests
     }
 
     [Fact]
-    public void 固定したタブは固定ブロックの先頭へ移り固定タブ一覧を保存する()
+    public void 固定したタブは固定ブロックの末尾へ移り固定タブ一覧を保存する()
     {
         using var host = new MainWindowViewModelHost();
         var vm = host.ViewModel;
-        vm.OpenInNewTabBackground(host.Temp.CreateSubDirectory("second"));
-        var second = vm.Tabs[1];
+        var (_, third) = AddTabs(host, "second", "third");
+        vm.Tabs[0].IsPinned = true;
 
-        second.IsPinned = true;
+        third.IsPinned = true;
 
-        Assert.Equal((0, 1), (vm.Tabs.IndexOf(second), host.LoadSaved().PinnedPaths.Count));
+        Assert.Equal((1, 2), (vm.Tabs.IndexOf(third), host.LoadSaved().PinnedPaths.Count));
     }
 
     [Fact]
@@ -429,18 +429,8 @@ public sealed class MainWindowViewModelInstanceTests
 
         vm.ExecuteTabManagement("tab.pin-all", anchor);
 
-        Assert.Equal([false, true], vm.Tabs.Select(t => t.IsPinned).OrderBy(pinned => pinned));
-    }
-
-    [Fact]
-    public void すべて固定を解除は全タブの固定を外す()
-    {
-        using var host = new MainWindowViewModelHost((settings, temp) => settings.PinnedPaths = [temp.CreateSubDirectory("p")]);
-        var vm = host.ViewModel;
-
-        vm.ExecuteTabManagement("tab.unpin-all", vm.Tabs[0]);
-
-        Assert.All(vm.Tabs, t => Assert.False(t.IsPinned));
+        Assert.Contains(vm.Tabs, t => t.IsSettingsTab);
+        Assert.All(vm.Tabs, t => Assert.Equal(!t.IsSettingsTab, t.IsPinned));
     }
 
     [Fact]
@@ -474,10 +464,11 @@ public sealed class MainWindowViewModelInstanceTests
         using var host = new MainWindowViewModelHost();
         var vm = host.ViewModel;
         var (_, anchor) = AddTabs(host, "x", "y");
+        vm.Tabs[0].IsPinned = true;
 
         vm.ExecuteTabManagement("tab.move-first", anchor);
 
-        Assert.Equal(0, vm.Tabs.IndexOf(anchor));
+        Assert.Equal(1, vm.Tabs.IndexOf(anchor));
     }
 
     [Fact]
@@ -527,12 +518,15 @@ public sealed class MainWindowViewModelInstanceTests
     {
         using var host = new MainWindowViewModelHost();
         var vm = host.ViewModel;
-        var (_, child) = await AddNavigatedTabAsync(host, "child");
+        var (childPath, child) = await AddNavigatedTabAsync(host, "child");
+        var parentPath = Directory.GetParent(childPath)!.FullName;
         var before = vm.Tabs.Count;
 
         vm.ExecuteTabManagement("tab.open-parent", child);
+        var opened = vm.SelectedTab!;
+        for (var i = 0; i < 100 && opened.CurrentPath != parentPath; i++) await Task.Delay(50);
 
-        Assert.Equal(before + 1, vm.Tabs.Count);
+        Assert.Equal((before + 1, parentPath), (vm.Tabs.Count, opened.CurrentPath));
     }
 
     [Fact]
@@ -697,5 +691,38 @@ public sealed class MainWindowViewModelInstanceTests
         var tab = host.ViewModel.Tabs[^1];
         await tab.NavigateToAsync(path);
         return (path, tab);
+    }
+
+    [Fact]
+    public async Task ドライブ直下の親フォルダーを開くはPCのタブを開く()
+    {
+        using var host = new MainWindowViewModelHost();
+        var vm = host.ViewModel;
+        var anchor = vm.Tabs[0];
+        await anchor.NavigateToAsync(Path.GetPathRoot(host.Temp.Root)!);
+
+        vm.ExecuteTabManagement("tab.open-parent", anchor);
+
+        Assert.Equal(2, vm.Tabs.Count);
+        Assert.Equal(FileSystemService.ComputerPath, vm.SelectedTab!.CurrentPath);
+    }
+
+    [Fact]
+    public void アプリ情報は設定タブが別のカテゴリで開いていても選ぶ()
+    {
+        using var host = new MainWindowViewModelHost();
+        var vm = host.ViewModel;
+
+        vm.OpenAboutCommand.Execute(null);
+
+        Assert.True(vm.SelectedTab!.IsSettingsTab);
+        Assert.Equal(7, vm.SettingsCategoryIndex);
+
+        vm.SettingsCategoryIndex = 2;
+        vm.SelectedTab = vm.Tabs[0];
+        vm.OpenAboutCommand.Execute(null);
+
+        Assert.True(vm.SelectedTab!.IsSettingsTab);
+        Assert.Equal(7, vm.SettingsCategoryIndex);
     }
 }

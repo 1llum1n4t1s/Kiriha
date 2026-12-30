@@ -8,21 +8,11 @@
     <UseWindowsForms>false</UseWindowsForms>
     <Optimize>true</Optimize>
     <DebugType>portable</DebugType>
-    <!-- ネイティブAOT -->
     <PublishAot>true</PublishAot>
-    <!-- .NET 11 の最適化 publish は Avalonia のリソース登録より先に Compile するため通常の Build 経路を使う。 -->
     <UseOptimizedPublish>false</UseOptimizedPublish>
     <AvaloniaUseCompiledBindingsByDefault>true</AvaloniaUseCompiledBindingsByDefault>
-    <!--
-      IL3053 = "Assembly produced AOT analysis warnings"。Velopack 内部の
-      Velopack.Windows.ShellLink+CShellLink (COM interop) を ILC が「Invalid IL or CLR
-      metadata」と判定し、Directory.Build.props の TreatWarningsAsErrors=true でビルドエラー化される。
-      該当 COM ctor は本アプリのコードパスでは呼ばれないため警告を抑制する (Lhamiel と同対応)。
-    -->
     <NoWarn>$(NoWarn);IL3053</NoWarn>
-    <!-- CLIから -p:RuntimeIdentifier=win-arm64 で切り替え可能 -->
     <RuntimeIdentifier Condition="'$(RuntimeIdentifier)' == ''">win-x64</RuntimeIdentifier>
-    <!-- source-generated COM (クイックアクセス取得) が unsafe コードを生成するため -->
     <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <AppendRuntimeIdentifierToOutputPath>false</AppendRuntimeIdentifierToOutputPath>
@@ -39,24 +29,15 @@
   </ItemGroup>
 
   <ItemGroup>
-    <!-- ウィンドウタイトルバー / タスクバー用アイコン (exe アイコンとは別系統) -->
-    <!-- 設定移行に失敗した場合は Avalonia の初期化前に OS の言語で通知する。 -->
     <EmbeddedResource Include="Assets\Locales\*.axaml" LogicalName="Kiriha.Startup.Locales.%(Filename).axaml" />
     <AvaloniaResource Include="icon\app_icon.png" />
-    <!-- Material Icon Theme (MIT) から取得したファイル種別アイコン一式 (resvg でビルド時に PNG 化済み)。Assets/MaterialIcons/NOTICE.md 参照 -->
-    <!--
-      展開状態用アイコンは manifest が参照せず MaterialIconService も使わないため取り込まない。
-      *-open* にすると folder-opencode が外れるのでしない。
-    -->
     <AvaloniaResource Include="Assets\MaterialIcons\icons\*.png"
                       Exclude="Assets\MaterialIcons\icons\*-open.png;Assets\MaterialIcons\icons\*-open_light.png;Assets\MaterialIcons\icons\*-open.clone.png" />
     <AvaloniaResource Include="Assets\MaterialIcons\manifest.json" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 超解像は nuget.org の LlmChamber.SuperResolution を参照する。 -->
     <PackageReference Include="LlmChamber.SuperResolution" Version="1.1.1" />
-    <!-- DirectML の再配布 DLL を直接参照として明示し、publish 出力へ確実に含める。 -->
     <PackageReference Include="Microsoft.AI.DirectML" Version="1.15.4" />
     <PackageReference Include="Avalonia" Version="12.2.2" />
     <PackageReference Include="Avalonia.Desktop" Version="12.2.2" />
@@ -64,19 +45,16 @@
     <PackageReference Include="Avalonia.Fonts.Inter" Version="12.2.2" />
     <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
     <PackageReference Include="PDFtoImage" Version="6.1.0" />
-    <!-- 動画の補間モデルの配布形式（7z）を展開する。Windows 10 の tar は 7z を扱えない。 -->
     <PackageReference Include="SharpCompress" Version="0.50.12" />
     <PackageReference Include="SuperLightLogger" Version="1.0.24" />
     <PackageReference Include="VelopackUpdateDialog.Avalonia" Version="1.0.29" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- 常駐するデスクトップアプリなので、ConserveMemory で圧縮を積極化して断片化したヒープを OS へ返す（スループットは少し落ちる）。 -->
     <RuntimeHostConfigurationOption Include="System.GC.ConserveMemory" Value="5" />
   </ItemGroup>
 
   <ItemGroup>
-    <!-- VelopackUpdateDialog: ViewModel / DefaultStrings / DefaultIcons などが XAML compiled binding 経由でしか参照されないため、AOT trim で削られないよう root 化する -->
     <TrimmerRootAssembly Include="VelopackUpdateDialog" />
     <TrimmerRootAssembly Include="Velopack" />
   </ItemGroup>

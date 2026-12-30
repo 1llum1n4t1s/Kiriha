@@ -54,7 +54,7 @@ public partial class MainWindow
         _crumbClosedOwner = null;
         if (!closedByThisPress)
         {
-            _ = OpenCrumbMenuAsync(button);
+            _ = OpenCrumbMenuAsync(button, automatic: false);
         }
     }
 
@@ -63,7 +63,7 @@ public partial class MainWindow
     {
         if (sender is Button button && _crumbFlyout is not null && !ReferenceEquals(_crumbFlyoutOwner, button))
         {
-            _ = OpenCrumbMenuAsync(button);
+            _ = OpenCrumbMenuAsync(button, automatic: true);
         }
     }
 
@@ -75,7 +75,8 @@ public partial class MainWindow
         flyout?.Hide();
     }
 
-    private async Task OpenCrumbMenuAsync(Button button)
+    /// <param name="automatic">ポインター移動で開いたか。直前に認証を拒否された共有へは試し直さない。</param>
+    private async Task OpenCrumbMenuAsync(Button button, bool automatic)
     {
         var request = ++_crumbMenuRequest;
         IReadOnlyList<MenuItem> items;
@@ -84,7 +85,7 @@ public partial class MainWindow
             && button.FindAncestorOfType<ItemsControl>() is { DataContext: TabViewModel tab } crumbs)
         {
             crumbBar = crumbs.Parent as InputElement;
-            items = await BuildSubfolderItemsAsync(tab, segment);
+            items = await BuildSubfolderItemsAsync(tab, segment, automatic);
         }
         else if (button.DataContext is TabViewModel overflowTab)
         {
@@ -156,7 +157,8 @@ public partial class MainWindow
 
     /// <summary>指定した階層のサブフォルダーを、一覧と同じ表示条件・名前順で並べる。
     /// いま通っている階層は太字にする。</summary>
-    private async Task<IReadOnlyList<MenuItem>> BuildSubfolderItemsAsync(TabViewModel tab, BreadcrumbSegment segment)
+    private async Task<IReadOnlyList<MenuItem>> BuildSubfolderItemsAsync(
+        TabViewModel tab, BreadcrumbSegment segment, bool automatic)
     {
         if (ViewModel?.Options is not { } options)
         {
@@ -166,15 +168,8 @@ public partial class MainWindow
         List<FileSystemEntry> folders;
         try
         {
-            folders = await Task.Run(() =>
-            {
-                IEnumerable<FileSystemEntry> entries = FileSystemService.GetFolders(segment.Path, options);
-                return (segment.Path == FileSystemService.ComputerPath
-                        ? entries
-                        : entries.OrderBy(entry => NameSortKey.Create(entry.SortName)))
-                    .Take(MaxCrumbMenuItems)
-                    .ToList();
-            });
+            folders = await Task.Run(() => LoadCrumbFolders(
+                segment.Path, automatic, path => FileSystemService.GetFolders(path, options)));
         }
         catch (Exception ex)
         {
@@ -200,6 +195,30 @@ public partial class MainWindow
 
             return item;
         });
+    }
+
+    /// <summary>ドロップダウンに並べるフォルダーを読む。共有は認証の拒否を確かめてから列挙し、拒否は控える。</summary>
+    internal static List<FileSystemEntry> LoadCrumbFolders(
+        string path, bool automatic, Func<string, IEnumerable<FileSystemEntry>> getFolders)
+    {
+        if (path == FileSystemService.ComputerPath)
+        {
+            return getFolders(path).Take(MaxCrumbMenuItems).ToList();
+        }
+
+        NetworkAuthenticationError.ThrowIfDenied(path, automatic);
+        try
+        {
+            return getFolders(path)
+                .OrderBy(entry => NameSortKey.Create(entry.SortName))
+                .Take(MaxCrumbMenuItems)
+                .ToList();
+        }
+        catch (Exception ex)
+        {
+            NetworkAuthenticationError.RecordDenial(path, ex);
+            throw;
+        }
     }
 
     /// <summary>フォルダーアイコン付きの移動用メニュー項目を作る。「›」「…」と「上へ」の祖先メニューで共用する。</summary>

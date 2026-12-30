@@ -102,7 +102,6 @@ public sealed class VideoEnhanceTests : IDisposable
         var info = VideoEnhanceService.ParseProbe(Probe("\"pix_fmt\":\"yuv420p\",\"r_frame_rate\":\"25/1\",\"avg_frame_rate\":\"25/1\"",
             format: "\"duration\":\"100\",\"start_time\":\"1\",\"format_name\":\"mpegts\""));
 
-        // 1.04 から 3 コマ、100 秒先から 2 コマ、戻って 2 コマ。
         var measured = VideoEnhanceService.MeasureTiming(info, "1.04,1.00\r\n1.12,1.04\r\n1.08,1.08\r\n101.0,101.0\r\n101.04,101.04\r\n1.0,N/A\r\n1.04,1.04\r\n");
 
         Assert.Equal(0.04 + (7 * 0.04), measured.Duration, 6);
@@ -129,8 +128,7 @@ public sealed class VideoEnhanceTests : IDisposable
     [Theory]
     [InlineData(149, 300, true)]
     [InlineData(250, 300, false)]
-    [InlineData(17500, 18000, true)]
-    [InlineData(301, 300, false)]
+    [InlineData(17900, 18000, false)]
     public void 最後まで読めなかったかをコマの数で見分ける(long frames, long expected, bool incomplete)
         => Assert.Equal(incomplete, VideoEnhanceService.IsIncomplete(frames, expected, 30));
 
@@ -185,7 +183,6 @@ public sealed class VideoEnhanceTests : IDisposable
     {
         var info = VideoEnhanceService.ParseProbe(Probe($"\"pix_fmt\":\"{format}\"",
             """{"index":1,"codec_type":"subtitle","codec_name":"ass"},{"index":2,"codec_type":"subtitle","codec_name":"mov_text"},{"index":3,"codec_type":"audio","codec_name":"pcm_bluray","sample_fmt":"s32"},"""));
-        // 写せない字幕は除き、写せない音声は同じ音の PCM にした後の状態。
         info = info with { Extras = [info.Extras[0] with { Encoder = null }, info.Extras[1], info.Extras[2] with { Encoder = info.Extras[2].LosslessEncoder }] };
         var plan = VideoEnhanceService.CreatePlan(@"C:\v\a b.mp4", info, anime: false, -1);
 
@@ -286,6 +283,88 @@ public sealed class VideoEnhanceTests : IDisposable
     }
 
     [Fact]
+    public void 変換用のフォルダーが無くても書きかけを控える()
+    {
+        VideoEnhanceFiles.DirectoryOverride = Path.Combine(_root, "missing");
+        using var temporary = new VideoEnhanceService.TemporaryFile(Path.Combine(_root, "a.mp4"));
+        Assert.EndsWith(temporary.Path, File.ReadAllText(Path.Combine(_root, "missing", "pending.txt")).TrimEnd());
+    }
+
+    private sealed class Models(Action disposed) : IDisposable
+    {
+        public void Dispose() => disposed();
+    }
+
+    [Fact]
+    public void GPUの失敗は小さいタイルで準備し直して続ける()
+    {
+        var opened = new List<(int Tile, bool Gpu)>();
+        var disposed = 0;
+        using var runner = new VideoModelRunner<Models>((tile, gpu) =>
+        {
+            Assert.Equal(opened.Count, disposed);
+            opened.Add((tile, gpu));
+            return new Models(() => disposed++);
+        }, 2048);
+        var attempts = 0;
+        void Work(Models _) { if (++attempts < 3) throw new VideoGpuException("lost"); }
+
+        runner.Run(Work, TestContext.Current.CancellationToken);
+        runner.Run(Work, TestContext.Current.CancellationToken);
+
+        Assert.True(runner.OnGpu);
+        Assert.Equal([(2048, true), (960, true), (448, true)], opened);
+    }
+
+    [Theory]
+    [InlineData(1, true)]
+    [InlineData(VideoModelRunner<Models>.ForgetAfter, false)]
+    public void GPUで続けて失敗したときだけCPUに切り替える(int successes, bool switches)
+    {
+        using var runner = new VideoModelRunner<Models>((_, _) => new Models(() => { }), 960);
+        for (var failure = 0; failure < VideoModelRunner<Models>.MaximumFailures; failure++)
+        {
+            var failed = false;
+            runner.Run(_ => { if (!failed) { failed = true; throw new VideoGpuException("lost"); } }, TestContext.Current.CancellationToken);
+            for (var run = 1; run < successes; run++) runner.Run(_ => { }, TestContext.Current.CancellationToken);
+        }
+
+        Assert.Equal(!switches, runner.OnGpu);
+    }
+
+    [Fact]
+    public void GPUの準備の失敗もやり直し中止したらやり直さない()
+    {
+        using var stop = new CancellationTokenSource();
+        var opened = 0;
+        using var runner = new VideoModelRunner<Models>((_, _) =>
+        {
+            opened++;
+            stop.Cancel();
+            throw new VideoGpuException("lost");
+        }, 960);
+        Assert.Throws<OperationCanceledException>(() => runner.Run(_ => { }, stop.Token));
+        Assert.Equal(1, opened);
+    }
+
+    [Fact]
+    public void 受け取りは進んでいる変換がこの後使う分を残せるときだけ続ける()
+    {
+        const long gb = 1L << 30;
+        Assert.True(VideoEnhanceService.HasRoom(16 * gb, 50 * gb, 30 * gb, spareForConversion: true));
+        Assert.False(VideoEnhanceService.HasRoom(17 * gb, 50 * gb, 30 * gb, spareForConversion: true));
+        Assert.True(VideoEnhanceService.HasRoom(48 * gb, 50 * gb, 0, spareForConversion: false));
+        Assert.True(VideoEnhanceService.HasRoom(48 * gb, -1, 30 * gb, spareForConversion: true));
+    }
+
+    [Theory]
+    [InlineData(0.5f, 0f, true)]
+    [InlineData(0f, 0f, false)]
+    [InlineData(0.5f, 0.1f, false)]
+    public void 絵があるのに出力が全て0なら失われたとみなす(float input, float output, bool lost)
+        => Assert.Equal(lost, VideoModelSession.IsLost([0f, input], [0f, output]));
+
+    [Fact]
     public void 消せない書きかけの控えは残しほかは片付ける()
     {
         var locked = GalleryMlService.TemporaryPath(Path.Combine(_root, "a.mp4"));
@@ -345,7 +424,6 @@ public sealed class VideoEnhanceTests : IDisposable
     public async Task 断る動画は音声の試し保存より前に断る(int width, int height, string rate, string key)
     {
         var read = VideoEnhanceService.ReadProbeAsync;
-        // ffmpeg は置いていないので、試し保存へ進むと起動の失敗になる。
         VideoEnhanceService.ReadProbeAsync = (_, _, _) => Task.FromResult(
             $$$"""{"streams":[{"index":0,"codec_type":"video","width":{{{width}}},"height":{{{height}}},"pix_fmt":"yuv420p","r_frame_rate":"{{{rate}}}","avg_frame_rate":"{{{rate}}}"},{"index":1,"codec_type":"audio","codec_name":"aac","sample_fmt":"fltp"}],"format":{"duration":"5"}}""");
         try

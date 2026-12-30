@@ -59,7 +59,7 @@ internal static class TerminalLauncher
 
         try
         {
-            if (folderPath.StartsWith(@"\\", StringComparison.Ordinal))
+            if (admin || folderPath.StartsWith(@"\\", StringComparison.Ordinal))
             {
                 var command = "Set-Location -LiteralPath '" + folderPath.Replace("'", "''") + "'";
                 var encoded = Convert.ToBase64String(Encoding.Unicode.GetBytes(command));

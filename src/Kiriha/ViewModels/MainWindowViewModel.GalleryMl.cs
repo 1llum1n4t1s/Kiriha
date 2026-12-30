@@ -21,7 +21,6 @@ public partial class MainWindowViewModel
             if (OptGalleryMlStrengthPercent == normalized) return;
             _settings.GalleryMlStrengthPercent = normalized;
             GalleryMlService.StrengthPercent = normalized;
-            // スライダー操作中は値が続けて届くので、落ち着いてから 1 回だけ保存する。
             ScheduleSettingsSave();
             OnPropertyChanged();
         }
@@ -123,7 +122,6 @@ public partial class MainWindowViewModel
         _ = Task.Run(VideoEnhanceService.CleanLeftover);
         _mlEnableRequested = _settings.GalleryMlEnabled;
         InitializeRemoteMl();
-        // 起動時には取得しない。保存済みONは、前回の準備成功時にだけ記録されている。
         GalleryMlService.Enabled = _settings.GalleryMlEnabled;
     }
 
@@ -138,8 +136,6 @@ public partial class MainWindowViewModel
     internal async Task PrepareGalleryMlAsync()
     {
         StopMlPreparation();
-        // 別の PC に任せるなら手元のモデルは要らない（つながらずこの PC で演算するときは、その場で取得する）。
-        // 準備を待たないので、実行中の超解像も止めない。
         if (IsMlRemoteSelected)
         {
             _mlPreparationError = null;
@@ -178,7 +174,6 @@ public partial class MainWindowViewModel
         }
         catch (OperationCanceledException) when (cancellation.IsCancellationRequested)
         {
-            // OFF・モデル変更・終了後の古い要求から、現在のスイッチやエラーを変更しない。
         }
         catch (Exception ex)
         {
@@ -188,7 +183,6 @@ public partial class MainWindowViewModel
             _settings.GalleryMlEnabled = false;
             SaveSettings();
             SetGalleryMlReady(false);
-            // スイッチが OFF へ戻るので、利用者が OFF にしたときと同じく動画の高画質化も中止する。
             VideoEnhanceViewModel.Shared.Cancel();
             OnPropertyChanged(nameof(OptGalleryMlEnabled));
             Logger.LogException("MLモデルを準備できませんでした", ex);

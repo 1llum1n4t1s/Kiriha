@@ -59,6 +59,17 @@ public partial class FolderTreeNode : ObservableObject
 
     private Task? _loadTask;
     private int _loadGeneration;
+    private bool _retryLoad;
+
+    /// <summary>直近の列挙が失敗した時刻（<see cref="Environment.TickCount64"/>）。成功していれば null。</summary>
+    internal long? FailedAt { get; set; }
+
+    /// <summary>列挙が失敗してから30秒以内か。失敗の直後に自動で列挙し直さないために見る。
+    /// 共有が戻った後も止め続けないよう、認証の拒否の控えと同じ時間で解く。</summary>
+    internal bool LoadFailed => FailedAt is { } at && Environment.TickCount64 - at < 30_000;
+
+    /// <summary>「隠しファイルを表示する」の現在値。子ノードへ引き継ぐ。</summary>
+    internal Func<bool> ShowHidden { get; set; } = static () => false;
 
     public AvaloniaList<FolderTreeNode> Children { get; } = [];
 
@@ -95,22 +106,24 @@ public partial class FolderTreeNode : ObservableObject
     /// UI スレッドから呼ぶこと。</summary>
     public Task EnsureChildrenAsync()
     {
-        if (_loadTask is not null)
+        if (_loadTask is not null && !_retryLoad)
         {
             return _loadTask;
         }
 
+        _retryLoad = false;
         var generation = ++_loadGeneration;
         return _loadTask = LoadChildrenAsync(generation);
     }
 
     /// <summary>子を一度でも列挙し始めたか（「最新の情報に更新」で再列挙すべきノードの判定に使う）。</summary>
-    public bool HasLoadedChildren => _loadTask is not null;
+    public bool HasLoadedChildren => _loadTask is not null && !_retryLoad;
 
     /// <summary>子フォルダーを列挙し直す（「最新の情報に更新」用。キャッシュ済みでもやり直す）。
     /// UI スレッドから呼ぶこと。</summary>
     public Task ReloadChildrenAsync()
     {
+        _retryLoad = false;
         var generation = ++_loadGeneration;
         _loadTask = LoadChildrenAsync(generation);
         return _loadTask;
@@ -120,21 +133,44 @@ public partial class FolderTreeNode : ObservableObject
     {
         var kind = Kind;
         var path = Path;
+        var showHidden = ShowHidden();
         List<FolderTreeNode> children;
+        var failed = false;
         try
         {
-            children = await Task.Run(() => BuildChildren(kind, path));
+            children = await Task.Run(() => BuildChildren(kind, path, showHidden));
         }
         catch (Exception ex)
         {
             Logger.LogException($"ツリーの子フォルダーを列挙できませんでした: {path}", ex);
             children = [];
+            failed = true;
         }
 
         await RunOnUi(() =>
         {
             if (generation != _loadGeneration)
             {
+                return;
+            }
+
+            FailedAt = failed ? Environment.TickCount64 : null;
+            if (failed)
+            {
+                if (!Children.Any(child => child is not NewTreeItemNode && !ReferenceEquals(child, _placeholder)))
+                {
+                    _retryLoad = true;
+                    if (Children.Count == 0)
+                    {
+                        AddPlaceholder();
+                    }
+
+                    if (!Children.Any(child => child is NewTreeItemNode))
+                    {
+                        IsExpanded = false;
+                    }
+                }
+
                 return;
             }
 
@@ -157,6 +193,7 @@ public partial class FolderTreeNode : ObservableObject
             foreach (var child in children)
             {
                 child.IsDiscarded = IsDiscarded;
+                child.ShowHidden = ShowHidden;
             }
 
             Children.AddRange(children);
@@ -174,11 +211,45 @@ public partial class FolderTreeNode : ObservableObject
         }
     }
 
-    private static List<FolderTreeNode> BuildChildren(NodeKind kind, string path)
+    /// <summary>列挙に失敗したとき、再列挙前の同じ場所のノードが持っていた子を引き継ぐ。</summary>
+    internal bool TryAdoptChildren(FolderTreeNode previous)
+    {
+        var kept = previous.Children
+            .Where(child => child is not NewTreeItemNode && !ReferenceEquals(child, previous._placeholder))
+            .ToArray();
+        if (FailedAt is null || kept.Length == 0)
+        {
+            return false;
+        }
+
+        foreach (var child in kept)
+        {
+            child.Restore(IsDiscarded);
+        }
+
+        Children.Clear();
+        Children.AddRange(kept);
+        _loadTask = Task.CompletedTask;
+        _retryLoad = false;
+        return true;
+    }
+
+    /// <summary><see cref="Discard"/> した部分木をツリーへ戻す。外れている間のアイコンは届かないので要求し直す。</summary>
+    private void Restore(bool discarded)
+    {
+        IsDiscarded = discarded;
+        IconGeneration = 0;
+        foreach (var child in Children)
+        {
+            child.Restore(discarded);
+        }
+    }
+
+    private static List<FolderTreeNode> BuildChildren(NodeKind kind, string path, bool showHidden)
         => kind switch
         {
             NodeKind.Computer => BuildDriveChildren(),
-            _ => BuildFolderChildren(path),
+            _ => EnumerateSubfolderNodes(path, showHidden),
         };
 
     private static List<FolderTreeNode> BuildDriveChildren()
@@ -203,10 +274,7 @@ public partial class FolderTreeNode : ObservableObject
         return children;
     }
 
-    private static List<FolderTreeNode> BuildFolderChildren(string path)
-        => EnumerateSubfolderNodes(path);
-
-    private static List<FolderTreeNode> EnumerateSubfolderNodes(string path)
+    private static List<FolderTreeNode> EnumerateSubfolderNodes(string path, bool showHidden)
     {
         var children = new List<FolderTreeNode>();
         if (path.Length == 0)
@@ -215,23 +283,22 @@ public partial class FolderTreeNode : ObservableObject
         }
 
         NetworkAuthenticationError.ThrowIfDenied(path, automatic: true);
-        if (!Directory.Exists(path))
-        {
-            return children;
-        }
-
         var options = new EnumerationOptions
         {
             IgnoreInaccessible = true,
-            AttributesToSkip = FileAttributes.Hidden | FileAttributes.System,
+            AttributesToSkip = 0,
         };
         try
         {
             foreach (var dir in new DirectoryInfo(path).EnumerateDirectories("*", options)
+                         .Where(d => FileSystemService.IsListed(d.Attributes, showHidden))
                          .OrderBy(d => Services.NameSortKey.Create(d.Name)))
             {
                 children.Add(CreateFolderNode(dir.FullName, dir.Name, "📁"));
             }
+        }
+        catch (DirectoryNotFoundException)
+        {
         }
         catch (Exception ex)
         {

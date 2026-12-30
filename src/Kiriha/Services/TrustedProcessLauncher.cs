@@ -5,8 +5,6 @@ namespace Kiriha.Services;
 /// <summary>閲覧中フォルダーを検索対象にせず、信頼できる実行ファイルだけを起動する。</summary>
 internal static class TrustedProcessLauncher
 {
-    // cmd.exe の第2段解釈でコマンド連結・リダイレクトを許す文字。バッチファイル(.cmd/.bat)を起動すると
-    // Windows は内部で cmd.exe を介するため、ArgumentList はこれらをエスケープできない（BatBadBut クラス）。
     private static readonly char[] CmdShellMetaChars = ['&', '|', '<', '>', '\n', '\r'];
 
     /// <param name="runAsAdmin">
@@ -48,7 +46,6 @@ internal static class TrustedProcessLauncher
         {
             UseShellExecute = false,
             CreateNoWindow = true,
-            // 強制終了や異常終了でも、動画の読み書きをする子プロセスを残さない。
             KillOnParentExit = true,
             WorkingDirectory = workingDirectory,
             RedirectStandardInput = redirectInput,
@@ -75,8 +72,6 @@ internal static class TrustedProcessLauncher
         var executable = ResolveExecutable(fileName);
         var args = arguments.ToArray();
 
-        // 解決先がバッチファイルの場合、外部由来のファイル名/パスに cmd メタ文字が含まれていると
-        // 任意コマンド実行に化けうるため、そうした引数を含む起動は拒否する（多重防御）。
         var isBatch = executable.EndsWith(".cmd", StringComparison.OrdinalIgnoreCase)
                       || executable.EndsWith(".bat", StringComparison.OrdinalIgnoreCase);
         if (isBatch && Array.Exists(args, a => a.IndexOfAny(CmdShellMetaChars) >= 0))
@@ -89,14 +84,12 @@ internal static class TrustedProcessLauncher
         {
             UseShellExecute = true,
             WorkingDirectory = workingDirectory,
-            // Verb は UseShellExecute = true が前提。空文字は「既定の verb」で従来どおりの起動になる。
             Verb = runAsAdmin ? "runas" : string.Empty,
         };
         if (hidden)
         {
             info.WindowStyle = ProcessWindowStyle.Hidden;
         }
-        // explorer は「,」「=」を区切りと解釈するが、ArgumentList は空白の無い引数を引用符で囲まない。
         if (Path.GetFileName(executable).Equals("explorer.exe", StringComparison.OrdinalIgnoreCase)
             && Array.Exists(args, a => a.IndexOfAny([',', '=']) >= 0 && !a.Any(char.IsWhiteSpace)))
         {
@@ -119,7 +112,6 @@ internal static class TrustedProcessLauncher
             throw new InvalidOperationException($"引用符を含む引数は渡せません: {argument}");
         }
 
-        // 末尾の「\」は閉じ引用符を打ち消すので二重にする。
         var trailing = argument.Length - argument.TrimEnd('\\').Length;
         return $"\"{argument}{new string('\\', trailing)}\"";
     }
@@ -142,8 +134,6 @@ internal static class TrustedProcessLauncher
             "powershell.exe" => Path.Combine(systemDirectory, "WindowsPowerShell", "v1.0", "powershell.exe"),
             "icacls.exe" => Path.Combine(systemDirectory, "icacls.exe"),
             "explorer.exe" => Path.Combine(windowsDirectory, "explorer.exe"),
-            // Windows Terminal はストアアプリのため、ユーザーごとの実行エイリアス置き場を正とする
-            // （PATH 走査より先に解決し、PATH 先頭に置かれた同名の偽実行ファイルを避ける）
             "wt.exe" => Path.Combine(
                 Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "Microsoft", "WindowsApps", "wt.exe"),
@@ -151,10 +141,6 @@ internal static class TrustedProcessLauncher
         };
         if (trustedSystemPath is not null)
         {
-            // 既知の実行ファイルは固定パスだけを正とし、PATH へは落とさない。
-            // 落とすと「Windows Terminal 未インストール」のような正常な状態で PATH 上の同名が
-            // 採用され、PATH 先頭を書き換えられるだけで任意コード起動になってしまう。
-            // 見つからないときは例外にして、呼び出し側の代替手段（wt.exe → cmd.exe）へ渡す。
             return File.Exists(trustedSystemPath)
                 ? trustedSystemPath
                 : throw new FileNotFoundException($"実行ファイルが見つかりません: {trustedSystemPath}");

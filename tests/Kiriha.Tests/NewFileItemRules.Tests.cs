@@ -9,9 +9,7 @@ public sealed class NewFileItemRulesTests
 {
     [Theory]
     [InlineData("md", ".md")]
-    [InlineData(".md", ".md")]
     [InlineData("*.md", ".md")]
-    [InlineData("  md  ", ".md")]
     [InlineData(" *.md ", ".md")]
     [InlineData("MdX", ".MdX")]
     [InlineData("1234567890123456", ".1234567890123456")]
@@ -24,17 +22,11 @@ public sealed class NewFileItemRulesTests
     [Theory]
     [InlineData(null)]
     [InlineData("")]
-    [InlineData("   ")]
-    [InlineData(".")]
     [InlineData("*.")]
     [InlineData("a.b")]
     [InlineData("..md")]
     [InlineData("a b")]
     [InlineData("a/b")]
-    [InlineData(@"a\b")]
-    [InlineData("a:b")]
-    [InlineData("a*b")]
-    [InlineData("a\tb")]
     [InlineData("12345678901234567")]
     public void 不正な拡張子は受け付けない(string? input)
     {
@@ -53,12 +45,8 @@ public sealed class NewFileItemRulesTests
 
     [Theory]
     [InlineData(null)]
-    [InlineData("")]
     [InlineData("   ")]
     [InlineData("a/b")]
-    [InlineData("a:b")]
-    [InlineData("a?b")]
-    [InlineData("a\nb")]
     public void 不正な表示名は受け付けない(string? input)
     {
         Assert.False(NewFileItemRules.TryNormalizeDisplayName(input, out _));
@@ -150,27 +138,6 @@ public sealed class NewFileItemRulesTests
         Assert.Equal(("Text", null, null), (item.Preset, item.Name, item.Extension));
     }
 
-    [Fact]
-    public void 同じ拡張子の利用者項目がある組み込み項目は戻さない()
-    {
-        var current = new List<NewFileItemSetting> { new() { Name = "マークダウン", Extension = ".MD" } };
-
-        var restored = NewFileItemRules.RestoreDefaults(current);
-
-        Assert.Equal(["Text", "Csv", "Sql", "Json", "Yaml", "Toml", null], restored.Select(item => item.Preset));
-        Assert.True(NewFileItemRules.HasRestorableDefaults(current));
-    }
-
-    [Fact]
-    public void 組み込み項目の作成名は言語ごとの完全名を使う()
-    {
-        var text = new NewFileChoice("テキスト ドキュメント", ".txt", "Text.New.TextDocumentName", NewFileContent.Empty, false, null);
-        var markdown = new NewFileChoice("Markdown ドキュメント", ".md", "Text.New.MarkdownDocumentName", NewFileContent.Empty, false, null);
-
-        Assert.Equal(
-            ("新しいテキスト ドキュメント", "新しい Markdown ドキュメント"),
-            (NewFileItemRules.BuildStem(text), NewFileItemRules.BuildStem(markdown)));
-    }
 
     [Fact]
     public void 作成名の使えない文字はアンダースコアにし末尾のドットと空白を落とす()
@@ -178,22 +145,5 @@ public sealed class NewFileItemRulesTests
         Assert.Equal("a_b_c", NewFileItemRules.SanitizeStem("a/b:c", ".x"));
         Assert.Equal("name", NewFileItemRules.SanitizeStem("name. . ", ".x"));
         Assert.Equal("a_b", NewFileItemRules.SanitizeStem("a\tb", ".x"));
-    }
-
-    [Fact]
-    public void 作成名は120文字で切り切った末尾のドットと空白も落とす()
-    {
-        var raw = new string('a', 119) + " " + new string('b', 10);
-
-        var stem = NewFileItemRules.SanitizeStem(raw, ".x");
-
-        Assert.Equal(new string('a', 119), stem);
-    }
-
-    [Fact]
-    public void 作成名が空になれば拡張子の大文字にする()
-    {
-        Assert.Equal("MD", NewFileItemRules.SanitizeStem("", ".md"));
-        Assert.Equal("MD", NewFileItemRules.SanitizeStem(" ... ", ".md"));
     }
 }

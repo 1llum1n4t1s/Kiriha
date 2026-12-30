@@ -20,6 +20,8 @@
 
 Shellの昇格前後には同じ項目の完了通知が複数届くため、失敗は元パスごとに保持し、同じ項目の成功通知でだけ解消します。スキップや保留の通知は成功と扱いません。
 
-Shellのパス解析は末尾が「.」や空白の名前を取り除くため、よく似た名前の別項目を指し得ます。解析で別の項目になるパスは操作せず、複数選択ではその項目だけを飛ばして結果を知らせます。
+Shellのパス解析は末尾が「.」や空白の名前を取り除くため、よく似た名前の別項目を指し得ます。解析で別の項目になるパスは操作せず、複数選択ではその項目だけを飛ばして結果を知らせます。Shellのメニュー・プロパティ・ショートカット作成・ドラッグ・起動も同じ判定（`ShellContextMenuService.IsExactTarget`）を通し、当てはまる項目しか無いときはKirihaの項目だけのメニューを出します。
+
+Shellのメニューとドラッグも、共有への認証の拒否を受けたら残りの項目を解析しません。
 
 削除の失敗・使用中・アクセス拒否の扱いと失敗ダイアログは [delete-failure-handling.md](delete-failure-handling.md)、Shellで消せない名前 `NUL` の確認付き完全削除は [nul-permanent-delete.md](nul-permanent-delete.md)、その削除器の安全規則は [permanent-delete-safety.md](permanent-delete-safety.md)、DnDとドラッグ中の自動スクロールは [file-drag-and-drop.md](file-drag-and-drop.md) にあります。
