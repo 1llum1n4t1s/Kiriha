@@ -88,7 +88,12 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
             return;
         }
 
-        if (string.IsNullOrEmpty(path) || !GalleryMlService.Enabled || ConfirmRequested is not { } confirm) return;
+        if (string.IsNullOrEmpty(path) || !GalleryMlService.Enabled || ConfirmRequested is not { } confirm)
+        {
+            Logger.Log($"動画の高画質化を始められません（対象「{path}」、AI機能 {GalleryMlService.Enabled}）", LogLevel.Warning);
+            return;
+        }
+
         using var cancellation = new CancellationTokenSource();
         using var held = GalleryMlService.HoldProcessing();
         _cancellation = cancellation;
@@ -134,6 +139,7 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
         }
         catch (VideoEnhanceException ex)
         {
+            Logger.Log($"動画の高画質化を行いませんでした（{path}）: {ex.Message}", LogLevel.Warning);
             notice = ex.Message;
         }
         catch (RemoteMlException ex)

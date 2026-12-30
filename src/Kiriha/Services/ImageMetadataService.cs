@@ -18,6 +18,7 @@ internal static partial class ImageMetadataService
     private static readonly Guid FmtSummary = new("b725f130-47ef-101a-a5f1-02608c9eebac");
     private static readonly Guid FmtImage = new("6444048f-4c8b-11d1-8b70-080036b11a03");
     private static readonly Guid FmtPhoto = new("14b81da1-0135-4d31-96d9-6cbfc9671a99");
+    private static readonly Guid FmtVideo = new("64440491-4c8b-11d1-8b70-080036b11a03");
     private static readonly Guid FmtLens = new("e6ddcaf7-29c5-4f0a-9a68-d19412ec7090");
 
     /// <summary>表示するプロパティ（この順で、値があるものだけ出す）。
@@ -44,24 +45,8 @@ internal static partial class ImageMetadataService
     public static List<(string Label, string Value)> Read(string path)
     {
         var result = new List<(string, string)>();
-
-        var init = ComApartment.Initialize(ComApartment.Multithreaded, out var shouldUninitialize);
-        if (ComApartment.IsFailure(init))
+        WithStore(path, store =>
         {
-            return result;
-        }
-
-        IPropertyStore? store = null;
-        try
-        {
-            const int GpsNoOplock = 0x80;
-            if (SHGetPropertyStoreFromParsingName(path, 0, GpsNoOplock, IidIPropertyStore, out var ptr) < 0 || ptr == 0)
-            {
-                return result;
-            }
-
-            store = ComRelease.Wrap<IPropertyStore>(ptr);
-
             foreach (var (labelKey, fmt, pid) in Keys)
             {
                 var key = new PropertyKey { FmtId = fmt, Pid = pid };
@@ -83,6 +68,59 @@ internal static partial class ImageMetadataService
                     PropVariantClear(ref pv);
                 }
             }
+        });
+        return result;
+    }
+
+    /// <summary>動画の寸法とフレームレートを返す。Windows が読めない形式なら null。</summary>
+    public static (int Width, int Height, double Rate)? ReadVideoFrame(string path)
+    {
+        (int, int, double)? result = null;
+        WithStore(path, store =>
+        {
+            var width = ReadUInt32(store, 3);
+            var height = ReadUInt32(store, 4);
+            var rate = ReadUInt32(store, 6);
+            if (width is > 0 and <= ushort.MaxValue && height is > 0 and <= ushort.MaxValue && rate > 0)
+            {
+                result = ((int)width, (int)height, rate / 1000d);
+            }
+        });
+        return result;
+    }
+
+    private static uint ReadUInt32(IPropertyStore store, uint pid)
+    {
+        const ushort VtUi4 = 19;
+        if (store.GetValue(new PropertyKey { FmtId = FmtVideo, Pid = pid }, out var pv) < 0)
+        {
+            return 0;
+        }
+
+        var value = pv.Vt == VtUi4 ? (uint)pv.Value1 : 0;
+        PropVariantClear(ref pv);
+        return value;
+    }
+
+    private static void WithStore(string path, Action<IPropertyStore> read)
+    {
+        var init = ComApartment.Initialize(ComApartment.Multithreaded, out var shouldUninitialize);
+        if (ComApartment.IsFailure(init))
+        {
+            return;
+        }
+
+        IPropertyStore? store = null;
+        try
+        {
+            const int GpsNoOplock = 0x80;
+            if (SHGetPropertyStoreFromParsingName(path, 0, GpsNoOplock, IidIPropertyStore, out var ptr) < 0 || ptr == 0)
+            {
+                return;
+            }
+
+            store = ComRelease.Wrap<IPropertyStore>(ptr);
+            read(store);
         }
         catch
         {
@@ -95,8 +133,6 @@ internal static partial class ImageMetadataService
                 ComApartment.CoUninitialize();
             }
         }
-
-        return result;
     }
 
     /// <summary>PROPVARIANT を、そのプロパティの登録済み書式で表示用文字列へ整形する。</summary>

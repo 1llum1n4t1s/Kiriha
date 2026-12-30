@@ -109,7 +109,7 @@ internal static partial class VideoEnhanceService
             info = MeasureTiming(info, times);
         }
 
-        _ = ChooseProcessing(info);
+        _ = ChooseProcessing(info.Width, info.Height, info.Rate.Value);
         info = info with { Extras = await ResolveExtrasAsync(source, info.Extras, cancellationToken).ConfigureAwait(false) };
         return CreatePlan(source, info, anime, FreeBytes(source));
     }
@@ -212,17 +212,17 @@ internal static partial class VideoEnhanceService
 
     internal static VideoEnhancePlan CreatePlan(string source, VideoSourceInfo info, bool anime, long freeBytes)
     {
-        var (scale, interpolate) = ChooseProcessing(info);
+        if (info.IsUnsupported) throw new VideoEnhanceException("Text.VideoEnhance.Unsupported");
+        var (scale, interpolate) = ChooseProcessing(info.Width, info.Height, info.Rate.Value);
         return new VideoEnhancePlan(source, info, anime, scale, interpolate, freeBytes);
     }
 
-    /// <summary>拡大の倍率と補間の有無を決める。変換できないか、どちらも要らなければ断る。</summary>
-    private static (int Scale, bool Interpolate) ChooseProcessing(VideoSourceInfo info)
+    /// <summary>拡大の倍率と補間の有無を決める。大きすぎるか、どちらも要らなければ断る。</summary>
+    private static (int Scale, bool Interpolate) ChooseProcessing(int sourceWidth, int sourceHeight, double rate)
     {
-        if (info.IsUnsupported) throw new VideoEnhanceException("Text.VideoEnhance.Unsupported");
-        if (!Fits(info.Width, info.Height)) throw new VideoEnhanceException("Text.VideoEnhance.TooLarge");
-        var scale = Fits(info.Width * 2, info.Height * 2) ? 2 : 1;
-        var interpolate = info.Rate.Value <= 31;
+        if (!Fits(sourceWidth, sourceHeight)) throw new VideoEnhanceException("Text.VideoEnhance.TooLarge");
+        var scale = Fits(sourceWidth * 2, sourceHeight * 2) ? 2 : 1;
+        var interpolate = rate <= 31;
         if (scale == 1 && !interpolate) throw new VideoEnhanceException("Text.VideoEnhance.NotNeeded");
         return (scale, interpolate);
 

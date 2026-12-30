@@ -3,12 +3,16 @@ namespace Kiriha.Services;
 /// <summary>動画の高画質化を別の PC に任せる処理と、別の PC から受けた変換。</summary>
 internal static partial class VideoEnhanceService
 {
-    /// <summary>元の動画を読めることを確かめ、大きさと保存先の空き容量（分からなければ -1）を返す。</summary>
+    /// <summary>
+    /// 元の動画を読めることを確かめ、大きさと保存先の空き容量（分からなければ -1）を返す。
+    /// 変換の要らない動画を何 GB も送ってから断ることが無いよう、Windows が寸法とフレームレートを読める形式はここで断る。
+    /// </summary>
     public static Task<(long Length, long FreeBytes)> InspectAsync(string path, CancellationToken cancellationToken)
         => Task.Run(() =>
         {
             var source = Path.GetFullPath(path);
             using var stream = OpenSource(source);
+            if (ImageMetadataService.ReadVideoFrame(source) is { } frame) ChooseProcessing(frame.Width, frame.Height, frame.Rate);
             return (stream.Length, FreeBytes(source));
         }, cancellationToken);
 

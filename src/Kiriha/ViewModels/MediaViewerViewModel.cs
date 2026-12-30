@@ -253,6 +253,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
 
         Title = entry.Name;
+        OnPropertyChanged(nameof(Current));
         OnPropertyChanged(nameof(Index));
         OnPropertyChanged(nameof(PositionText));
         OnPropertyChanged(nameof(CanMovePrevious));
