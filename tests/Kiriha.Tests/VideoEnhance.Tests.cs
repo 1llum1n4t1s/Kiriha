@@ -426,6 +426,19 @@ public sealed class VideoEnhanceTests : IDisposable
         Assert.True(plan.Summary.IsValid);
     }
 
+    [Theory]
+    [InlineData(0, 0, "scale=w=3840:h=2160:in")]
+    [InlineData(0, 1, "scdet,fftdnoiz=sigma=4,scale=w=3840:h=2160:in")]
+    [InlineData(720, 2, "scale=w=1280:h=720:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,format=yuv444p,scdet,fftdnoiz=sigma=8,scale=w=1280:h=720:in")]
+    public void ノイズは縮小の後で色を変える前に除く(int shrink, int denoise, string expected)
+    {
+        var info = VideoEnhanceService.ParseProbe(
+            """{"streams":[{"index":0,"codec_type":"video","width":3840,"height":2160,"pix_fmt":"yuv420p","r_frame_rate":"30/1","avg_frame_rate":"30/1"}],"format":{"duration":"2"}}""");
+        var plan = VideoEnhanceService.CreatePlan(@"C:\v\a.mp4", info, anime: false, -1, shrink, denoise: (MlDenoise)denoise);
+
+        Assert.StartsWith(expected, VideoEnhanceService.DecodeArguments(plan).SkipWhile(argument => argument != "-vf").ElementAt(1));
+    }
+
     [Fact]
     public void モデルの出力は2画素四方の平均で半分にして受け取れる()
     {
@@ -520,7 +533,7 @@ public sealed class VideoEnhanceTests : IDisposable
         using var safety = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         try
         {
-            var planning = VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, shrink: 0, mp4: true, safety.Token);
+            var planning = VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), new(Anime: false, Mp4: true), safety.Token);
             Assert.True(VideoEnhanceService.IsRunning);
 
             VideoEnhanceService.Cancel();
@@ -547,7 +560,7 @@ public sealed class VideoEnhanceTests : IDisposable
         try
         {
             var error = await Assert.ThrowsAsync<VideoEnhanceException>(
-                () => VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), anime: false, shrink: 0, mp4: true, CancellationToken.None));
+                () => VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), new(Anime: false, Mp4: true), CancellationToken.None));
 
             Assert.Equal(key, error.Key);
         }

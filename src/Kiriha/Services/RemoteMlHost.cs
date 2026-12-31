@@ -24,14 +24,14 @@ internal sealed class RemoteMlHostOptions
     /// <summary>この PC の演算の順番を取る。返した値を破棄すると次へ譲る。</summary>
     public required Func<CancellationToken, Task<IDisposable>> AcquireAsync { get; init; }
 
-    /// <summary>元画像のファイルの中身・モデル・適用量から、できた PNG を返す。</summary>
-    public required Func<byte[], string, int, IProgress<SuperResolutionProgress>, CancellationToken, Task<byte[]>> ComputeAsync { get; init; }
+    /// <summary>元画像のファイルの中身・モデル・適用量・ノイズを除く強さから、できた PNG を返す。</summary>
+    public required Func<byte[], string, int, MlDenoise, IProgress<SuperResolutionProgress>, CancellationToken, Task<byte[]>> ComputeAsync { get; init; }
 
     /// <summary>この PC で動画を変換する順番を取る。返した値を破棄すると次へ譲る。</summary>
     public required Func<CancellationToken, Task<IDisposable>> AcquireVideoAsync { get; init; }
 
-    /// <summary>受け取った動画のパス・アニメかどうか・先に縮小する大きさ（しなければ 0）から、変換の内容を決める。足りないファイルがあれば取得し、その割合を知らせる。</summary>
-    public required Func<string, bool, int, bool, IProgress<double>, CancellationToken, Task<VideoEnhancePlan>> PlanVideoAsync { get; init; }
+    /// <summary>受け取った動画のパスと、頼まれた変換のしかたから、変換の内容を決める。足りないファイルがあれば取得し、その割合を知らせる。</summary>
+    public required Func<string, VideoEnhanceOptions, IProgress<double>, CancellationToken, Task<VideoEnhancePlan>> PlanVideoAsync { get; init; }
 
     /// <summary>内容どおりに変換し、渡したパスへ保存する。元の動画を最後まで読めなかったと見られるときは true を返す。</summary>
     public required Func<VideoEnhancePlan, string, IProgress<VideoEnhanceProgress>, CancellationToken, Task<bool>> ConvertVideoAsync { get; init; }
@@ -249,7 +249,7 @@ internal sealed partial class RemoteMlHost : IDisposable
     {
         if (request.Kind == "video"
                 ? !RemoteMlProtocol.IsVideoVersionSupported(request.Version, request.Shrink)
-                : request.Version != RemoteMlProtocol.Version)
+                : request.Version != (request.Kind == "job" ? RemoteMlProtocol.ImageRequestVersion(request.Denoise) : RemoteMlProtocol.Version))
         {
             await SendErrorAsync(channel, RemoteMlError.Version, null, cancellation.Token).ConfigureAwait(false);
             return;
@@ -378,6 +378,7 @@ internal sealed partial class RemoteMlHost : IDisposable
     {
         var token = cancellation.Token;
         if (request.Length <= 0 || request.Length > ImageDecodeService.MaxFileBytes) throw new InvalidDataException("元画像の大きさが不正です。");
+        if (!request.Denoise.IsKnown()) throw new InvalidDataException("ノイズを除く強さが不正です。");
         var model = GalleryMlService.NormalizeModel(request.Model);
         var strength = Math.Clamp(request.Strength, 0, 100);
         using var awake = new SleepBlocker("Kiriha: ML upscaling");
@@ -415,7 +416,7 @@ internal sealed partial class RemoteMlHost : IDisposable
             try
             {
                 result = await _options.ComputeAsync(buffer.GetBuffer().Length == request.Length ? buffer.GetBuffer() : buffer.ToArray(),
-                    model, strength, new ImmediateProgress<SuperResolutionProgress>(value => running.Post(
+                    model, strength, request.Denoise, new ImmediateProgress<SuperResolutionProgress>(value => running.Post(
                         value.Stage == SuperResolutionStage.DownloadingModel
                             ? new RemoteMlMessage { Kind = "download", Fraction = value.DownloadFraction }
                             : new RemoteMlMessage { Kind = "progress", Completed = value.CompletedTiles, Total = value.TotalTiles })),

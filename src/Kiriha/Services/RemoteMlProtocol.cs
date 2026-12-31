@@ -61,6 +61,9 @@ internal sealed class RemoteMlMessage
     /// <summary>動画を先に縮小する大きさ（1080 か 720）。縮小しなければ 0。</summary>
     public int Shrink { get; set; }
 
+    /// <summary>画像の超解像か動画の高画質化の前に、ノイズを除く強さ。</summary>
+    public MlDenoise Denoise { get; set; }
+
     /// <summary>動画を H.265 の MP4 で返してほしいか。違えば FFV1 の MKV。</summary>
     public bool Mp4 { get; set; }
 
@@ -111,13 +114,24 @@ internal static class RemoteMlProtocol
     /// </summary>
     public const int VideoTripleVersion = 5;
 
+    /// <summary>
+    /// ノイズを除く画像と動画の要求に付ける版。ノイズ除去を知らない版の Kiriha が、指定を読み飛ばしてノイズの残るものを返さないよう、送る前に断らせる。
+    /// </summary>
+    public const int DenoiseVersion = 6;
+
+    /// <summary>画像の要求に付ける版。</summary>
+    public static int ImageRequestVersion(MlDenoise denoise) => denoise == MlDenoise.None ? Version : DenoiseVersion;
+
     /// <summary>動画の要求に付ける版を、内容から決める。</summary>
-    public static int VideoRequestVersion(int shrink, bool mp4)
-        => shrink == VideoEnhanceService.SmallShrinkSize ? VideoTripleVersion : mp4 ? VideoMp4Version : shrink == 0 ? VideoVersion : VideoShrinkVersion;
+    public static int VideoRequestVersion(VideoEnhanceOptions options)
+        => options.Denoise != MlDenoise.None ? DenoiseVersion
+            : options.Shrink == VideoEnhanceService.SmallShrinkSize ? VideoTripleVersion
+            : options.Mp4 ? VideoMp4Version
+            : options.Shrink == 0 ? VideoVersion : VideoShrinkVersion;
 
     /// <summary>この PC で受けられる動画の要求の版か。</summary>
     public static bool IsVideoVersionSupported(int version, int shrink)
-        => shrink == VideoEnhanceService.SmallShrinkSize ? version == VideoTripleVersion : version is VideoVersion or VideoShrinkVersion or VideoMp4Version;
+        => version == DenoiseVersion || (shrink == VideoEnhanceService.SmallShrinkSize ? version == VideoTripleVersion : version is VideoVersion or VideoShrinkVersion or VideoMp4Version);
 
     /// <summary>TCP（演算）と UDP（同じネットワークの PC 探し）で共通の番号。</summary>
     public const int DefaultPort = 47623;

@@ -504,6 +504,7 @@
   <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Could not prepare the model: {0}</x:String>
   <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML strength</x:String>
   <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Mixes the normally enlarged original with the ML result to reduce overprocessing. 0% is normal enlargement; 100% is the full ML result.</x:String>
+  <x:String x:Key="Text.Settings.MlDenoiseHint" xml:space="preserve">Reduces blocky compression artifacts and the grain of photos taken in the dark before upscaling. The stronger it is, the more fine detail is lost.</x:String>
   <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPU memory usage</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Adjusts the size of processing chunks. Memory usage varies by image and model.</x:String>
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Low</x:String>
@@ -547,6 +548,7 @@ Video type: {3}
 Estimated size: about {4} (free: {5})
 
 {6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Denoise" xml:space="preserve">Noise reduction: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">The original is kept, and the result is saved in the same folder as a high-quality MP4 (H.265) that Kiriha and the standard Windows players can play. Long videos take many hours. If a PC shows no picture for the MP4, it needs “HEVC Video Extensions” from the Microsoft Store.</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">The original is kept, and the result is saved in the same folder with lossless compression (FFV1 in MKV). Kiriha and the standard Windows players cannot play it, so open it with VLC or similar. Long videos take many hours.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">There may not be enough free space.</x:String>
@@ -582,6 +584,11 @@ Choose the size to shrink to. Either way, the result is saved at about 4K. The l
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Video type</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Live action / general</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / illustration</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise" xml:space="preserve">Noise reduction</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.None" xml:space="preserve">Off</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Weak" xml:space="preserve">Weak</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Strong" xml:space="preserve">Strong</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoiseHint" xml:space="preserve">Reduces blocky compression artifacts and the grain of videos shot in the dark before enhancing. The stronger it is, the more fine detail is lost.</x:String>
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Save format</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, lossless; needs VLC or similar)</x:String>

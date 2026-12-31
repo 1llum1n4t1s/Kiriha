@@ -20,6 +20,7 @@ internal static class GalleryMlService
     private static bool _enabled;
     private static int _strengthPercent = 100;
     private static string _memoryMode = "Normal";
+    private static MlDenoise _denoise;
     private static CancellationTokenSource? _activeJob;
     private static int _heldJobs;
     private static RemoteMlPeer? _remote;
@@ -136,6 +137,13 @@ internal static class GalleryMlService
         set { lock (StateLock) _memoryMode = NormalizeMemoryMode(value); }
     }
 
+    /// <summary>超解像の前にノイズを除く強さ。</summary>
+    public static MlDenoise Denoise
+    {
+        get { lock (StateLock) return _denoise; }
+        set { lock (StateLock) _denoise = value; }
+    }
+
     internal static string NormalizeMemoryMode(string? mode) => mode is "Low" or "High" ? mode : "Normal";
 
     public static bool SupportsPath(string path)
@@ -180,6 +188,7 @@ internal static class GalleryMlService
         {
             int strength;
             string memoryMode;
+            MlDenoise denoise;
             RemoteMlPeer? remote;
             string? foundAddress;
             bool fallbackToLocal;
@@ -189,6 +198,7 @@ internal static class GalleryMlService
                 _activeJob = job;
                 strength = _strengthPercent;
                 memoryMode = _memoryMode;
+                denoise = _denoise;
                 remote = _remote;
                 foundAddress = _remoteFoundAddress;
                 fallbackToLocal = _fallbackToLocal;
@@ -200,7 +210,7 @@ internal static class GalleryMlService
             {
                 try
                 {
-                    return await RunOnRemoteAsync(fullPath, remote, foundAddress, model, strength, progress, cancellationToken);
+                    return await RunOnRemoteAsync(fullPath, remote, foundAddress, model, strength, denoise, progress, cancellationToken);
                 }
                 catch (RemoteMlException ex) when (ex.Error == RemoteMlError.Unreachable && fallbackToLocal)
                 {
@@ -219,11 +229,11 @@ internal static class GalleryMlService
             {
                 progress?.Report(new GalleryMlProgress(GalleryMlPhase.Preparing, null, Unreachable: unreachable));
                 var input = await Task.Run(() => ReadSource(fullPath, cancellationToken), cancellationToken);
-                var output = await ComputeAsync(input, model, strength, memoryMode,
+                var output = await ComputeAsync(input, model, strength, denoise, memoryMode,
                     progress is null ? null : new ImmediateProgress<SuperResolutionProgress>(value => progress.Report(new GalleryMlProgress(
                         value.Stage == SuperResolutionStage.DownloadingModel ? GalleryMlPhase.Downloading : GalleryMlPhase.Processing,
                         null, value.DownloadFraction, value.CompletedTiles, value.TotalTiles, unreachable))), cancellationToken);
-                return await Task.Run(() => SaveResult(fullPath, model, output, cancellationToken), cancellationToken);
+                return await Task.Run(() => SaveResult(fullPath, model, output, cancellationToken, denoise), cancellationToken);
             }
             finally
             {
@@ -240,10 +250,16 @@ internal static class GalleryMlService
         }
     }
 
-    /// <summary>推論と、適用量に応じた通常補間との混合を行う。</summary>
+    /// <summary>ノイズの除去、推論、適用量に応じた通常補間との混合を行う。補間にもノイズを除いた画像を使う。</summary>
     private static async Task<SuperResolutionImage> ComputeAsync((byte[] Pixels, int Width, int Height) input, string model, int strength,
-        string memoryMode, IProgress<SuperResolutionProgress>? progress, CancellationToken cancellationToken)
+        MlDenoise denoise, string memoryMode, IProgress<SuperResolutionProgress>? progress, CancellationToken cancellationToken)
     {
+        if (denoise != MlDenoise.None)
+        {
+            input.Pixels = await Task.Run(() => ImageDenoiser.Apply(input.Pixels, input.Width, input.Height, denoise, cancellationToken),
+                cancellationToken).ConfigureAwait(false);
+        }
+
         SuperResolutionImage? result = null;
         if (strength != 0)
         {
@@ -290,11 +306,11 @@ internal static class GalleryMlService
     }
 
     /// <summary>別の PC から受けた元画像を超解像し、PNG にして返す。分割の大きさはこの PC の設定に従う。</summary>
-    internal static async Task<byte[]> ComputeForRemoteAsync(byte[] source, string model, int strength,
+    internal static async Task<byte[]> ComputeForRemoteAsync(byte[] source, string model, int strength, MlDenoise denoise,
         IProgress<SuperResolutionProgress> progress, CancellationToken cancellationToken)
     {
         var input = await Task.Run(() => DecodeSource(source, cancellationToken), cancellationToken).ConfigureAwait(false);
-        var image = await ComputeAsync(input, model, strength, MemoryMode, progress, cancellationToken).ConfigureAwait(false);
+        var image = await ComputeAsync(input, model, strength, denoise, MemoryMode, progress, cancellationToken).ConfigureAwait(false);
         return await Task.Run(() =>
         {
             using var encoded = EncodePng(image);
@@ -304,7 +320,7 @@ internal static class GalleryMlService
 
     /// <summary>元画像のファイルを別の PC へ送り、できた PNG を元画像の隣へ保存する。</summary>
     private static async Task<string> RunOnRemoteAsync(string fullPath, RemoteMlPeer remote, string? foundAddress, string model, int strength,
-        IProgress<GalleryMlProgress>? progress, CancellationToken cancellationToken)
+        MlDenoise denoise, IProgress<GalleryMlProgress>? progress, CancellationToken cancellationToken)
     {
         var (bytes, width, height) = await Task.Run(() =>
         {
@@ -319,11 +335,11 @@ internal static class GalleryMlService
             var maximum = (long)width * height * 64 / 100 * 101 + 1024 * 1024;
             await RemoteMlClient.UpscaleAsync(identity, remote, bytes, model, strength, maximum,
                 () => new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true),
-                progress, cancellationToken, foundAddress);
+                progress, cancellationToken, foundAddress, denoise);
             return await Task.Run(() =>
             {
                 VerifyResult(temporary, checked(width * 4), checked(height * 4), remote.Name);
-                return Publish(temporary, fullPath, model, cancellationToken);
+                return Publish(temporary, fullPath, model, denoise, cancellationToken);
             }, cancellationToken);
         }
         finally
@@ -490,7 +506,7 @@ internal static class GalleryMlService
     }
 
     internal static string SaveResult(string sourcePath, string model, SuperResolutionImage image,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken, MlDenoise denoise = MlDenoise.None)
     {
         CheckResult(image);
         var temporary = TemporaryPath(sourcePath);
@@ -504,7 +520,7 @@ internal static class GalleryMlService
                 stream.Flush(flushToDisk: true);
             }
 
-            return Publish(temporary, sourcePath, model, cancellationToken);
+            return Publish(temporary, sourcePath, model, denoise, cancellationToken);
         }
         finally
         {
@@ -543,7 +559,7 @@ internal static class GalleryMlService
            ?? throw new IOException("元画像のフォルダーを特定できませんでした。");
 
     /// <summary>ディスクへ確定済みの PNG を、元画像の隣の正式な名前へ変える。</summary>
-    private static string Publish(string temporary, string sourcePath, string model, CancellationToken cancellationToken)
+    private static string Publish(string temporary, string sourcePath, string model, MlDenoise denoise, CancellationToken cancellationToken)
     {
         var label = model switch
         {
@@ -551,7 +567,7 @@ internal static class GalleryMlService
             "RealHatGanSharper" => "RealHATGAN-Sharper",
             _ => "RealESRGAN",
         };
-        return PublishFile(temporary, sourcePath, $"ML-{label}-x4", ".png", cancellationToken);
+        return PublishFile(temporary, sourcePath, $"ML-{label}{denoise.Label()}-x4", ".png", cancellationToken);
     }
 
     /// <summary>完成した一時ファイルを、元のファイルの隣の「元の名前.ラベル」へ変える。既存のファイルは上書きしない。</summary>

@@ -504,6 +504,7 @@
   <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">No se pudo preparar el modelo: {0}</x:String>
   <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Intensidad de ML</x:String>
   <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Mezcla el original ampliado normalmente con el resultado de ML para reducir el procesamiento excesivo. 0 % es ampliación normal y 100 % es el resultado completo de ML.</x:String>
+  <x:String x:Key="Text.Settings.MlDenoiseHint" xml:space="preserve">Antes de ampliar la imagen, reduce los bloques de la compresión y el grano de las fotos con poca luz. Cuanto más fuerte, más detalles finos se pierden.</x:String>
   <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Uso de memoria de GPU</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Ajusta el tamaño de los bloques de procesamiento. El uso de memoria varía según la imagen y el modelo.</x:String>
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Bajo</x:String>
@@ -547,6 +548,7 @@ Tipo de vídeo: {3}
 Tamaño estimado: unos {4} (libre: {5})
 
 {6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Denoise" xml:space="preserve">Reducción de ruido: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">Se conserva el original y el resultado se guarda en la misma carpeta como MP4 (H.265) de alta calidad, que se puede reproducir en Kiriha y en los reproductores estándar de Windows. Los vídeos largos tardan muchas horas. Si un PC no muestra la imagen del MP4, necesita las «Extensiones de vídeo HEVC» de Microsoft Store.</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">Se conserva el original y el resultado se guarda en la misma carpeta con compresión sin pérdida (FFV1 en MKV). Kiriha y los reproductores estándar de Windows no pueden reproducirlo; ábralo con VLC o similar. Los vídeos largos tardan muchas horas.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Es posible que no haya suficiente espacio libre.</x:String>
@@ -582,6 +584,11 @@ Elija el tamaño al que se reducirá. Con ambos, el resultado se guarda aproxima
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Tipo de vídeo</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Imagen real / general</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / ilustración</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise" xml:space="preserve">Reducción de ruido</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.None" xml:space="preserve">Desactivada</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Weak" xml:space="preserve">Débil</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Strong" xml:space="preserve">Fuerte</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoiseHint" xml:space="preserve">Antes de mejorar el vídeo, reduce los bloques de la compresión y el grano de las grabaciones con poca luz. Cuanto más fuerte, más detalles finos se pierden.</x:String>
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Formato de guardado</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, sin pérdida; requiere VLC o similar)</x:String>

@@ -239,6 +239,12 @@ public sealed class AppSettings
     /// <summary>高画質化した動画の保存形式（Mp4 = H.265 の MP4 / Lossless = FFV1 の MKV）。</summary>
     public string VideoEnhanceFormat { get; set; } = "Mp4";
 
+    /// <summary>画像の超解像の前にノイズを除く強さ（None / Weak / Strong）。</summary>
+    public string GalleryMlDenoise { get; set; } = "None";
+
+    /// <summary>動画の高画質化の前にノイズを除く強さ（None / Weak / Strong）。</summary>
+    public string VideoEnhanceDenoise { get; set; } = "None";
+
     /// <summary>超解像の演算を任せる PC の識別子（<see cref="GalleryMlHosts"/> の Id）。空ならこの PC で演算する。</summary>
     public string GalleryMlRemoteId { get; set; } = "";
 

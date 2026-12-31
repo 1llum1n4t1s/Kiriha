@@ -184,6 +184,19 @@ public sealed class GalleryMlTests
         Assert.True(File.Exists(output));
     }
 
+    [Theory]
+    [InlineData(1, "-denoise")]
+    [InlineData(2, "-denoise2")]
+    public void ノイズを除いた画像は名前で見分けられる(int denoise, string label)
+    {
+        using var directory = new TempDirectory("gallery-ml-denoise");
+
+        var output = GalleryMlService.SaveResult(directory.Combine("photo.jpg"), "RealEsrgan",
+            new SuperResolutionImage(1, 1, [1, 2, 3, 255]), CancellationToken.None, (MlDenoise)denoise);
+
+        Assert.Equal(directory.Combine($"photo.ML-RealESRGAN{label}-x4.png"), output);
+    }
+
     [Fact]
     public void 長すぎる元の名前は160文字へ切り詰めて保存する()
     {
@@ -270,6 +283,45 @@ public sealed class GalleryMlOptInTests
         Assert.Equal(model, SettingsService.Load().GalleryMlModel);
         Assert.Equal(100, settings.GalleryMlStrengthPercent);
         Assert.Equal("Normal", settings.GalleryMlMemoryMode);
+    }
+
+    [Fact]
+    public async Task 設定したノイズ除去を拡大の前に掛けて名前にも入れる()
+    {
+        const int size = 40;
+        using var storage = new AppStorageScope();
+        using var directory = new TempDirectory("gallery-ml-denoised");
+        var sourcePath = directory.Combine("source.png");
+        using (var bitmap = new SKBitmap(size, size))
+        {
+            var random = new Random(1);
+            for (var i = 0; i < size * size; i++)
+            {
+                var value = (byte)(100 + random.Next(-15, 16));
+                bitmap.SetPixel(i % size, i / size, new SKColor(value, value, value));
+            }
+
+            using var data = bitmap.Encode(SKEncodedImageFormat.Png, 100);
+            File.WriteAllBytes(sourcePath, data.ToArray());
+        }
+        var source = GalleryMlService.ReadSource(sourcePath, CancellationToken.None);
+        var expected = new SuperResolutionImage(size * 4, size * 4, new byte[size * size * 64]);
+        GalleryMlService.ApplyStrength(ImageDenoiser.Apply(source.Pixels, size, size, MlDenoise.Strong, CancellationToken.None),
+            size, size, expected, 0, CancellationToken.None);
+        var previous = (GalleryMlService.Enabled, GalleryMlService.StrengthPercent, GalleryMlService.Denoise);
+        try
+        {
+            (GalleryMlService.Enabled, GalleryMlService.StrengthPercent, GalleryMlService.Denoise) = (true, 0, MlDenoise.Strong);
+
+            var output = await GalleryMlService.RunAsync(sourcePath, "RealEsrgan", null, CancellationToken.None);
+
+            Assert.Equal(directory.Combine("source.ML-RealESRGAN-denoise2-x4.png"), output);
+            Assert.Equal(expected.Rgba32, GalleryMlService.ReadSource(output, CancellationToken.None).Pixels);
+        }
+        finally
+        {
+            (GalleryMlService.Enabled, GalleryMlService.StrengthPercent, GalleryMlService.Denoise) = previous;
+        }
     }
 
     [Fact]

@@ -17,14 +17,14 @@ internal static partial class VideoEnhanceService
         }, cancellationToken);
 
     /// <summary>元の動画を別の PC へ送り、変換の内容を受け取る。</summary>
-    public static Task<RemoteMlClient.RemoteVideoJob> SendAsync(string path, RemoteMlPeer remote, string? foundAddress, bool anime, int shrink,
-        bool mp4, IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
+    public static Task<RemoteMlClient.RemoteVideoJob> SendAsync(string path, RemoteMlPeer remote, string? foundAddress, VideoEnhanceOptions options,
+        IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
         => RunJobAsync(async token =>
         {
             var source = Path.GetFullPath(path);
             await using var stream = OpenSource(source);
             EnsureWritable(source);
-            return await RemoteMlClient.SendVideoAsync(GalleryMlService.GetRemoteIdentity(), remote, stream, stream.Length, anime, shrink, mp4,
+            return await RemoteMlClient.SendVideoAsync(GalleryMlService.GetRemoteIdentity(), remote, stream, stream.Length, options,
                 progress, token, foundAddress).ConfigureAwait(false);
         }, cancellationToken);
 
@@ -124,11 +124,11 @@ internal static partial class VideoEnhanceService
     }
 
     /// <summary>別の PC から受けた動画の変換の内容を決める。足りないファイルがあれば取得する。</summary>
-    internal static async Task<VideoEnhancePlan> PlanForRemoteAsync(string path, bool anime, int shrink, bool mp4, IProgress<double> progress,
+    internal static async Task<VideoEnhancePlan> PlanForRemoteAsync(string path, VideoEnhanceOptions options, IProgress<double> progress,
         CancellationToken cancellationToken)
     {
         await VideoEnhanceFiles.EnsureAsync(progress, cancellationToken).ConfigureAwait(false);
-        return await ReadPlanAsync(path, anime, shrink, mp4, cancellationToken).ConfigureAwait(false);
+        return await ReadPlanAsync(path, options, cancellationToken).ConfigureAwait(false);
     }
 
     /// <summary>別の PC から受けた動画を変換する。分割の大きさはこの PC の設定に従う。</summary>

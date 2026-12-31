@@ -582,19 +582,22 @@ public sealed class MainWindowViewModelInstanceTests
                 settings.RunTerminalAsAdmin = true;
                 settings.ContextMenuStyle = nameof(ContextMenuStyle.System);
                 settings.GalleryMlStrengthPercent = 40;
+                settings.GalleryMlDenoise = "Strong";
             });
             var vm = host.ViewModel;
             var notified = new System.Collections.Concurrent.ConcurrentQueue<string?>();
             vm.PropertyChanged += (_, e) => notified.Enqueue(e.PropertyName);
+            Assert.Equal(MlDenoise.Strong, GalleryMlService.Denoise);
 
             vm.ResetSettingsCommand.Execute(null);
 
+            Assert.Equal(MlDenoise.None, GalleryMlService.Denoise);
             var saved = host.LoadSaved();
             Assert.Equal(
-                ("en_US", 1.0, true, true, true, false, nameof(ContextMenuStyle.Modern), 100),
+                ("en_US", 1.0, true, true, true, false, nameof(ContextMenuStyle.Modern), 100, "None"),
                 (saved.Locale, saved.VideoSeekSeconds, saved.OpenImagesInGallery, saved.OpenVideosInGallery,
                     saved.SidebarTreeSyncActive, saved.RunTerminalAsAdmin, saved.ContextMenuStyle,
-                    saved.GalleryMlStrengthPercent));
+                    saved.GalleryMlStrengthPercent, saved.GalleryMlDenoise));
             Assert.Contains(nameof(vm.OptDefaultViewMode), notified);
             Assert.Contains(nameof(vm.OptDefaultSortKey), notified);
             Assert.Contains(nameof(vm.OptDefaultSortOrder), notified);

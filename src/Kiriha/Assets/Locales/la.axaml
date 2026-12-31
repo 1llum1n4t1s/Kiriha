@@ -504,6 +504,7 @@
   <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Exemplar parari non potuit: {0}</x:String>
   <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Vis ML</x:String>
   <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Originale more solito amplificatum cum effectu ML miscet, ne imago nimis mutetur. 0% est amplificatio ordinaria; 100% est effectus ML integer.</x:String>
+  <x:String x:Key="Text.Settings.MlDenoiseHint" xml:space="preserve">Ante amplificationem quadra compressione orta et granula imaginum in tenebris captarum minuit. Quo fortior est, eo plures minutiae amittuntur.</x:String>
   <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Usus memoriae GPU</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Magnitudinem partium tractandarum aptat. Usus memoriae ab imagine et exemplari pendet.</x:String>
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Minor</x:String>
@@ -547,6 +548,7 @@ Genus pelliculae: {3}
 Magnitudo aestimata: fere {4} (vacuum: {5})
 
 {6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Denoise" xml:space="preserve">Strepitus deminutio: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">Pellicula originalis manet; exitus in eodem scrinio forma MP4 (H.265) altae qualitatis servatur, quam Kiriha et lectoria Windows exhibere possunt. Pelliculae longae multas horas poscunt. Si computatrum imaginem MP4 non monstrat, “HEVC Video Extensions” ex Microsoft Store requiruntur.</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">Pellicula originalis manet; exitus in eodem scrinio sine ulla iactura (FFV1 in MKV) servatur. Kiriha et lectoria Windows eum exhibere non possunt; VLC vel simili utere. Pelliculae longae multas horas poscunt.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Fortasse spatium vacuum non sufficit.</x:String>
@@ -582,6 +584,11 @@ Elige magnitudinem deminutionis. Utrumque elegeris, exitus circiter 4K servatur.
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Genus pelliculae</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Vera imago / generale</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / pictura</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise" xml:space="preserve">Strepitus deminutio</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.None" xml:space="preserve">Nulla</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Weak" xml:space="preserve">Levis</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Strong" xml:space="preserve">Fortis</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoiseHint" xml:space="preserve">Ante emendationem quadra compressione orta et granula pellicularum in tenebris captarum minuit. Quo fortior est, eo plures minutiae amittuntur.</x:String>
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Forma servandi</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, sine iactura; VLC vel simile requiritur)</x:String>

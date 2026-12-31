@@ -33,13 +33,13 @@ public sealed class RemoteMlTests : IDisposable
 
     private delegate Task<bool> ConvertVideo(VideoEnhancePlan plan, string output, IProgress<VideoEnhanceProgress> progress, CancellationToken token);
 
-    private delegate Task<byte[]> Compute(byte[] source, string model, int strength,
+    private delegate Task<byte[]> Compute(byte[] source, string model, int strength, MlDenoise denoise,
         IProgress<SuperResolutionProgress> progress, CancellationToken token);
 
     private RemoteMlHost StartHost(Compute? compute = null, Func<string, bool>? isAllowed = null,
         Func<string, string, CancellationToken, Task<bool>>? approve = null, Action<RemoteMlPeer>? paired = null,
         Func<CancellationToken, Task<IDisposable>>? acquire = null,
-        Func<string, bool, int, CancellationToken, Task<VideoEnhancePlan>>? planVideo = null, ConvertVideo? convertVideo = null)
+        Func<string, VideoEnhanceOptions, CancellationToken, Task<VideoEnhancePlan>>? planVideo = null, ConvertVideo? convertVideo = null)
         => new(_host, new RemoteMlHostOptions
         {
             Port = 0,
@@ -52,11 +52,11 @@ public sealed class RemoteMlTests : IDisposable
                 return Task.CompletedTask;
             },
             AcquireAsync = acquire ?? (_ => Task.FromResult<IDisposable>(new Slot(() => { }))),
-            ComputeAsync = (source, model, strength, progress, token)
-                => compute?.Invoke(source, model, strength, progress, token) ?? Task.FromResult<byte[]>([1]),
+            ComputeAsync = (source, model, strength, denoise, progress, token)
+                => compute?.Invoke(source, model, strength, denoise, progress, token) ?? Task.FromResult<byte[]>([1]),
             AcquireVideoAsync = acquire ?? (_ => Task.FromResult<IDisposable>(new Slot(() => { }))),
-            PlanVideoAsync = async (path, anime, shrink, mp4, _, token)
-                => (planVideo is null ? PlanOf(path, anime) : await planVideo(path, anime, shrink, token)) with { Mp4 = mp4 },
+            PlanVideoAsync = async (path, options, _, token)
+                => (planVideo is null ? PlanOf(path, options.Anime) : await planVideo(path, options, token)) with { Mp4 = options.Mp4, Denoise = options.Denoise },
             ConvertVideoAsync = (plan, output, progress, token) => convertVideo?.Invoke(plan, output, progress, token) ?? Task.FromResult(false),
         });
 
@@ -186,7 +186,7 @@ public sealed class RemoteMlTests : IDisposable
         Random.Shared.NextBytes(expected);
         byte[]? received = null;
         (string, int) settings = default;
-        using var host = StartHost((bytes, model, strength, progress, _) =>
+        using var host = StartHost((bytes, model, strength, _, progress, _) =>
         {
             received = bytes;
             settings = (model, strength);
@@ -208,7 +208,7 @@ public sealed class RemoteMlTests : IDisposable
     public async Task 許可していない相手の画像は受け取らない()
     {
         var computed = false;
-        using var host = StartHost((_, _, _, _, _) =>
+        using var host = StartHost((_, _, _, _, _, _) =>
         {
             computed = true;
             return Task.FromResult<byte[]>([1]);
@@ -224,7 +224,7 @@ public sealed class RemoteMlTests : IDisposable
     public async Task 登録と違うPCには画像を送らない()
     {
         var computed = false;
-        using var host = StartHost((_, _, _, _, _) =>
+        using var host = StartHost((_, _, _, _, _, _) =>
         {
             computed = true;
             return Task.FromResult<byte[]>([1]);
@@ -277,6 +277,43 @@ public sealed class RemoteMlTests : IDisposable
 
         Assert.Equal([1], output.ToArray());
         Assert.Equal("127.0.0.1:1", peer.Address);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(1)]
+    [InlineData(2)]
+    public async Task 画像のノイズを除く強さは貸す側の演算へ届く(int denoise)
+    {
+        MlDenoise? received = null;
+        using var host = StartHost(compute: (_, _, _, value, _, _) =>
+        {
+            received = value;
+            return Task.FromResult<byte[]>([1]);
+        });
+
+        await RemoteMlClient.UpscaleAsync(_client, PeerOf(host), [1], "RealHatGan", 70, 10, () => new MemoryStream(), null,
+            CancellationToken.None, denoise: (MlDenoise)denoise).WaitAsync(Limit);
+
+        Assert.Equal((MlDenoise)denoise, received);
+        Assert.Equal(denoise == 0 ? RemoteMlProtocol.Version : RemoteMlProtocol.DenoiseVersion,
+            RemoteMlProtocol.ImageRequestVersion((MlDenoise)denoise));
+    }
+
+    [Fact]
+    public async Task 知らない強さの画像の要求は演算せずに断る()
+    {
+        var computed = false;
+        using var host = StartHost(compute: (_, _, _, _, _, _) =>
+        {
+            computed = true;
+            return Task.FromResult<byte[]>([1]);
+        });
+
+        await Assert.ThrowsAsync<RemoteMlException>(() => RemoteMlClient.UpscaleAsync(_client, PeerOf(host), [1], "RealHatGan", 70, 10,
+            () => new MemoryStream(), null, CancellationToken.None, denoise: (MlDenoise)9).WaitAsync(Limit));
+
+        Assert.False(computed);
     }
 
     [Fact]
@@ -355,7 +392,7 @@ public sealed class RemoteMlTests : IDisposable
     public async Task 順番を譲った後も結果を送り終えるまでは処理中とする()
     {
         var released = new TaskCompletionSource();
-        using var host = StartHost((_, _, _, _, _) => Task.FromResult(new byte[8_000_000]),
+        using var host = StartHost((_, _, _, _, _, _) => Task.FromResult(new byte[8_000_000]),
             acquire: _ => Task.FromResult<IDisposable>(new Slot(released.SetResult)));
         using var output = new StalledStream();
         var running = UpscaleAsync(PeerOf(host), [1], output);
@@ -374,7 +411,7 @@ public sealed class RemoteMlTests : IDisposable
     [Fact]
     public async Task 演算の失敗は理由つきで伝わる()
     {
-        using var host = StartHost((_, _, _, _, _) => throw new InvalidOperationException("boom"));
+        using var host = StartHost((_, _, _, _, _, _) => throw new InvalidOperationException("boom"));
 
         var error = await Assert.ThrowsAsync<RemoteMlException>(() => UpscaleAsync(PeerOf(host), [1], new MemoryStream()));
 
@@ -389,7 +426,7 @@ public sealed class RemoteMlTests : IDisposable
     {
         var started = new TaskCompletionSource();
         var released = new TaskCompletionSource();
-        using var host = StartHost(async (_, _, _, _, token) =>
+        using var host = StartHost(async (_, _, _, _, _, token) =>
         {
             started.SetResult();
             await Task.Delay(Timeout.Infinite, token);
@@ -500,7 +537,7 @@ public sealed class RemoteMlTests : IDisposable
         var source = Path.Combine(folder, "photo.png");
         await File.WriteAllBytesAsync(source, Png(3, 2));
         var identity = GalleryMlService.GetRemoteIdentity();
-        using var host = StartHost((_, _, _, _, _) => Task.FromResult(wrongSize ? Png(12, 9) : Png(12, 8)), isAllowed: id => id == identity.Id);
+        using var host = StartHost((_, _, _, _, _, _) => Task.FromResult(wrongSize ? Png(12, 9) : Png(12, 8)), isAllowed: id => id == identity.Id);
         GalleryMlService.Remote = PeerOf(host);
         GalleryMlService.Enabled = true;
         try
@@ -576,7 +613,7 @@ public sealed class RemoteMlTests : IDisposable
         System.Buffers.Binary.BinaryPrimitives.WriteUInt32BigEndian(png.AsSpan(29), ~crc);
 
         await Assert.ThrowsAsync<NotSupportedException>(() => GalleryMlService.ComputeForRemoteAsync(
-            png, "RealEsrgan", 100, new ImmediateProgress<SuperResolutionProgress>(_ => { }), CancellationToken.None));
+            png, "RealEsrgan", 100, MlDenoise.None, new ImmediateProgress<SuperResolutionProgress>(_ => { }), CancellationToken.None));
     }
 
     [Fact]
@@ -621,11 +658,11 @@ public sealed class RemoteMlTests : IDisposable
         byte[]? received = null;
         bool? asAnime = null;
         var identity = GalleryMlService.GetRemoteIdentity();
-        using var host = StartHost(isAllowed: id => id == identity.Id, planVideo: async (path, anime, _, token) =>
+        using var host = StartHost(isAllowed: id => id == identity.Id, planVideo: async (path, options, token) =>
         {
             received = await File.ReadAllBytesAsync(path, token);
-            asAnime = anime;
-            return PlanOf(path, anime);
+            asAnime = options.Anime;
+            return PlanOf(path, options.Anime);
         }, convertVideo: async (_, output, progress, token) =>
         {
             progress.Report(new(VideoEnhancePhase.Processing, 0.5, TimeSpan.FromSeconds(90), OnCpu: true));
@@ -636,7 +673,7 @@ public sealed class RemoteMlTests : IDisposable
         var progress = new ImmediateProgress<VideoEnhanceProgress>(seen.Add);
         try
         {
-            await using var job = await VideoEnhanceService.SendAsync(source, PeerOf(host), null, anime: true, shrink: 0, mp4, progress, CancellationToken.None).WaitAsync(Limit);
+            await using var job = await VideoEnhanceService.SendAsync(source, PeerOf(host), null, new(Anime: true, mp4, MlDenoise.Strong), progress, CancellationToken.None).WaitAsync(Limit);
             Assert.Equal("1920×1080 30 fps", job.Summary.Size);
             Assert.Equal("3840×2160 60 fps", job.Summary.OutputSize);
             Assert.False(job.LowSpace);
@@ -649,7 +686,7 @@ public sealed class RemoteMlTests : IDisposable
             else
             {
                 var saved = await receiving;
-                Assert.Equal(Path.Combine(folder, "movie.ML-x2-60fps" + (mp4 ? ".mp4" : ".mkv")), saved.Path);
+                Assert.Equal(Path.Combine(folder, "movie.ML-denoise2-x2-60fps" + (mp4 ? ".mp4" : ".mkv")), saved.Path);
                 Assert.True(saved.IsIncomplete);
                 Assert.Equal(result, await File.ReadAllBytesAsync(saved.Path));
                 Assert.Equal(2, Directory.GetFiles(folder).Length);
@@ -673,7 +710,7 @@ public sealed class RemoteMlTests : IDisposable
     public async Task 変換できない動画は理由がそのまま伝わる()
     {
         using var files = new VideoFiles(_directory.Combine("ml"));
-        using var host = StartHost(planVideo: (_, _, _, _) => throw new VideoEnhanceException("Text.VideoEnhance.NotNeeded"));
+        using var host = StartHost(planVideo: (_, _, _) => throw new VideoEnhanceException("Text.VideoEnhance.NotNeeded"));
 
         var error = await Assert.ThrowsAsync<VideoEnhanceException>(() => SendVideoAsync(host));
 
@@ -685,7 +722,7 @@ public sealed class RemoteMlTests : IDisposable
     public async Task 貸す側の別の通信が切れても任せた側には失敗の理由が届く()
     {
         using var files = new VideoFiles(_directory.Combine("ml"));
-        using var host = StartHost(planVideo: (_, _, _, _) => Task.FromException<VideoEnhancePlan>(new IOException("download", new System.Net.Sockets.SocketException())));
+        using var host = StartHost(planVideo: (_, _, _) => Task.FromException<VideoEnhancePlan>(new IOException("download", new System.Net.Sockets.SocketException())));
 
         var error = await Assert.ThrowsAsync<RemoteMlException>(() => SendVideoAsync(host));
 
@@ -797,12 +834,12 @@ public sealed class RemoteMlTests : IDisposable
         await File.WriteAllTextAsync(source, "x");
         var identity = GalleryMlService.GetRemoteIdentity();
         var requested = new List<int>();
-        using var host = StartHost(isAllowed: id => id == identity.Id, planVideo: (path, anime, shrink, _) =>
+        using var host = StartHost(isAllowed: id => id == identity.Id, planVideo: (path, options, _) =>
         {
-            requested.Add(shrink);
+            requested.Add(options.Shrink);
             return Task.FromResult(VideoEnhanceService.CreatePlan(path, VideoEnhanceService.ParseProbe(
                 """{"streams":[{"index":0,"codec_type":"video","width":3840,"height":2160,"pix_fmt":"yuv420p","r_frame_rate":"60/1","avg_frame_rate":"60/1"}],"format":{"duration":"2"}}"""),
-                anime, -1, shrink));
+                options.Anime, -1, options.Shrink));
         }, convertVideo: async (_, output, _, token) =>
         {
             await File.WriteAllBytesAsync(output, [0, 0, 0, 32, .. "ftyp"u8], token);
@@ -839,12 +876,13 @@ public sealed class RemoteMlTests : IDisposable
     }
 
     [Fact]
-    public async Task 決まった大きさ以外への縮小は動画を受け取る前に断る()
+    public async Task 決まった大きさと強さ以外の要求は動画を受け取る前に断る()
     {
         using var files = new VideoFiles(_directory.Combine("ml"));
         using var host = StartHost();
 
         await Assert.ThrowsAnyAsync<Exception>(() => SendVideoAsync(host, shrink: 1));
+        await Assert.ThrowsAnyAsync<Exception>(() => SendVideoAsync(host, denoise: (MlDenoise)3));
 
         Assert.False(Directory.Exists(files.Remote));
     }
@@ -855,15 +893,17 @@ public sealed class RemoteMlTests : IDisposable
     [InlineData(1080, true, 4)]
     [InlineData(720, false, 5)]
     [InlineData(720, true, 5)]
-    public void 三倍に拡大する動画の要求だけ前の版と混ざらない版にする(int shrink, bool mp4, int version)
+    [InlineData(0, false, 6, 1)]
+    [InlineData(720, true, 6, 2)]
+    public void 前の版が知らない指定のある動画の要求は前の版と混ざらない版にする(int shrink, bool mp4, int version, int denoise = 0)
     {
-        Assert.Equal(version, RemoteMlProtocol.VideoRequestVersion(shrink, mp4));
+        Assert.Equal(version, RemoteMlProtocol.VideoRequestVersion(new(Anime: false, mp4, (MlDenoise)denoise, shrink)));
         Assert.True(RemoteMlProtocol.IsVideoVersionSupported(version, shrink));
         Assert.Equal(shrink != 720, RemoteMlProtocol.IsVideoVersionSupported(RemoteMlProtocol.VideoMp4Version, shrink));
     }
 
-    private Task<RemoteMlClient.RemoteVideoJob> SendVideoAsync(RemoteMlHost host, int shrink = 0)
-        => RemoteMlClient.SendVideoAsync(_client, PeerOf(host), new MemoryStream(new byte[600_000]), 600_000, anime: false, shrink, mp4: false, null,
+    private Task<RemoteMlClient.RemoteVideoJob> SendVideoAsync(RemoteMlHost host, int shrink = 0, MlDenoise denoise = MlDenoise.None)
+        => RemoteMlClient.SendVideoAsync(_client, PeerOf(host), new MemoryStream(new byte[600_000]), 600_000, new(Anime: false, Mp4: false, denoise, shrink), null,
             CancellationToken.None).WaitAsync(Limit);
 
     private static VideoEnhancePlan PlanOf(string path, bool anime)

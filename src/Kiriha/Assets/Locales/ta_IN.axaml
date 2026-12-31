@@ -504,6 +504,7 @@
   <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">மாதிரியைத் தயாரிக்க முடியவில்லை: {0}</x:String>
   <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML அளவு</x:String>
   <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">அதிகப்படியான செயலாக்கத்தைக் குறைக்க, வழக்கமாகப் பெரிதாக்கிய மூலப் படத்தை ML முடிவுடன் கலக்கிறது. 0% வழக்கமான பெரிதாக்கம்; 100% முழு ML முடிவு.</x:String>
+  <x:String x:Key="Text.Settings.MlDenoiseHint" xml:space="preserve">சுருக்கத்தால் தோன்றும் கட்டங்களையும் இருட்டில் எடுத்த புகைப்படங்களின் புள்ளிகளையும் பெரிதாக்கும் முன் குறைக்கும். அதிகமாக இருந்தால் நுண்விவரங்களும் இழக்கப்படும்.</x:String>
   <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPU நினைவகப் பயன்பாடு</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">செயலாக்கப் பகுதிகளின் அளவைச் சரிசெய்கிறது. நினைவகப் பயன்பாடு படம் மற்றும் மாதிரியைப் பொறுத்து மாறும்.</x:String>
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">குறைவு</x:String>
@@ -547,6 +548,7 @@
 மதிப்பிட்ட அளவு: சுமார் {4} (காலியிடம்: {5})
 
 {6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Denoise" xml:space="preserve">இரைச்சல் குறைப்பு: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">அசல் வீடியோ அப்படியே இருக்கும்; முடிவு உயர்தர MP4 (H.265) ஆக அதே கோப்புறையில் சேமிக்கப்படும். Kiriha மற்றும் Windows இன் வழக்கமான பிளேயர்களில் இதை இயக்கலாம். நீண்ட வீடியோக்களுக்குப் பல மணிநேரம் ஆகும். ஒரு PC இல் MP4 இன் படம் தெரியாவிட்டால், Microsoft Store இலிருந்து “HEVC Video Extensions” தேவை.</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">அசல் வீடியோ அப்படியே இருக்கும்; முடிவு தர இழப்பற்ற சுருக்கத்தில் (FFV1, MKV) அதே கோப்புறையில் சேமிக்கப்படும். Kiriha மற்றும் Windows இன் வழக்கமான பிளேயர்களால் இதை இயக்க முடியாது; VLC போன்றவற்றில் திறக்கவும். நீண்ட வீடியோக்களுக்குப் பல மணிநேரம் ஆகும்.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">காலியிடம் போதாமல் இருக்கலாம்.</x:String>
@@ -582,6 +584,11 @@
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">வீடியோ வகை</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">நிஜக் காட்சி / பொது</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">அனிமே / ஓவியம்</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise" xml:space="preserve">இரைச்சல் குறைப்பு</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.None" xml:space="preserve">இல்லை</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Weak" xml:space="preserve">குறைவு</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Strong" xml:space="preserve">அதிகம்</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoiseHint" xml:space="preserve">சுருக்கத்தால் தோன்றும் கட்டங்களையும் இருட்டில் பதிவான வீடியோக்களின் புள்ளிகளையும் மேம்படுத்தும் முன் குறைக்கும். அதிகமாக இருந்தால் நுண்விவரங்களும் இழக்கப்படும்.</x:String>
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">சேமிப்பு வடிவம்</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, தர இழப்பற்றது; VLC போன்றவை தேவை)</x:String>

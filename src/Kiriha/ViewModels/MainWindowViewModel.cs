@@ -1480,8 +1480,10 @@ public partial class MainWindowViewModel : ObservableObject
         OptGalleryMlModel = defaults.GalleryMlModel;
         OptGalleryMlStrengthPercent = defaults.GalleryMlStrengthPercent;
         OptGalleryMlMemoryMode = defaults.GalleryMlMemoryMode;
+        OptGalleryMlDenoise = defaults.GalleryMlDenoise;
         OptVideoEnhanceKind = defaults.VideoEnhanceKind;
         OptVideoEnhanceFormat = defaults.VideoEnhanceFormat;
+        OptVideoEnhanceDenoise = defaults.VideoEnhanceDenoise;
         SelectMlComputer(defaults.GalleryMlRemoteId);
         OptGalleryMlFallbackToLocal = defaults.GalleryMlFallbackToLocal;
         OptGalleryMlLend = defaults.GalleryMlLend;

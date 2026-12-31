@@ -504,6 +504,7 @@
   <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Hindi maihanda ang modelo: {0}</x:String>
   <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Lakas ng ML</x:String>
   <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Hinahalo ang karaniwang pinalaking orihinal sa resulta ng ML upang mabawasan ang sobrang pagproseso. Ang 0% ay karaniwang pagpapalaki; ang 100% ay buong resulta ng ML.</x:String>
+  <x:String x:Key="Text.Settings.MlDenoiseHint" xml:space="preserve">Binabawasan nito ang mga parisukat na bakas ng compression at ang butil ng mga larawang kinunan sa dilim bago palakihin. Kapag mas malakas, mas maraming pinong detalye ang nawawala.</x:String>
   <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Paggamit ng memory ng GPU</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Inaayos ang laki ng mga bahaging pinoproseso. Nag-iiba ang paggamit ng memory ayon sa larawan at modelo.</x:String>
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Mababa</x:String>
@@ -547,6 +548,7 @@ Uri ng video: {3}
 Tinatayang laki: mga {4} (libre: {5})
 
 {6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Denoise" xml:space="preserve">Pagbawas ng noise: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">Mananatili ang orihinal, at ise-save ang resulta sa parehong folder bilang de-kalidad na MP4 (H.265) na mape-play ng Kiriha at ng karaniwang player ng Windows. Inaabot ng maraming oras ang mahahabang video. Kung walang larawang lumalabas sa MP4 sa isang PC, kailangan nito ang “HEVC Video Extensions” mula sa Microsoft Store.</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">Mananatili ang orihinal, at ise-save ang resulta sa parehong folder nang walang nawawalang kalidad (FFV1 sa MKV). Hindi ito mape-play ng Kiriha at ng karaniwang player ng Windows, kaya buksan sa VLC o katulad. Inaabot ng maraming oras ang mahahabang video.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Maaaring kulang ang libreng espasyo.</x:String>
@@ -582,6 +584,11 @@ Piliin ang laki na pagliliitan. Alinman ang piliin, ise-save ang resulta sa mga 
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Uri ng video</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Totoong kuha / pangkalahatan</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / ilustrasyon</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise" xml:space="preserve">Pagbawas ng noise</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.None" xml:space="preserve">Naka-off</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Weak" xml:space="preserve">Mahina</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Strong" xml:space="preserve">Malakas</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoiseHint" xml:space="preserve">Binabawasan nito ang mga parisukat na bakas ng compression at ang butil ng mga video na kinunan sa dilim bago pagandahin. Kapag mas malakas, mas maraming pinong detalye ang nawawala.</x:String>
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Format ng pag-save</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, walang nawawalang kalidad; kailangan ng VLC o katulad)</x:String>

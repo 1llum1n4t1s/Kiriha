@@ -504,6 +504,7 @@
   <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Tidak dapat menyiapkan model: {0}</x:String>
   <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Kekuatan ML</x:String>
   <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Mencampur gambar asli yang diperbesar secara normal dengan hasil ML untuk mengurangi pemrosesan berlebihan. 0% adalah pembesaran normal; 100% adalah hasil ML sepenuhnya.</x:String>
+  <x:String x:Key="Text.Settings.MlDenoiseHint" xml:space="preserve">Mengurangi kotak-kotak akibat kompresi dan bintik pada foto yang diambil di tempat gelap sebelum diperbesar. Makin kuat, makin banyak detail halus yang hilang.</x:String>
   <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Penggunaan memori GPU</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Menyesuaikan ukuran bagian pemrosesan. Penggunaan memori bergantung pada gambar dan model.</x:String>
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Rendah</x:String>
@@ -547,6 +548,7 @@ Jenis video: {3}
 Perkiraan ukuran: sekitar {4} (kosong: {5})
 
 {6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Denoise" xml:space="preserve">Pengurangan noise: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">Video asli tetap ada, dan hasilnya disimpan di folder yang sama sebagai MP4 (H.265) berkualitas tinggi yang dapat diputar di Kiriha dan pemutar standar Windows. Video panjang memerlukan waktu berjam-jam. Jika gambar MP4 tidak muncul di suatu PC, PC itu memerlukan “HEVC Video Extensions” dari Microsoft Store.</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">Video asli tetap ada, dan hasilnya disimpan di folder yang sama dengan kompresi tanpa kehilangan (FFV1 dalam MKV). Kiriha dan pemutar standar Windows tidak dapat memutarnya, jadi buka dengan VLC atau sejenisnya. Video panjang memerlukan waktu berjam-jam.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Ruang kosong mungkin tidak cukup.</x:String>
@@ -582,6 +584,11 @@ Pilih ukuran pengecilan. Keduanya disimpan dalam resolusi sekitar 4K. Makin rend
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Jenis video</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Rekaman nyata / umum</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Anime / ilustrasi</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise" xml:space="preserve">Pengurangan noise</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.None" xml:space="preserve">Nonaktif</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Weak" xml:space="preserve">Lemah</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Strong" xml:space="preserve">Kuat</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoiseHint" xml:space="preserve">Mengurangi kotak-kotak akibat kompresi dan bintik pada video yang direkam di tempat gelap sebelum ditingkatkan. Makin kuat, makin banyak detail halus yang hilang.</x:String>
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Format penyimpanan</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, tanpa kehilangan; perlu VLC atau sejenisnya)</x:String>

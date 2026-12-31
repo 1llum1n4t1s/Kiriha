@@ -504,6 +504,7 @@
   <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">Не удалось подготовить модель: {0}</x:String>
   <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">Сила ML</x:String>
   <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">Смешивает обычное увеличение оригинала с результатом ML, чтобы уменьшить чрезмерную обработку. 0% — обычное увеличение, 100% — полный результат ML.</x:String>
+  <x:String x:Key="Text.Settings.MlDenoiseHint" xml:space="preserve">Перед увеличением уменьшает квадратные артефакты сжатия и зернистость фотографий, снятых в темноте. Чем сильнее подавление, тем больше теряется мелких деталей.</x:String>
   <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">Использование памяти GPU</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">Изменяет размер обрабатываемых частей. Расход памяти зависит от изображения и модели.</x:String>
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">Меньше</x:String>
@@ -547,6 +548,7 @@
 Примерный размер: около {4} (свободно: {5})
 
 {6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Denoise" xml:space="preserve">Подавление шума: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">Исходное видео сохранится, а результат будет записан в ту же папку как MP4 (H.265) высокого качества, который воспроизводят Kiriha и стандартные проигрыватели Windows. Длинные видео обрабатываются много часов. Если на ПК нет изображения в MP4, установите «Расширения для видео HEVC» из Microsoft Store.</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">Исходное видео сохранится, а результат будет записан в ту же папку со сжатием без потерь (FFV1 в MKV). Kiriha и стандартные проигрыватели Windows его не воспроизводят, откройте его в VLC или подобной программе. Длинные видео обрабатываются много часов.</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">Свободного места может не хватить.</x:String>
@@ -582,6 +584,11 @@
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">Тип видео</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">Съёмка / общее</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">Аниме / иллюстрация</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise" xml:space="preserve">Подавление шума</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.None" xml:space="preserve">Выключено</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Weak" xml:space="preserve">Слабое</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Strong" xml:space="preserve">Сильное</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoiseHint" xml:space="preserve">Перед улучшением уменьшает квадратные артефакты сжатия и зернистость видео, снятых в темноте. Чем сильнее подавление, тем больше теряется мелких деталей.</x:String>
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Формат сохранения</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, без потерь; нужен VLC или подобная программа)</x:String>

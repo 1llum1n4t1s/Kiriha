@@ -24,7 +24,7 @@ internal static partial class RemoteMlClient
     /// <summary>元画像のファイルの中身を送り、できた PNG を <paramref name="openOutput"/> の書き込み先へ受け取る。</summary>
     public static async Task UpscaleAsync(RemoteMlIdentity identity, RemoteMlPeer peer, byte[] source, string model, int strength,
         long maximumResultBytes, Func<Stream> openOutput, IProgress<GalleryMlProgress>? progress, CancellationToken cancellationToken,
-        string? foundAddress = null)
+        string? foundAddress = null, MlDenoise denoise = MlDenoise.None)
     {
         void Report(GalleryMlPhase phase, double fraction = 0, int completed = 0, int total = 0)
             => progress?.Report(new GalleryMlProgress(phase, peer.Name, fraction, completed, total));
@@ -35,8 +35,8 @@ internal static partial class RemoteMlClient
         {
             await channel.SendAsync(new RemoteMlMessage
             {
-                Kind = "job", Version = RemoteMlProtocol.Version, Name = Environment.MachineName,
-                Model = model, Strength = strength, Length = source.Length,
+                Kind = "job", Version = RemoteMlProtocol.ImageRequestVersion(denoise), Name = Environment.MachineName,
+                Model = model, Strength = strength, Denoise = denoise, Length = source.Length,
             }, cancellationToken).ConfigureAwait(false);
 
             var sent = false;

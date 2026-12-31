@@ -14,6 +14,7 @@ internal sealed partial class RemoteMlHost
         var token = cancellation.Token;
         if (request.Length <= 0) throw new InvalidDataException("元の動画の大きさが不正です。");
         if (request.Shrink != 0 && !VideoEnhanceService.ShrinkSizes.Contains(request.Shrink)) throw new InvalidDataException("縮小する大きさが不正です。");
+        if (!request.Denoise.IsKnown()) throw new InvalidDataException("ノイズを除く強さが不正です。");
         using var awake = new SleepBlocker("Kiriha: video enhancement");
         using var held = GalleryMlService.HoldProcessing();
 
@@ -77,7 +78,8 @@ internal sealed partial class RemoteMlHost
         var downloading = new RemoteMlLatestSender(channel, cancellationToken);
         try
         {
-            return await RunWhileConnectedAsync(token => _options.PlanVideoAsync(source, request.Model == "Anime", request.Shrink, request.Mp4,
+            return await RunWhileConnectedAsync(token => _options.PlanVideoAsync(source,
+                new VideoEnhanceOptions(request.Model == "Anime", request.Mp4, request.Denoise, request.Shrink),
                 new ImmediateProgress<double>(value => downloading.Post(new RemoteMlMessage { Kind = "download", Fraction = value })), token),
                 next, cancellationToken).ConfigureAwait(false);
         }

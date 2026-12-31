@@ -91,12 +91,10 @@ internal static partial class VideoEnhanceService
         = FfmpegProcess.ReadOutputAsync;
 
     /// <summary>動画の情報を読み、何をどう変換するかを決める。</summary>
-    /// <param name="shrink">先に縮小する大きさ（<see cref="ShrinkSizes"/> のどれか）。縮小しなければ 0。</param>
-    /// <param name="mp4">H.265 の MP4 で保存するか。違えば FFV1 の MKV。</param>
-    public static Task<VideoEnhancePlan> PlanAsync(string path, bool anime, int shrink, bool mp4, CancellationToken cancellationToken)
-        => RunJobAsync(token => ReadPlanAsync(path, anime, shrink, mp4, token), cancellationToken);
+    public static Task<VideoEnhancePlan> PlanAsync(string path, VideoEnhanceOptions options, CancellationToken cancellationToken)
+        => RunJobAsync(token => ReadPlanAsync(path, options, token), cancellationToken);
 
-    private static async Task<VideoEnhancePlan> ReadPlanAsync(string path, bool anime, int shrink, bool mp4, CancellationToken cancellationToken)
+    private static async Task<VideoEnhancePlan> ReadPlanAsync(string path, VideoEnhanceOptions options, CancellationToken cancellationToken)
     {
         var source = Path.GetFullPath(path);
         NetworkAuthenticationError.ThrowIfDenied(source, automatic: false);
@@ -114,9 +112,9 @@ internal static partial class VideoEnhanceService
             info = MeasureTiming(info, times);
         }
 
-        _ = ChooseProcessing(info.Width, info.Height, info.Rate.Value, shrink);
-        info = info with { Extras = await ResolveExtrasAsync(source, info.Extras, mp4, cancellationToken).ConfigureAwait(false) };
-        return CreatePlan(source, info, anime, FreeBytes(source), shrink, mp4);
+        _ = ChooseProcessing(info.Width, info.Height, info.Rate.Value, options.Shrink);
+        info = info with { Extras = await ResolveExtrasAsync(source, info.Extras, options.Mp4, cancellationToken).ConfigureAwait(false) };
+        return CreatePlan(source, info, options.Anime, FreeBytes(source), options.Shrink, options.Mp4, options.Denoise);
     }
 
     /// <summary>コマごとの時刻（1 行に「pts,dts」。無い値は N/A）から、長さと一定のコマ数を決める。</summary>
@@ -235,7 +233,7 @@ internal static partial class VideoEnhanceService
     }
 
     internal static VideoEnhancePlan CreatePlan(string source, VideoSourceInfo info, bool anime, long freeBytes, int shrink = 0,
-        bool mp4 = false)
+        bool mp4 = false, MlDenoise denoise = MlDenoise.None)
     {
         if (info.IsUnsupported) throw new VideoEnhanceException("Text.VideoEnhance.Unsupported");
         var (scale, interpolate) = ChooseProcessing(info.Width, info.Height, info.Rate.Value, shrink);
@@ -243,6 +241,7 @@ internal static partial class VideoEnhanceService
         return new VideoEnhancePlan(source, info with { Width = width, Height = height }, anime, scale, interpolate, freeBytes)
         {
             Mp4 = mp4,
+            Denoise = denoise,
             ShrunkFrom = width == info.Width && height == info.Height ? null : (info.Width, info.Height),
         };
     }
@@ -635,6 +634,21 @@ internal static partial class VideoEnhanceService
         var info = plan.Info;
         var filters = new StringBuilder();
         if (info.Interlaced) filters.Append("bwdif=mode=send_frame:deint=all,");
+        if (plan.Denoise != MlDenoise.None)
+        {
+            // 縮小で消える細かいノイズに時間をかけないよう、先に縮小する。RGB にすると効きが弱いので YUV のまま除き、
+            // 色の解像度が縮小で半分にならないよう 4:4:4 にする。
+            if (plan.ShrunkFrom is not null)
+            {
+                filters.Append($"scale=w={info.Width}:h={info.Height}:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,");
+                if (!info.IsRgb) filters.Append(info.BitDepth == 8 ? "format=yuv444p," : $"format=yuv444p{info.BitDepth}le,");
+            }
+
+            // fftdnoiz は、ほかで使われていないコマを直接書き換えながら並列に読むので、同じコマでも結果が揺れ、同じ絵を飛ばせなくなる。
+            // scdet は前のコマを持ち続けるだけで画素を変えず、直接の書き換えを防ぐ。
+            filters.Append("scdet,").Append(plan.Denoise == MlDenoise.Strong ? "fftdnoiz=sigma=8," : "fftdnoiz=sigma=4,");
+        }
+
         filters.Append($"scale=w={info.Width}:h={info.Height}");
         if (!info.IsRgb) filters.Append($":in_color_matrix={info.Matrix}");
         filters.Append($":flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,format={PixelFormat(info.BitDepth)}");
@@ -703,7 +717,7 @@ internal static partial class VideoEnhanceService
 
     internal static VideoEnhanceSummary Summarize(VideoEnhancePlan plan)
         => new(plan.Info.Width, plan.Info.Height, plan.Info.Rate.Value, plan.Scale, plan.Interpolate, EstimateBytes(plan),
-            plan.Info.Extras.Any(extra => extra.Encoder is null), plan.ShrunkFrom?.Width ?? 0, plan.ShrunkFrom?.Height ?? 0, plan.Mp4);
+            plan.Info.Extras.Any(extra => extra.Encoder is null), plan.ShrunkFrom?.Width ?? 0, plan.ShrunkFrom?.Height ?? 0, plan.Mp4, plan.Denoise);
 
     /// <summary>容量が足りずに途中で止まる見込みか。確認の画面で知らせる。</summary>
     internal static bool MayRunOutOfSpace(long estimatedBytes, long freeBytes)
@@ -1113,12 +1127,22 @@ internal sealed record VideoExtraStream(int Index, bool IsAudio, string Codec, s
 /// <param name="IsIncomplete">元の動画を最後まで読み取れなかったと見られるか。</param>
 internal sealed record VideoEnhanceResult(string Path, bool IsIncomplete);
 
+/// <summary>利用者が選んだ変換のしかた。</summary>
+/// <param name="Anime">アニメ・イラストとして扱うか。</param>
+/// <param name="Mp4">H.265 の MP4 で保存するか。違えば FFV1 の MKV。</param>
+/// <param name="Denoise">先にノイズを除く強さ。</param>
+/// <param name="Shrink">先に縮小する大きさ（<see cref="VideoEnhanceService.ShrinkSizes"/> のどれか）。縮小しなければ 0。</param>
+internal sealed record VideoEnhanceOptions(bool Anime, bool Mp4, MlDenoise Denoise = MlDenoise.None, int Shrink = 0);
+
 /// <summary>動画をどう変換するか。</summary>
 /// <param name="Info">変換する動画の性質。先に縮小するなら、寸法は縮小した後のもの。</param>
 internal sealed record VideoEnhancePlan(string Source, VideoSourceInfo Info, bool Anime, int Scale, bool Interpolate, long FreeBytes)
 {
     /// <summary>H.265 の MP4 で保存するか。違えば FFV1 の MKV。</summary>
     public bool Mp4 { get; init; }
+
+    /// <summary>先にノイズを除く強さ。</summary>
+    public MlDenoise Denoise { get; init; }
 
     /// <summary>先に縮小するときの、元の寸法。縮小しなければ null。</summary>
     public (int Width, int Height)? ShrunkFrom { get; init; }
@@ -1134,8 +1158,10 @@ internal sealed record VideoEnhancePlan(string Source, VideoSourceInfo Info, boo
 /// <param name="OriginalWidth">先に縮小するときの、元の幅。縮小しなければ 0。</param>
 /// <param name="OriginalHeight">先に縮小するときの、元の高さ。縮小しなければ 0。</param>
 /// <param name="Mp4">H.265 の MP4 で保存するか。違えば FFV1 の MKV。</param>
+/// <param name="Denoise">先にノイズを除く強さ。</param>
 internal sealed record VideoEnhanceSummary(int Width, int Height, double Rate, int Scale, bool Interpolate, long EstimatedBytes, bool TracksDropped,
-    int OriginalWidth = 0, int OriginalHeight = 0, bool Mp4 = false)
+    int OriginalWidth = 0, int OriginalHeight = 0, bool Mp4 = false,
+    MlDenoise Denoise = MlDenoise.None)
 {
     private bool IsShrunk => OriginalWidth > 0;
 
@@ -1150,13 +1176,16 @@ internal sealed record VideoEnhanceSummary(int Width, int Height, double Rate, i
 
     /// <summary>保存する名前に足す部分。</summary>
     [JsonIgnore]
-    public string Label => "ML" + (IsShrunk ? $"-{Math.Min(Width, Height)}p" : "") + (Scale > 1 ? $"-x{Scale}" : "") + (Interpolate ? "-" + VideoRational.Format(OutputRate) + "fps" : "");
+    public string Label => "ML" + (IsShrunk ? $"-{Math.Min(Width, Height)}p" : "")
+        + Denoise.Label()
+        + (Scale > 1 ? $"-x{Scale}" : "") + (Interpolate ? "-" + VideoRational.Format(OutputRate) + "fps" : "");
 
     /// <summary>届いた値が、画面と名前に使える範囲か。</summary>
     [JsonIgnore]
     public bool IsValid => Width is > 0 and <= ushort.MaxValue && Height is > 0 and <= ushort.MaxValue && Rate is > 0 and < 1e6
         && Scale is (1 or 2 or 3) && EstimatedBytes >= 0
-        && OriginalWidth is >= 0 and <= ushort.MaxValue && OriginalHeight is >= 0 and <= ushort.MaxValue;
+        && OriginalWidth is >= 0 and <= ushort.MaxValue && OriginalHeight is >= 0 and <= ushort.MaxValue
+        && Denoise is >= MlDenoise.None and <= MlDenoise.Strong;
 
     private double OutputRate => Interpolate ? Rate * 2 : Rate;
 }

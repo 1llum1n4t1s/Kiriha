@@ -520,6 +520,16 @@
                                                Text="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlStrengthPercent, StringFormat='{}{0:0}%'}" />
                                 </Grid>
                                 <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap" Text="{DynamicResource Text.Settings.MlStrengthHint}" />
+                                <TextBlock Classes="settingscaption" Margin="0,14,0,0" Text="{DynamicResource Text.Settings.VideoDenoise}" />
+                                <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                          AutomationProperties.Name="{DynamicResource Text.Settings.VideoDenoise}"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptGalleryMlDenoise, Mode=TwoWay}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.VideoDenoise.None}" />
+                                    <ComboBoxItem Tag="Weak" Content="{DynamicResource Text.Settings.VideoDenoise.Weak}" />
+                                    <ComboBoxItem Tag="Strong" Content="{DynamicResource Text.Settings.VideoDenoise.Strong}" />
+                                </ComboBox>
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap" Text="{DynamicResource Text.Settings.MlDenoiseHint}" />
                                 <TextBlock Classes="settingscaption" Margin="0,14,0,0" Text="{DynamicResource Text.Settings.MlMemory}" />
                                 <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left" Margin="0,4,0,0"
                                           AutomationProperties.Name="{DynamicResource Text.Settings.MlMemory}"
@@ -559,6 +569,17 @@
                                 </ComboBox>
                                 <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
                                            Text="{DynamicResource Text.Settings.VideoHint}" />
+                                <TextBlock Classes="settingscaption" Margin="0,10,0,0" Text="{DynamicResource Text.Settings.VideoDenoise}" />
+                                <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left" Margin="0,4,0,0"
+                                          AutomationProperties.Name="{DynamicResource Text.Settings.VideoDenoise}"
+                                          SelectedValue="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).OptVideoEnhanceDenoise, Mode=TwoWay}"
+                                          SelectedValueBinding="{Binding Tag, x:DataType=ComboBoxItem}">
+                                    <ComboBoxItem Tag="None" Content="{DynamicResource Text.Settings.VideoDenoise.None}" />
+                                    <ComboBoxItem Tag="Weak" Content="{DynamicResource Text.Settings.VideoDenoise.Weak}" />
+                                    <ComboBoxItem Tag="Strong" Content="{DynamicResource Text.Settings.VideoDenoise.Strong}" />
+                                </ComboBox>
+                                <TextBlock Classes="settingscaption" Margin="0,6,0,0" TextWrapping="Wrap"
+                                           Text="{DynamicResource Text.Settings.VideoDenoiseHint}" />
                                 <TextBlock Classes="settingscaption" Margin="0,10,0,0" Text="{DynamicResource Text.Settings.VideoFormat}" />
                                 <ComboBox Classes="settingsfield" MinWidth="200" HorizontalAlignment="Left" Margin="0,4,0,0"
                                           AutomationProperties.Name="{DynamicResource Text.Settings.VideoFormat}"

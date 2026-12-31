@@ -504,6 +504,7 @@
   <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">無法準備模型：{0}</x:String>
   <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML 套用量</x:String>
   <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">將正常放大的原圖與 ML 結果混合，以減少過度處理。0% 為正常放大，100% 為完整的 ML 結果。</x:String>
+  <x:String x:Key="Text.Settings.MlDenoiseHint" xml:space="preserve">在放大之前，減少壓縮產生的方塊雜訊和暗處拍攝照片的顆粒感。強度越高，損失的細節也越多。</x:String>
   <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPU 記憶體使用量</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">調整分塊處理的大小。記憶體用量會因圖片和模型而異。</x:String>
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">較少</x:String>
@@ -547,6 +548,7 @@
 預估大小：約 {4}（可用 {5}）
 
 {6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Denoise" xml:space="preserve">降噪：{0}</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">保留原影片，並以高畫質 MP4（H.265）儲存到同一資料夾。可用 Kiriha 和 Windows 內建播放器播放。較長的影片需要數小時。如果某台電腦播放 MP4 時沒有畫面，需要安裝 Microsoft Store 中的「HEVC 視訊延伸模組」。</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">保留原影片，並以不損失畫質的無損壓縮（FFV1 的 MKV）儲存到同一資料夾。Kiriha 和 Windows 內建播放器無法播放，請用 VLC 等開啟。較長的影片需要數小時。</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">可用空間可能不足。</x:String>
@@ -582,6 +584,11 @@
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">影片類型</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">實拍・一般</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">動畫・插畫</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise" xml:space="preserve">降噪</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.None" xml:space="preserve">關閉</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Weak" xml:space="preserve">弱</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Strong" xml:space="preserve">強</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoiseHint" xml:space="preserve">在增強之前，減少壓縮產生的方塊雜訊和暗處拍攝影片的顆粒感。強度越高，損失的細節也越多。</x:String>
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">儲存格式</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4（H.265）</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV（FFV1，無損壓縮，需要 VLC 等播放）</x:String>

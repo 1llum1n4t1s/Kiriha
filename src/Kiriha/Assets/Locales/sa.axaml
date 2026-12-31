@@ -504,6 +504,7 @@
   <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">प्रतिमानं सज्जीकर्तुं न शक्यते: {0}</x:String>
   <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML प्रभावः</x:String>
   <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">अतिप्रक्रियां न्यूनीकर्तुं सामान्यतया विस्तारितं मूलचित्रं ML परिणामेन सह मिश्रयति। 0% सामान्यविस्तारः; 100% पूर्णः ML परिणामः।</x:String>
+  <x:String x:Key="Text.Settings.MlDenoiseHint" xml:space="preserve">विवर्धनात् पूर्वं सङ्कोचनजातानि चतुरस्रचिह्नानि अन्धकारे गृहीतानां चित्राणां कणिकाश्च न्यूनीकरोति। यावत् तीव्रं तावत् सूक्ष्मांशाः अपि नश्यन्ति।</x:String>
   <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPU स्मृतिप्रयोगः</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">प्रक्रियायाः खण्डानां आकारं समायोजयति। स्मृतिप्रयोगः चित्रानुसारं प्रतिमानानुसारं च भिद्यते।</x:String>
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">अल्पः</x:String>
@@ -547,6 +548,7 @@
 अनुमितं परिमाणम्: प्रायः {4} (रिक्तम्: {5})
 
 {6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Denoise" xml:space="preserve">कोलाहलन्यूनीकरणम्: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">मूलं रक्ष्यते, फलं तस्मिन् एव पुटे उच्चगुणवत्तायुक्तं MP4 (H.265) इति रूपेण रक्ष्यते। Kiriha तथा Windows इत्यस्य सामान्यवादकाः एतत् वादयितुं शक्नुवन्ति। दीर्घचलचित्राणि बहून् होरान् अपेक्षन्ते। यस्मिन् PC मध्ये MP4 इत्यस्य चित्रं न दृश्यते, तत्र Microsoft Store इत्यतः “HEVC Video Extensions” आवश्यकम्।</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">मूलं रक्ष्यते, फलं तस्मिन् एव पुटे हानिरहितसङ्कोचनेन (FFV1, MKV) रक्ष्यते। Kiriha तथा Windows इत्यस्य सामान्यवादकाः एतत् वादयितुं न शक्नुवन्ति, अतः VLC इत्यादिना उद्घाटयतु। दीर्घचलचित्राणि बहून् होरान् अपेक्षन्ते।</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">रिक्तस्थानम् अपर्याप्तं भवेत्।</x:String>
@@ -582,6 +584,11 @@
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">चलचित्रप्रकारः</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">वास्तविकम् / सामान्यम्</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">एनिमे / चित्रणम्</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise" xml:space="preserve">कोलाहलन्यूनीकरणम्</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.None" xml:space="preserve">नास्ति</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Weak" xml:space="preserve">मृदु</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Strong" xml:space="preserve">तीव्रम्</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoiseHint" xml:space="preserve">उन्नयनात् पूर्वं सङ्कोचनजातानि चतुरस्रचिह्नानि अन्धकारे गृहीतानां चलचित्राणां कणिकाश्च न्यूनीकरोति। यावत् तीव्रं तावत् सूक्ष्मांशाः अपि नश्यन्ति।</x:String>
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">रक्षणप्रारूपम्</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, हानिरहितम्; VLC इत्यादिकम् आवश्यकम्)</x:String>

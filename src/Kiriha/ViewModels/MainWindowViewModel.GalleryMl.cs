@@ -70,6 +70,36 @@ public partial class MainWindowViewModel
         }
     }
 
+    /// <summary>画像の超解像の前にノイズを除く強さ（None / Weak / Strong）。</summary>
+    public string OptGalleryMlDenoise
+    {
+        get => MlDenoiseExtensions.Parse(_settings.GalleryMlDenoise).ToString();
+        set
+        {
+            var denoise = MlDenoiseExtensions.Parse(value);
+            if (OptGalleryMlDenoise == denoise.ToString()) return;
+            _settings.GalleryMlDenoise = denoise.ToString();
+            GalleryMlService.Denoise = denoise;
+            SaveSettings();
+            OnPropertyChanged();
+        }
+    }
+
+    /// <summary>動画の高画質化の前にノイズを除く強さ（None / Weak / Strong）。</summary>
+    public string OptVideoEnhanceDenoise
+    {
+        get => MlDenoiseExtensions.Parse(_settings.VideoEnhanceDenoise).ToString();
+        set
+        {
+            var denoise = MlDenoiseExtensions.Parse(value);
+            if (OptVideoEnhanceDenoise == denoise.ToString()) return;
+            _settings.VideoEnhanceDenoise = denoise.ToString();
+            VideoEnhanceViewModel.Shared.Denoise = denoise;
+            SaveSettings();
+            OnPropertyChanged();
+        }
+    }
+
     /// <summary>スイッチの要求状態。取得が完了するまでは実行を許可しない。</summary>
     public bool OptGalleryMlEnabled
     {
@@ -134,6 +164,8 @@ public partial class MainWindowViewModel
         GalleryMlService.MemoryMode = OptGalleryMlMemoryMode;
         VideoEnhanceViewModel.Shared.Anime = OptVideoEnhanceKind == "Anime";
         VideoEnhanceViewModel.Shared.Mp4 = OptVideoEnhanceFormat == "Mp4";
+        VideoEnhanceViewModel.Shared.Denoise = MlDenoiseExtensions.Parse(_settings.VideoEnhanceDenoise);
+        GalleryMlService.Denoise = MlDenoiseExtensions.Parse(_settings.GalleryMlDenoise);
         VideoEnhanceViewModel.Shared.PropertyChanged += OnVideoEnhanceChanged;
         _ = Task.Run(VideoEnhanceService.CleanLeftover);
         _mlEnableRequested = _settings.GalleryMlEnabled;

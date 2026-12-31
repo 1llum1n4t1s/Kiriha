@@ -504,6 +504,7 @@
   <x:String x:Key="Text.Settings.MlEnableFailed" xml:space="preserve">モデルを準備できませんでした: {0}</x:String>
   <x:String x:Key="Text.Settings.MlStrength" xml:space="preserve">ML適用量</x:String>
   <x:String x:Key="Text.Settings.MlStrengthHint" xml:space="preserve">通常拡大した元画像とMLの結果を混ぜて、過度な加工を抑えます。0%は通常拡大、100%はMLの結果のみです。</x:String>
+  <x:String x:Key="Text.Settings.MlDenoiseHint" xml:space="preserve">圧縮で出た四角い模様（ブロックノイズ）と、暗い場所で撮った写真のざらつきを、拡大の前に減らします。強いほど細部も失われます。</x:String>
   <x:String x:Key="Text.Settings.MlMemory" xml:space="preserve">GPUメモリ使用量</x:String>
   <x:String x:Key="Text.Settings.MlMemoryHint" xml:space="preserve">分割して処理するサイズを調整します。メモリ使用量は画像やモデルによって変わります。</x:String>
   <x:String x:Key="Text.Settings.MlMemoryLow" xml:space="preserve">少なめ</x:String>
@@ -547,6 +548,7 @@
 保存サイズの目安: 約 {4}（空き {5}）
 
 {6}</x:String>
+  <x:String x:Key="Text.VideoEnhance.Denoise" xml:space="preserve">ノイズ除去: {0}</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveMp4" xml:space="preserve">元の動画は残し、高画質の MP4（H.265）で同じフォルダーへ保存します。Kiriha と Windows 標準のプレーヤーで再生できます。長い動画では何時間もかかります。MP4 の映像が出ない PC では、Microsoft Store の「HEVC ビデオ拡張機能」が必要です。</x:String>
   <x:String x:Key="Text.VideoEnhance.SaveLossless" xml:space="preserve">元の動画は残し、画質を落とさない可逆圧縮（FFV1 の MKV）で同じフォルダーへ保存します。Kiriha と Windows 標準のプレーヤーでは再生できないため、VLC などで開いてください。長い動画では何時間もかかります。</x:String>
   <x:String x:Key="Text.VideoEnhance.SpaceWarning" xml:space="preserve">空き容量が足りない可能性があります。</x:String>
@@ -582,6 +584,11 @@
   <x:String x:Key="Text.Settings.VideoKind" xml:space="preserve">動画の種類</x:String>
   <x:String x:Key="Text.Settings.VideoKind.General" xml:space="preserve">実写・一般</x:String>
   <x:String x:Key="Text.Settings.VideoKind.Anime" xml:space="preserve">アニメ・イラスト</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise" xml:space="preserve">ノイズ除去</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.None" xml:space="preserve">なし</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Weak" xml:space="preserve">弱</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoise.Strong" xml:space="preserve">強</x:String>
+  <x:String x:Key="Text.Settings.VideoDenoiseHint" xml:space="preserve">圧縮で出た四角い模様（ブロックノイズ）と、暗い場所で撮った動画のざらつきを、高画質化の前に減らします。強いほど細部も失われます。</x:String>
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">保存形式</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4（H.265）</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV（FFV1・可逆圧縮、再生には VLC などが必要）</x:String>
