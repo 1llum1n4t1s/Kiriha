@@ -48,6 +48,7 @@ IFileOperation・Undo・ロック解除・DnDは [file-operations.md](docs/desig
 - 別ウィンドウのビューアー: [media-viewer.md](docs/design/media-viewer.md)
 - ML超解像と別の PC での演算: [ml-super-resolution.md](docs/design/ml-super-resolution.md)
 - 動画の高画質化: [video-enhancement.md](docs/design/video-enhancement.md)
+- 別の PC での動画変換: [video-remote-conversion.md](docs/design/video-remote-conversion.md)
 
 ### ウィンドウ装飾とギャラリーの余白
 
