@@ -296,7 +296,7 @@
 
                     <v:SettingsView IsVisible="{Binding IsSettingsTab}" />
 
-                    <Grid RowDefinitions="Auto,Auto,*,Auto" Background="{DynamicResource ContentBg}"
+                    <Grid RowDefinitions="Auto,Auto,*,Auto,Auto" Background="{DynamicResource ContentBg}"
                           IsVisible="{Binding IsNormalTab}">
 
                         <Grid Grid.Row="0" Height="48" ColumnDefinitions="Auto,Auto,Auto,Auto,*,Auto"
@@ -436,7 +436,15 @@
 
                         <Border Grid.Row="1" Height="40" Background="{DynamicResource ContentBg}"
                                 BorderBrush="{DynamicResource Divider}" BorderThickness="0,0,0,1"
+                                Container.Name="commandbar" Container.Sizing="Width"
                                 IsVisible="{Binding !IsGalleryView}">
+                            <Border.Styles>
+                                <ContainerQuery Name="commandbar" Query="max-width:960">
+                                    <Style Selector="TextBlock.widelabel">
+                                        <Setter Property="IsVisible" Value="False" />
+                                    </Style>
+                                </ContainerQuery>
+                            </Border.Styles>
                             <Grid ColumnDefinitions="*,Auto" HorizontalAlignment="Left" Margin="10,0">
                             <c:ClippingStackPanel Grid.Column="0" Spacing="2">
                                 <Button Classes="cmd cmdicon" Content="&#xE8A0;"
@@ -486,6 +494,17 @@
                                 <Button Classes="cmd cmdicon" Content="&#xE946;" ToolTip.Tip="{DynamicResource Text.Command.PropertiesTip}"
                                         AutomationProperties.Name="{DynamicResource Text.Common.Properties}"
                                         VerticalAlignment="Center" Command="{Binding ShowPropertiesCommand}" />
+
+                                <Button Classes="cmd" VerticalAlignment="Center"
+                                        IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryMlReady}"
+                                        Command="{Binding EnhanceSelectionCommand}"
+                                        ToolTip.Tip="{DynamicResource Text.Command.EnhanceTip}"
+                                        AutomationProperties.Name="{DynamicResource Text.VideoEnhance.Button}">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <TextBlock Classes="fico" Text="&#xE945;" FontSize="14" VerticalAlignment="Center" />
+                                        <TextBlock Classes="widelabel" Text="{DynamicResource Text.VideoEnhance.Button}" VerticalAlignment="Center" />
+                                    </StackPanel>
+                                </Button>
 
                                 <Border Width="1" Height="20" Background="{DynamicResource Divider}"
                                         VerticalAlignment="Center" Margin="4,0" />
@@ -1350,15 +1369,15 @@
                                                         <TextBlock Text="{Binding GalleryGammaText}" FontSize="12" />
                                                     </Button>
                                                     </StackPanel>
-                                                    <Button Classes="videobtn" Margin="0,3,12,3"
+                                                    <Button Classes="videobtn" Width="NaN" MinWidth="32" Padding="10,0" Margin="0,3,12,3"
                                                             Command="{Binding RunGalleryMlCommand}"
-                                                            Content="{DynamicResource Text.Gallery.Ml}"
-                                                            AutomationProperties.Name="{DynamicResource Text.Gallery.MlTip}"
-                                                            ToolTip.Tip="{DynamicResource Text.Gallery.MlTip}">
+                                                            Content="{Binding ButtonText, Source={x:Static vm:ImageEnhanceViewModel.Shared}}"
+                                                            AutomationProperties.Name="{Binding ButtonText, Source={x:Static vm:ImageEnhanceViewModel.Shared}}"
+                                                            ToolTip.Tip="{Binding TipText, Source={x:Static vm:ImageEnhanceViewModel.Shared}}">
                                                         <Button.IsVisible>
                                                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                                 <Binding Path="!Video.IsVideoPreview" />
-                                                                <Binding Path="$parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryMlReady" />
+                                                                <Binding Path="$parent[Window].((vm:MainWindowViewModel)DataContext).IsImageEnhanceVisible" />
                                                             </MultiBinding>
                                                         </Button.IsVisible>
                                                     </Button>
@@ -1368,6 +1387,12 @@
                                                             Content="{Binding ButtonText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
                                                             AutomationProperties.Name="{Binding ButtonText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
                                                             ToolTip.Tip="{Binding TipText, Source={x:Static vm:VideoEnhanceViewModel.Shared}}">
+                                                        <Button.IsEnabled>
+                                                            <MultiBinding Converter="{x:Static BoolConverters.Or}">
+                                                                <Binding Path="!IsListLoadFailed" />
+                                                                <Binding Path="IsBusy" Source="{x:Static vm:VideoEnhanceViewModel.Shared}" />
+                                                            </MultiBinding>
+                                                        </Button.IsEnabled>
                                                         <Button.IsVisible>
                                                             <MultiBinding Converter="{x:Static BoolConverters.And}">
                                                                 <Binding Path="Video.IsVideoPreview" />
@@ -1482,7 +1507,10 @@
                             </Border>
                         </Grid>
 
-                        <Border Grid.Row="3" Height="28" Background="{DynamicResource StatusBg}"
+                        <c:EnhanceProgressPanel Grid.Row="3"
+                                                IsVisible="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).IsGalleryChromeVisible}" />
+
+                        <Border Grid.Row="4" Height="28" Background="{DynamicResource StatusBg}"
                                 BorderBrush="{DynamicResource Divider}" BorderThickness="0,1,0,0">
                             <Border.IsVisible>
                                 <MultiBinding Converter="{x:Static BoolConverters.And}">

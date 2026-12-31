@@ -1244,6 +1244,71 @@ public sealed class TabViewModelNavigationTests : IDisposable
     }
 
     [Fact]
+    public async Task 種類順の一覧は表示言語を切り替えると新しい言語の順へ並べ直す()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("locale-sort");
+        temp.CreateFile("a.txt");
+        temp.CreateSubDirectory("b");
+        temp.CreateFile("c.bin");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SetSort(SortKeys.Type, ascending: true);
+            var sorted = tab.Entries.ToList();
+            tab.SetSelection([sorted[0], sorted[1]]);
+            var field = typeof(TabViewModel).GetField("_allEntries", BindingFlags.Instance | BindingFlags.NonPublic)!;
+            field.SetValue(tab, Enumerable.Reverse(sorted).ToList());
+
+            RaiseLocalizationChanged(tab);
+
+            Assert.Equal(sorted, tab.Entries);
+            Assert.Equal(sorted, (IEnumerable<FileSystemEntry>)field.GetValue(tab)!);
+            Assert.Equal(2, tab.Selection.Count);
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
+    public Task 初回の読み込みを待つ上へは後から始めた移動を動かさない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("up-initial");
+        var first = temp.CreateSubDirectory("first");
+        var second = temp.CreateSubDirectory(@"other\second");
+        var tab = new TabViewModel(first, new ShellOptions());
+        try
+        {
+            var up = tab.GoUpCommand.ExecuteAsync(null);
+            var move = tab.NavigateToAsync(second);
+            await Task.WhenAll(up, move);
+
+            Assert.Equal(second, tab.CurrentPath);
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public async Task 一覧を読めなかった後は選択していても名前を変えられない()
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("rename-failed-list");
+        temp.CreateFile("a.txt");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SetSelection([tab.Entries.Single()]);
+            Assert.True(tab.RenameCommand.CanExecute(null));
+
+            typeof(TabViewModel).GetMethod("SetListLoadState", BindingFlags.Instance | BindingFlags.NonPublic)!
+                .Invoke(tab, [false, true]);
+
+            Assert.False(tab.RenameCommand.CanExecute(null));
+        }
+        finally { tab.Detach(); }
+    }
+
+    [Fact]
     public async Task 直下でない場所の変更は無視する()
     {
         using var storage = new AppStorageScope();

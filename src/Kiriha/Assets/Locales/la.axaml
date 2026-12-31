@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Locos necessarios exple et scripta recognosce.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Inscriptionem electronicam validam inscribe.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Petitiones nimis celeriter mittuntur. Paulum exspecta et rursus conare.</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">Imaginem vel pelliculam electam emenda et ut documentum separatum in eodem fasciculo serva</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Imaginem electam quadrupla et ut PNG separatum in eodem fasciculo serva</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Exemplar ML ad resolutionem augendam</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Exemplar ad imagines emendandas</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Ab hoc incipe. Celer, ad photographemata et imagines interretiales amplificandas</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Imagini primae fidelis. Ad effigies hominum et photographemata servanda (aliquotiens diutius durat)</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Margines et texturae acriores. Ad prospectus et imagines hebetes (aliquotiens diutius durat)</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Imago ad augendum paratur…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Munera IA</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Munera quae disciplinam machinalem adhibent configura.</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Amplificatio imaginum</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Amplificatione ML utere</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Emendatio imaginum</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Emendatione imaginum et pellicularum utere</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Imagines et pelliculae in hoc computatro aut in computatro electo elaborantur. Si in hoc computatro elaborantur, cum activetur, exemplar electum deponitur.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Magnitudo deponenda</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Inactivum</x:String>
@@ -592,7 +592,7 @@ Elige magnitudinem deminutionis. Utrumque elegeris, exitus circiter 4K servatur.
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Forma servandi</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, sine iactura; VLC vel simile requiritur)</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Pelliculam in pinacotheca vel inspectore aperi et “Emendare” preme. Computatio in computatro fit quod sub “Computatrum quod elaborat” electum est. Si computatrum imaginem MP4 non monstrat, “HEVC Video Extensions” ex Microsoft Store requiruntur.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Pelliculam in pinacotheca vel inspectore aperi, aut in indice elige, et “Emendare” preme (indici in taenia instrumentorum). Computatio in computatro fit quod sub “Computatrum quod elaborat” electum est. Si computatrum imaginem MP4 non monstrat, “HEVC Video Extensions” ex Microsoft Store requiruntur.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Commodatio GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">GPU huius computatri aliis computatris commoda</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Imagines computatrorum permissorum auget et pelliculas emendat dum Kiriha currit. Imagines acceptae in fasciculis non servantur. Pelliculae in fasciculis temporariis tantum dum elaborantur manent, deinde delentur. Si Windows Firewall rogat, aditum permitte.</x:String>

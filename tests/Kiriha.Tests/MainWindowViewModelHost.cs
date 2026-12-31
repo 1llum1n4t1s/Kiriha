@@ -38,6 +38,7 @@ internal sealed class MainWindowViewModelHost : IDisposable
             tab.Detach();
         }
 
+        ViewModel.LeftoverCleanup.Wait(TimeSpan.FromSeconds(30));
         Temp.Dispose();
         _scope.Dispose();
     }

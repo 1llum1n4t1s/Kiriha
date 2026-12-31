@@ -22,6 +22,7 @@ internal static class GalleryMlService
     private static string _memoryMode = "Normal";
     private static MlDenoise _denoise;
     private static CancellationTokenSource? _activeJob;
+    private static Task _running = Task.CompletedTask;
     private static int _heldJobs;
     private static RemoteMlPeer? _remote;
     private static string? _remoteFoundAddress;
@@ -203,42 +204,14 @@ internal static class GalleryMlService
                 foundAddress = _remoteFoundAddress;
                 fallbackToLocal = _fallbackToLocal;
             }
-            cancellationToken = job.Token;
-            var fullPath = Path.GetFullPath(path);
-            string? unreachable = null;
-            if (remote is not null && strength != 0)
+            Task<string> work;
+            lock (StateLock)
             {
-                try
-                {
-                    return await RunOnRemoteAsync(fullPath, remote, foundAddress, model, strength, denoise, progress, cancellationToken);
-                }
-                catch (RemoteMlException ex) when (ex.Error == RemoteMlError.Unreachable && fallbackToLocal)
-                {
-                    Logger.Log($"{remote.Name} につながらないため、この PC で超解像します: {ex.InnerException?.Message}", LogLevel.Warning);
-                    unreachable = remote.Name;
-                }
+                _running = work = Task.Run(() => ProcessAsync(Path.GetFullPath(path), model, strength, denoise, memoryMode, remote, foundAddress,
+                    fallbackToLocal, progress, job.Token), CancellationToken.None);
             }
 
-            if (!await ComputeGate.WaitAsync(0, cancellationToken))
-            {
-                progress?.Report(new GalleryMlProgress(GalleryMlPhase.Queued, Environment.MachineName, Completed: 1));
-                await ComputeGate.WaitAsync(cancellationToken);
-            }
-
-            try
-            {
-                progress?.Report(new GalleryMlProgress(GalleryMlPhase.Preparing, null, Unreachable: unreachable));
-                var input = await Task.Run(() => ReadSource(fullPath, cancellationToken), cancellationToken);
-                var output = await ComputeAsync(input, model, strength, denoise, memoryMode,
-                    progress is null ? null : new ImmediateProgress<SuperResolutionProgress>(value => progress.Report(new GalleryMlProgress(
-                        value.Stage == SuperResolutionStage.DownloadingModel ? GalleryMlPhase.Downloading : GalleryMlPhase.Processing,
-                        null, value.DownloadFraction, value.CompletedTiles, value.TotalTiles, unreachable))), cancellationToken);
-                return await Task.Run(() => SaveResult(fullPath, model, output, cancellationToken, denoise), cancellationToken);
-            }
-            finally
-            {
-                ComputeGate.Release();
-            }
+            return await work.ConfigureAwait(false);
         }
         finally
         {
@@ -247,6 +220,74 @@ internal static class GalleryMlService
                 if (ReferenceEquals(_activeJob, job)) _activeJob = null;
             }
             Gate.Release();
+        }
+    }
+
+    /// <summary>終了時に進行中の処理を中止し、書きかけを消し終わるまで待てるように、その処理を返す。</summary>
+    internal static Task CancelForShutdown()
+    {
+        lock (StateLock)
+        {
+            _activeJob?.Cancel();
+            return _running;
+        }
+    }
+
+    /// <summary>画面のスレッドの外で進める本体。終了時に画面のスレッドで待つので、続きを画面へ戻さない。</summary>
+    private static async Task<string> ProcessAsync(string fullPath, string model, int strength, MlDenoise denoise, string memoryMode,
+        RemoteMlPeer? remote, string? foundAddress, bool fallbackToLocal, IProgress<GalleryMlProgress>? progress, CancellationToken cancellationToken)
+    {
+        NetworkAuthenticationError.ThrowIfDenied(fullPath, automatic: false);
+        using var temporary = new VideoEnhanceService.TemporaryFile(fullPath);
+        try
+        {
+            return await ProcessCoreAsync(fullPath, temporary.Path, model, strength, denoise, memoryMode, remote, foundAddress,
+                fallbackToLocal, progress, cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(temporary.Path, ex))
+        {
+            throw;
+        }
+    }
+
+    private static async Task<string> ProcessCoreAsync(string fullPath, string temporary, string model, int strength, MlDenoise denoise,
+        string memoryMode, RemoteMlPeer? remote, string? foundAddress, bool fallbackToLocal, IProgress<GalleryMlProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        string? unreachable = null;
+        if (remote is not null && strength != 0)
+        {
+            try
+            {
+                return await RunOnRemoteAsync(fullPath, temporary, remote, foundAddress, model, strength, denoise, progress, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+            catch (RemoteMlException ex) when (ex.Error == RemoteMlError.Unreachable && fallbackToLocal)
+            {
+                Logger.Log($"{remote.Name} につながらないため、この PC で超解像します: {ex.InnerException?.Message}", LogLevel.Warning);
+                unreachable = remote.Name;
+            }
+        }
+
+        if (!await ComputeGate.WaitAsync(0, cancellationToken).ConfigureAwait(false))
+        {
+            progress?.Report(new GalleryMlProgress(GalleryMlPhase.Queued, Environment.MachineName, Completed: 1));
+            await ComputeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        try
+        {
+            progress?.Report(new GalleryMlProgress(GalleryMlPhase.Preparing, null, Unreachable: unreachable));
+            var input = ReadSource(fullPath, cancellationToken);
+            var output = await ComputeAsync(input, model, strength, denoise, memoryMode,
+                progress is null ? null : new ImmediateProgress<SuperResolutionProgress>(value => progress.Report(new GalleryMlProgress(
+                    value.Stage == SuperResolutionStage.DownloadingModel ? GalleryMlPhase.Downloading : GalleryMlPhase.Processing,
+                    null, value.DownloadFraction, value.CompletedTiles, value.TotalTiles, unreachable))), cancellationToken).ConfigureAwait(false);
+            return SaveResult(fullPath, model, output, cancellationToken, denoise, temporary);
+        }
+        finally
+        {
+            ComputeGate.Release();
         }
     }
 
@@ -319,33 +360,17 @@ internal static class GalleryMlService
     }
 
     /// <summary>元画像のファイルを別の PC へ送り、できた PNG を元画像の隣へ保存する。</summary>
-    private static async Task<string> RunOnRemoteAsync(string fullPath, RemoteMlPeer remote, string? foundAddress, string model, int strength,
+    private static async Task<string> RunOnRemoteAsync(string fullPath, string temporary, RemoteMlPeer remote, string? foundAddress, string model, int strength,
         MlDenoise denoise, IProgress<GalleryMlProgress>? progress, CancellationToken cancellationToken)
     {
-        var (bytes, width, height) = await Task.Run(() =>
-        {
-            var source = ReadSourceBytes(fullPath, cancellationToken);
-            var size = OrientedSize(source);
-            return (source, size.Width, size.Height);
-        }, cancellationToken);
-        var identity = await Task.Run(GetRemoteIdentity, cancellationToken);
-        var temporary = TemporaryPath(fullPath);
-        try
-        {
-            var maximum = (long)width * height * 64 / 100 * 101 + 1024 * 1024;
-            await RemoteMlClient.UpscaleAsync(identity, remote, bytes, model, strength, maximum,
-                () => new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true),
-                progress, cancellationToken, foundAddress, denoise);
-            return await Task.Run(() =>
-            {
-                VerifyResult(temporary, checked(width * 4), checked(height * 4), remote.Name);
-                return Publish(temporary, fullPath, model, denoise, cancellationToken);
-            }, cancellationToken);
-        }
-        finally
-        {
-            DeleteTemporary(temporary);
-        }
+        var bytes = ReadSourceBytes(fullPath, cancellationToken);
+        var (width, height) = OrientedSize(bytes);
+        var maximum = (long)width * height * 64 / 100 * 101 + 1024 * 1024;
+        await RemoteMlClient.UpscaleAsync(GetRemoteIdentity(), remote, bytes, model, strength, maximum,
+            () => new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None, 128 * 1024, useAsync: true),
+            progress, cancellationToken, foundAddress, denoise).ConfigureAwait(false);
+        VerifyResult(temporary, checked(width * 4), checked(height * 4), remote.Name);
+        return Publish(temporary, fullPath, model, denoise, cancellationToken);
     }
 
     /// <summary>受け取ったものが、期待した大きさの PNG かを確かめてから公開する。</summary>
@@ -443,8 +468,15 @@ internal static class GalleryMlService
     {
         if (!SupportsPath(path)) throw new NotSupportedException("この画像形式は超解像に対応していません。");
         cancellationToken.ThrowIfCancellationRequested();
-        return ImageDecodeService.TryReadAllBytes(path, ImageDecodeService.MaxFileBytes + 1, cancellationToken)
-            ?? throw new IOException("超解像する元画像を読み込めませんでした。");
+        try
+        {
+            return ImageDecodeService.ReadAllBytesUnlessDenied(path, ImageDecodeService.MaxFileBytes + 1, cancellationToken)
+                ?? throw new IOException("超解像する元画像を読み込めませんでした。");
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.RecordDenial(path, ex))
+        {
+            throw;
+        }
     }
 
     /// <summary>向きを直した後の寸法を、画素を展開せずに読む。</summary>
@@ -506,10 +538,11 @@ internal static class GalleryMlService
     }
 
     internal static string SaveResult(string sourcePath, string model, SuperResolutionImage image,
-        CancellationToken cancellationToken, MlDenoise denoise = MlDenoise.None)
+        CancellationToken cancellationToken, MlDenoise denoise = MlDenoise.None, string? temporary = null)
     {
         CheckResult(image);
-        var temporary = TemporaryPath(sourcePath);
+        var ownsTemporary = temporary is null;
+        temporary ??= TemporaryPath(sourcePath);
         try
         {
             cancellationToken.ThrowIfCancellationRequested();
@@ -524,7 +557,7 @@ internal static class GalleryMlService
         }
         finally
         {
-            DeleteTemporary(temporary);
+            if (ownsTemporary) DeleteTemporary(temporary);
         }
     }
 
@@ -588,8 +621,9 @@ internal static class GalleryMlService
                 File.Move(temporary, destination, overwrite: false);
                 return destination;
             }
-            catch (IOException) when (File.Exists(destination) || Directory.Exists(destination))
+            catch (IOException ex) when (NetworkAuthenticationError.GetCode(ex) is null)
             {
+                if (!NetworkAuthenticationError.ItemExists(destination)) throw;
             }
         }
     }

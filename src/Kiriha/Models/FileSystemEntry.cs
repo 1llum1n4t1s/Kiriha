@@ -77,10 +77,6 @@ public partial class FileSystemEntry : ObservableObject
     [NotifyPropertyChangedFor(nameof(RowOpacity))]
     private bool _isHidden;
 
-    /// <summary>読み取り専用属性（列挙時に取得済み。「読み取り専用項目を選択」で同期 I/O を避けるため）。</summary>
-    [ObservableProperty]
-    private bool _isReadOnly;
-
     /// <summary>切り取り済み（エクスプローラーと同じく半透明表示する）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RowOpacity))]
@@ -174,7 +170,6 @@ public partial class FileSystemEntry : ObservableObject
         Modified = fresh.Modified;
         Created = fresh.Created;
         IsHidden = fresh.IsHidden;
-        IsReadOnly = fresh.IsReadOnly;
         IsCut = fresh.IsCut;
         DriveUsedPercent = fresh.DriveUsedPercent;
         SizeTextOverride = fresh.SizeTextOverride;
@@ -263,6 +258,11 @@ public partial class FileSystemEntry : ObservableObject
     /// （エクスプローラーの「PC」は常に C: → D: … の順）。
     /// </summary>
     public string SortName => IsDrive ? FullPath : Name;
+
+    /// <summary><see cref="SortName"/> の比較用のキー。作る手間が並べ替えの大半を占めるので、行ごとに 1 回だけ作る。</summary>
+    internal NameSortKey? NameSortKey => _nameSortKey ??= Services.NameSortKey.Create(SortName);
+
+    private NameSortKey? _nameSortKey;
 
     public string ModifiedText => Modified?.ToString("g", System.Globalization.CultureInfo.CurrentCulture) ?? "";
 

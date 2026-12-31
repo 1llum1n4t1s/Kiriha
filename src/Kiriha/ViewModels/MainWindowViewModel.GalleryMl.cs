@@ -131,10 +131,21 @@ public partial class MainWindowViewModel
     /// <summary>動画の高画質化のボタンを出せるか。AI機能の準備中や切替中も、進行中の変換は中止できるようにする。</summary>
     public bool IsVideoEnhanceVisible => IsGalleryMlReady || VideoEnhanceViewModel.Shared.IsBusy;
 
-    private void OnVideoEnhanceChanged(object? sender, PropertyChangedEventArgs args)
+    /// <summary>画像の高画質化のボタンを出せるか。進行中は中止できるように出す。</summary>
+    public bool IsImageEnhanceVisible => IsGalleryMlReady || ImageEnhanceViewModel.Shared.IsBusy;
+
+    private void OnEnhanceChanged(object? sender, PropertyChangedEventArgs args)
     {
-        if (args.PropertyName == nameof(VideoEnhanceViewModel.IsBusy)) OnPropertyChanged(nameof(IsVideoEnhanceVisible));
+        if (args.PropertyName == nameof(EnhanceViewModel.IsBusy)) NotifyEnhanceState();
     }
+
+    private void NotifyEnhanceState()
+    {
+        OnPropertyChanged(nameof(IsVideoEnhanceVisible));
+        OnPropertyChanged(nameof(IsImageEnhanceVisible));
+        foreach (var tab in Tabs) tab.NotifyEnhanceState();
+    }
+
     public bool IsMlModelDownloading { get; private set; }
     public double MlModelDownloadFraction { get; private set; }
     public bool IsMlModelDownloadIndeterminate => !_mlDownloadReported;
@@ -157,6 +168,9 @@ public partial class MainWindowViewModel
     internal Func<string, IProgress<SuperResolutionProgress>?, CancellationToken, Task> PrepareMlModel { get; set; }
         = GalleryMlService.PrepareModelAsync;
 
+    /// <summary>前回残った書きかけの片付け。テストが保存先を戻す前に完了を待つために持つ。</summary>
+    internal Task LeftoverCleanup { get; private set; } = Task.CompletedTask;
+
     private void InitializeGalleryMl()
     {
         GalleryMlService.Model = OptGalleryMlModel;
@@ -166,8 +180,9 @@ public partial class MainWindowViewModel
         VideoEnhanceViewModel.Shared.Mp4 = OptVideoEnhanceFormat == "Mp4";
         VideoEnhanceViewModel.Shared.Denoise = MlDenoiseExtensions.Parse(_settings.VideoEnhanceDenoise);
         GalleryMlService.Denoise = MlDenoiseExtensions.Parse(_settings.GalleryMlDenoise);
-        VideoEnhanceViewModel.Shared.PropertyChanged += OnVideoEnhanceChanged;
-        _ = Task.Run(VideoEnhanceService.CleanLeftover);
+        VideoEnhanceViewModel.Shared.PropertyChanged += OnEnhanceChanged;
+        ImageEnhanceViewModel.Shared.PropertyChanged += OnEnhanceChanged;
+        LeftoverCleanup = Task.Run(VideoEnhanceService.CleanLeftover);
         _mlEnableRequested = _settings.GalleryMlEnabled;
         InitializeRemoteMl();
         GalleryMlService.Enabled = _settings.GalleryMlEnabled;
@@ -258,8 +273,7 @@ public partial class MainWindowViewModel
     {
         GalleryMlService.Enabled = ready;
         OnPropertyChanged(nameof(IsGalleryMlReady));
-        OnPropertyChanged(nameof(IsVideoEnhanceVisible));
-        foreach (var tab in Tabs) tab.RunGalleryMlCommand.NotifyCanExecuteChanged();
+        NotifyEnhanceState();
     }
 
     private void NotifyMlPreparationState()

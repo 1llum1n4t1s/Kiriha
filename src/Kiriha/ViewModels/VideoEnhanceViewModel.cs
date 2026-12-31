@@ -1,4 +1,3 @@
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Kiriha.Services;
 
@@ -8,19 +7,13 @@ namespace Kiriha.ViewModels;
 /// 動画の高画質化のボタン。変換は長く続くので、タブやビューアーを閉じても止めず、アプリ全体で 1 件だけ進める。
 /// ギャラリーとビューアーは同じものを表示し、進行中に押すと中止する。
 /// </summary>
-internal sealed partial class VideoEnhanceViewModel : ObservableObject
+internal sealed partial class VideoEnhanceViewModel : EnhanceViewModel
 {
     public static VideoEnhanceViewModel Shared { get; } = new();
 
     private CancellationTokenSource? _cancellation;
     private VideoEnhanceProgress? _progress;
     private string _name = "";
-
-    public VideoEnhanceViewModel() => LocalizationService.Changed += (_, _) => NotifyText();
-
-    /// <summary>進行中か（確認の表示中も含む）。</summary>
-    [ObservableProperty]
-    private bool _isBusy;
 
     /// <summary>対象をアニメ・イラストとして扱うか。設定から渡す。</summary>
     public bool Anime { get; set; }
@@ -40,8 +33,7 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
     /// <summary>題名と本文を知らせる。失敗と完了は何時間も後になるので、消えない形で出す。</summary>
     internal Func<string, string, Task>? NoticeRequested { get; set; }
 
-    /// <summary>ボタンの文字。進行中は割合を出す。</summary>
-    public string ButtonText => !IsBusy
+    public override string ButtonText => !IsBusy
         ? LocalizationService.Text("Text.VideoEnhance.Button")
         : _progress?.Phase switch
         {
@@ -51,15 +43,16 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
             _ => LocalizationService.Text("Text.VideoEnhance.Preparing"),
         };
 
-    /// <summary>終わる前に 100% と出さないよう、切り捨てた割合。</summary>
-    private double ShownFraction => Math.Floor((_progress?.Fraction ?? 0) * 100) / 100;
+    protected override string IdleTip => LocalizationService.Text("Text.VideoEnhance.Tip");
 
-    public string TipText => IsBusy
-        ? StatusText + "\n" + LocalizationService.Text("Text.VideoEnhance.CancelTip")
-        : LocalizationService.Text("Text.VideoEnhance.Tip");
+    protected override double? Fraction => _progress is
+    {
+        Phase: VideoEnhancePhase.Downloading or VideoEnhancePhase.Processing or VideoEnhancePhase.Sending or VideoEnhancePhase.Receiving
+    }
+        ? _progress.Fraction
+        : null;
 
-    /// <summary>進行中の状態。</summary>
-    public string StatusText => _progress is { OnCpu: true }
+    public override string StatusText => _progress is { OnCpu: true }
         ? ProgressText + "\n" + LocalizationService.Text("Text.VideoEnhance.OnCpu")
         : ProgressText;
 
@@ -71,21 +64,21 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
         { Phase: VideoEnhancePhase.Sending } => LocalizationService.Text("Text.VideoEnhance.Sending", _progress.Computer!, ShownFraction),
         { Phase: VideoEnhancePhase.Receiving } => LocalizationService.Text("Text.VideoEnhance.Receiving", _progress.Computer!, ShownFraction),
         { Phase: VideoEnhancePhase.Downloading, Computer: { } computer } => LocalizationService.Text("Text.VideoEnhance.RemoteDownloading",
-            computer, _progress.Fraction),
-        { Phase: VideoEnhancePhase.Downloading } => LocalizationService.Text("Text.VideoEnhance.Downloading", _progress.Fraction),
+            computer, ShownFraction),
+        { Phase: VideoEnhancePhase.Downloading } => LocalizationService.Text("Text.VideoEnhance.Downloading", ShownFraction),
         { Computer: { } computer, Remaining: { } remaining } => LocalizationService.Text("Text.VideoEnhance.RemoteProcessingRemaining",
-            computer, _name, _progress.Fraction, FormatDuration(remaining)),
-        { Computer: { } computer } => LocalizationService.Text("Text.VideoEnhance.RemoteProcessing", computer, _name, _progress.Fraction),
+            computer, _name, ShownFraction, FormatDuration(remaining)),
+        { Computer: { } computer } => LocalizationService.Text("Text.VideoEnhance.RemoteProcessing", computer, _name, ShownFraction),
         { Remaining: { } remaining } => LocalizationService.Text("Text.VideoEnhance.ProcessingRemaining",
-            _name, _progress.Fraction, FormatDuration(remaining)),
-        _ => LocalizationService.Text("Text.VideoEnhance.Processing", _name, _progress.Fraction),
+            _name, ShownFraction, FormatDuration(remaining)),
+        _ => LocalizationService.Text("Text.VideoEnhance.Processing", _name, ShownFraction),
     };
 
     /// <summary>進行中の処理へ中止を伝えたか。</summary>
     internal bool IsCancelRequested => _cancellation?.IsCancellationRequested ?? false;
 
     /// <summary>進行中なら中止する。確認の表示中や準備中も含む。</summary>
-    public void Cancel() => _cancellation?.Cancel();
+    public override void Cancel() => _cancellation?.Cancel();
 
     /// <summary>止まっていれば <paramref name="path"/> の変換を始め、進行中なら中止する。</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -251,11 +244,4 @@ internal sealed partial class VideoEnhanceViewModel : ObservableObject
     private static string FormatGigabytes(long bytes) => $"{Math.Max(0.1, bytes / (1024d * 1024 * 1024)):0.#} GB";
 
     private static string FormatDuration(TimeSpan value) => $"{(int)value.TotalHours}:{value.Minutes:00}:{value.Seconds:00}";
-
-    private void NotifyText()
-    {
-        OnPropertyChanged(nameof(ButtonText));
-        OnPropertyChanged(nameof(TipText));
-        OnPropertyChanged(nameof(StatusText));
-    }
 }

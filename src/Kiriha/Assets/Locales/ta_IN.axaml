@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">தேவையான புலங்களை நிரப்பி உள்ளடக்கத்தைச் சரிபார்க்கவும்.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">சரியான மின்னஞ்சல் முகவரியை உள்ளிடவும்.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">கோரிக்கைகள் மிக அருகில் உள்ளன. சிறிது காத்திருந்து மீண்டும் முயலவும்.</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">தேர்ந்தெடுத்த படம் அல்லது வீடியோவை மேம்படுத்தி, அதே கோப்புறையில் தனி கோப்பாகச் சேமிக்கவும்</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">தேர்ந்தெடுத்த படத்தை 4 மடங்கு உயர் தெளிவாக்கி, அதே கோப்புறையில் தனி PNG ஆகச் சேமிக்கவும்</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML உயர் தெளிவாக்க மாதிரி</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">பட மேம்பாட்டு மாதிரி</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: இதிலிருந்து தொடங்குங்கள். வேகமானது, புகைப்படங்களையும் இணையப் படங்களையும் பெரிதாக்க</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: அசலுக்கு நெருக்கமானது. மனிதர்களின் படங்களுக்கும் பாதுகாக்க வேண்டிய படங்களுக்கும் (பல மடங்கு நேரம் ஆகும்)</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: விளிம்புகளும் அமைப்பும் தெளிவாக இருக்கும். இயற்கைக் காட்சிகளுக்கும் மங்கலான படங்களுக்கும் (பல மடங்கு நேரம் ஆகும்)</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">உயர் தெளிவாக்கத்திற்குப் படம் தயாராகிறது…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI அம்சங்கள்</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">இயந்திரக் கற்றலைப் பயன்படுத்தும் அம்சங்களை அமைக்கவும்.</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">பட உயர் தெளிவாக்கம்</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML உயர் தெளிவாக்கத்தைப் பயன்படுத்து</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">பட மேம்பாடு</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">படம் மற்றும் வீடியோ மேம்பாட்டைப் பயன்படுத்து</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">படங்களும் வீடியோக்களும் இந்த PC இல் அல்லது தேர்ந்தெடுத்த PC இல் செயலாக்கப்படும். இந்த PC இல் செயலாக்கும்போது, இயக்கினால் தேர்ந்தெடுத்த மாதிரி பதிவிறக்கப்படும்.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">பதிவிறக்க அளவு</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">முடக்கு</x:String>
@@ -592,7 +592,7 @@
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">சேமிப்பு வடிவம்</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, தர இழப்பற்றது; VLC போன்றவை தேவை)</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">கேலரி அல்லது வியூவரில் வீடியோவைத் திறந்து “மேம்படுத்து” என்பதை அழுத்தவும். கணக்கீடு “செயலாக்கும் PC” இல் தேர்ந்தெடுத்த கணினியில் நடக்கும். ஒரு PC இல் MP4 இன் படம் தெரியாவிட்டால், Microsoft Store இலிருந்து “HEVC Video Extensions” தேவை.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">கேலரி அல்லது வியூவரில் வீடியோவைத் திறந்து, அல்லது பட்டியலில் தேர்ந்தெடுத்து, “மேம்படுத்து” என்பதை அழுத்தவும் (பட்டியலுக்குக் கருவிப்பட்டியில்). கணக்கீடு “செயலாக்கும் PC” இல் தேர்ந்தெடுத்த கணினியில் நடக்கும். ஒரு PC இல் MP4 இன் படம் தெரியாவிட்டால், Microsoft Store இலிருந்து “HEVC Video Extensions” தேவை.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU பகிர்வு</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">இந்த PC இன் GPU ஐ மற்ற PC களுக்குப் பகிர்</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha இயங்கும்போது நீங்கள் அனுமதித்த PC களின் படங்களை உயர் தெளிவாக்கி, வீடியோக்களை மேம்படுத்தும். பெறப்பட்ட படங்கள் கோப்புகளில் சேமிக்கப்படாது. வீடியோக்கள் செயலாக்கத்தின்போது மட்டும் தற்காலிகக் கோப்புகளில் இருக்கும்; பின்னர் நீக்கப்படும். Windows Firewall கேட்டால், அணுகலை அனுமதிக்கவும்.</x:String>

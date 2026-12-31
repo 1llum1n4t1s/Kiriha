@@ -288,7 +288,6 @@ public static partial class FileSystemService
             Modified = dir.LastWriteTime,
             Created = dir.CreationTime,
             IsHidden = hidden,
-            IsReadOnly = (attributes & FileAttributes.ReadOnly) != 0,
             IsCut = ClipboardFileService.IsCutPath(dir.FullName),
             MaterialIconKey = useMaterialIcons
                 ? MaterialIconService.ResolveIconKey(dir.Name, isDirectory: true, preferLight)
@@ -325,7 +324,6 @@ public static partial class FileSystemService
             Modified = file.LastWriteTime,
             Created = file.CreationTime,
             IsHidden = hidden,
-            IsReadOnly = (attributes & FileAttributes.ReadOnly) != 0,
             IsCut = ClipboardFileService.IsCutPath(file.FullName),
             MaterialIconKey = useMaterialIcons
                 ? MaterialIconService.ResolveIconKey(file.Name, isDirectory: false, preferLight)

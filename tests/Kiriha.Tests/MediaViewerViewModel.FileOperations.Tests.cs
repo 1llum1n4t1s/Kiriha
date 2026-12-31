@@ -166,4 +166,71 @@ public sealed class MediaViewerViewModelFileOperationsTests : IDisposable
         Assert.True(File.Exists(PathOf("x.jpg")));
         Assert.False(_viewer.IsFileBusy);
     });
+
+    [Theory]
+    [InlineData("foo.", "foo", null)]
+    [InlineData("foo. .", "foo", null)]
+    [InlineData("FOO.", "foo", "FOO")]
+    [InlineData("...", "foo", null)]
+    [InlineData(" bar.txt. ", "foo", "bar.txt")]
+    [InlineData(".gitignore", "foo", ".gitignore")]
+    [InlineData("a..b", "foo", "a..b")]
+    [InlineData("foo.", "foo.", null)]
+    [InlineData(" foo.", "foo.", null)]
+    [InlineData("", "foo", null)]
+    public void 新しい名前は実際に付く形にして変わらなければ何もしないこと(string input, string current, string? expected)
+        => Assert.Equal(expected, RenameWorkflow.NormalizeNewName(input, current));
+
+    [Fact]
+    public Task 名前を変えた後に認証を拒否されても新しい名前で並べ表示できないと知らせること() => Run(async () =>
+    {
+        var entry = Open("a.jpg", "a.jpg", "b.jpg");
+        _viewer.CreateItem = _ => throw new IOException("認証の拒否", unchecked((int)0x8007052E));
+
+        Assert.Equal(PathOf("x.jpg"), await _viewer.RenameAsync(entry, "x.jpg"));
+
+        Assert.Equal(["x.jpg", "b.jpg"], Names);
+        Assert.Equal(PathOf("x.jpg"), _viewer.Current!.FullPath);
+        Assert.True(_viewer.IsCannotDisplay);
+        Assert.Equal("認証の拒否", _viewer.Notice);
+    });
+
+    [Fact]
+    public Task まとめて元に戻した後に認証を拒否されたら残りを試さず全部を新しい名前で並べること() => Run(async () =>
+    {
+        Open("x.jpg", "x.jpg", "y.jpg", "z.jpg");
+        FileUndoService.RecordMoved([
+            new(PathOf("a.jpg"), PathOf("x.jpg")), new(PathOf("b.jpg"), PathOf("y.jpg")), new(PathOf("c.jpg"), PathOf("z.jpg"))]);
+        var attempts = 0;
+        _viewer.CreateItem = _ =>
+        {
+            attempts++;
+            throw new IOException("認証の拒否", unchecked((int)0x8007052E));
+        };
+
+        await _viewer.ExecuteHistoryAsync(undo: true);
+
+        Assert.Equal(1, attempts);
+        Assert.Equal(["a.jpg", "b.jpg", "c.jpg"], Names);
+        Assert.True(_viewer.IsCannotDisplay);
+        Assert.Equal("認証の拒否", _viewer.Notice);
+    });
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public Task シェルの機能で中身が変わったときだけ読み直すこと(bool changed) => Run(async () =>
+    {
+        _viewer.ShellWriteGrace = TimeSpan.Zero;
+        var entry = Open("a.jpg", "a.jpg");
+        var shown = typeof(MediaViewerViewModel).GetField("_shown", BindingFlags.Instance | BindingFlags.NonPublic)!;
+        await TestWait.WaitUntilAsync(() => shown.GetValue(_viewer) is not null, "最初の読み込み");
+        var reloaded = 0;
+        _viewer.Navigated += (_, _) => reloaded++;
+        if (changed) File.WriteAllText(PathOf("a.jpg"), "rotated");
+
+        await _viewer.ReloadIfChangedAsync(entry);
+
+        Assert.Equal(changed, reloaded > 0);
+    });
 }

@@ -624,7 +624,7 @@ internal sealed partial class MediaViewerWindow : Window
         var current = container.DataContext as ViewerThumb;
         if (container.Tag is ViewerThumb previous && !ReferenceEquals(previous, current))
         {
-            previous.MarkOffscreen();
+            _viewModel.NoteThumbOffscreen(previous);
         }
 
         container.Tag = current;
@@ -775,6 +775,7 @@ internal sealed partial class MediaViewerWindow : Window
         }
 
         _afterFileChange?.Invoke();
+        await _viewModel.ReloadIfChangedAsync(entry);
     }
 
     internal enum ViewerShellAction { None, Delete, Rename, Cut, Copy, CopyPath }

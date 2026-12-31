@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">请填写必填项并检查内容。</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">请输入有效的电子邮件地址。</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">请求过于频繁，请稍后重试。</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">增强所选图像或视频的画质，并在同一文件夹中另存为单独的文件</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">将所选图像超分辨率放大 4 倍，并在同一文件夹中另存为 PNG</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML 超分辨率模型</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">图像画质增强模型</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN：拿不准就选它。速度快，适合快速放大照片和网络图片</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN：忠于原图。适合人像和想要珍藏的照片（耗时为数倍）</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper：轮廓和质感更清晰。适合风景和模糊的图像（耗时为数倍）</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">正在准备要超分辨率放大的图像…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI 功能</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">设置使用机器学习的功能。</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">图像超分辨率</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">使用 ML 超分辨率</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">图像画质增强</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">使用图像和视频画质增强</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">图像和视频在本机或所选电脑上处理。在本机处理时，开启后会下载所选模型。</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">下载大小</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">关闭</x:String>
@@ -592,7 +592,7 @@
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">保存格式</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4（H.265）</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV（FFV1，无损压缩，需要 VLC 等播放）</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">在图库或查看器中打开视频，然后按“画质增强”即可开始。在“执行运算的电脑”中选择的电脑上运算。如果某台电脑播放 MP4 时没有画面，需要安装 Microsoft Store 中的“HEVC 视频扩展”。</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">在图库或查看器中打开视频，或在列表中选择视频，然后按“画质增强”（列表对应工具栏上的按钮）即可开始。在“执行运算的电脑”中选择的电脑上运算。如果某台电脑播放 MP4 时没有画面，需要安装 Microsoft Store 中的“HEVC 视频扩展”。</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU 出借</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">将本机的 GPU 出借给其他电脑</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">在 Kiriha 运行期间，本机为已允许的电脑进行图像超分辨率放大和视频画质增强。收到的图像不会保存为文件。视频仅在处理期间存放于临时文件，完成后删除。如果出现 Windows 防火墙提示，请允许访问。</x:String>

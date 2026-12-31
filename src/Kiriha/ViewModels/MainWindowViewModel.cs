@@ -1543,10 +1543,10 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.ColTypeWidth = AppSettings.DefaultColTypeWidth;
         _settings.ColSizeWidth = AppSettings.DefaultColSizeWidth;
         _settings.ColLocationWidth = AppSettings.DefaultColLocationWidth;
-        _settings.ShowColModified = true;
-        _settings.ShowColCreated = false;
-        _settings.ShowColType = true;
-        _settings.ShowColSize = true;
+        _settings.ShowColModified = defaults.ShowColModified;
+        _settings.ShowColCreated = defaults.ShowColCreated;
+        _settings.ShowColType = defaults.ShowColType;
+        _settings.ShowColSize = defaults.ShowColSize;
         _settings.DefaultViewMode = "Details";
         _settings.DefaultIconSize = 28;
         _settings.DefaultSortKey = SortKeys.Name;
@@ -1556,6 +1556,15 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(OptDefaultSortOrder));
         ResetNewFileItems();
         _folderViewSettings.Clear();
+        ApplyDefaultFolderViewToTabs();
+        foreach (var tab in Tabs.Where(t => !t.IsSettingsTab))
+        {
+            tab.ShowColModified = defaults.ShowColModified;
+            tab.ShowColCreated = defaults.ShowColCreated;
+            tab.ShowColType = defaults.ShowColType;
+            tab.ShowColSize = defaults.ShowColSize;
+        }
+
         _folderViewSettings.Flush();
     }
 
@@ -1690,7 +1699,13 @@ public partial class MainWindowViewModel : ObservableObject
     private void ResetFolderViewSettings()
     {
         _folderViewSettings.Clear();
+        ApplyDefaultFolderViewToTabs();
+        FolderViewResetMessage = LocalizationService.Text("Text.Settings.DefaultView.ResetDone");
+    }
 
+    /// <summary>開いているタブの表示方法・並べ替え・列幅を既定に戻す。</summary>
+    private void ApplyDefaultFolderViewToTabs()
+    {
         foreach (var tab in Tabs.Where(tab => !tab.IsSettingsTab))
         {
             var defaults = CreateDefaultFolderViewSettings(tab.CurrentPath);
@@ -1702,8 +1717,6 @@ public partial class MainWindowViewModel : ObservableObject
             tab.ApplyFolderViewSettings(defaults);
             tab.ResortEntries();
         }
-
-        FolderViewResetMessage = LocalizationService.Text("Text.Settings.DefaultView.ResetDone");
     }
 
     /// <summary>設定タブ: 表示言語のドロップダウン項目（対応言語の一覧そのもの）。</summary>
@@ -2133,6 +2146,7 @@ public partial class MainWindowViewModel : ObservableObject
         }
         else if (e.PropertyName == nameof(TabViewModel.CurrentPath))
         {
+            if (tab.IsPinned) SavePinned();
             if (SidebarTreeSyncActive && ReferenceEquals(tab, SelectedTab))
             {
                 _ = SyncSidebarTreeToCurrentPathAsync();
@@ -3348,6 +3362,7 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(OptDefaultFolderAppStatus));
         RefreshNewFileItemsLocale();
         FolderViewResetMessage = "";
+        NewFileItemError = "";
         _ = WindowsIntegrationService.RefreshMenuLabelAsync();
         RefreshSidebar();
     }

@@ -292,6 +292,64 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         Navigated?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>表示中の項目を、ファイルを読まずに「表示できない」状態にする（共有の認証が拒否され、もう試さないとき）。</summary>
+    private void ShowCurrentUnavailable(FileSystemEntry entry)
+    {
+        Title = entry.Name;
+        OnPropertyChanged(nameof(Current));
+        _loadCts?.Cancel();
+        _prefetchCts?.Cancel();
+        _videoPrefetchPending = false;
+        Video.Stop();
+        ClearImage();
+        _shown = null;
+        CanRotate = false;
+        IsCannotDisplay = true;
+        NotifyMlState();
+        Navigated?.Invoke(this, EventArgs.Empty);
+    }
+
+    /// <summary>表示中の静止画と、読んだ時点のファイルの状態。</summary>
+    private (FileSystemEntry Entry, DateTime ModifiedUtc, long Length)? _shown;
+
+    /// <summary>シェルの機能が、メニューを閉じた後に書き込みを終えるのを待つ時間。</summary>
+    internal TimeSpan ShellWriteGrace { get; set; } = TimeSpan.FromSeconds(1);
+
+    /// <summary>シェルのメニューなどで <paramref name="entry"/> の中身が変わっていたら、表示とコマを読み直す。</summary>
+    public async Task ReloadIfChangedAsync(FileSystemEntry entry)
+    {
+        if (_shown is not { } shown || !ReferenceEquals(shown.Entry, entry)) return;
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            if (attempt > 0) await Task.Delay(ShellWriteGrace);
+            if (_shown is { } latest && ReferenceEquals(latest.Entry, entry)) shown = latest;
+            var position = _items.IndexOf(entry);
+            if (_disposed || IsFileBusy || position < 0) return;
+
+            var denied = _thumbsDenied;
+            var changed = await Task.Run(() =>
+            {
+                try
+                {
+                    if (NetworkAuthenticationError.IsItemDenied(entry.FullPath, denied)) return false;
+                    var file = new FileInfo(entry.FullPath);
+                    return file.Exists && (file.LastWriteTimeUtc != shown.ModifiedUtc || file.Length != shown.Length);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    NetworkAuthenticationError.RecordAccessDenial(entry.FullPath, ex);
+                    return false;
+                }
+            });
+            position = _items.IndexOf(entry);
+            if (_disposed || position < 0) return;
+            if (!changed) continue;
+
+            Thumbs[position].Reset();
+            if (ReferenceEquals(Current, entry)) ReloadCurrent();
+        }
+    }
+
     /// <summary>表示中の静止画。デコードできなかったら null。</summary>
     [ObservableProperty]
     private Bitmap? _previewBitmap;
@@ -410,12 +468,13 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         Bitmap? bitmap;
         Bitmap? adjusted = null;
         var gamma = s_gamma;
+        (DateTime ModifiedUtc, long Length)? stamp = null;
         _prefetched.Remove(entry.FullPath, out var prefetched);
         try
         {
             (bitmap, adjusted) = await Task.Run(() =>
             {
-                var decoded = prefetched is null ? DecodeImage(entry, token) : UsePrefetched(prefetched, entry, token);
+                var decoded = ReadImage(prefetched, entry, token, out stamp);
                 return (decoded, decoded is null ? null : GammaAdjustService.CreateAdjusted(decoded, gamma));
             });
         }
@@ -433,6 +492,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
 
         SetImage(bitmap, adjusted, gamma);
+        _shown = stamp is var (modified, length) ? (entry, modified, length) : null;
         IsCannotDisplay = bitmap is null;
 
         _ = RenderGammaAsync();
@@ -522,24 +582,26 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         }
     }
 
-    /// <summary>先読みした画像を返す。先読みのあとでファイルが書き換えられていたら捨てて読み直す。</summary>
-    private static Bitmap? UsePrefetched(PrefetchedImage prefetched, FileSystemEntry entry, CancellationToken token)
+    /// <summary>画像を読み、読む前のファイルの状態も返す。先読みした画像は、そのあとで書き換えられていなければ使う。</summary>
+    private static Bitmap? ReadImage(PrefetchedImage? prefetched, FileSystemEntry entry, CancellationToken token,
+        out (DateTime ModifiedUtc, long Length)? stamp)
     {
         try
         {
             var file = new FileInfo(entry.FullPath);
-            if (file.LastWriteTimeUtc == prefetched.ModifiedUtc && file.Length == prefetched.Length)
+            stamp = (file.LastWriteTimeUtc, file.Length);
+            if (prefetched is not null && stamp == (prefetched.ModifiedUtc, prefetched.Length))
             {
                 return prefetched.Bitmap;
             }
         }
         catch
         {
-            prefetched.Bitmap.Dispose();
+            prefetched?.Bitmap.Dispose();
             throw;
         }
 
-        prefetched.Bitmap.Dispose();
+        prefetched?.Bitmap.Dispose();
         return DecodeImage(entry, token);
     }
 
@@ -854,17 +916,12 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     public bool HasNotice => Notice.Length > 0;
 
     /// <summary>通知を出し、<see cref="NoticeDuration"/> 経ったら引っ込める（後から出した通知は消さない）。</summary>
-    /// <param name="keep">次の通知が出るまで残す（時間のかかる処理の進み具合）。</param>
-    public async void ShowNotice(string message, bool keep = false)
+    public async void ShowNotice(string message)
     {
         _noticeCts?.Cancel();
         var cts = new CancellationTokenSource();
         _noticeCts = cts;
         Notice = message;
-        if (keep)
-        {
-            return;
-        }
 
         try
         {
@@ -1230,8 +1287,25 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
     /// <summary>コマの一辺。</summary>
     public double FilmstripThumbSize => FilmstripHeight - FilmstripPadding;
 
+    /// <summary>画面の外へ出た後も画像を残しておくコマの数。画像 1 枚は 100 KB ほど。</summary>
+    internal const int MaxOffscreenThumbs = 1000;
+
+    private readonly Queue<ViewerThumb> _offscreenThumbs = new();
+
+    /// <summary>コマが画面の外へ出たことを記録し、残す数を超えた古いコマの画像を手放す。</summary>
+    internal void NoteThumbOffscreen(ViewerThumb thumb)
+    {
+        thumb.MarkOffscreen();
+        _offscreenThumbs.Enqueue(thumb);
+        while (_offscreenThumbs.Count > MaxOffscreenThumbs)
+        {
+            _offscreenThumbs.Dequeue().ReleaseIfOffscreen();
+        }
+    }
+
     private void RebuildThumbs()
     {
+        _offscreenThumbs.Clear();
         foreach (var thumb in Thumbs)
         {
             thumb.Dispose();
@@ -1468,6 +1542,17 @@ internal sealed partial class ViewerThumb : ObservableObject, IDisposable
 
     /// <summary>コマが画面の外へ出たとき（コンテナーが別のコマへ使い回されたとき）に呼ぶ。</summary>
     public void MarkOffscreen() => _offscreen = true;
+
+    /// <summary>画面の外にあるコマの画像を手放す。次に画面へ出たときに取り直す。</summary>
+    public void ReleaseIfOffscreen()
+    {
+        if (!_offscreen || _disposed) return;
+        var old = Thumbnail;
+        Thumbnail = null;
+        old?.Dispose();
+        _generation++;
+        _requested = false;
+    }
 
     /// <summary>画像が書き換わったとき（回転）に、次に出たときもう一度取り直せるようにする。</summary>
     public void Reset()

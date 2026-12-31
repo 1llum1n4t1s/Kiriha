@@ -1,0 +1,32 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:vm="using:Kiriha.ViewModels"
+             x:Class="Kiriha.Controls.EnhanceProgressPanel">
+
+    <UserControl.DataTemplates>
+        <DataTemplate x:DataType="vm:EnhanceViewModel">
+            <Border IsVisible="{Binding IsBusy}" Background="{DynamicResource StatusBg}"
+                    BorderBrush="{DynamicResource Divider}" BorderThickness="0,1,0,0" Padding="14,5,10,5">
+                <Grid ColumnDefinitions="*,180,48,Auto">
+                    <TextBlock Text="{Binding StatusText}" FontSize="12" Foreground="{DynamicResource TextPrimary}"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding StatusText}" />
+                    <ProgressBar Grid.Column="1" Minimum="0" Maximum="100" MinWidth="0" Height="6" Margin="12,0,8,0"
+                                 VerticalAlignment="Center"
+                                 Value="{Binding Percent}" IsIndeterminate="{Binding IsIndeterminate}"
+                                 AutomationProperties.Name="{Binding StatusText}" />
+                    <TextBlock Grid.Column="2" Text="{Binding Percent, StringFormat='{}{0:0}%'}" FontSize="12"
+                               Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
+                               IsVisible="{Binding !IsIndeterminate}" />
+                    <Button Grid.Column="3" Command="{Binding CancelCommand}" Padding="12,3" FontSize="12"
+                            Foreground="{DynamicResource TextPrimary}" VerticalAlignment="Center"
+                            Content="{DynamicResource Text.Common.Cancel}" />
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.DataTemplates>
+
+    <StackPanel>
+        <ContentControl Content="{x:Static vm:ImageEnhanceViewModel.Shared}" HorizontalContentAlignment="Stretch" />
+        <ContentControl Content="{x:Static vm:VideoEnhanceViewModel.Shared}" HorizontalContentAlignment="Stretch" />
+    </StackPanel>
+</UserControl>

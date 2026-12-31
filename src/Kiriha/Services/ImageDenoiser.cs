@@ -28,7 +28,6 @@ internal static class ImageDenoiser
         cancellationToken.ThrowIfCancellationRequested();
         if (denoise == MlDenoise.None) return source;
 
-        // 強さは動画の fftdnoiz の sigma とそろえる。
         var sigma = denoise == MlDenoise.Strong ? 8f : 4f;
         var result = new byte[source.Length];
         Parallel.For(0, (height + BandRows - 1) / BandRows, new ParallelOptions { CancellationToken = cancellationToken },
@@ -106,7 +105,6 @@ internal static class ImageDenoiser
     {
         Multiply(Forward, cells, work);
         Multiply(Forward, work, cells);
-        // 平均（先頭の成分）は残し、明るさと色合いを変えない。
         for (var i = 1; i < cells.Length; i++)
         {
             var power = cells[i] * cells[i];
@@ -161,7 +159,6 @@ internal static class ImageDenoiser
                 var luma = sum[cell] - before.Luma;
                 var blue = sum[plane + cell] - before.Blue;
                 var red = sum[plane * 2 + cell] - before.Red;
-                // 透明度で割り戻すと薄い画素で誤差が膨らむので、変わった分だけを元の色へ足す。
                 var visible = source[offset + 3] != 0;
                 result[offset] = visible ? Add(source[offset], luma + 1.402f * red) : source[offset];
                 result[offset + 1] = visible

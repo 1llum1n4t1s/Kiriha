@@ -17,7 +17,7 @@
     </Window.Styles>
 
     <Grid ColumnDefinitions="*,Auto">
-        <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto">
+        <Grid Grid.Column="0" RowDefinitions="*,Auto,Auto,Auto">
             <Panel x:Name="ImageArea"
                    Grid.Row="0"
                    Background="Transparent"
@@ -139,12 +139,12 @@
                                 <TextBlock Text="{Binding GammaText}" FontSize="12" />
                             </Button>
                         </StackPanel>
-                        <Button Classes="videobtn" Margin="8,0,0,0"
+                        <Button Classes="videobtn" Width="NaN" MinWidth="32" Padding="10,0" Margin="8,0,0,0"
                                 IsVisible="{Binding IsMlVisible}"
                                 Command="{Binding RunMlCommand}"
-                                Content="{DynamicResource Text.Gallery.Ml}"
-                                AutomationProperties.Name="{DynamicResource Text.Gallery.MlTip}"
-                                ToolTip.Tip="{DynamicResource Text.Gallery.MlTip}" />
+                                Content="{Binding ButtonText, Source={x:Static vm:ImageEnhanceViewModel.Shared}}"
+                                AutomationProperties.Name="{Binding ButtonText, Source={x:Static vm:ImageEnhanceViewModel.Shared}}"
+                                ToolTip.Tip="{Binding TipText, Source={x:Static vm:ImageEnhanceViewModel.Shared}}" />
                         <Button Classes="videobtn" Width="NaN" MinWidth="32" Padding="10,0" Margin="8,0,0,0"
                                 IsVisible="{Binding IsVideoEnhanceVisible}"
                                 Command="{Binding ToggleCommand, Source={x:Static vm:VideoEnhanceViewModel.Shared}}"
@@ -273,6 +273,15 @@
                     </DataTemplate>
                 </ListBox.ItemTemplate>
             </ListBox>
+            <ThemeVariantScope Grid.Row="3" RequestedThemeVariant="Dark" IsVisible="{Binding !IsFullScreen}">
+                <c:EnhanceProgressPanel>
+                    <c:EnhanceProgressPanel.Resources>
+                        <SolidColorBrush x:Key="StatusBg" Color="#FF181818" />
+                        <SolidColorBrush x:Key="Divider" Color="#FF333333" />
+                        <SolidColorBrush x:Key="TextPrimary" Color="#FFEEEEEE" />
+                    </c:EnhanceProgressPanel.Resources>
+                </c:EnhanceProgressPanel>
+            </ThemeVariantScope>
         </Grid>
 
         <Border Grid.Column="1" Width="300" IsVisible="{Binding IsInfoVisible}"

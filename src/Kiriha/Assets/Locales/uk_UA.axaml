@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Заповніть обов’язкові поля та перевірте їхній вміст.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Введіть дійсну електронну адресу.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Запити надсилаються надто часто. Трохи зачекайте й повторіть спробу.</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">Покращити вибране зображення або відео та зберегти окремим файлом у тій самій папці</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Збільшити вибране зображення в 4 рази та зберегти окремий PNG у тій самій папці</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Модель ML для збільшення роздільності</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Модель для покращення зображень</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Почніть із цієї. Швидка, для фотографій і зображень з інтернету</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Близька до оригіналу. Для портретів і фото на згадку (у кілька разів довше)</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Чіткіші контури й текстури. Для пейзажів і розмитих зображень (у кілька разів довше)</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Підготовка зображення до збільшення…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Функції ШІ</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Налаштуйте функції машинного навчання.</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Збільшення зображень</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Використовувати збільшення з ML</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Покращення зображень</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Використовувати покращення зображень і відео</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Зображення та відео обробляються на цьому ПК або на вибраному ПК. Під час обробки на цьому ПК після ввімкнення вибрана модель завантажується.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Розмір завантаження</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Вимкнено</x:String>
@@ -592,7 +592,7 @@
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Формат збереження</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, без втрат; потрібен VLC або подібна програма)</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Відкрийте відео в галереї або переглядачі й натисніть «Покращити». Обробка виконується на ПК, вибраному в розділі «ПК для обчислень». Якщо на ПК немає зображення в MP4, встановіть «Розширення для відео HEVC» з Microsoft Store.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Відкрийте відео в галереї або переглядачі чи виберіть його в списку й натисніть «Покращити» (для списку — на панелі інструментів). Обробка виконується на ПК, вибраному в розділі «ПК для обчислень». Якщо на ПК немає зображення в MP4, встановіть «Розширення для відео HEVC» з Microsoft Store.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Надання GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Надавати GPU цього ПК іншим ПК</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Збільшує зображення й покращує відео для дозволених ПК, поки працює Kiriha. Отримані зображення не зберігаються у файли. Відео зберігаються в тимчасових файлах лише під час обробки, а потім видаляються. Якщо брандмауер Windows запитає підтвердження, дозвольте доступ.</x:String>

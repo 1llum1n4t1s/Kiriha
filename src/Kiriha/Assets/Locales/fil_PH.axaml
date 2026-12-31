@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Kumpletuhin ang mga kailangang field at suriin ang nilalaman.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Maglagay ng wastong email address.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Masyadong magkasunod ang mga request. Maghintay sandali at subukan muli.</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">Pagandahin ang napiling larawan o video at i-save bilang hiwalay na file sa parehong folder</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Palakihin nang 4 na beses ang napiling larawan at i-save bilang hiwalay na PNG sa parehong folder</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML super-resolution na modelo</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Modelo sa pagpapaganda ng larawan</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Magsimula rito. Mabilis, para sa mga larawan at imahe mula sa web</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Tapat sa orihinal. Para sa mga larawan ng tao at larawang gusto mong itago (ilang beses na mas matagal)</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Mas malinaw na gilid at tekstura. Para sa tanawin at malabong larawan (ilang beses na mas matagal)</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Inihahanda ang larawan para palakihin…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Mga feature ng AI</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">I-configure ang mga feature na gumagamit ng machine learning.</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Pagpapalaki ng larawan</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Gamitin ang ML na pagpapalaki</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Pagpapaganda ng larawan</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Gamitin ang pagpapaganda ng larawan at video</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Pinoproseso ang mga larawan at video sa PC na ito o sa piniling PC. Kung sa PC na ito magpoproseso, ida-download ang napiling modelo kapag binuksan.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Laki ng download</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Naka-off</x:String>
@@ -592,7 +592,7 @@ Piliin ang laki na pagliliitan. Alinman ang piliin, ise-save ang resulta sa mga 
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Format ng pag-save</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, walang nawawalang kalidad; kailangan ng VLC o katulad)</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Magbukas ng video sa gallery o viewer at pindutin ang “Pagandahin”. Ginagawa ang pagproseso sa PC na pinili sa “PC na magpoproseso”. Kung walang larawang lumalabas sa MP4 sa isang PC, kailangan nito ang “HEVC Video Extensions” mula sa Microsoft Store.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Magbukas ng video sa gallery o viewer, o pumili ng isa sa listahan, at pindutin ang “Pagandahin” (nasa toolbar para sa listahan). Ginagawa ang pagproseso sa PC na pinili sa “PC na magpoproseso”. Kung walang larawang lumalabas sa MP4 sa isang PC, kailangan nito ang “HEVC Video Extensions” mula sa Microsoft Store.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Pagpapahiram ng GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Ipahiram ang GPU ng PC na ito sa ibang PC</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Nagpapalaki ng mga larawan at nagpapaganda ng mga video para sa mga PC na pinayagan mo habang tumatakbo ang Kiriha. Hindi sine-save sa file ang mga natanggap na larawan. Nasa pansamantalang file lang ang mga video habang pinoproseso, at binubura pagkatapos. Kung magtanong ang Windows Firewall, payagan ang access.</x:String>

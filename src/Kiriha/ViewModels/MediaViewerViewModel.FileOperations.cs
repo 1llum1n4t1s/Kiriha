@@ -25,17 +25,17 @@ internal sealed partial class MediaViewerViewModel
     /// <returns>実際に変わったときは新しいパス、そうでなければ null。</returns>
     public async Task<string?> RenameAsync(FileSystemEntry entry, string newName)
     {
-        if (_disposed || IsFileBusy || newName == entry.Name || !_items.Contains(entry))
+        if (_disposed || IsFileBusy || !_items.Contains(entry))
         {
             return null;
         }
 
-        newName = newName.Trim();
-        if (newName.Length == 0 || newName == entry.Name || Path.GetDirectoryName(entry.FullPath) is not { } folder)
+        if (RenameWorkflow.NormalizeNewName(newName, entry.Name) is not { } normalized || Path.GetDirectoryName(entry.FullPath) is not { } folder)
         {
             return null;
         }
 
+        newName = normalized;
         if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
             ShowNotice(LocalizationService.Text("Text.Rename.InvalidChars"));
@@ -76,15 +76,7 @@ internal sealed partial class MediaViewerViewModel
             var outcome = await RenameWorkflow.RenameAsync(entry.FullPath, newPath);
             if (outcome.Status == RenameStatus.Renamed)
             {
-                try
-                {
-                    await ReplaceEntryAsync(entry, outcome.ActualPath);
-                }
-                catch (IOException ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
-                {
-                    Logger.Log($"名前を変えたファイルを読めません: {outcome.ActualPath} ({ex.Message})", LogLevel.Warning);
-                }
-
+                if (await ReplaceEntryAsync(entry, outcome.ActualPath, []) is { } denial) ShowNotice(denial);
                 return outcome.ActualPath;
             }
 
@@ -171,13 +163,15 @@ internal sealed partial class MediaViewerViewModel
                 return;
             }
 
+            string? denial;
             try
             {
-                await ApplyHistoryAsync(history, execution, undo);
+                denial = await ApplyHistoryAsync(history, execution, undo);
             }
             catch (IOException ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
             {
                 Logger.Log($"共有の認証が拒否されたため、ビューアーの並びの更新を止めました ({ex.Message})", LogLevel.Warning);
+                denial = ex.Message;
             }
 
             if (_disposed)
@@ -196,6 +190,8 @@ internal sealed partial class MediaViewerViewModel
                 ShowNotice(LocalizationService.Text(undo ? "Text.Op.Undone" : "Text.Op.Redone", execution.CompletedCount));
             }
 
+            if (denial is not null) ShowNotice(denial);
+
             if (execution.OperationResult is { IsSuccess: false, IsCancelled: false } failure)
             {
                 ShowNotice(LocalizationService.Text(
@@ -210,8 +206,10 @@ internal sealed partial class MediaViewerViewModel
         }
     }
 
-    private async Task ApplyHistoryAsync(FileHistoryEntry history, HistoryExecutionResult execution, bool undo)
+    /// <summary>実行した履歴に並びを合わせる。共有の認証が拒否されて表示できない項目があれば、その理由を返す。</summary>
+    private async Task<string?> ApplyHistoryAsync(FileHistoryEntry history, HistoryExecutionResult execution, bool undo)
     {
+        string? denial = null;
         switch (history.Kind)
         {
             case FileHistoryOperationKind.Deleted:
@@ -226,10 +224,10 @@ internal sealed partial class MediaViewerViewModel
 
                     var position = _removed[index].Position;
                     _removed.RemoveAt(index);
-                    var restored = await CreateItemAsync(path);
+                    var restored = await CreateItem(path);
                     if (_disposed || !ReferenceEquals(_items, items))
                     {
-                        return;
+                        return null;
                     }
 
                     if (restored is { } item)
@@ -254,6 +252,7 @@ internal sealed partial class MediaViewerViewModel
                 break;
 
             case FileHistoryOperationKind.Moved:
+                var deniedRoots = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
                 foreach (var transfer in execution.Counterpart?.Transfers ?? [])
                 {
                     var (from, to) = undo
@@ -261,12 +260,14 @@ internal sealed partial class MediaViewerViewModel
                         : (transfer.SourcePath, transfer.DestinationPath);
                     if (FindItem(from) is { } item)
                     {
-                        await ReplaceEntryAsync(item, to);
+                        denial = await ReplaceEntryAsync(item, to, deniedRoots) ?? denial;
                     }
                 }
 
                 break;
         }
+
+        return denial;
     }
 
     private FileSystemEntry? FindItem(string path)
@@ -280,6 +281,9 @@ internal sealed partial class MediaViewerViewModel
             _removed.Add((entry.FullPath, position));
         }
     }
+
+    /// <summary>送り先に並べる項目を作る処理。テストでは認証を拒否する共有の代わりに差し替える。</summary>
+    internal Func<string, Task<FileSystemEntry?>> CreateItem { get; set; } = CreateItemAsync;
 
     /// <summary>送り先に並べる項目を作る。画像・動画でない、または読めなければ null。共有の認証の拒否は例外のまま返す。</summary>
     private static Task<FileSystemEntry?> CreateItemAsync(string path) => Task.Run(() =>
@@ -308,6 +312,10 @@ internal sealed partial class MediaViewerViewModel
             Logger.Log($"ビューアーへ並べるファイルを読めません: {path} ({ex.Message})", LogLevel.Debug);
             return null;
         }
+        catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(path, ex))
+        {
+            throw;
+        }
     });
 
     /// <summary>項目を差し込み、その位置を返す。表示中のファイルは変えない。</summary>
@@ -320,7 +328,7 @@ internal sealed partial class MediaViewerViewModel
             _index++;
         }
 
-        Thumbs.Insert(position, new ViewerThumb(entry));
+        Thumbs.Insert(position, new ViewerThumb(entry, _thumbsDenied));
         OnPropertyChanged(nameof(Count));
         OnPropertyChanged(nameof(Index));
         OnPropertyChanged(nameof(PositionText));
@@ -329,29 +337,64 @@ internal sealed partial class MediaViewerViewModel
         return position;
     }
 
-    /// <summary>パスが変わった項目を差し替える。画像・動画でなくなったら送り先から外す。</summary>
-    private async Task ReplaceEntryAsync(FileSystemEntry entry, string newPath)
+    /// <summary>
+    /// パスが変わった項目を差し替える。画像・動画でなくなったら送り先から外す。共有の認証が拒否されたら、
+    /// 表示できない項目として並べ、理由を返す。<paramref name="deniedRoots"/> の共有は、もう試さない。
+    /// </summary>
+    private async Task<string?> ReplaceEntryAsync(FileSystemEntry entry, string newPath, HashSet<string> deniedRoots)
     {
-        var item = await CreateItemAsync(newPath);
+        FileSystemEntry? item = null;
+        string? denial = null;
+        var root = NetworkAuthenticationError.GetAccessRoot(newPath) ?? Path.GetPathRoot(newPath) ?? "";
+        var unavailable = deniedRoots.Contains(root);
+        try
+        {
+            if (!unavailable) item = await CreateItem(newPath);
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(newPath, ex))
+        {
+            Logger.Log($"名前を変えたファイルを読めません: {newPath} ({ex.Message})", LogLevel.Warning);
+            denial = ex.Message;
+            deniedRoots.Add(NetworkAuthenticationError.GetAccessRoot(newPath) ?? root);
+            unavailable = true;
+        }
+
+        if (unavailable)
+        {
+            var name = Path.GetFileName(newPath);
+            item = new FileSystemEntry
+            {
+                Name = name,
+                DisplayName = name,
+                FullPath = newPath,
+                IsDirectory = false,
+                Size = entry.Size,
+                Modified = entry.Modified,
+            };
+        }
+
         var position = _items.IndexOf(entry);
         if (_disposed || position < 0)
         {
-            return;
+            return denial;
         }
 
         if (item is null)
         {
             RemoveEntry(entry);
-            return;
+            return null;
         }
 
         _items[position] = item;
         Thumbs[position].Dispose();
-        Thumbs[position] = new ViewerThumb(item);
+        Thumbs[position] = new ViewerThumb(item, _thumbsDenied);
         FilesChanged?.Invoke(this, EventArgs.Empty);
         if (position == _index)
         {
-            ShowCurrent();
+            if (unavailable) ShowCurrentUnavailable(item);
+            else ShowCurrent();
         }
+
+        return denial;
     }
 }

@@ -2,11 +2,13 @@
 
 [ギャラリーとメディア](gallery-and-media.md) から分離した節です。
 
-ギャラリーの「ML」は `TabViewModel.RunGalleryMlCommand` から `GalleryMlService` を呼び、元画像の向きと透明度を保ったRGBAを LlmChamber の `SuperResolutionSession` へ渡します。推論・モデル取得・タイル処理は NuGet パッケージ `LlmChamber.SuperResolution` が担当し、KirihaはUIとPNG保存を担当します。保存先は元画像と同じフォルダーで、完成後のrenameを上書き禁止で行い、衝突時は連番を付けます。ML入力は `ImageDecodeService.TryReadAllBytes` で64 MiB以下のファイルを読み切り、閲覧用の大容量PNG経路は使いません。出力PNGのサイズと推論の画素数に固定の上限は設けず、失敗時は元画像・モデルと例外の詳細をエラーログへ記録します。
+「高画質化」のボタンは、ギャラリー（`TabViewModel.RunGalleryMlCommand`）、一覧のツールバー（`TabViewModel.EnhanceSelectionCommand`。画像か動画を1件だけ選んだとき）、ビューアー（`MediaViewerViewModel.RunMlCommand`）にあります。画像はどれも `ImageEnhanceViewModel`（アプリ全体で1件）が進捗と中止を受け持ち、動画の `VideoEnhanceViewModel` と同じ基底（`EnhanceViewModel`）を使います。進行中は、メイン画面の下とビューアーの下に `EnhanceProgressPanel` が段階・割合・中止ボタンを出します（全画面では隠し、操作バーのボタンの割合で見せます）。
+
+画像では `GalleryMlService` を呼び、元画像の向きと透明度を保ったRGBAを LlmChamber の `SuperResolutionSession` へ渡します。推論・モデル取得・タイル処理は NuGet パッケージ `LlmChamber.SuperResolution` が担当し、KirihaはUIとPNG保存を担当します。保存先は元画像と同じフォルダーで、完成後のrenameを上書き禁止で行い、衝突時は連番を付けます。書きかけの場所は動画と同じ `video-enhance/pending.txt` に控えます（[動画の高画質化](video-enhancement.md)）。終了時は変換を中止し、書きかけを消し終わるまで動画と合わせて10秒まで待ちます。ML入力は `ImageDecodeService.TryReadAllBytes` で64 MiB以下のファイルを読み切り、閲覧用の大容量PNG経路は使いません。出力PNGのサイズと推論の画素数に固定の上限は設けず、失敗時は元画像・モデルと例外の詳細をエラーログへ記録します。
 
 64 MiBを超え512 MiB以下のPNGの閲覧には、管理I/Oコールバックを介さないネイティブファイルストリームとSkiaのデコードを使います。別の読み取りハンドルで書換・置換を防いだ上で、PNG署名・IHDR・ファイル長と元画像128 Mi画素・表示16 Mi画素の上限を検証します。回転保存は全体をメモリへ読むため64 MiB未満に限定します。ガンマ・表示用の鮮鋭化・ズームは入力へ焼き込みません。モデルキャッシュは `AppStoragePaths.Directory/ml-super-resolution`、同時処理はアプリ全体で1件です。タブを閉じるとその処理をキャンセルし、選択の変更だけでは開始済み処理を止めません。
 
-AI機能は既定OFFです。設定でONにしたとき、およびONの間にモデルを変更したときに、モデルの取得・検証を `SuperResolutionSession.EnsureModelAsync` に依頼します。準備が成功してからONを永続化してMLボタンを表示し、失敗時はOFFへ戻します。OFF・モデル変更・終了では準備をキャンセルし、古い完了通知からONへ戻らないよう世代を確認します。OFFは進行中の超解像も取り消し、取得済みモデルは保持します。起動時にはモデルを取得しません。演算を別の PC に任せる設定の間は、手元のモデルを用意しません。
+AI機能は既定OFFです。設定でONにしたとき、およびONの間にモデルを変更したときに、モデルの取得・検証を `SuperResolutionSession.EnsureModelAsync` に依頼します。準備が成功してからONを永続化して「高画質化」のボタンを表示し、失敗時はOFFへ戻します。OFF・モデル変更・終了では準備をキャンセルし、古い完了通知からONへ戻らないよう世代を確認します。OFFは進行中の超解像も取り消し、取得済みモデルは保持します。起動時にはモデルを取得しません。演算を別の PC に任せる設定の間は、手元のモデルを用意しません。
 
 「ML適用量」は既定100％で、0％は推論せず通常の4倍補間、1～99％は通常補間とML結果の混合です。アルファを乗算した色で補間・混合し、補間画像を別の全サイズ配列に保持せずML出力を更新します。「ノイズ除去」（既定は「なし」）を選ぶと、推論の前に `ImageDenoiser` で減らします。半分ずつ重ねた32x32の区画を周波数に分けてノイズに近い成分を弱める方法で、強さは動画の `fftdnoiz` の `sigma`（弱4、強8）とそろえています。拡大のモデル自体もざらつきを減らすので、これより強くすると、残ったむらを模様として拡大し、元の絵から離れます（写真での実測）。ざらつきがとても強い画像では、「なし」のほうが元の絵に近くなることもあります。画像だけを使う人に ffmpeg を取得させないよう、Kiriha の中で計算します。適用量で混ぜる通常補間にも、ノイズを除いた画像を使います。透明度は変えず、完全に透明な画素の色も変えません。保存する名前には `-denoise`（強は `-denoise2`）が入ります。
 

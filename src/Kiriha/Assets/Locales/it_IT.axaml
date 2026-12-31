@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Compila i campi obbligatori e controlla il contenuto.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Inserisci un indirizzo e-mail valido.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Le richieste sono troppo ravvicinate. Attendi e riprova.</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">Migliora l’immagine o il video selezionato e salvalo come file separato nella stessa cartella</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Ingrandisci l’immagine selezionata di 4 volte e salvala come PNG separato nella stessa cartella</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Modello ML per la super risoluzione</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Modello di miglioramento immagini</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Inizia da qui. Veloce, per ingrandire foto e immagini web</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Fedele all’originale. Per ritratti e foto da conservare (richiede alcune volte più tempo)</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Bordi e dettagli più nitidi. Per paesaggi e immagini sfocate (richiede alcune volte più tempo)</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparazione dell’immagine per l’ingrandimento…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Funzioni IA</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configura le funzioni che usano l’apprendimento automatico.</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Ingrandimento immagini</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Usa ingrandimento ML</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Miglioramento immagini</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Usa il miglioramento di immagini e video</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Le immagini e i video vengono elaborati su questo PC o sul PC selezionato. Se l’elaborazione avviene su questo PC, attivando la funzione viene scaricato il modello selezionato.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Dimensioni del download</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Disattivato</x:String>
@@ -592,7 +592,7 @@ Scegli la dimensione a cui ridurlo. In entrambi i casi il risultato viene salvat
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Formato di salvataggio</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, senza perdita; richiede VLC o simili)</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Apri un video nella galleria o nel visualizzatore e premi “Migliora”. L’elaborazione avviene sul PC scelto in “PC che esegue l’elaborazione”. Se un PC non mostra l’immagine dell’MP4, servono le “Estensioni video HEVC” dal Microsoft Store.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Apri un video nella galleria o nel visualizzatore, oppure selezionalo nell’elenco, e premi “Migliora” (nella barra degli strumenti per l’elenco). L’elaborazione avviene sul PC scelto in “PC che esegue l’elaborazione”. Se un PC non mostra l’immagine dell’MP4, servono le “Estensioni video HEVC” dal Microsoft Store.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Prestito della GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Presta la GPU di questo PC ad altri PC</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Ingrandisce le immagini e migliora i video per i PC autorizzati mentre Kiriha è in esecuzione. Le immagini ricevute non vengono salvate su file. I video restano in file temporanei solo durante l’elaborazione e poi vengono eliminati. Se Windows Firewall lo chiede, consenti l’accesso.</x:String>

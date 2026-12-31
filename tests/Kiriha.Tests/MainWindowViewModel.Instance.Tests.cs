@@ -630,6 +630,24 @@ public sealed class MainWindowViewModelInstanceTests
     }
 
     [Fact]
+    public async Task 設定のリセットは開いているタブの表示と列も既定に戻す()
+    {
+        using var host = new MainWindowViewModelHost();
+        var vm = host.ViewModel;
+        var (_, tab) = await AddNavigatedTabAsync(host, "reset");
+        tab.ViewMode = ViewMode.List;
+        tab.SetSort(SortKeys.Size, ascending: false);
+        (tab.ShowColCreated, tab.ShowColType) = (true, false);
+
+        vm.ResetSettingsCommand.Execute(null);
+
+        Assert.Equal((ViewMode.Details, SortKeys.Name, true), (tab.ViewMode, tab.SortKey, tab.SortAscendingFlag));
+        Assert.Equal((true, false, true, true), (tab.ShowColModified, tab.ShowColCreated, tab.ShowColType, tab.ShowColSize));
+        var saved = host.LoadSaved();
+        Assert.Equal((true, false, true, true), (saved.ShowColModified, saved.ShowColCreated, saved.ShowColType, saved.ShowColSize));
+    }
+
+    [Fact]
     public async Task 表示方法を覚えていないフォルダーへ移動すると設定した既定の表示方法になる()
     {
         using var host = new MainWindowViewModelHost((settings, _) => settings.DefaultViewMode = nameof(ViewMode.List));

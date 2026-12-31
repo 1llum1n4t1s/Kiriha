@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">請填寫必填欄位並檢查內容。</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">請輸入有效的電子郵件地址。</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">要求過於頻繁，請稍後再試。</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">增強所選影像或影片的畫質，並在同一資料夾中另存為單獨的檔案</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">將選取的影像以超解析度放大 4 倍，並在同一資料夾中另存為 PNG</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML 超解析度模型</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">影像畫質增強模型</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN：不確定就選它。速度快，適合快速放大照片和網路圖片</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN：忠於原圖。適合人像和想要珍藏的照片（耗時為數倍）</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper：輪廓和質感更清晰。適合風景和模糊的影像（耗時為數倍）</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">正在準備要進行超解析度處理的影像…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI 功能</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">設定使用機器學習的功能。</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">影像超解析度</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">使用 ML 超解析度</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">影像畫質增強</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">使用影像和影片畫質增強</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">影像和影片在此電腦或選取的電腦上處理。在此電腦處理時，開啟後會下載選取的模型。</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">下載大小</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">關閉</x:String>
@@ -592,7 +592,7 @@
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">儲存格式</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4（H.265）</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV（FFV1，無損壓縮，需要 VLC 等播放）</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">在圖庫或檢視器中開啟影片，然後按「畫質增強」即可開始。在「執行運算的電腦」中選取的電腦上運算。如果某台電腦播放 MP4 時沒有畫面，需要安裝 Microsoft Store 中的「HEVC 視訊延伸模組」。</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">在圖庫或檢視器中開啟影片，或在清單中選取影片，然後按「畫質增強」（清單對應工具列上的按鈕）即可開始。在「執行運算的電腦」中選取的電腦上運算。如果某台電腦播放 MP4 時沒有畫面，需要安裝 Microsoft Store 中的「HEVC 視訊延伸模組」。</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU 出借</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">將此電腦的 GPU 出借給其他電腦</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">在 Kiriha 執行期間，此電腦會為已允許的電腦進行影像超解析度處理和影片畫質增強。收到的影像不會儲存為檔案。影片僅在處理期間存放於暫存檔，完成後刪除。如果出現 Windows 防火牆提示，請允許存取。</x:String>

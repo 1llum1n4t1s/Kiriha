@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Complete the required fields and check their contents.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Enter a valid email address.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Requests are too close together. Wait a moment and try again.</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">Enhance the selected image or video and save it as a separate file in the same folder</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Upscale the selected image 4× and save it as a separate PNG in the same folder</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML upscaling model</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Image enhancement model</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Start here. Fast, for quickly enlarging photos and web images</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Stays true to the original. For portraits and photos you want to keep (takes several times longer)</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Crisper edges and textures. For landscapes and soft images (takes several times longer)</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Preparing the image for upscaling…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI features</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Configure features that use machine learning.</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Image upscaling</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Use ML upscaling</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Image enhancement</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Use image and video enhancement</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Images and videos are processed on this PC or on the PC you choose. When processing on this PC, turning this on downloads the selected model.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Download size</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Off</x:String>
@@ -592,7 +592,7 @@ Choose the size to shrink to. Either way, the result is saved at about 4K. The l
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Save format</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, lossless; needs VLC or similar)</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Open a video in the gallery or viewer and press “Enhance”. Processing runs on the PC chosen under “PC that does the processing”. If a PC shows no picture for the MP4, it needs “HEVC Video Extensions” from the Microsoft Store.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Open a video in the gallery or viewer, or select one in the file list, and press “Enhance” (on the toolbar for the file list). Processing runs on the PC chosen under “PC that does the processing”. If a PC shows no picture for the MP4, it needs “HEVC Video Extensions” from the Microsoft Store.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU lending</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Lend the GPU of this PC to other PCs</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Upscales images and enhances videos for the PCs you allow while Kiriha is running. Received images are not saved to files. Videos are kept in temporary files only while they are processed, then deleted. If Windows Firewall asks, allow access.</x:String>

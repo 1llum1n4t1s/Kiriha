@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">필수 항목을 입력하고 내용을 확인해 주세요.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">올바른 이메일 주소를 입력해 주세요.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">요청 간격이 너무 짧습니다. 잠시 후 다시 시도해 주세요.</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">선택한 이미지 또는 동영상의 화질을 높여 같은 폴더에 별도 파일로 저장</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">선택한 이미지를 4배 초해상도로 확대하고 같은 폴더에 별도의 PNG로 저장</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML 초해상도 모델</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">이미지 화질 향상 모델</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: 고민된다면 이것. 빠르며 사진과 웹 이미지를 간편하게 확대할 때</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: 원본에 충실합니다. 인물 사진이나 보관할 사진에 (몇 배 더 오래 걸립니다)</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: 윤곽과 질감이 더 또렷합니다. 풍경이나 흐릿한 이미지에 (몇 배 더 오래 걸립니다)</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">초해상도 처리할 이미지를 준비하는 중…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI 기능</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">머신러닝을 사용하는 기능을 설정합니다.</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">이미지 초해상도</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML 초해상도 사용</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">이미지 화질 향상</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">이미지 및 동영상 화질 향상 사용</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">이미지와 동영상은 이 PC 또는 선택한 PC에서 처리됩니다. 이 PC에서 처리하는 경우 켜면 선택한 모델을 다운로드합니다.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">다운로드 크기</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">끔</x:String>
@@ -592,7 +592,7 @@
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">저장 형식</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV(FFV1, 무손실, VLC 등 필요)</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">갤러리나 뷰어에서 동영상을 열고 ‘화질 향상’을 누르면 시작합니다. 연산은 ‘연산할 PC’에서 선택한 PC에서 합니다. MP4의 영상이 나오지 않는 PC에는 Microsoft Store의 ‘HEVC 비디오 확장’이 필요합니다.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">갤러리나 뷰어에서 동영상을 열거나 목록에서 동영상을 선택한 뒤 ‘화질 향상’(목록에서는 도구 모음)을 누르면 시작합니다. 연산은 ‘연산할 PC’에서 선택한 PC에서 합니다. MP4의 영상이 나오지 않는 PC에는 Microsoft Store의 ‘HEVC 비디오 확장’이 필요합니다.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU 대여</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">다른 PC에 이 PC의 GPU 빌려주기</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha가 실행되는 동안 허용한 PC의 초해상도와 동영상 화질 향상을 이 PC에서 처리합니다. 받은 이미지는 파일로 저장하지 않습니다. 동영상은 처리하는 동안만 임시 파일에 두고 끝나면 삭제합니다. Windows 방화벽 확인 창이 나타나면 허용하세요.</x:String>

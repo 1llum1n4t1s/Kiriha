@@ -91,7 +91,8 @@ public partial class MainWindowViewModel
     {
         _mlShutdown = true;
         RemoteMlClient.AddressChanged -= OnMlAddressChanged;
-        VideoEnhanceViewModel.Shared.PropertyChanged -= OnVideoEnhanceChanged;
+        VideoEnhanceViewModel.Shared.PropertyChanged -= OnEnhanceChanged;
+        ImageEnhanceViewModel.Shared.PropertyChanged -= OnEnhanceChanged;
         _mlHost?.Dispose();
         _mlHost = null;
         GalleryMlService.ReleaseRemoteIdentity();

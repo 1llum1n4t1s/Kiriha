@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Lengkapi kolom wajib dan periksa isinya.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Masukkan alamat email yang valid.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Permintaan terlalu berdekatan. Tunggu sebentar lalu coba lagi.</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">Tingkatkan gambar atau video yang dipilih dan simpan sebagai file terpisah di folder yang sama</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Perbesar gambar yang dipilih 4 kali dan simpan sebagai PNG terpisah di folder yang sama</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Model super-resolusi ML</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Model peningkatan gambar</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Mulai dari sini. Cepat, untuk memperbesar foto dan gambar web</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Setia pada gambar asli. Untuk potret dan foto yang ingin disimpan (beberapa kali lebih lama)</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Tepi dan tekstur lebih tajam. Untuk pemandangan dan gambar buram (beberapa kali lebih lama)</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Menyiapkan gambar untuk diperbesar…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Fitur AI</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Atur fitur yang menggunakan pembelajaran mesin.</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Pembesaran gambar</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Gunakan pembesaran ML</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Peningkatan gambar</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Gunakan peningkatan gambar dan video</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Gambar dan video diproses di PC ini atau di PC yang dipilih. Jika diproses di PC ini, mengaktifkannya akan mengunduh model yang dipilih.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Ukuran unduhan</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Mati</x:String>
@@ -592,7 +592,7 @@ Pilih ukuran pengecilan. Keduanya disimpan dalam resolusi sekitar 4K. Makin rend
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Format penyimpanan</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, tanpa kehilangan; perlu VLC atau sejenisnya)</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Buka video di galeri atau penampil, lalu tekan “Tingkatkan”. Pemrosesan dilakukan di PC yang dipilih pada “PC yang memproses”. Jika gambar MP4 tidak muncul di suatu PC, PC itu memerlukan “HEVC Video Extensions” dari Microsoft Store.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Buka video di galeri atau penampil, atau pilih di daftar, lalu tekan “Tingkatkan” (di bilah alat untuk daftar). Pemrosesan dilakukan di PC yang dipilih pada “PC yang memproses”. Jika gambar MP4 tidak muncul di suatu PC, PC itu memerlukan “HEVC Video Extensions” dari Microsoft Store.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Peminjaman GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Pinjamkan GPU PC ini ke PC lain</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Memperbesar gambar dan meningkatkan video untuk PC yang Anda izinkan selama Kiriha berjalan. Gambar yang diterima tidak disimpan ke file. Video disimpan di file sementara hanya selama diproses, lalu dihapus. Jika Windows Firewall bertanya, izinkan akses.</x:String>

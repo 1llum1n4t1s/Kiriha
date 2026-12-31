@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">Заполните обязательные поля и проверьте их содержимое.</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">Введите действительный адрес электронной почты.</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">Запросы отправляются слишком часто. Подождите немного и повторите попытку.</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">Улучшить выбранное изображение или видео и сохранить отдельным файлом в той же папке</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">Увеличить выбранное изображение в 4 раза и сохранить отдельный PNG в той же папке</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Модель ML для увеличения разрешения</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">Модель для улучшения изображений</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: Начните с этой. Быстрая, для фотографий и картинок из интернета</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: Близка к оригиналу. Для портретов и фотографий на память (в несколько раз дольше)</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: Более чёткие контуры и текстуры. Для пейзажей и размытых изображений (в несколько раз дольше)</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">Подготовка изображения к увеличению…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">Функции ИИ</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">Настройка функций машинного обучения.</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Увеличение изображений</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Использовать увеличение с ML</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">Улучшение изображений</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">Использовать улучшение изображений и видео</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">Изображения и видео обрабатываются на этом ПК или на выбранном ПК. При обработке на этом ПК после включения выбранная модель будет загружена.</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">Размер загрузки</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">Выкл.</x:String>
@@ -592,7 +592,7 @@
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">Формат сохранения</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, без потерь; нужен VLC или подобная программа)</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Откройте видео в галерее или просмотрщике и нажмите «Улучшить». Обработка выполняется на ПК, выбранном в разделе «ПК для вычислений». Если на ПК нет изображения в MP4, установите «Расширения для видео HEVC» из Microsoft Store.</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">Откройте видео в галерее или просмотрщике либо выберите его в списке и нажмите «Улучшить» (для списка — на панели инструментов). Обработка выполняется на ПК, выбранном в разделе «ПК для вычислений». Если на ПК нет изображения в MP4, установите «Расширения для видео HEVC» из Microsoft Store.</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">Предоставление GPU</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">Предоставлять GPU этого ПК другим ПК</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Увеличивает изображения и улучшает видео для разрешённых ПК, пока работает Kiriha. Полученные изображения не сохраняются в файлы. Видео хранятся во временных файлах только во время обработки, затем удаляются. Если брандмауэр Windows запросит подтверждение, разрешите доступ.</x:String>

@@ -1,3 +1,4 @@
+using Kiriha.Models;
 using Avalonia.Input;
 using Kiriha.Controls;
 using Kiriha.Services;
@@ -143,5 +144,17 @@ public sealed class MainWindowSharedPathRuleTests : IDisposable
         Assert.Equal(MainWindow.BookmarkOpenAction.Navigate, MainWindow.PlanBookmarkOpen(root + @"\a", launch: true).Action);
         Assert.Equal(MainWindow.BookmarkOpenAction.Ignore, MainWindow.PlanBookmarkOpen(root + @"\a", launch: false).Action);
         Assert.Equal(1, attempts);
+    }
+
+    [Fact]
+    public void まとめて選ぶ行は一覧にあるものだけを元の順で返す()
+    {
+        static FileSystemEntry Row(string name) => new() { Name = name, DisplayName = name, FullPath = @"C:\" + name, IsDirectory = false };
+        var (a, b, c, removed) = (Row("a"), Row("b"), Row("c"), Row("removed"));
+
+        var (present, indices) = MainWindow.LocateEntries([a, b, c], [c, removed, a]);
+
+        Assert.Equal([c, a], present);
+        Assert.Equal([0, 2], indices);
     }
 }

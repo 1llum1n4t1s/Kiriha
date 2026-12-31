@@ -54,19 +54,25 @@ internal static partial class VideoEnhanceService
         lock (StateLock) _job?.Cancel();
     }
 
-    /// <summary>終了時に、ffmpeg を止めて書きかけのファイルを消すまで待つ。</summary>
+    private static long? _shutdownStarted;
+
+    /// <summary>終了時に、動画と画像の変換を止めて書きかけのファイルを消すまで待つ。続けて呼ばれても、待つのは合わせて 10 秒まで。</summary>
     public static void Shutdown()
     {
         Task running;
+        TimeSpan elapsed;
         lock (StateLock)
         {
+            elapsed = Stopwatch.GetElapsedTime(_shutdownStarted ??= Stopwatch.GetTimestamp());
             _job?.Cancel();
             foreach (var (cancellation, _) in Served.ToArray()) cancellation.Cancel();
-            running = Task.WhenAll([_running, .. Served.Select(item => item.Work)]);
+            running = Task.WhenAll([_running, GalleryMlService.CancelForShutdown(), .. Served.Select(item => item.Work)]);
         }
 
-        try { running.Wait(TimeSpan.FromSeconds(10)); }
+        var remaining = TimeSpan.FromSeconds(10) - elapsed;
+        try { running.Wait(remaining > TimeSpan.Zero ? remaining : TimeSpan.Zero); }
         catch (AggregateException) { }
+        if (running.IsCompleted) lock (StateLock) _shutdownStarted = null;
     }
 
     /// <summary>必要なファイルを取得して検証する。</summary>
@@ -554,7 +560,6 @@ internal static partial class VideoEnhanceService
             }
             else
             {
-                // GPU が計算している間に、次のコマの読み取りと準備を進める。
                 reader.Start(spare);
                 var current = plan.Scale == 1 ? input.Pixels : upscaled;
                 var hasMiddle = false;
@@ -636,16 +641,12 @@ internal static partial class VideoEnhanceService
         if (info.Interlaced) filters.Append("bwdif=mode=send_frame:deint=all,");
         if (plan.Denoise != MlDenoise.None)
         {
-            // 縮小で消える細かいノイズに時間をかけないよう、先に縮小する。RGB にすると効きが弱いので YUV のまま除き、
-            // 色の解像度が縮小で半分にならないよう 4:4:4 にする。
             if (plan.ShrunkFrom is not null)
             {
                 filters.Append($"scale=w={info.Width}:h={info.Height}:flags=lanczos+accurate_rnd+full_chroma_int+full_chroma_inp,");
                 if (!info.IsRgb) filters.Append(info.BitDepth == 8 ? "format=yuv444p," : $"format=yuv444p{info.BitDepth}le,");
             }
 
-            // fftdnoiz は、ほかで使われていないコマを直接書き換えながら並列に読むので、同じコマでも結果が揺れ、同じ絵を飛ばせなくなる。
-            // scdet は前のコマを持ち続けるだけで画素を変えず、直接の書き換えを防ぐ。
             filters.Append("scdet,").Append(plan.Denoise == MlDenoise.Strong ? "fftdnoiz=sigma=8," : "fftdnoiz=sigma=4,");
         }
 
@@ -789,7 +790,7 @@ internal static partial class VideoEnhanceService
     private static readonly HashSet<string> ActiveTemporaries = [];
 
     /// <summary>
-    /// 書きかけの動画。場所を控えておき、破棄すると消す。強制終了で数十 GB のファイルが残ったとき、次の起動で消すため。
+    /// 書きかけの動画か画像。場所を控えておき、破棄すると消す。強制終了で数十 GB のファイルが残ったとき、次の起動で消すため。
     /// 同じドライブ文字に別の USB が挿さっていても見分けられるよう、「ボリュームの番号|パス」の形で控える。
     /// </summary>
     internal sealed class TemporaryFile : IDisposable
@@ -857,7 +858,7 @@ internal static partial class VideoEnhanceService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            Logger.Log($"変換中の動画の場所を控えられませんでした: {ex.Message}", LogLevel.Warning);
+            Logger.Log($"変換中のファイルの場所を控えられませんでした: {ex.Message}", LogLevel.Warning);
         }
     }
 
@@ -876,13 +877,13 @@ internal static partial class VideoEnhanceService
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
             NetworkAuthenticationError.RecordAccessDenial(path, ex);
-            Logger.Log($"書きかけの動画を削除できませんでした: {ex.Message}", LogLevel.Warning);
+            Logger.Log($"書きかけのファイルを削除できませんでした: {ex.Message}", LogLevel.Warning);
             return ex is DirectoryNotFoundException && NetworkAuthenticationError.GetAccessRoot(path) is null
                 && Directory.Exists(Path.GetPathRoot(path));
         }
     }
 
-    /// <summary>前回の強制終了などで残った、書きかけの動画を消す。</summary>
+    /// <summary>前回の強制終了などで残った、書きかけの動画と画像を消す。</summary>
     internal static void CleanLeftover()
     {
         try
@@ -911,7 +912,7 @@ internal static partial class VideoEnhanceService
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
         {
-            Logger.Log($"前回の書きかけの動画を片付けられませんでした: {ex.Message}", LogLevel.Warning);
+            Logger.Log($"前回の書きかけのファイルを片付けられませんでした: {ex.Message}", LogLevel.Warning);
         }
     }
 

@@ -476,9 +476,9 @@
   <x:String x:Key="Text.Support.InvalidFields" xml:space="preserve">आवश्यकस्थानानि पूरयित्वा विवरणं परीक्षताम्।</x:String>
   <x:String x:Key="Text.Support.InvalidEmail" xml:space="preserve">मान्यं विद्युत्पत्रसङ्केतं लिखतु।</x:String>
   <x:String x:Key="Text.Support.TooSoon" xml:space="preserve">प्रार्थनाः अतिशीघ्रं प्रेषिताः। क्षणं प्रतीक्ष्य पुनः प्रयतताम्।</x:String>
-  <x:String x:Key="Text.Gallery.Ml" xml:space="preserve">ML</x:String>
+  <x:String x:Key="Text.Command.EnhanceTip" xml:space="preserve">चितं चित्रं चलच्चित्रं वा उत्कृष्य तस्मिन्नेव सञ्चये पृथक् सञ्चिकारूपेण रक्षतु</x:String>
   <x:String x:Key="Text.Gallery.MlTip" xml:space="preserve">चितं चित्रं चतुर्गुणं वर्धयित्वा तस्मिन्नेव सञ्चये पृथक् PNG रूपेण रक्षतु</x:String>
-  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">ML उच्चविभेदनप्रतिमानम्</x:String>
+  <x:String x:Key="Text.Settings.MlModel" xml:space="preserve">चित्रोत्कर्षणस्य प्रतिमानम्</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealEsrgan" xml:space="preserve">Real-ESRGAN: इतः आरभ्यताम्। शीघ्रम्, छायाचित्राणां जालचित्राणां च वर्धनाय</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGan" xml:space="preserve">Real-HAT-GAN: मूलचित्रस्य अनुरूपम्। जनानां चित्रेभ्यः रक्षणीयचित्रेभ्यः च (बहुगुणः समयः अपेक्षितः)</x:String>
   <x:String x:Key="Text.Settings.MlModelHint.RealHatGanSharper" xml:space="preserve">Real-HAT-GAN Sharper: स्पष्टतराः रेखाः पृष्ठरचनाः च। भूदृश्येभ्यः अस्पष्टचित्रेभ्यः च (बहुगुणः समयः अपेक्षितः)</x:String>
@@ -492,8 +492,8 @@
   <x:String x:Key="Text.Status.MlPreparing" xml:space="preserve">चित्रवर्धनाय चित्रं सज्जीक्रियते…</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai" xml:space="preserve">AI सुविधाः</x:String>
   <x:String x:Key="Text.Settings.Tab.Ai.Subtitle" xml:space="preserve">यन्त्राधिगमयुक्ताः सुविधाः विन्यस्यन्ताम्।</x:String>
-  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">चित्रस्य उच्चविभेदनम्</x:String>
-  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">ML चित्रवर्धनं प्रयोजयतु</x:String>
+  <x:String x:Key="Text.Settings.MlFeature" xml:space="preserve">चित्रोत्कर्षणम्</x:String>
+  <x:String x:Key="Text.Settings.MlEnable" xml:space="preserve">चित्राणां चलचित्राणां च उत्कर्षणं प्रयोजयतु</x:String>
   <x:String x:Key="Text.Settings.MlPrivacy" xml:space="preserve">चित्राणि चलचित्राणि च अस्मिन् PC मध्ये अथवा चिते PC मध्ये संसाध्यन्ते। अस्मिन् PC मध्ये संसाधने सति सक्रियकरणे चितं प्रतिमानम् अवतार्यते।</x:String>
   <x:String x:Key="Text.Settings.MlDownloadSize" xml:space="preserve">अवतरणपरिमाणम्</x:String>
   <x:String x:Key="Text.Settings.MlOff" xml:space="preserve">निष्क्रियम्</x:String>
@@ -592,7 +592,7 @@
   <x:String x:Key="Text.Settings.VideoFormat" xml:space="preserve">रक्षणप्रारूपम्</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Mp4" xml:space="preserve">MP4 (H.265)</x:String>
   <x:String x:Key="Text.Settings.VideoFormat.Lossless" xml:space="preserve">MKV (FFV1, हानिरहितम्; VLC इत्यादिकम् आवश्यकम्)</x:String>
-  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">चित्रशालायां दर्शके वा चलचित्रम् उद्घाट्य “उत्कर्षयतु” इति नुदतु। गणना “संसाधनं कुर्वत् PC” इत्यत्र चिते सङ्गणके भवति। यस्मिन् PC मध्ये MP4 इत्यस्य चित्रं न दृश्यते, तत्र Microsoft Store इत्यतः “HEVC Video Extensions” आवश्यकम्।</x:String>
+  <x:String x:Key="Text.Settings.VideoHint" xml:space="preserve">चित्रशालायां दर्शके वा चलचित्रम् उद्घाट्य, सूच्यां वा चित्वा, “उत्कर्षयतु” इति नुदतु (सूच्याः कृते साधनपट्टिकायाम्)। गणना “संसाधनं कुर्वत् PC” इत्यत्र चिते सङ्गणके भवति। यस्मिन् PC मध्ये MP4 इत्यस्य चित्रं न दृश्यते, तत्र Microsoft Store इत्यतः “HEVC Video Extensions” आवश्यकम्।</x:String>
   <x:String x:Key="Text.Settings.MlLend" xml:space="preserve">GPU-दानम्</x:String>
   <x:String x:Key="Text.Settings.MlLendEnable" xml:space="preserve">अस्य PC इत्यस्य GPU अन्येभ्यः PC इत्येभ्यः ददातु</x:String>
   <x:String x:Key="Text.Settings.MlLendHint" xml:space="preserve">Kiriha चलति तावत् अनुमतानां PC इत्येषां चित्राणि वर्धयति चलचित्राणि च उत्कर्षयति। प्राप्तानि चित्राणि सञ्चिकासु न रक्ष्यन्ते। चलचित्राणि संसाधनकाले एव अस्थायिसञ्चिकासु तिष्ठन्ति, ततः अपास्यन्ते। Windows Firewall पृच्छति चेत् प्रवेशम् अनुमन्यताम्।</x:String>

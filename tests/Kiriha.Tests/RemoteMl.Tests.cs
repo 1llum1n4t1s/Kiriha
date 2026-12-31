@@ -563,6 +563,46 @@ public sealed class RemoteMlTests : IDisposable
     }
 
     [Fact]
+    public async Task 任せている間は書きかけの場所を控え終了の中止で残さず片付ける()
+    {
+        using var storage = new AppStorageScope();
+        var folder = _directory.Combine("pending");
+        Directory.CreateDirectory(folder);
+        var source = Path.Combine(folder, "photo.png");
+        await File.WriteAllBytesAsync(source, Png(3, 2));
+        var identity = GalleryMlService.GetRemoteIdentity();
+        var computing = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var host = StartHost(async (_, _, _, _, _, token) =>
+        {
+            computing.TrySetResult();
+            await Task.Delay(Timeout.Infinite, token);
+            return [];
+        }, isAllowed: id => id == identity.Id);
+        GalleryMlService.Remote = PeerOf(host);
+        GalleryMlService.Enabled = true;
+        try
+        {
+            var pending = Path.Combine(VideoEnhanceFiles.Directory, "pending.txt");
+            var running = GalleryMlService.RunAsync(source, "RealEsrgan", null, CancellationToken.None);
+            await computing.Task.WaitAsync(Limit);
+            Assert.Contains(folder, Assert.Single(File.ReadAllLines(pending)), StringComparison.OrdinalIgnoreCase);
+
+            var stopping = GalleryMlService.CancelForShutdown();
+
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => stopping.WaitAsync(Limit));
+            Assert.False(File.Exists(pending));
+            Assert.Equal([source], Directory.GetFiles(folder));
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running);
+        }
+        finally
+        {
+            GalleryMlService.Enabled = false;
+            GalleryMlService.Remote = null;
+            GalleryMlService.ReleaseRemoteIdentity();
+        }
+    }
+
+    [Fact]
     public async Task 別のPCに貸している間の自分の超解像は順番を待つ()
     {
         using var storage = new AppStorageScope();

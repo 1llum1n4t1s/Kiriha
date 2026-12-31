@@ -309,13 +309,7 @@ public partial class MainWindow
                 {
                     Text = LocalizationService.Text("Text.Common.AddToBookmarks"),
                     Glyph = GlyphFavorite,
-                    Invoke = () =>
-                    {
-                        foreach (var path in paths)
-                        {
-                            vm.AddBookmark(path);
-                        }
-                    },
+                    Invoke = () => vm.AddBookmarks(paths),
                 });
             }
 
@@ -424,7 +418,8 @@ public partial class MainWindow
 
         if (isDirectory)
         {
-            target.ViewModel.SelectedTab?.NavigateTo(path);
+            if (target.ViewModel.SelectedTab is { IsSettingsTab: true }) target.ViewModel.OpenInNewTab(path);
+            else target.ViewModel.SelectedTab?.NavigateTo(path);
             return;
         }
 

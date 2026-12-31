@@ -6,20 +6,13 @@ using Kiriha.Services;
 namespace Kiriha.Views;
 
 /// <summary>確認ダイアログの部品。<see cref="Confirmed"/> は OK を押したときだけ true になる。</summary>
-internal sealed class ConfirmDialogParts(ThemedDialogWindow dialog, Button ok, Button cancel, Button? alternative)
+internal sealed class ConfirmDialogParts(ThemedDialogWindow dialog)
 {
     public ThemedDialogWindow Dialog { get; } = dialog;
 
-    public Button Ok { get; } = ok;
-
-    public Button Cancel { get; } = cancel;
-
-    /// <summary>OK の隣に出す、もう 1 つの選択肢。</summary>
-    public Button? Alternative { get; } = alternative;
-
     public bool Confirmed { get; set; }
 
-    /// <summary><see cref="Alternative"/> を押したか。</summary>
+    /// <summary>OK の隣に出す、もう 1 つの選択肢を押したか。</summary>
     public bool AlternativeChosen { get; set; }
 }
 
@@ -85,7 +78,7 @@ internal static class ConfirmDialog
             DialogContent = new TextBlock { Text = message, FontSize = 14, TextWrapping = TextWrapping.Wrap },
             DialogActions = buttons,
         };
-        var parts = new ConfirmDialogParts(dialog, ok, cancel, alternative);
+        var parts = new ConfirmDialogParts(dialog);
         ok.Click += (_, _) => { parts.Confirmed = true; dialog.Close(); };
         cancel.Click += (_, _) => dialog.Close();
         if (alternative is not null)

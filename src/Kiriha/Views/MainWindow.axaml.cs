@@ -71,6 +71,9 @@ public partial class MainWindow : Window
     private bool _dragInProgress;
     private readonly HashSet<ListBox> _bulkSelectionLists = [];
     private readonly Dictionary<Control, (TabViewModel Tab, bool Visible)> _thumbnailViewportControls = [];
+
+    /// <summary><see cref="_thumbnailViewportControls"/> にある行のタブごとの数。0 と 1 の境目だけで購読と解除をする。</summary>
+    private readonly Dictionary<TabViewModel, int> _thumbnailViewportCounts = [];
     private ListBox? _marqueeListBox;
     private Visual? _marqueeSurface;
     private IPointer? _marqueePointer;
@@ -79,6 +82,7 @@ public partial class MainWindow : Window
     /// <summary>直前の PointerMoved で適用したマーキー選択集合。同一なら全件走査と選択適用を省略する。</summary>
     private HashSet<FileSystemEntry>? _lastMarqueeSelected;
     private Dictionary<FileSystemEntry, int>? _marqueeDisplayOrder;
+    private int _marqueeEntriesVersion;
     private readonly Dictionary<FileSystemEntry, Rect> _marqueeKnownItemBounds = [];
     private Point _marqueeStartPoint;
     private Point _marqueeStartContentPoint;
@@ -2079,7 +2083,7 @@ public partial class MainWindow : Window
         OpenSidebarLink(link, tab);
     }
 
-    private static void OpenSidebarLink(SidebarLink link, TabViewModel tab)
+    private void OpenSidebarLink(SidebarLink link, TabViewModel tab)
     {
         if (link.IsFile)
         {
@@ -2090,6 +2094,7 @@ public partial class MainWindow : Window
             catch (Exception ex)
             {
                 Logger.LogException($"最近使用したファイルを開けませんでした: {link.Path}", ex);
+                ReportOpenFailure(ex);
             }
 
             return;
@@ -2105,6 +2110,7 @@ public partial class MainWindow : Window
             catch (Exception ex)
             {
                 Logger.LogException($"シェル項目を開けませんでした: {link.Path}", ex);
+                ReportOpenFailure(ex);
             }
 
             return;
@@ -2181,8 +2187,10 @@ public partial class MainWindow : Window
                 Text = LocalizationService.Text("Text.Common.Open"),
                 Glyph = GlyphOpen,
                 IsDefault = true,
-                Invoke = () => TrustedProcessLauncher.Start("explorer.exe", [link.Path],
-                    Environment.GetFolderPath(Environment.SpecialFolder.UserProfile)),
+                Invoke = () =>
+                {
+                    if (vm.SelectedTab is { } tab) OpenSidebarLink(link, tab);
+                },
             });
             entries.Add(new ExplorerMenuEntry
             {
@@ -2318,6 +2326,7 @@ public partial class MainWindow : Window
                 ShowAtRow(listItem, list, screen => ShowQuickAccessMenu(list, link, vm, screen, false));
                 return true;
             case TabViewModel tab:
+                vm.SelectedTab = tab;
                 ShowAtRow(listItem, list, screen => ShowTabContextMenu(list, tab, vm, screen, false));
                 return true;
             default:
@@ -2595,7 +2604,7 @@ public partial class MainWindow : Window
     }
 
     /// <summary>お気に入りに登録されたファイルを関連付けアプリで開く（サイドバーの最近使用したファイルと同じ扱い）。</summary>
-    private static void OpenBookmarkFile(string path)
+    private void OpenBookmarkFile(string path)
     {
         try
         {
@@ -2604,7 +2613,13 @@ public partial class MainWindow : Window
         catch (Exception ex)
         {
             Logger.LogException($"お気に入りのファイルを開けませんでした: {path}", ex);
+            ReportOpenFailure(ex);
         }
+    }
+
+    private void ReportOpenFailure(Exception ex)
+    {
+        if (ViewModel is { } vm) ReportPathFailure(vm, "Text.Common.Open", "Text.Launch.Failed", ex.Message);
     }
 
     /// <summary>お気に入り項目のクリック後の選択解除と、中クリック / 右クリック。</summary>
@@ -4317,6 +4332,7 @@ public partial class MainWindow : Window
         _marqueePointer = e.Pointer;
         _marqueeModifiers = e.KeyModifiers;
         _marqueeSelectionBaseline = [.. GetSelectedEntries(listBox)];
+        _marqueeEntriesVersion = (listBox.DataContext as TabViewModel)?.EntriesVersion ?? 0;
         _marqueeDisplayOrder = null;
 
         if (GetMarqueeSurfaceBounds() is not { } surfaceBounds)
@@ -4378,6 +4394,12 @@ public partial class MainWindow : Window
         if (listBox.ItemsPanelRoot is not { } itemsPanel)
         {
             return;
+        }
+
+        if (listBox.DataContext is TabViewModel marqueeTab && marqueeTab.EntriesVersion != _marqueeEntriesVersion)
+        {
+            _marqueeEntriesVersion = marqueeTab.EntriesVersion;
+            ForgetMissingMarqueeEntries(marqueeTab.Entries);
         }
 
         var visualStart = itemsPanel.TranslatePoint(_marqueeStartContentPoint, FileSelectionOverlay)
@@ -4445,6 +4467,20 @@ public partial class MainWindow : Window
             ? selected.OrderBy(entry => displayOrder.GetValueOrDefault(entry, int.MaxValue))
             : selected;
         ApplyBulkSelection(listBox, ordered);
+    }
+
+    /// <summary>範囲選択の途中で一覧が変わったとき、無くなった行を控えから外す。画面の外の行の位置は残す。</summary>
+    private void ForgetMissingMarqueeEntries(IEnumerable<FileSystemEntry> entries)
+    {
+        var present = new HashSet<FileSystemEntry>(entries);
+        _marqueeSelectionBaseline.IntersectWith(present);
+        foreach (var entry in _marqueeKnownItemBounds.Keys.Where(entry => !present.Contains(entry)).ToList())
+        {
+            _marqueeKnownItemBounds.Remove(entry);
+        }
+
+        _marqueeDisplayOrder = null;
+        _lastMarqueeSelected = null;
     }
 
     private void UpdateMarqueeAutoScroll(Point current)
@@ -5844,9 +5880,11 @@ public partial class MainWindow : Window
             ClearThumbnailViewport(control);
         }
 
-        if (!_thumbnailViewportControls.Values.Any(value => ReferenceEquals(value.Tab, tab)))
+        if (!_thumbnailViewportControls.ContainsKey(control))
         {
-            tab.ThumbnailViewportResetRequested += ThumbnailViewport_ResetRequested;
+            var count = _thumbnailViewportCounts.GetValueOrDefault(tab);
+            _thumbnailViewportCounts[tab] = count + 1;
+            if (count == 0) tab.ThumbnailViewportResetRequested += ThumbnailViewport_ResetRequested;
         }
 
         visible &= control.IsVisible && list.IsVisible;
@@ -5867,8 +5905,9 @@ public partial class MainWindow : Window
         }
 
         previous.Tab.ClearThumbnailViewport(control);
-        if (!_thumbnailViewportControls.Values.Any(value => ReferenceEquals(value.Tab, previous.Tab)))
+        if (--_thumbnailViewportCounts[previous.Tab] == 0)
         {
+            _thumbnailViewportCounts.Remove(previous.Tab);
             previous.Tab.ThumbnailViewportResetRequested -= ThumbnailViewport_ResetRequested;
         }
     }
@@ -5890,6 +5929,23 @@ public partial class MainWindow : Window
                 }
             }
         }, DispatcherPriority.Background);
+    }
+
+    /// <summary>選ぶ行のうち一覧にあるものだけを元の順で返し、昇順の位置も返す。</summary>
+    internal static (List<FileSystemEntry> Present, List<int> Indices) LocateEntries(
+        IReadOnlyList<FileSystemEntry> source, List<FileSystemEntry> requested)
+    {
+        if (requested.Count == 0) return ([], []);
+        var indexOf = new Dictionary<FileSystemEntry, int>(source.Count);
+        for (var i = 0; i < source.Count; i++)
+        {
+            indexOf.TryAdd(source[i], i);
+        }
+
+        var present = requested.Where(indexOf.ContainsKey).ToList();
+        var indices = present.ConvertAll(entry => indexOf[entry]);
+        indices.Sort();
+        return (present, indices);
     }
 
     /// <summary>
@@ -5914,26 +5970,8 @@ public partial class MainWindow : Window
                      ?? (list.DataContext as TabViewModel)?.Entries;
         if (source is null) return;
 
-        var materialized = entries.ToList();
-        var indices = new List<int>(materialized.Count);
-        if (materialized.Count > 0)
-        {
-            var indexOf = new Dictionary<FileSystemEntry, int>(source.Count);
-            for (var i = 0; i < source.Count; i++)
-            {
-                indexOf.TryAdd(source[i], i);
-            }
-
-            foreach (var entry in materialized)
-            {
-                if (indexOf.TryGetValue(entry, out var index))
-                {
-                    indices.Add(index);
-                }
-            }
-
-            indices.Sort();
-        }
+        var requested = entries.ToList();
+        var (present, indices) = LocateEntries(source, requested);
 
         _bulkSelectionLists.Add(list);
         try
@@ -5967,8 +6005,8 @@ public partial class MainWindow : Window
 
         if (list.IsVisible && list.DataContext is TabViewModel tab)
         {
-            tab.SetSelection(materialized);
-            if (materialized.Count == 0)
+            tab.SetSelection(present);
+            if (requested.Count == 0)
             {
                 tab.NoteUserClearedSelection();
             }

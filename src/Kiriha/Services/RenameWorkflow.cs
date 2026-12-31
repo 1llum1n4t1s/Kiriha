@@ -20,6 +20,18 @@ internal sealed record RenameOutcome(
 /// <summary>ファイル・フォルダーの改名の実行部分。入力の検査と存在確認、状態表示は呼び出し側が行う。</summary>
 internal static class RenameWorkflow
 {
+    /// <summary>
+    /// 入力された名前を、Windows が実際に付ける名前（前後の空白と、末尾の点を除いたもの）にする。変えなくてよければ null。
+    /// 末尾の点を残したまま既存の項目を探すと、自分自身を同名の別の項目と取り違える。
+    /// </summary>
+    public static string? NormalizeNewName(string input, string currentName)
+    {
+        var name = input.Trim();
+        if (input == currentName || name == currentName) return null;
+        name = name.TrimEnd('.', ' ');
+        return name.Length == 0 || name == currentName ? null : name;
+    }
+
     /// <summary>大文字・小文字だけの変更か。同じ実体を指すため、移動先の存在確認はできない。</summary>
     public static bool IsCaseOnly(string path, string newPath)
         => string.Equals(path, newPath, StringComparison.OrdinalIgnoreCase);

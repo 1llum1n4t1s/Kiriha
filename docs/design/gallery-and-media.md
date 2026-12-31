@@ -14,7 +14,7 @@
 
 ## ML超解像
 
-ギャラリーの「ML」は `LlmChamber.SuperResolution` で超解像し、元画像と同じフォルダーへ PNG を保存します。AI機能は既定OFFで、登録した別の PC に演算を任せることもできます。入力の上限、大容量PNGの閲覧、モデル準備、通信は [ML超解像](ml-super-resolution.md) を参照してください。
+画像の「高画質化」は `LlmChamber.SuperResolution` で超解像し、元画像と同じフォルダーへ PNG を保存します。AI機能は既定OFFで、登録した別の PC に演算を任せることもできます。入力の上限、大容量PNGの閲覧、モデル準備、通信は [ML超解像](ml-super-resolution.md) を参照してください。
 
 ## 動画の高画質化
 

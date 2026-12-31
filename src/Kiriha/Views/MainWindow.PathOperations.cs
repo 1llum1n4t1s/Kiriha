@@ -171,17 +171,18 @@ public partial class MainWindow
         }
 
         var newName = await PromptTextAsync(LocalizationService.Text("Text.Command.Rename"), oldName);
-        if (newName is null || newName == oldName)
+        if (newName is null)
         {
             return;
         }
 
-        newName = newName.Trim();
-        var dir = Path.GetDirectoryName(path);
-        if (newName.Length == 0 || newName == oldName || dir is null)
+        if (RenameWorkflow.NormalizeNewName(newName, oldName) is not { } normalized
+            || Path.GetDirectoryName(path) is not { } dir)
         {
             return;
         }
+
+        newName = normalized;
 
         if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {

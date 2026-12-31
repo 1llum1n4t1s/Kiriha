@@ -231,18 +231,17 @@ internal static partial class ProcessLockService
                 return [];
             }
 
-            uint procInfoNeeded = 0;
             uint procInfoCount = 0;
-            hr = RmGetList(sessionHandle, out procInfoNeeded, ref procInfoCount, null, out _);
-            if ((hr != ErrorSuccess && hr != ErrorMoreData) || procInfoNeeded == 0)
+            RmProcessInfo[]? processInfo = null;
+            hr = RmGetList(sessionHandle, out var procInfoNeeded, ref procInfoCount, null, out _);
+            for (var attempt = 0; hr == ErrorMoreData && attempt < 4; attempt++)
             {
-                return [];
+                processInfo = new RmProcessInfo[procInfoNeeded];
+                procInfoCount = procInfoNeeded;
+                hr = RmGetList(sessionHandle, out procInfoNeeded, ref procInfoCount, processInfo, out _);
             }
 
-            var processInfo = new RmProcessInfo[procInfoNeeded];
-            procInfoCount = procInfoNeeded;
-            hr = RmGetList(sessionHandle, out procInfoNeeded, ref procInfoCount, processInfo, out _);
-            if (hr != ErrorSuccess)
+            if (hr != ErrorSuccess || processInfo is null)
             {
                 return [];
             }

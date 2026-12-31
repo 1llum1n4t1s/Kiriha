@@ -1,3 +1,4 @@
+using Microsoft.ML.OnnxRuntime;
 using Kiriha.Services;
 using Kiriha.ViewModels;
 using Xunit;
@@ -454,7 +455,6 @@ public sealed class VideoEnhanceTests : IDisposable
     public void モデルの出力は面積の平均で4分の3にして受け取れる()
     {
         using var session = new VideoModelSession(CreateIdentityModel(), gpu: false, scale: 3);
-        // R は横、G は縦に値が増え、B は一定。
         var input = new float[3 * 4 * 8];
         for (var y = 0; y < 4; y++)
         for (var x = 0; x < 8; x++)
@@ -474,9 +474,59 @@ public sealed class VideoEnhanceTests : IDisposable
         Assert.Equal(expected, result);
     }
 
+    [Fact]
+    public void 参照する位置の表を分けて集めても結果は変わらない()
+    {
+        var path = CreateGridSampleModel();
+        var model = VideoModelSession.SplitGridSamples(File.ReadAllBytes(path));
+        const int width = 4, height = 8;
+        var image = Enumerable.Range(0, width * height).Select(value => (float)value).ToArray();
+        var grid = new float[width * height * 2];
+        for (var y = 0; y < height; y++)
+        for (var x = 0; x < width; x++)
+        {
+            grid[(y * width + x) * 2] = 1f - 2f * x / (width - 1);
+            grid[(y * width + x) * 2 + 1] = 1f - 2f * y / (height - 1);
+        }
+
+        using var session = new InferenceSession(model);
+        using var imageValue = OrtValue.CreateTensorValueFromMemory(image, [1, 1, height, width]);
+        using var gridValue = OrtValue.CreateTensorValueFromMemory(grid, [1, height, width, 2]);
+        using var options = new RunOptions();
+        using var results = session.Run(options, ["image", "grid"], [imageValue, gridValue], ["output"]);
+
+        Assert.Equal(VideoModelSession.GridParts, CountText(model, "GridSample"));
+        Assert.Equal(1, CountText(File.ReadAllBytes(path), "GridSample"));
+        Assert.Equal(image.Reverse(), results[0].GetTensorDataAsSpan<float>().ToArray().Select(value => MathF.Round(value, 3)));
+
+        static int CountText(byte[] data, string text) => System.Text.Encoding.Latin1.GetString(data).Split(text).Length - 1;
+    }
+
+    /// <summary>image を grid の位置で読んで output に出すだけのモデル（opset 16、align_corners = 1）。</summary>
+    private string CreateGridSampleModel()
+    {
+        byte[] tensor = [.. VideoModelSession.Field(2, VideoModelSession.Field(1, [0x08, 1]))];
+        byte[] model =
+        [
+            0x08, 8, .. VideoModelSession.Field(8, [0x10, 16]),
+            .. VideoModelSession.Field(7,
+            [
+                .. VideoModelSession.Field(1, [.. VideoModelSession.Field(1, "image"u8), .. VideoModelSession.Field(1, "grid"u8),
+                    .. VideoModelSession.Field(2, "output"u8), .. VideoModelSession.Field(3, "sample"u8), .. VideoModelSession.Field(4, "GridSample"u8),
+                    .. VideoModelSession.Field(5, [.. VideoModelSession.Field(1, "align_corners"u8), 0x18, 1, 0xA0, 1, 2])]),
+                .. VideoModelSession.Field(2, "graph"u8),
+                .. VideoModelSession.Field(11, [.. VideoModelSession.Field(1, "image"u8), .. tensor]),
+                .. VideoModelSession.Field(11, [.. VideoModelSession.Field(1, "grid"u8), .. tensor]),
+                .. VideoModelSession.Field(12, [.. VideoModelSession.Field(1, "output"u8), .. tensor]),
+            ]),
+        ];
+        var path = Path.Combine(_root, "grid.onnx");
+        File.WriteAllBytes(path, model);
+        return path;
+    }
+
     private string CreateIdentityModel()
     {
-        // 入力 input をそのまま output に出すだけのモデル（ir_version 8、opset 13）。
         byte[] tensor = [.. VideoModelSession.Field(2, VideoModelSession.Field(1, [0x08, 1]))];
         byte[] model =
         [

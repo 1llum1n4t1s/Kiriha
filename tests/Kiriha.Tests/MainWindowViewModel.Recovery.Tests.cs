@@ -386,6 +386,33 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         Assert.Equal("", vm.FolderViewResetMessage);
     }
 
+    [Fact]
+    public void 言語を変えると新規作成の項目の入力エラーを消す()
+    {
+        using var host = new MainWindowViewModelHost();
+        var vm = host.ViewModel;
+        vm.NewFileItemError = "error";
+
+        typeof(MainWindowViewModel)
+            .GetMethod("OnLocalizationChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
+            .Invoke(vm, [null, EventArgs.Empty]);
+
+        Assert.Equal("", vm.NewFileItemError);
+    }
+
+    [Fact]
+    public async Task 固定タブの移動先を変えるとその場で保存する()
+    {
+        using var host = new MainWindowViewModelHost((settings, temp) => settings.PinnedPaths = [temp.CreateSubDirectory("p")]);
+        var tab = host.ViewModel.Tabs.First(t => t.IsPinned);
+        await tab.InitialNavigationTask;
+        var renamed = host.Temp.CreateSubDirectory("renamed");
+
+        await tab.NavigateToAsync(renamed, record: false, allowPinnedPathUpdate: true);
+
+        Assert.Equal([renamed], host.LoadSaved().PinnedPaths);
+    }
+
     private static bool AnyFileContains(string directory, string marker)
         => Directory.GetFiles(directory).Any(file => File.ReadAllText(file).Contains(marker, StringComparison.Ordinal));
 

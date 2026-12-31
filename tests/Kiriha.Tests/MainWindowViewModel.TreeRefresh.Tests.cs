@@ -125,10 +125,10 @@ public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
         var resolver = LocalizationService.ResolverOverride;
         try
         {
-            LocalizationService.ResolverOverride = key => "old " + key;
+            LocalizationService.ResolverOverride = key => key == "Text.Tree.Loading" ? "old " + key : resolver?.Invoke(key);
             var node = new FolderTreeNode { Name = "n", Path = temp.Root, Icon = "" };
             node.AddPlaceholder();
-            LocalizationService.ResolverOverride = key => "new " + key;
+            LocalizationService.ResolverOverride = key => key == "Text.Tree.Loading" ? "new " + key : resolver?.Invoke(key);
 
             node.IsExpanded = true;
 

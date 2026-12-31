@@ -70,6 +70,9 @@ public partial class TabViewModel : ObservableObject
     /// 現在地と誤認しないよう待ち合わせる初回ナビゲーション。</summary>
     private readonly Task _initialNavigationTask = Task.CompletedTask;
 
+    /// <summary>初回ナビゲーションを始めた直後の <see cref="_destinationGeneration"/>。</summary>
+    private readonly long _initialDestinationGeneration;
+
     /// <summary>初回読み込みの完了を待つための公開口（テスト用）。</summary>
     internal Task InitialNavigationTask => _initialNavigationTask;
     private long _tabIconGeneration;
@@ -720,7 +723,7 @@ public partial class TabViewModel : ObservableObject
             _userClearedSelection = false;
         }
 
-        RunGalleryMlCommand.NotifyCanExecuteChanged();
+        NotifyEnhanceState();
         TrimRetainedThumbnails();
         var extension = value is { IsDirectory: false }
             ? Path.GetExtension(value.Name).ToLowerInvariant()
@@ -1308,8 +1311,15 @@ public partial class TabViewModel : ObservableObject
     /// 「表示サイズで作ったものか」も一緒に持つ（作った当時の状態でしか判断できないため）。</summary>
     private readonly Dictionary<string, PrefetchedGalleryImage> _prefetched = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>先読みした 1 枚と、読んだ時点のファイルの状態・掛けたガンマ。</summary>
-    private sealed record PrefetchedGalleryImage(GalleryImage Image, DateTime ModifiedUtc, long Length, double Gamma);
+    /// <summary>先読みした 1 枚と、読んだ時点のファイルの状態・掛けたガンマ・表示領域。</summary>
+    private sealed record PrefetchedGalleryImage(
+        GalleryImage Image, DateTime ModifiedUtc, long Length, double Gamma, Size Viewport, double Scaling);
+
+    /// <summary>先読みした画像を今の設定と表示領域でそのまま出せるか。表示サイズで作っていない画像は領域を問わない。</summary>
+    private bool IsPrefetchedCurrent(PrefetchedGalleryImage prefetched)
+        => IsCurrentGamma(prefetched.Gamma)
+           && (!prefetched.Image.DisplaySized
+               || (prefetched.Viewport == _galleryViewport && Math.Abs(prefetched.Scaling - _galleryScaling) <= 0.001));
 
     /// <summary>表示中の静止画に掛けたガンマ。他のタブで変えられたかの判断に使う。</summary>
     private double _appliedGamma = GammaAdjustService.Neutral;
@@ -1336,7 +1346,7 @@ public partial class TabViewModel : ObservableObject
             return null;
         }
 
-        if (!IsCurrentGamma(prefetched.Gamma))
+        if (!IsPrefetchedCurrent(prefetched))
         {
             prefetched.Image.Bitmap.Dispose();
             return null;
@@ -1399,6 +1409,8 @@ public partial class TabViewModel : ObservableObject
         if (Video.IsVideoPreview)
         {
             VideoRenderRevision++;
+            ClearPrefetched();
+            PrefetchGalleryNeighbors();
             return;
         }
 
@@ -1434,7 +1446,7 @@ public partial class TabViewModel : ObservableObject
 
         foreach (var path in _prefetched.Keys.ToList())
         {
-            if (!IsCurrentGamma(_prefetched[path].Gamma)
+            if (!IsPrefetchedCurrent(_prefetched[path])
                 || !targets.Any(entry => string.Equals(entry.FullPath, path, StringComparison.OrdinalIgnoreCase)))
             {
                 _prefetched[path].Image.Bitmap.Dispose();
@@ -1473,6 +1485,7 @@ public partial class TabViewModel : ObservableObject
         {
             var thumbnails = _thumbnailScope;
             var gamma = GammaAdjustService.Gamma;
+            var (viewport, scaling) = (_galleryViewport, _galleryScaling);
             var image = await Task.Run(() =>
                 {
                     if (IsAccessDenied(thumbnails, path))
@@ -1484,7 +1497,7 @@ public partial class TabViewModel : ObservableObject
                     var (modified, length) = (file.LastWriteTimeUtc, file.Length);
                     if (DecodeGalleryBitmap(path, token) is { } bitmap)
                     {
-                        return new PrefetchedGalleryImage(bitmap, modified, length, gamma);
+                        return new PrefetchedGalleryImage(bitmap, modified, length, gamma, viewport, scaling);
                     }
 
                     _ = IsAccessDeniedAfterFailure(thumbnails, path);
@@ -2023,8 +2036,7 @@ public partial class TabViewModel : ObservableObject
                                 || shown.Size != entry.Size
                                 || shown.Modified != entry.Modified
                                 || shown.Created != entry.Created
-                                || shown.IsHidden != entry.IsHidden
-                                || shown.IsReadOnly != entry.IsReadOnly)
+                                || shown.IsHidden != entry.IsHidden)
                 .Select(entry => new DirectoryChange(DirectoryChangeKind.Updated, entry.FullPath)))
             .ToList();
         DisposeEntryImages(found);
@@ -2771,7 +2783,7 @@ public partial class TabViewModel : ObservableObject
 
     partial void OnViewModeChanged(ViewMode value)
     {
-        RunGalleryMlCommand.NotifyCanExecuteChanged();
+        NotifyEnhanceState();
         if (_selection.Count > 1)
         {
             SelectionRestoreRequested?.Invoke(this, _selection.ToList());
@@ -3131,13 +3143,18 @@ public partial class TabViewModel : ObservableObject
            && !_lastListLoadFailed
            && SearchText.Trim().Length == 0;
 
+    /// <summary>最後の一覧の読み込みに失敗し、残っている項目を操作できない状態か。</summary>
+    public bool IsListLoadFailed => _lastListLoadFailed;
+
     private void SetListLoadState(bool loading, bool failed)
     {
         _isLoadingEntries = loading;
         _lastListLoadFailed = failed;
+        OnPropertyChanged(nameof(IsListLoadFailed));
         OnPropertyChanged(nameof(HasNoEntries));
         OnPropertyChanged(nameof(CanCreateNew));
         NotifySelectionCommandsChanged();
+        RunGalleryMlCommand.NotifyCanExecuteChanged();
         PasteCommand.NotifyCanExecuteChanged();
     }
 
@@ -3148,6 +3165,7 @@ public partial class TabViewModel : ObservableObject
         CutCommand.NotifyCanExecuteChanged();
         CopyCommand.NotifyCanExecuteChanged();
         DeleteCommand.NotifyCanExecuteChanged();
+        EnhanceSelectionCommand.NotifyCanExecuteChanged();
         DeletePermanentCommand.NotifyCanExecuteChanged();
         RenameCommand.NotifyCanExecuteChanged();
     }
@@ -3236,6 +3254,9 @@ public partial class TabViewModel : ObservableObject
 
     /// <summary>Entries を差し替えた回数。非同期処理が「自分が見ていた一覧のままか」を確かめるのに使う。</summary>
     private int _entriesRevision;
+
+    /// <summary>表示中の行が増減・並べ替えのたびに変わる番号。範囲選択の控えが古くなったかの判断に使う。</summary>
+    internal int EntriesVersion { get; private set; }
 
     public ObservableCollection<BreadcrumbSegment> Breadcrumbs { get; } = new();
 
@@ -3605,6 +3626,7 @@ public partial class TabViewModel : ObservableObject
             ApplyFolderViewSettings(initialViewSettings);
         }
 
+        _entries.CollectionChanged += (_, _) => EntriesVersion++;
         _options.Changed += OnOptionsChanged;
         ClipboardFileService.CutStateChanged += OnCutStateChanged;
 
@@ -3630,6 +3652,7 @@ public partial class TabViewModel : ObservableObject
             }
             _initialNavigationTask = NavigateToCoreAsync(initialPath, record: false, allowPinnedPathUpdate: false,
                 forceRefresh: false, userInitiated: openedByUser);
+            _initialDestinationGeneration = _destinationGeneration;
         }
     }
 
@@ -3734,6 +3757,11 @@ public partial class TabViewModel : ObservableObject
         foreach (var entry in _allEntries.Concat(_searchEntryByPath.Values))
         {
             entry.RefreshLocalizedText();
+        }
+
+        if (SortKey == SortKeys.Type)
+        {
+            ResortEntries();
         }
 
         if (!IsSettingsTab && CurrentPath == FileSystemService.ComputerPath)
@@ -5376,11 +5404,11 @@ public partial class TabViewModel : ObservableObject
                 ? grouped.ThenBy(e => NameSortKey.Create(e.Location))
                 : grouped.ThenByDescending(e => NameSortKey.Create(e.Location)),
             _ => SortAscendingFlag
-                ? grouped.ThenBy(e => NameSortKey.Create(e.SortName))
-                : grouped.ThenByDescending(e => NameSortKey.Create(e.SortName)),
+                ? grouped.ThenBy(e => e.NameSortKey)
+                : grouped.ThenByDescending(e => e.NameSortKey),
         };
         return SortKey is SortKeys.Modified or SortKeys.Created or SortKeys.Type or SortKeys.Size or SortKeys.Location
-            ? sorted.ThenBy(e => NameSortKey.Create(e.SortName))
+            ? sorted.ThenBy(e => e.NameSortKey)
             : sorted;
     }
 
@@ -5693,7 +5721,8 @@ public partial class TabViewModel : ObservableObject
             ? []
             : _selection.Where(e => !WindowsPathIdentity.IsRoot(e.FullPath)).ToList();
 
-    private bool HasSingleSelection => _selection.Count == 1 && !WindowsPathIdentity.IsRoot(_selection[0].FullPath);
+    private bool HasSingleSelection
+        => !_lastListLoadFailed && _selection.Count == 1 && !WindowsPathIdentity.IsRoot(_selection[0].FullPath);
 
     /// <summary>新規作成が可能か（PC ビューでは不可）。</summary>
     public bool CanCreateNew
@@ -5969,12 +5998,8 @@ public partial class TabViewModel : ObservableObject
         if (_isDetached) return null;
         _pendingNewItemPaths.Remove(entry.FullPath);
 
-        if (newName == entry.Name) return null;
-        newName = newName.Trim();
-        if (newName.Length == 0 || newName == entry.Name)
-        {
-            return null;
-        }
+        if (RenameWorkflow.NormalizeNewName(newName, entry.Name) is not { } normalized) return null;
+        newName = normalized;
 
         if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
         {
@@ -6678,7 +6703,11 @@ public partial class TabViewModel : ObservableObject
     [RelayCommand]
     private async Task GoUpAsync()
     {
-        await _initialNavigationTask;
+        if (_destinationGeneration == _initialDestinationGeneration)
+        {
+            await _initialNavigationTask;
+            if (_destinationGeneration != _initialDestinationGeneration) return;
+        }
 
         if (_isDetached || CurrentPath == FileSystemService.ComputerPath)
         {

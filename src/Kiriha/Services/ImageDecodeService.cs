@@ -55,7 +55,7 @@ internal static class ImageDecodeService
     {
         if (TryReadAllBytesCore(path, MaxFileBytes + 1, token, out var denied) is not { } bytes)
         {
-            return denied ? null : TryDecodeLargePng(path, width, token, fitToPixelLimit);
+            return denied is not null ? null : TryDecodeLargePng(path, width, token, fitToPixelLimit);
         }
 
         try
@@ -483,9 +483,17 @@ internal static class ImageDecodeService
             ? TryReadAllBytesCore(path, maxBytesExclusive, token, out _)
             : null;
 
-    private static byte[]? TryReadAllBytesCore(string path, long? maxBytesExclusive, CancellationToken token, out bool denied)
+    /// <summary><see cref="TryReadAllBytes(string, long, CancellationToken)"/> と同じ。ただし、共有の認証の拒否は例外のまま返す。</summary>
+    public static byte[]? ReadAllBytesUnlessDenied(string path, long maxBytesExclusive, CancellationToken token)
     {
-        denied = false;
+        var bytes = TryReadAllBytesCore(path, maxBytesExclusive, token, out var denied);
+        if (denied is not null) System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(denied);
+        return bytes;
+    }
+
+    private static byte[]? TryReadAllBytesCore(string path, long? maxBytesExclusive, CancellationToken token, out Exception? denied)
+    {
+        denied = null;
         try
         {
             return ReadAllBytes(path, maxBytesExclusive);
@@ -496,7 +504,7 @@ internal static class ImageDecodeService
         }
         catch (Exception ex)
         {
-            denied = NetworkAuthenticationError.GetCode(ex) is not null;
+            denied = NetworkAuthenticationError.GetCode(ex) is not null ? ex : null;
             Logger.Log($"画像ファイルを読み込めませんでした: {path} ({ex.Message})", LogLevel.Debug);
             return null;
         }
@@ -518,7 +526,7 @@ internal static class ImageDecodeService
         }
         catch (Exception ex)
         {
-            denied = NetworkAuthenticationError.GetCode(ex) is not null;
+            denied = NetworkAuthenticationError.GetCode(ex) is not null ? ex : null;
             Logger.Log($"画像ファイルを読み込めませんでした（再試行後）: {path} ({ex.Message})", LogLevel.Debug);
             return null;
         }

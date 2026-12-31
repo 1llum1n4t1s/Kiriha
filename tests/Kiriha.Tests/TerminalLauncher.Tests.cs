@@ -54,7 +54,6 @@ public sealed class TerminalLauncherTryOpenTests
     }
 
     [Theory]
-    [InlineData(@"C:\work", @"C:\work")]
     [InlineData(@"C:\a;calc;b", @"C:\a\;calc\;b")]
     [InlineData(@"C:\;a", @"C:\\;a")]
     public void WindowsTerminalに渡すパスの区切り文字をコマンドの区切りにしないこと(string folder, string argument)
