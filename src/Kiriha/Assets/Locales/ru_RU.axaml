@@ -571,7 +571,7 @@
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">У этого видео уже достаточные разрешение и частота кадров.</x:String>
   <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">Если это видео просто растянули из более низкого разрешения, уменьшение перед улучшением позволит ИИ восстановить детали. Видео, действительно снятое в этом разрешении, потеряет детали.
 
-Выберите размер для уменьшения. 1080p превратится примерно в 4K, 720p — примерно в 1440p. Чем ниже исходное качество, тем лучше подходит 720p.</x:String>
+Выберите размер для уменьшения. В обоих случаях результат сохраняется примерно в 4K. Чем ниже исходное качество, тем лучше подходит 720p.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Сейчас улучшается другое видео.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Остановлено: недостаточно свободного места.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Возможно, исходное видео прочитано не до конца. Проверьте длительность, прежде чем удалять оригинал.</x:String>

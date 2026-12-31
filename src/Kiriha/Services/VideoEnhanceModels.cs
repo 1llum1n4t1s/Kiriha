@@ -1,3 +1,4 @@
+using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.ML.OnnxRuntime;
 
@@ -28,13 +29,13 @@ internal sealed class VideoModelSession : IDisposable
     private readonly IReadOnlyList<string> _outputs;
     private readonly bool _gpu;
 
-    /// <param name="halve">出力（名前は output）の縦横を、2×2 画素の平均で半分にして受け取るか。</param>
-    public VideoModelSession(string path, bool gpu, bool halve = false)
+    /// <param name="scale">4 倍の出力（名前は output）を、面積の平均で何倍（2 か 3）に縮めて受け取るか。縮めなければ null。</param>
+    public VideoModelSession(string path, bool gpu, int? scale = null)
     {
         _name = Path.GetFileName(path);
         _gpu = gpu;
         var model = File.ReadAllBytes(path);
-        if (halve) model = [.. model, .. HalvingGraph];
+        if (scale is { } value) model = [.. model, .. value == 3 ? ThreeQuartersGraph() : HalvingGraph];
         using var options = new SessionOptions();
         try
         {
@@ -46,7 +47,7 @@ internal sealed class VideoModelSession : IDisposable
             }
 
             _session = new InferenceSession(model, options);
-            _outputs = halve ? [HalvedOutput] : _session.OutputNames;
+            _outputs = scale is null ? _session.OutputNames : [ShrunkOutput];
         }
         catch (OnnxRuntimeException ex) when (gpu)
         {
@@ -54,7 +55,7 @@ internal sealed class VideoModelSession : IDisposable
         }
     }
 
-    private const string HalvedOutput = "kiriha_halved";
+    private const string ShrunkOutput = "kiriha_shrunk";
 
     /// <summary>
     /// ONNX のモデルの末尾に足すと、出力を半分に縮める演算（AveragePool）と、その結果の出力が加わるバイト列。
@@ -63,13 +64,46 @@ internal sealed class VideoModelSession : IDisposable
     /// </summary>
     private static readonly byte[] HalvingGraph = Field(7,
     [
-        .. Field(1, [.. Field(1, "output"u8), .. Field(2, Encoding.UTF8.GetBytes(HalvedOutput)), .. Field(4, "AveragePool"u8),
-            .. PairOfTwos("kernel_shape"u8), .. PairOfTwos("strides"u8)]),
-        .. Field(12, [.. Field(1, Encoding.UTF8.GetBytes(HalvedOutput)), .. Field(2, Field(1, [0x08, 1]))]),
+        .. Field(1, [.. Field(1, "output"u8), .. Field(2, Encoding.UTF8.GetBytes(ShrunkOutput)), .. Field(4, "AveragePool"u8),
+            .. Pair("kernel_shape"u8, 2), .. Pair("strides"u8, 2)]),
+        .. ShrunkOutputInfo(),
     ]);
 
-    /// <summary>値が [2, 2] の属性（ints は 8 番、種類は 20 番で INTS = 7）。</summary>
-    private static byte[] PairOfTwos(ReadOnlySpan<byte> name) => Field(5, [.. Field(1, name), 0x40, 2, 0x40, 2, 0xA0, 1, 7]);
+    /// <summary>
+    /// <see cref="HalvingGraph"/> と同じ方法で、出力（RGB）を 3/4 に縮める演算を足すバイト列。4×4 画素ごとに、重なる面積で重みを付けた
+    /// 3×3 画素の値を畳み込み（Conv）で求め、DepthToSpace で縦横に並べる。
+    /// </summary>
+    private static byte[] ThreeQuartersGraph()
+    {
+        float[][] weights = [[0.75f, 0.25f, 0, 0], [0, 0.5f, 0.5f, 0], [0, 0, 0.25f, 0.75f]];
+        var kernels = new List<float>();
+        for (var channel = 0; channel < 3; channel++)
+            foreach (var vertical in weights)
+            foreach (var horizontal in weights)
+            foreach (var y in vertical)
+            foreach (var x in horizontal)
+                kernels.Add(y * x);
+
+        return Field(7,
+        [
+            .. Field(1, [.. Field(1, "output"u8), .. Field(1, "kiriha_weights"u8), .. Field(2, "kiriha_blocks"u8), .. Field(4, "Conv"u8),
+                .. Pair("kernel_shape"u8, 4), .. Pair("strides"u8, 4), .. Integer("group"u8, 3)]),
+            .. Field(1, [.. Field(1, "kiriha_blocks"u8), .. Field(2, Encoding.UTF8.GetBytes(ShrunkOutput)), .. Field(4, "DepthToSpace"u8),
+                .. Integer("blocksize"u8, 3), .. Field(5, [.. Field(1, "mode"u8), .. Field(4, "CRD"u8), 0xA0, 1, 3])]),
+            // 重み。寸法（1 番）は [27, 1, 4, 4]、型（2 番）は FLOAT = 1、値は 9 番。
+            .. Field(5, [0x08, 27, 0x08, 1, 0x08, 4, 0x08, 4, 0x10, 1, .. Field(8, "kiriha_weights"u8),
+                .. Field(9, MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(kernels)))]),
+            .. ShrunkOutputInfo(),
+        ]);
+    }
+
+    private static byte[] ShrunkOutputInfo() => Field(12, [.. Field(1, Encoding.UTF8.GetBytes(ShrunkOutput)), .. Field(2, Field(1, [0x08, 1]))]);
+
+    /// <summary>同じ値が 2 つ並ぶ属性（ints は 8 番、種類は 20 番で INTS = 7）。</summary>
+    private static byte[] Pair(ReadOnlySpan<byte> name, byte value) => Field(5, [.. Field(1, name), 0x40, value, 0x40, value, 0xA0, 1, 7]);
+
+    /// <summary>整数の属性（i は 3 番、種類は INT = 2）。</summary>
+    private static byte[] Integer(ReadOnlySpan<byte> name, byte value) => Field(5, [.. Field(1, name), 0x18, value, 0xA0, 1, 2]);
 
     /// <summary>長さつきの Protocol Buffers の項目。</summary>
     internal static byte[] Field(int number, ReadOnlySpan<byte> content)
@@ -167,9 +201,9 @@ internal sealed class VideoModels(VideoUpscaler? upscaler, VideoInterpolator? in
 
     public VideoInterpolator? Interpolator => interpolator;
 
-    public static VideoModels Open(string? upscaling, string? interpolation, int width, int height, VideoFrameLayout layout, int tile, bool gpu)
+    public static VideoModels Open(string? upscaling, int scale, string? interpolation, int width, int height, VideoFrameLayout layout, int tile, bool gpu)
     {
-        var upscaler = upscaling is null ? null : new VideoUpscaler(upscaling, width, height, tile, gpu);
+        var upscaler = upscaling is null ? null : new VideoUpscaler(upscaling, scale, width, height, tile, gpu);
         try
         {
             return new VideoModels(upscaler, interpolation is null ? null : new VideoInterpolator(interpolation, layout, gpu));
@@ -188,18 +222,19 @@ internal sealed class VideoModels(VideoUpscaler? upscaler, VideoInterpolator? in
     }
 }
 
-/// <summary>Real-ESRGAN の 4 倍出力を縮めて、コマを 2 倍に拡大する。</summary>
+/// <summary>Real-ESRGAN の 4 倍出力を縮めて、コマを 2 倍か 3 倍に拡大する。</summary>
 internal sealed class VideoUpscaler : IDisposable
 {
     /// <summary>タイルの周囲に足す幅。畳み込み 34 段ぶんの参照範囲を覆う。</summary>
     private const int Margin = 36;
 
     private readonly VideoModelSession _session;
-    private readonly int _width, _height, _columns, _rows, _contentWidth, _contentHeight, _tileWidth, _tileHeight;
+    private readonly int _scale, _width, _height, _columns, _rows, _contentWidth, _contentHeight, _tileWidth, _tileHeight;
     private readonly float[] _tile;
 
-    public VideoUpscaler(string model, int width, int height, int maximumContent, bool gpu)
+    public VideoUpscaler(string model, int scale, int width, int height, int maximumContent, bool gpu)
     {
+        _scale = scale;
         _width = width;
         _height = height;
         _columns = (width - 1) / maximumContent + 1;
@@ -209,7 +244,7 @@ internal sealed class VideoUpscaler : IDisposable
         _tileWidth = _contentWidth + Margin * 2;
         _tileHeight = _contentHeight + Margin * 2;
         _tile = new float[3 * _tileWidth * _tileHeight];
-        _session = new VideoModelSession(model, gpu, halve: true);
+        _session = new VideoModelSession(model, gpu, scale);
     }
 
     /// <param name="source">R・G・B の面を順に並べた 0～1 の値。</param>
@@ -230,18 +265,18 @@ internal sealed class VideoUpscaler : IDisposable
             });
 
             int contentWidth = Math.Min(_contentWidth, _width - left), contentHeight = Math.Min(_contentHeight, _height - top);
-            _session.Run(_tile, _tile.Length, [1, 3, _tileHeight, _tileWidth], 12L * _tileWidth * _tileHeight, output =>
+            _session.Run(_tile, _tile.Length, [1, 3, _tileHeight, _tileWidth], 3L * _scale * _scale * _tileWidth * _tileHeight, output =>
             {
                 fixed (float* pointer = output)
                 {
                     var result = (nint)pointer;
-                    var stride = _tileWidth * 2;
-                    Parallel.For(0, contentHeight * 2 * 3, line =>
+                    var stride = _tileWidth * _scale;
+                    Parallel.For(0, contentHeight * _scale * 3, line =>
                     {
-                        var (channel, y) = Math.DivRem(line, contentHeight * 2);
-                        var from = (float*)result + (long)(channel * _tileHeight * 2 + Margin * 2 + y) * stride + Margin * 2;
-                        var to = (channel * layout.PaddedHeight + top * 2 + y) * layout.PaddedWidth + left * 2;
-                        for (var x = 0; x < contentWidth * 2; x++) destination[to + x] = Math.Clamp(from[x], 0f, 1f);
+                        var (channel, y) = Math.DivRem(line, contentHeight * _scale);
+                        var from = (float*)result + (long)((channel * _tileHeight + Margin) * _scale + y) * stride + Margin * _scale;
+                        var to = (channel * layout.PaddedHeight + top * _scale + y) * layout.PaddedWidth + left * _scale;
+                        for (var x = 0; x < contentWidth * _scale; x++) destination[to + x] = Math.Clamp(from[x], 0f, 1f);
                     });
                 }
             }, cancellationToken);

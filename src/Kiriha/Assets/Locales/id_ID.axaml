@@ -571,7 +571,7 @@ Jenis video: {3}
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Resolusi dan laju bingkai video ini sudah cukup tinggi.</x:String>
   <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">Jika video ini hanya diperbesar dari resolusi yang lebih rendah, mengecilkannya sebelum ditingkatkan membuat AI dapat membangun kembali detailnya. Video yang benar-benar direkam pada resolusi ini akan kehilangan detail.
 
-Pilih ukuran pengecilan. 1080p menjadi sekitar 4K, dan 720p menjadi sekitar 1440p. Makin rendah kualitas aslinya, makin cocok 720p.</x:String>
+Pilih ukuran pengecilan. Keduanya disimpan dalam resolusi sekitar 4K. Makin rendah kualitas aslinya, makin cocok 720p.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Video lain sedang ditingkatkan.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Dihentikan karena ruang kosong tidak cukup.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Video asli mungkin tidak terbaca sampai akhir. Periksa durasinya sebelum menghapus video asli.</x:String>

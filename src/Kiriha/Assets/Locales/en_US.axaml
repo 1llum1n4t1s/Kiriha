@@ -571,7 +571,7 @@ Video type: {3}
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">This video already has a high enough resolution and frame rate.</x:String>
   <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">If this video was only stretched from a lower resolution, shrinking it before enhancing lets the AI rebuild the details. A video that was really shot at this resolution will lose detail.
 
-Choose the size to shrink to. 1080p becomes about 4K, and 720p becomes about 1440p. The lower the original quality, the better 720p works.</x:String>
+Choose the size to shrink to. Either way, the result is saved at about 4K. The lower the original quality, the better 720p works.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Another video is being enhanced.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Stopped because there is not enough free space.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">The original may not have been read to the end. Check the length before deleting the original.</x:String>

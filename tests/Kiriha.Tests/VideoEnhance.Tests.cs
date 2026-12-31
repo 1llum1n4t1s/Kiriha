@@ -410,8 +410,58 @@ public sealed class VideoEnhanceTests : IDisposable
     public void 絵があるのに出力が全て0なら失われたとみなす(float input, float output, bool lost)
         => Assert.Equal(lost, VideoModelSession.IsLost([0f, input], [0f, output]));
 
+    [Theory]
+    [InlineData(3840, 2160, 1080, 3840, 2160)]
+    [InlineData(3840, 2160, 720, 3840, 2160)]
+    [InlineData(2160, 3840, 720, 2160, 3840)]
+    [InlineData(2880, 2160, 720, 2880, 2160)]
+    public void 縮小した動画はどちらの大きさでも4Kで保存する(int width, int height, int shrink, int outputWidth, int outputHeight)
+    {
+        var info = VideoEnhanceService.ParseProbe(
+            $$$"""{"streams":[{"index":0,"codec_type":"video","width":{{{width}}},"height":{{{height}}},"pix_fmt":"yuv420p","r_frame_rate":"60/1","avg_frame_rate":"60/1"}],"format":{"duration":"2"}}""");
+
+        var plan = VideoEnhanceService.CreatePlan(@"C:\v\a.mp4", info, anime: false, -1, shrink);
+
+        Assert.Equal((outputWidth, outputHeight), (plan.OutputWidth, plan.OutputHeight));
+        Assert.True(plan.Summary.IsValid);
+    }
+
     [Fact]
     public void モデルの出力は2画素四方の平均で半分にして受け取れる()
+    {
+        using var session = new VideoModelSession(CreateIdentityModel(), gpu: false, scale: 2);
+        float[] result = [];
+
+        session.Run([1, 2, 5, 6, 3, 4, 7, 8], 8, [1, 1, 2, 4], 2, output => result = output.ToArray(), TestContext.Current.CancellationToken);
+
+        Assert.Equal([2.5f, 6.5f], result);
+    }
+
+    [Fact]
+    public void モデルの出力は面積の平均で4分の3にして受け取れる()
+    {
+        using var session = new VideoModelSession(CreateIdentityModel(), gpu: false, scale: 3);
+        // R は横、G は縦に値が増え、B は一定。
+        var input = new float[3 * 4 * 8];
+        for (var y = 0; y < 4; y++)
+        for (var x = 0; x < 8; x++)
+        {
+            input[y * 8 + x] = x;
+            input[32 + y * 8 + x] = y;
+            input[64 + y * 8 + x] = 1;
+        }
+
+        float[] result = [];
+
+        session.Run(input, input.Length, [1, 3, 4, 8], 3 * 3 * 6, output => result = output.ToArray(), TestContext.Current.CancellationToken);
+
+        float[] row = [0.25f, 1.5f, 2.75f, 4.25f, 5.5f, 6.75f];
+        float[] expected = [.. row, .. row, .. row, .. Enumerable.Repeat(0.25f, 6), .. Enumerable.Repeat(1.5f, 6), .. Enumerable.Repeat(2.75f, 6),
+            .. Enumerable.Repeat(1f, 18)];
+        Assert.Equal(expected, result);
+    }
+
+    private string CreateIdentityModel()
     {
         // 入力 input をそのまま output に出すだけのモデル（ir_version 8、opset 13）。
         byte[] tensor = [.. VideoModelSession.Field(2, VideoModelSession.Field(1, [0x08, 1]))];
@@ -429,12 +479,7 @@ public sealed class VideoEnhanceTests : IDisposable
         ];
         var path = Path.Combine(_root, "identity.onnx");
         File.WriteAllBytes(path, model);
-        using var session = new VideoModelSession(path, gpu: false, halve: true);
-        float[] result = [];
-
-        session.Run([1, 2, 5, 6, 3, 4, 7, 8], 8, [1, 1, 2, 4], 2, output => result = output.ToArray(), TestContext.Current.CancellationToken);
-
-        Assert.Equal([2.5f, 6.5f], result);
+        return path;
     }
 
     [Fact]

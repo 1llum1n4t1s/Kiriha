@@ -571,7 +571,7 @@ Uri ng video: {3}
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Sapat na ang resolution at frame rate ng video na ito.</x:String>
   <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">Kung pinalaki lang ang video na ito mula sa mas mababang resolution, mabubuo muli ng AI ang mga detalye kapag pinaliit muna ito bago pagandahin. Mawawalan ng detalye ang video na talagang kinunan sa resolution na ito.
 
-Piliin ang laki na pagliliitan. Ang 1080p ay magiging mga 4K, at ang 720p ay magiging mga 1440p. Kung mas mababa ang orihinal na kalidad, mas bagay ang 720p.</x:String>
+Piliin ang laki na pagliliitan. Alinman ang piliin, ise-save ang resulta sa mga 4K. Kung mas mababa ang orihinal na kalidad, mas bagay ang 720p.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">May ibang video na pinapaganda.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Itinigil dahil kulang ang libreng espasyo.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Maaaring hindi nabasa hanggang dulo ang orihinal. Suriin ang haba bago burahin ang orihinal.</x:String>

@@ -571,7 +571,7 @@
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">この動画は、もう十分に高解像度で滑らかです。</x:String>
   <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">低い解像度から引き伸ばした動画は、縮小してから高画質化すると、細部を作り直せます。初めから高い解像度で撮った動画では、細部が失われます。
 
-縮小する大きさを選んでください。1080p は約 4K、720p は約 1440p になります。元の画質が低いほど 720p が向いています。</x:String>
+縮小する大きさを選んでください。どちらを選んでも、約 4K で保存します。元の画質が低いほど 720p が向いています。</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">別の動画を高画質化中です。</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">空き容量が足りないため中止しました。</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">元の動画を最後まで読み取れなかった可能性があります。長さを確かめるまで、元の動画を消さないでください。</x:String>

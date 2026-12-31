@@ -571,7 +571,7 @@
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Це відео вже має достатні роздільність і частоту кадрів.</x:String>
   <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">Якщо це відео просто розтягнули з нижчої роздільності, зменшення перед покращенням дасть ШІ змогу відновити деталі. Відео, справді зняте в цій роздільності, втратить деталі.
 
-Виберіть розмір для зменшення. 1080p стане приблизно 4K, а 720p — приблизно 1440p. Що нижча початкова якість, то краще підходить 720p.</x:String>
+Виберіть розмір для зменшення. В обох випадках результат зберігається приблизно в 4K. Що нижча початкова якість, то краще підходить 720p.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Зараз покращується інше відео.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Зупинено: недостатньо вільного місця.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">Можливо, оригінал прочитано не до кінця. Перевірте тривалість, перш ніж видаляти оригінал.</x:String>

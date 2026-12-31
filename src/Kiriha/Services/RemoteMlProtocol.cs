@@ -106,6 +106,19 @@ internal static class RemoteMlProtocol
     /// </summary>
     public const int VideoMp4Version = 4;
 
+    /// <summary>
+    /// 720p に縮小する動画の要求に付ける版。前の版の Kiriha は 2 倍（約 1440p）で返し、3 倍の内容を受け取れないので、混ざる組み合わせは送る前に断らせる。
+    /// </summary>
+    public const int VideoTripleVersion = 5;
+
+    /// <summary>動画の要求に付ける版を、内容から決める。</summary>
+    public static int VideoRequestVersion(int shrink, bool mp4)
+        => shrink == VideoEnhanceService.SmallShrinkSize ? VideoTripleVersion : mp4 ? VideoMp4Version : shrink == 0 ? VideoVersion : VideoShrinkVersion;
+
+    /// <summary>この PC で受けられる動画の要求の版か。</summary>
+    public static bool IsVideoVersionSupported(int version, int shrink)
+        => shrink == VideoEnhanceService.SmallShrinkSize ? version == VideoTripleVersion : version is VideoVersion or VideoShrinkVersion or VideoMp4Version;
+
     /// <summary>TCP（演算）と UDP（同じネットワークの PC 探し）で共通の番号。</summary>
     public const int DefaultPort = 47623;
 

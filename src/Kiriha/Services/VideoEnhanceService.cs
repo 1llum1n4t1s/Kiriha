@@ -248,7 +248,10 @@ internal static partial class VideoEnhanceService
     }
 
     /// <summary>引き伸ばしただけの動画を、高画質化の前に縮小できる大きさ（1080p と 720p）。</summary>
-    internal static readonly int[] ShrinkSizes = [1080, 720];
+    internal static readonly int[] ShrinkSizes = [1080, SmallShrinkSize];
+
+    /// <summary>縮小した後に、2 倍ではなく 3 倍に拡大する大きさ。どちらの大きさを選んでも約 4K で保存する。</summary>
+    internal const int SmallShrinkSize = 720;
 
     /// <summary>
     /// 縦横比を保って、16:9 の <paramref name="size"/>p（縦長なら縦横を入れ替えた枠）に収める。元から収まっていれば変えない。
@@ -267,7 +270,7 @@ internal static partial class VideoEnhanceService
     {
         (sourceWidth, sourceHeight) = Shrink(sourceWidth, sourceHeight, shrink);
         if (!Fits(sourceWidth, sourceHeight)) throw new VideoEnhanceException("Text.VideoEnhance.TooLarge");
-        var scale = Fits(sourceWidth * 2, sourceHeight * 2) ? 2 : 1;
+        var scale = shrink == SmallShrinkSize ? 3 : Fits(sourceWidth * 2, sourceHeight * 2) ? 2 : 1;
         var interpolate = rate <= 31;
         if (scale == 1 && !interpolate) throw new VideoEnhanceException("Text.VideoEnhance.NotNeeded");
         return (scale, interpolate);
@@ -517,7 +520,7 @@ internal static partial class VideoEnhanceService
         var outputBytes = checked(plan.OutputWidth * plan.OutputHeight * 3 * bytesPerSample);
         var spare = new float[checked(sourceLayout.PlaneSize * 3)];
         var frameLength = checked(layout.PlaneSize * 3);
-        var upscaled = plan.Scale == 2 ? new float[frameLength] : [];
+        var upscaled = plan.Scale > 1 ? new float[frameLength] : [];
         var previous = plan.Interpolate ? new float[frameLength] : [];
         var middle = plan.Interpolate ? new float[frameLength] : [];
         float[] previousThumbnail = [];
@@ -525,7 +528,7 @@ internal static partial class VideoEnhanceService
         using var decoder = new FfmpegProcess(VideoEnhanceFiles.Ffmpeg, DecodeArguments(plan), readsInput: false, writesOutput: true);
         using var encoder = new FfmpegProcess(VideoEnhanceFiles.Ffmpeg, EncodeArguments(plan, output), readsInput: true, writesOutput: false);
         using var runner = new VideoModelRunner<VideoModels>(
-            (tile, gpu) => VideoModels.Open(plan.Scale == 2 ? VideoEnhanceFiles.Upscaling(plan.Anime) : null,
+            (tile, gpu) => VideoModels.Open(plan.Scale > 1 ? VideoEnhanceFiles.Upscaling(plan.Anime) : null, plan.Scale,
                 plan.Interpolate ? VideoEnhanceFiles.Interpolation : null, info.Width, info.Height, layout, tile, gpu),
             GalleryMlService.NormalizeMemoryMode(memoryMode) switch
             {
@@ -1147,12 +1150,12 @@ internal sealed record VideoEnhanceSummary(int Width, int Height, double Rate, i
 
     /// <summary>保存する名前に足す部分。</summary>
     [JsonIgnore]
-    public string Label => "ML" + (IsShrunk ? $"-{Math.Min(Width, Height)}p" : "") + (Scale == 2 ? "-x2" : "") + (Interpolate ? "-" + VideoRational.Format(OutputRate) + "fps" : "");
+    public string Label => "ML" + (IsShrunk ? $"-{Math.Min(Width, Height)}p" : "") + (Scale > 1 ? $"-x{Scale}" : "") + (Interpolate ? "-" + VideoRational.Format(OutputRate) + "fps" : "");
 
     /// <summary>届いた値が、画面と名前に使える範囲か。</summary>
     [JsonIgnore]
     public bool IsValid => Width is > 0 and <= ushort.MaxValue && Height is > 0 and <= ushort.MaxValue && Rate is > 0 and < 1e6
-        && Scale is (1 or 2) && EstimatedBytes >= 0
+        && Scale is (1 or 2 or 3) && EstimatedBytes >= 0
         && OriginalWidth is >= 0 and <= ushort.MaxValue && OriginalHeight is >= 0 and <= ushort.MaxValue;
 
     private double OutputRate => Interpolate ? Rate * 2 : Rate;

@@ -571,7 +571,7 @@ Tipo di video: {3}
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Questo video ha già risoluzione e fluidità sufficienti.</x:String>
   <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">Se questo video è stato solo ingrandito da una risoluzione inferiore, ridurlo prima di migliorarlo permette all’IA di ricostruire i dettagli. Un video girato davvero a questa risoluzione perderà dettagli.
 
-Scegli la dimensione a cui ridurlo. 1080p diventa circa 4K e 720p circa 1440p. Più bassa è la qualità originale, più è adatto 720p.</x:String>
+Scegli la dimensione a cui ridurlo. In entrambi i casi il risultato viene salvato a circa 4K. Più bassa è la qualità originale, più è adatto 720p.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">È in corso il miglioramento di un altro video.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Interrotto perché lo spazio libero non è sufficiente.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">L’originale potrebbe non essere stato letto fino alla fine. Controlla la durata prima di eliminarlo.</x:String>

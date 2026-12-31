@@ -248,7 +248,7 @@ internal sealed partial class RemoteMlHost : IDisposable
     private async Task RespondAsync(RemoteMlChannel channel, RemoteMlMessage request, CancellationTokenSource cancellation)
     {
         if (request.Kind == "video"
-                ? request.Version is not (RemoteMlProtocol.VideoVersion or RemoteMlProtocol.VideoShrinkVersion or RemoteMlProtocol.VideoMp4Version)
+                ? !RemoteMlProtocol.IsVideoVersionSupported(request.Version, request.Shrink)
                 : request.Version != RemoteMlProtocol.Version)
         {
             await SendErrorAsync(channel, RemoteMlError.Version, null, cancellation.Token).ConfigureAwait(false);

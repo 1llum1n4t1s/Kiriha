@@ -785,7 +785,7 @@ public sealed class RemoteMlTests : IDisposable
 
     [Theory]
     [InlineData(1080, "movie.ML-1080p-x2.mp4")]
-    [InlineData(720, "movie.ML-720p-x2.mp4")]
+    [InlineData(720, "movie.ML-720p-x3.mp4")]
     [InlineData(0, null)]
     public async Task 高画質化の要らない動画は縮小する大きさを選ぶと縮小して変換する(int chosen, string? saved)
     {
@@ -847,6 +847,19 @@ public sealed class RemoteMlTests : IDisposable
         await Assert.ThrowsAnyAsync<Exception>(() => SendVideoAsync(host, shrink: 1));
 
         Assert.False(Directory.Exists(files.Remote));
+    }
+
+    [Theory]
+    [InlineData(0, false, 2)]
+    [InlineData(1080, false, 3)]
+    [InlineData(1080, true, 4)]
+    [InlineData(720, false, 5)]
+    [InlineData(720, true, 5)]
+    public void 三倍に拡大する動画の要求だけ前の版と混ざらない版にする(int shrink, bool mp4, int version)
+    {
+        Assert.Equal(version, RemoteMlProtocol.VideoRequestVersion(shrink, mp4));
+        Assert.True(RemoteMlProtocol.IsVideoVersionSupported(version, shrink));
+        Assert.Equal(shrink != 720, RemoteMlProtocol.IsVideoVersionSupported(RemoteMlProtocol.VideoMp4Version, shrink));
     }
 
     private Task<RemoteMlClient.RemoteVideoJob> SendVideoAsync(RemoteMlHost host, int shrink = 0)

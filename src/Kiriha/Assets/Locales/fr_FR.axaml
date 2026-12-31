@@ -571,7 +571,7 @@ Type de vidéo : {3}
   <x:String x:Key="Text.VideoEnhance.NotNeeded" xml:space="preserve">Cette vidéo a déjà une résolution et une fluidité suffisantes.</x:String>
   <x:String x:Key="Text.VideoEnhance.ShrinkOffer" xml:space="preserve">Si cette vidéo a seulement été agrandie depuis une résolution inférieure, la réduire avant de l’améliorer permet à l’IA de reconstruire les détails. Une vidéo réellement filmée à cette résolution perdra des détails.
 
-Choisissez la taille de réduction. 1080p donne environ 4K et 720p environ 1440p. Plus la qualité d’origine est faible, plus 720p convient.</x:String>
+Choisissez la taille de réduction. Dans les deux cas, le résultat est enregistré en 4K environ. Plus la qualité d’origine est faible, plus 720p convient.</x:String>
   <x:String x:Key="Text.VideoEnhance.Busy" xml:space="preserve">Une autre vidéo est en cours d’amélioration.</x:String>
   <x:String x:Key="Text.VideoEnhance.NoSpace" xml:space="preserve">Arrêté car l’espace libre est insuffisant.</x:String>
   <x:String x:Key="Text.VideoEnhance.Incomplete" xml:space="preserve">L’original n’a peut-être pas été lu jusqu’au bout. Vérifiez la durée avant de supprimer l’original.</x:String>

@@ -17,7 +17,7 @@ internal static partial class RemoteMlClient
             {
                 await channel.SendAsync(new RemoteMlMessage
                 {
-                    Kind = "video", Version = mp4 ? RemoteMlProtocol.VideoMp4Version : shrink == 0 ? RemoteMlProtocol.VideoVersion : RemoteMlProtocol.VideoShrinkVersion,
+                    Kind = "video", Version = RemoteMlProtocol.VideoRequestVersion(shrink, mp4),
                     Name = Environment.MachineName,
                     Model = anime ? "Anime" : "General", Length = length, Shrink = shrink, Mp4 = mp4,
                 }, cancellationToken).ConfigureAwait(false);
