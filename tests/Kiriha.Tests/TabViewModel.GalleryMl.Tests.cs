@@ -81,6 +81,45 @@ public sealed class TabViewModelGalleryMlTests
         Assert.False(ImageEnhanceViewModel.Shared.IsBusy);
     });
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public Task 始めたタブやビューアーを閉じても最後まで続けて開いている画面へ知らせる(bool viewer) => WithImageAsync(async (tab, temp) =>
+    {
+        (string Key, object?[] Arguments)? notice = null;
+        ImageEnhanceViewModel.Shared.NoticeRequested = (key, arguments) => notice = (key, arguments);
+        try
+        {
+            Task running;
+            using (await GalleryMlService.AcquireComputeAsync(CancellationToken.None))
+            {
+                if (viewer)
+                {
+                    using var window = new MediaViewerViewModel(_ => { });
+                    window.Load(tab.Entries.ToList(), 0);
+                    running = window.RunMlCommand.ExecuteAsync(null);
+                }
+                else
+                {
+                    running = tab.EnhanceSelectionCommand.ExecuteAsync(null);
+                    tab.Detach();
+                }
+
+                Assert.True(ImageEnhanceViewModel.Shared.IsBusy);
+            }
+
+            await running;
+
+            var output = Directory.GetFiles(temp.Root).Single(path => !path.EndsWith("photo.png", StringComparison.Ordinal));
+            Assert.Equal("Text.Status.MlSaved", notice?.Key);
+            Assert.Equal([Path.GetFileName(output)], notice!.Value.Arguments);
+        }
+        finally
+        {
+            ImageEnhanceViewModel.Shared.NoticeRequested = null;
+        }
+    });
+
     [Fact]
     public Task 読めない画像は失敗を知らせて次を始められる() => WithImageAsync(async (tab, temp) =>
     {

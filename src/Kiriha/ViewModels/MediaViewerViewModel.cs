@@ -1394,7 +1394,7 @@ internal sealed partial class MediaViewerViewModel : ObservableObject, IDisposab
         _loadCts = null;
         _metadataCts?.Cancel();
         _noticeCts?.Cancel();
-        _mlCts.Cancel();
+        UnwatchEnhance();
         ClearPrefetched();
 
         foreach (var thumb in Thumbs)

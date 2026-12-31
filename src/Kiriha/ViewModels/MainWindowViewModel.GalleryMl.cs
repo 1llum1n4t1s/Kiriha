@@ -182,6 +182,7 @@ public partial class MainWindowViewModel
         GalleryMlService.Denoise = MlDenoiseExtensions.Parse(_settings.GalleryMlDenoise);
         VideoEnhanceViewModel.Shared.PropertyChanged += OnEnhanceChanged;
         ImageEnhanceViewModel.Shared.PropertyChanged += OnEnhanceChanged;
+        ImageEnhanceViewModel.Shared.NoticeRequested = (key, arguments) => SelectedTab?.SetStatus(key, arguments);
         LeftoverCleanup = Task.Run(VideoEnhanceService.CleanLeftover);
         _mlEnableRequested = _settings.GalleryMlEnabled;
         InitializeRemoteMl();

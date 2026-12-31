@@ -6,9 +6,6 @@ namespace Kiriha.ViewModels;
 
 internal sealed partial class MediaViewerViewModel
 {
-    /// <summary>閉じたら超解像も中止する（タブを閉じたときのギャラリーと同じ）。</summary>
-    private readonly CancellationTokenSource _mlCts = new();
-
     /// <summary>
     /// 画像の高画質化のボタンを出すか。静止画を見ていて、AI機能が有効なとき。変換中は中止できるように出す。
     /// </summary>
@@ -25,16 +22,20 @@ internal sealed partial class MediaViewerViewModel
 
     private bool _watchingEnhance;
 
-    /// <summary>変換の開始と終了で、ボタンを出すかを取り直す。閉じたら購読をやめる。</summary>
+    /// <summary>変換の開始と終了で、ボタンを出すかを取り直す。</summary>
     private void WatchEnhance()
     {
         if (_watchingEnhance || _disposed) return;
         _watchingEnhance = true;
-        foreach (var shared in new EnhanceViewModel[] { ImageEnhanceViewModel.Shared, VideoEnhanceViewModel.Shared })
-        {
-            shared.PropertyChanged += OnEnhanceChanged;
-            _mlCts.Token.Register(() => shared.PropertyChanged -= OnEnhanceChanged);
-        }
+        ImageEnhanceViewModel.Shared.PropertyChanged += OnEnhanceChanged;
+        VideoEnhanceViewModel.Shared.PropertyChanged += OnEnhanceChanged;
+    }
+
+    /// <summary>閉じたら購読をやめる。進行中の変換は続ける。</summary>
+    private void UnwatchEnhance()
+    {
+        ImageEnhanceViewModel.Shared.PropertyChanged -= OnEnhanceChanged;
+        VideoEnhanceViewModel.Shared.PropertyChanged -= OnEnhanceChanged;
     }
 
     private void OnEnhanceChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs args)
@@ -58,7 +59,7 @@ internal sealed partial class MediaViewerViewModel
     /// <summary>
     /// 表示中の静止画を超解像し、同じフォルダーへ別の PNG として保存する（ギャラリーと同じ <see cref="GalleryMlService"/>）。
     /// できた画像は元の画像の次へ並べる。処理中も前後へ送れる。
-    /// 進行中に押すと中止する。
+    /// 進行中に押すと中止する。ビューアーを閉じても続け、結果はメイン画面へ出す。
     /// </summary>
     [RelayCommand(CanExecute = nameof(CanRunMl), AllowConcurrentExecutions = true)]
     private async Task RunMlAsync()
@@ -75,12 +76,12 @@ internal sealed partial class MediaViewerViewModel
         }
 
         var model = GalleryMlService.Model;
-        string notice;
+        (string Key, object?[] Arguments) notice;
         try
         {
-            var output = await ImageEnhanceViewModel.Shared.RunAsync(entry.FullPath, model, _mlCts.Token);
-            notice = LocalizationService.Text("Text.Status.MlSaved", Path.GetFileName(output));
-            if (await CreateSavedItemAsync(output) is { } item && !_disposed)
+            var output = await ImageEnhanceViewModel.Shared.RunAsync(entry.FullPath, model);
+            notice = ("Text.Status.MlSaved", [Path.GetFileName(output)]);
+            if (!_disposed && await CreateSavedItemAsync(output) is { } item && !_disposed)
             {
                 var position = _items.IndexOf(entry);
                 if (position >= 0)
@@ -93,22 +94,20 @@ internal sealed partial class MediaViewerViewModel
         }
         catch (OperationCanceledException)
         {
-            notice = LocalizationService.Text("Text.Status.MlCanceled");
+            notice = ("Text.Status.MlCanceled", []);
         }
         catch (GalleryMlBusyException)
         {
-            notice = LocalizationService.Text("Text.Status.MlBusy");
+            notice = ("Text.Status.MlBusy", []);
         }
         catch (Exception ex)
         {
             Logger.LogException($"画像の超解像に失敗しました（元画像: {entry.FullPath}、モデル: {GalleryMlService.ModelDisplayName(model)}）", ex);
-            notice = LocalizationService.Text("Text.Status.MlFailed", ex.Message);
+            notice = ("Text.Status.MlFailed", [ex.Message]);
         }
 
-        if (!_disposed)
-        {
-            ShowNotice(notice);
-        }
+        if (_disposed) ImageEnhanceViewModel.Shared.NoticeRequested?.Invoke(notice.Key, notice.Arguments);
+        else ShowNotice(LocalizationService.Text(notice.Key, notice.Arguments));
     }
 
     /// <summary>保存した画像を並べる項目にする。共有の認証が拒否されて読めなくても、保存はできているので null にとどめる。</summary>

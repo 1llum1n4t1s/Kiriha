@@ -2,7 +2,7 @@
 
 [ギャラリーとメディア](gallery-and-media.md) から分離した節です。
 
-「高画質化」のボタンは、ギャラリー（`TabViewModel.RunGalleryMlCommand`）、一覧のツールバー（`TabViewModel.EnhanceSelectionCommand`。画像か動画を1件だけ選んだとき）、ビューアー（`MediaViewerViewModel.RunMlCommand`）にあります。画像はどれも `ImageEnhanceViewModel`（アプリ全体で1件）が進捗と中止を受け持ち、動画の `VideoEnhanceViewModel` と同じ基底（`EnhanceViewModel`）を使います。進行中は、メイン画面の下とビューアーの下に `EnhanceProgressPanel` が段階・割合・中止ボタンを出します（全画面では隠し、操作バーのボタンの割合で見せます）。
+「高画質化」のボタンは、ギャラリー（`TabViewModel.RunGalleryMlCommand`）、一覧のツールバー（`TabViewModel.EnhanceSelectionCommand`。画像か動画を1件だけ選んだとき）、ビューアー（`MediaViewerViewModel.RunMlCommand`）にあります。画像はどれも `ImageEnhanceViewModel`（アプリ全体で1件）が進捗と中止を受け持ち、動画の `VideoEnhanceViewModel` と同じ基底（`EnhanceViewModel`）を使います。始めたタブやビューアーを閉じても続き、結果は選んでいるタブのステータスバーへ出します。AI機能の OFF・終了・中止の操作で止まります。進行中は、メイン画面の下とビューアーの下に `EnhanceProgressPanel` が段階・割合・中止ボタンを出します（全画面では隠し、操作バーのボタンの割合で見せます）。
 
 画像では `GalleryMlService` を呼び、元画像の向きと透明度を保ったRGBAを LlmChamber の `SuperResolutionSession` へ渡します。推論・モデル取得・タイル処理は NuGet パッケージ `LlmChamber.SuperResolution` が担当し、KirihaはUIとPNG保存を担当します。保存先は元画像と同じフォルダーで、完成後のrenameを上書き禁止で行い、衝突時は連番を付けます。書きかけの場所は動画と同じ `video-enhance/pending.txt` に控えます（[動画の高画質化](video-enhancement.md)）。終了時は変換を中止し、書きかけを消し終わるまで動画と合わせて10秒まで待ちます。ML入力は `ImageDecodeService.TryReadAllBytes` で64 MiB以下のファイルを読み切り、閲覧用の大容量PNG経路は使いません。出力PNGのサイズと推論の画素数に固定の上限は設けず、失敗時は元画像・モデルと例外の詳細をエラーログへ記録します。
 

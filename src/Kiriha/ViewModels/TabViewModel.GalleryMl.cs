@@ -48,21 +48,27 @@ public partial class TabViewModel
         var model = GalleryMlService.Model;
         try
         {
-            var output = await ImageEnhanceViewModel.Shared.RunAsync(source, model, _lifetimeCts.Token);
-            if (!_isDetached) SetStatus("Text.Status.MlSaved", Path.GetFileName(output));
+            var output = await ImageEnhanceViewModel.Shared.RunAsync(source, model);
+            Notify("Text.Status.MlSaved", Path.GetFileName(output));
         }
         catch (OperationCanceledException)
         {
-            if (!_isDetached) SetStatus("Text.Status.MlCanceled");
+            Notify("Text.Status.MlCanceled");
         }
         catch (GalleryMlBusyException)
         {
-            if (!_isDetached) SetStatus("Text.Status.MlBusy");
+            Notify("Text.Status.MlBusy");
         }
         catch (Exception ex)
         {
             Logger.LogException($"画像の超解像に失敗しました（元画像: {source}、モデル: {GalleryMlService.ModelDisplayName(model)}）", ex);
-            if (!_isDetached) SetStatus("Text.Status.MlFailed", ex.Message);
+            Notify("Text.Status.MlFailed", ex.Message);
+        }
+
+        void Notify(string key, params object?[] arguments)
+        {
+            if (_isDetached) ImageEnhanceViewModel.Shared.NoticeRequested?.Invoke(key, arguments);
+            else SetStatus(key, arguments);
         }
     }
 }
