@@ -869,7 +869,42 @@ internal static partial class ShellThumbnailService
             return null;
         }
 
-        return bitmap;
+        return alphaFormat == AlphaFormat.Opaque ? KeepTransparency(bitmap) : bitmap;
+    }
+
+    /// <summary>透過のあるサムネイル（透過 PNG など）を、透過を保つ形式で作り直す。不透明として描くと透明な部分が黒くなる。</summary>
+    private static unsafe Bitmap KeepTransparency(WriteableBitmap bitmap)
+    {
+        Bitmap transparent;
+        using (var framebuffer = bitmap.Lock())
+        {
+            var size = framebuffer.Size;
+            if (!HasTransparency(new ReadOnlySpan<byte>((void*)framebuffer.Address, checked(framebuffer.RowBytes * size.Height))))
+            {
+                return bitmap;
+            }
+
+            transparent = new Bitmap(
+                PixelFormat.Bgra8888, AlphaFormat.Premul, framebuffer.Address, size, bitmap.Dpi, framebuffer.RowBytes);
+        }
+
+        bitmap.Dispose();
+        return transparent;
+    }
+
+    /// <summary>BGRA の画素が、乗算済みの透過を持つか。透過を使わない画像ではアルファがすべて 0 か、意味の無い値のことがある。</summary>
+    internal static bool HasTransparency(ReadOnlySpan<byte> pixels)
+    {
+        bool visible = false, transparent = false;
+        for (var i = 0; i + 3 < pixels.Length; i += 4)
+        {
+            var alpha = pixels[i + 3];
+            if (pixels[i] > alpha || pixels[i + 1] > alpha || pixels[i + 2] > alpha) return false;
+            visible |= alpha != 0;
+            transparent |= alpha != byte.MaxValue;
+        }
+
+        return visible && transparent;
     }
 
     [LibraryImport("shell32.dll", EntryPoint = "SHGetFileInfoW", StringMarshalling = StringMarshalling.Utf16)]

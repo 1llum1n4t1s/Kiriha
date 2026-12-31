@@ -9,6 +9,16 @@ public sealed partial class ShellThumbnailServiceTests
     private const int RpcEChangedMode = unchecked((int)0x80010106);
 
     [Theory]
+    [InlineData(true, 0, 0, 0, 0, 10, 20, 30, 255)]
+    [InlineData(true, 64, 0, 128, 128)]
+    [InlineData(false, 10, 20, 30, 255, 0, 0, 0, 255)]
+    [InlineData(false, 10, 20, 30, 0, 0, 0, 0, 0)]
+    [InlineData(false, 0, 0, 0, 0)]
+    [InlineData(false, 0, 0, 0, 0, 200, 0, 0, 100)]
+    public void サムネイルの透過は乗算済みのアルファがあるときだけ保つ(bool expected, params int[] pixels)
+        => Assert.Equal(expected, ShellThumbnailService.HasTransparency(pixels.Select(value => (byte)value).ToArray()));
+
+    [Theory]
     [InlineData(16, 1)]
     [InlineData(17, 0)]
     [InlineData(32, 0)]
