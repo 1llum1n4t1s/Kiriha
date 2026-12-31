@@ -34,7 +34,7 @@ internal sealed class VideoModelSession : IDisposable
     {
         _name = Path.GetFileName(path);
         _gpu = gpu;
-        var model = File.ReadAllBytes(path);
+        var model = SplitGridSamples(File.ReadAllBytes(path));
         if (scale is { } value) model = [.. model, .. value == 3 ? ThreeQuartersGraph() : HalvingGraph];
         using var options = new SessionOptions();
         try
@@ -90,7 +90,6 @@ internal sealed class VideoModelSession : IDisposable
                 .. Pair("kernel_shape"u8, 4), .. Pair("strides"u8, 4), .. Integer("group"u8, 3)]),
             .. Field(1, [.. Field(1, "kiriha_blocks"u8), .. Field(2, Encoding.UTF8.GetBytes(ShrunkOutput)), .. Field(4, "DepthToSpace"u8),
                 .. Integer("blocksize"u8, 3), .. Field(5, [.. Field(1, "mode"u8), .. Field(4, "CRD"u8), 0xA0, 1, 3])]),
-            // 重み。寸法（1 番）は [27, 1, 4, 4]、型（2 番）は FLOAT = 1、値は 9 番。
             .. Field(5, [0x08, 27, 0x08, 1, 0x08, 4, 0x08, 4, 0x10, 1, .. Field(8, "kiriha_weights"u8),
                 .. Field(9, MemoryMarshal.AsBytes(CollectionsMarshal.AsSpan(kernels)))]),
             .. ShrunkOutputInfo(),
@@ -104,6 +103,93 @@ internal sealed class VideoModelSession : IDisposable
 
     /// <summary>整数の属性（i は 3 番、種類は INT = 2）。</summary>
     private static byte[] Integer(ReadOnlySpan<byte> name, byte value) => Field(5, [.. Field(1, name), 0x18, value, 0xA0, 1, 2]);
+
+    /// <summary>参照する位置の表を、縦に何等分して画素を集めるか。</summary>
+    internal const int GridParts = 4;
+
+    /// <summary>
+    /// モデルの GridSample（参照する位置の表に従って画素を集める演算）を、表を縦に <see cref="GridParts"/> 等分した GridSample と、
+    /// 結果をつなぐ演算に置き換える。DirectML の GridSample は、表の値が 2^24 個を超えると、超えた分で違う位置を読む
+    /// （float で数えられる整数の上限と一致する）。RIFE の表は画素数の 4 倍なので、約 420 万画素を超えるコマの補間が崩れる。
+    /// 4 等分なら約 1,678 万画素まで収まる。表は別々の画素を指すので、分けても結果は変わらない。
+    /// </summary>
+    internal static byte[] SplitGridSamples(byte[] model)
+    {
+        var number = 0;
+        return Rewrite(model, (field, graph) => field != 7 ? null : Field(7, Rewrite(graph,
+            (part, node) => part == 1 && IsGridSample(node) ? SplitGridSample(node, $"kiriha_grid{number++}") : null)));
+    }
+
+    private static bool IsGridSample(byte[] node)
+    {
+        var found = false;
+        Rewrite(node, (field, content) =>
+        {
+            found |= field == 4 && content.AsSpan().SequenceEqual("GridSample"u8);
+            return null;
+        });
+        return found;
+    }
+
+    private static byte[] SplitGridSample(byte[] node, string name)
+    {
+        List<byte[]> inputs = [], outputs = [];
+        var rest = Rewrite(node, (field, content) =>
+        {
+            if (field == 1) inputs.Add(content);
+            if (field == 2) outputs.Add(content);
+            return field is 1 or 2 or 3 ? [] : null;
+        });
+        var grids = Enumerable.Range(0, GridParts).Select(part => Encoding.UTF8.GetBytes($"{name}_{part}")).ToArray();
+        var results = Enumerable.Range(0, GridParts).Select(part => Encoding.UTF8.GetBytes($"{name}_{part}_out")).ToArray();
+        return
+        [
+            .. Field(1, [.. Field(1, inputs[1]), .. grids.SelectMany(grid => Field(2, grid)), .. Field(4, "Split"u8), .. Integer("axis"u8, 1)]),
+            .. grids.Zip(results).SelectMany(pair => Field(1, [.. Field(1, inputs[0]), .. Field(1, pair.First), .. Field(2, pair.Second), .. rest])),
+            .. Field(1, [.. results.SelectMany(result => Field(1, result)), .. Field(2, outputs[0]), .. Field(4, "Concat"u8), .. Integer("axis"u8, 2)]),
+        ];
+    }
+
+    /// <summary>
+    /// Protocol Buffers のメッセージの項目を順に見て、長さつきの項目を <paramref name="replace"/> の返すバイト列に置き換える。null ならそのまま写す。
+    /// </summary>
+    private static byte[] Rewrite(byte[] message, Func<int, byte[], byte[]?> replace)
+    {
+        using var result = new MemoryStream(message.Length);
+        for (var position = 0; position < message.Length;)
+        {
+            var start = position;
+            var tag = ReadNumber(message, ref position);
+            byte[]? replaced = null;
+            switch (tag & 7)
+            {
+                case 0: ReadNumber(message, ref position); break;
+                case 1: position += 8; break;
+                case 2:
+                    var length = checked((int)ReadNumber(message, ref position));
+                    replaced = replace((int)(tag >> 3), message.AsSpan(position, length).ToArray());
+                    position += length;
+                    break;
+                case 5: position += 4; break;
+                default: throw new InvalidDataException("ONNX のモデルを読み取れません。");
+            }
+
+            result.Write(replaced ?? message.AsSpan(start, position - start));
+        }
+
+        return result.ToArray();
+    }
+
+    private static ulong ReadNumber(byte[] message, ref int position)
+    {
+        ulong value = 0;
+        for (var shift = 0; ; shift += 7)
+        {
+            var part = message[position++];
+            value |= (ulong)(part & 127) << shift;
+            if (part < 128) return value;
+        }
+    }
 
     /// <summary>長さつきの Protocol Buffers の項目。</summary>
     internal static byte[] Field(int number, ReadOnlySpan<byte> content)
