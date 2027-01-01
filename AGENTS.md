@@ -4,9 +4,9 @@ Kiriha は Windows 向けのファイルマネージャー（Avalonia UI、.NET 
 
 ## 全作業に共通する規則
 
-- 完了の条件は、警告 0 件のビルド、`dotnet test` の成功、そして XAML や操作に触れた変更では画面を占有しない確認（Avalonia.Headless）。利用者の画面にウィンドウを出す確認は、事前に了承を得て最後に 1 回だけ短時間で行う（[docs/agents/testing.md](docs/agents/testing.md)）。ビルドとテストが通っても、画面で動く保証にはならない。
+- 完了の条件は、警告 0 件のビルド、全テストの成功（全件は `tests/Kiriha.Tests/Run.ps1`）、そして XAML や操作に触れた変更では画面を占有しない確認（Avalonia.Headless）。利用者の画面にウィンドウを出す確認は、事前に了承を得て最後に 1 回だけ短時間で行う（[docs/agents/testing.md](docs/agents/testing.md)）。ビルドとテストが通っても、画面で動く保証にはならない。
 - テストと検証は、実ユーザーデータ（`%LocalAppData%` 配下の Kiriha 関連フォルダー、`HKCU\Software\Kiriha`）に触れず、隔離した保存先で行う。
-- コードコメント・XML ドキュメント・ログ・コミットメッセージは日本語で書く。利用者に見える文字列は `Text.*` キーを全ロケールへ足して参照し、リテラルにしない。
+- ログとコミットメッセージは日本語で書く。利用者に見える文字列は `Text.*` キーを全ロケールへ足して参照し、リテラルにしない。
 - 補助コマンド（ターミナル、PowerShell、cmd、Explorer、エディター）は、文字列連結せず `TrustedProcessLauncher` と引数リストで起動する。
 - 共有パスを繰り返し読む処理は、認証の拒否（`NetworkAuthenticationError`）を「存在しない」や項目単位の失敗として握りつぶさず、最初の拒否で残りを止める。自動の再試行で AD のアカウントがロックされるため。
 - DI コンテナーは使わない。`MainWindowViewModel` から直接配線する。
