@@ -14,6 +14,10 @@
 
 アプリが用意する補助コマンド（ターミナル、PowerShell、cmd、Explorer、エディター）は、コマンドラインを文字列連結せず、`TrustedProcessLauncher` と引数リストで起動する。利用者が選んだファイルそのものを登録済みのシェルハンドラーで開くときだけ、`UseShellExecute` を直接使ってよい。
 
+## プロセス間の排他
+
+起動・Setup・データ移行のように、通常権限と管理者の両方のプロセスが同じ名前の Mutex を使う排他は、`SharedMutex` を通す。管理者側が作った Mutex は通常権限から開けず、`new Mutex` だと例外で終了するため。`SharedMutex` は開けない間を「保持中」として扱う。
+
 ## ウィンドウ装飾
 
 [docs/design/window-decorations.md](../design/window-decorations.md) の状態分岐を維持する。

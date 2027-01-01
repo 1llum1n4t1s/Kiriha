@@ -31,7 +31,7 @@ dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj --filter "FullyQual
 - この差し替えは static なので、永続化に触れるテストは必ず xUnit コレクション `AppStorageCollection` に入れて直列で実行する（並列だと競合し、開発者の実設定へ書く恐れがある）。
 - `HKEY_CLASSES_ROOT` の登録を読む処理のテストは、`TempRegistryRoot` が `HKCU\Software\Kiriha.Tests\<guid>` に作る偽の Classes を渡す。PC ごとに登録が違い、実際の登録を読むと結果が環境に左右されるため。
 - `FileUndoService` はグローバルな変更可能履歴を持つため、直接使うテストは `FileHistoryCollection` に入れて直列にする。
-- `TempDirectory` は使い捨てのツリーを作り、片付け時に Hidden / System / ReadOnly を外す。`CultureScope.With` は専用スレッドでカルチャーを固定し、async の流れで他のテストへ漏れないようにする。
+- `TempDirectory` は使い捨てのツリーを作り、片付け時に Hidden / System / ReadOnly を外す。作ったフォルダーを改名・移動するテストは `TempDirectory.MoveDirectoryWhenReleasedAsync` を使う（一瞬だけ開かれていると `Directory.Move` が失敗するため）。`CultureScope.With` は専用スレッドでカルチャーを固定し、async の流れで他のテストへ漏れないようにする。
 - 診断ログの保存先は `AppStoragePaths.LogsDirectory` を使い、`LocalApplicationData` から独自に組み立てない。この値は `AppStoragePaths.Directory` の下なので、`AppStorageScope` の差し替え先に収まる。専用のテストは無いため、保存先の組み立てを変えたら `AppStoragePaths.cs` で差し替えが効くことを確認する。
 
 ## 領域別の確認
