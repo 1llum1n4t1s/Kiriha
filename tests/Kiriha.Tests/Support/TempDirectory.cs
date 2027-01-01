@@ -34,6 +34,23 @@ public sealed class TempDirectory : IDisposable
         return full;
     }
 
+    public static async Task MoveDirectoryWhenReleasedAsync(string source, string destination)
+    {
+        var deadline = DateTime.UtcNow + TestWait.Limit;
+        while (true)
+        {
+            try
+            {
+                Directory.Move(source, destination);
+                return;
+            }
+            catch (IOException) when (Directory.Exists(source) && !Directory.Exists(destination) && DateTime.UtcNow < deadline)
+            {
+                await Task.Delay(20);
+            }
+        }
+    }
+
     public void Dispose() => TempFileCleanup.DeleteRecursive(Root);
 }
 

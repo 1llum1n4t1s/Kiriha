@@ -668,8 +668,8 @@ public sealed class MainWindowViewModelInstanceTests
         var (_, tab) = await AddNavigatedTabAsync(host, @"docs\inner");
         var oldPath = host.Temp.Combine("docs");
         var newPath = host.Temp.Combine("DOCS");
-        Directory.Move(oldPath, host.Temp.Combine("moving"));
-        Directory.Move(host.Temp.Combine("moving"), newPath);
+        await TempDirectory.MoveDirectoryWhenReleasedAsync(oldPath, host.Temp.Combine("moving"));
+        await TempDirectory.MoveDirectoryWhenReleasedAsync(host.Temp.Combine("moving"), newPath);
 
         vm.FollowRename(oldPath, newPath);
 
