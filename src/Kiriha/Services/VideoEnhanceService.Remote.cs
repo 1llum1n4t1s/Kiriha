@@ -1,12 +1,7 @@
 namespace Kiriha.Services;
 
-/// <summary>動画の高画質化を別の PC に任せる処理と、別の PC から受けた変換。</summary>
 internal static partial class VideoEnhanceService
 {
-    /// <summary>
-    /// 元の動画を読めることを確かめ、大きさと保存先の空き容量（分からなければ -1）を返す。
-    /// 変換の要らない動画を何 GB も送ってから断ることが無いよう、Windows が寸法とフレームレートを読める形式はここで断る。
-    /// </summary>
     public static Task<(long Length, long FreeBytes)> InspectAsync(string path, int shrink, CancellationToken cancellationToken)
         => Task.Run(() =>
         {
@@ -16,7 +11,6 @@ internal static partial class VideoEnhanceService
             return (stream.Length, FreeBytes(source));
         }, cancellationToken);
 
-    /// <summary>元の動画を別の PC へ送り、変換の内容を受け取る。</summary>
     public static Task<RemoteMlClient.RemoteVideoJob> SendAsync(string path, RemoteMlPeer remote, string? foundAddress, VideoEnhanceOptions options,
         IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
         => RunJobAsync(async token =>
@@ -28,7 +22,6 @@ internal static partial class VideoEnhanceService
                 progress, token, foundAddress).ConfigureAwait(false);
         }, cancellationToken);
 
-    /// <summary>別の PC に変換させ、できた動画を元の動画の隣へ保存する。</summary>
     public static Task<VideoEnhanceResult> ReceiveAsync(string path, RemoteMlClient.RemoteVideoJob job, IProgress<VideoEnhanceProgress>? progress,
         CancellationToken cancellationToken)
         => RunJobAsync(async token =>
@@ -48,7 +41,6 @@ internal static partial class VideoEnhanceService
             }
         }, cancellationToken);
 
-    /// <summary>受け取ったものが、保存する形式（MP4 か MKV）の形をしているかを確かめる。</summary>
     private static void VerifyResult(string path, string computer, bool mp4)
     {
         Span<byte> header = stackalloc byte[8];
@@ -72,7 +64,6 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <summary>何時間も待った後で保存できないと分かることが無いよう、送る前に保存先へ書けることを確かめる。</summary>
     private static void EnsureWritable(string source)
     {
         var path = GalleryMlService.TemporaryPath(source);
@@ -86,7 +77,6 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <summary>この PC で動画を変換する順番を取る。</summary>
     internal static async Task<IDisposable> AcquireConversionAsync(CancellationToken cancellationToken)
     {
         await ConversionGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -103,7 +93,6 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <summary>別の PC から受けた処理を進める。<see cref="Shutdown"/> が、止めて一時ファイルを消すまで待てるように覚えておく。</summary>
     internal static async Task ServeAsync(Func<Task> work, CancellationTokenSource cancellation)
     {
         (CancellationTokenSource, Task) item;
@@ -123,7 +112,6 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <summary>別の PC から受けた動画の変換の内容を決める。足りないファイルがあれば取得する。</summary>
     internal static async Task<VideoEnhancePlan> PlanForRemoteAsync(string path, VideoEnhanceOptions options, IProgress<double> progress,
         CancellationToken cancellationToken)
     {
@@ -131,7 +119,6 @@ internal static partial class VideoEnhanceService
         return await ReadPlanAsync(path, options, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>別の PC から受けた動画を変換する。分割の大きさはこの PC の設定に従う。</summary>
     internal static Task<bool> ConvertForRemoteAsync(VideoEnhancePlan plan, string output, IProgress<VideoEnhanceProgress> progress,
         CancellationToken cancellationToken)
         => ConvertCoreAsync(plan, GalleryMlService.MemoryMode, output, progress, cancellationToken);

@@ -14,12 +14,9 @@ using Kiriha.Models;
 
 namespace Kiriha.Controls;
 
-/// <summary><see cref="FolderTreeList"/> の行。深さの字下げと開閉記号を持つ。
-/// StyleKey は型そのものなので、ListBoxItem 向けのスタイルは当たらない。</summary>
 [PseudoClasses(":expanded", ":empty")]
 public sealed class FolderTreeRow : ListBoxItem
 {
-    /// <summary>1 段ごとの字下げ。</summary>
     private const double IndentPerDepth = 8;
 
     public static readonly StyledProperty<Thickness> IndentProperty =
@@ -31,14 +28,12 @@ public sealed class FolderTreeRow : ListBoxItem
     static FolderTreeRow()
         => RequestBringIntoViewEvent.AddClassHandler<FolderTreeRow>((row, e) => row.NarrowBringIntoView(e));
 
-    /// <summary>深さに応じた左の余白（テンプレート用）。</summary>
     public Thickness Indent
     {
         get => GetValue(IndentProperty);
         private set => SetValue(IndentProperty, value);
     }
 
-    /// <summary>表示中のノード。回収した行では null。</summary>
     public FolderTreeNode? Node { get; private set; }
 
     internal FolderTreeList? Owner { get; private set; }
@@ -66,7 +61,6 @@ public sealed class FolderTreeRow : ListBoxItem
         }
     }
 
-    /// <summary>子を持つ行の開閉を切り替える。切り替えたら true。</summary>
     internal bool ToggleExpanded()
     {
         if (Node is not { Children.Count: > 0 } node)
@@ -115,8 +109,6 @@ public sealed class FolderTreeRow : ListBoxItem
         }
     }
 
-    /// <summary>横スクロールは字下げと名前の範囲に合わせる（行は一覧の最大幅まで広がるため）。
-    /// TreeViewItem と同じ計算。</summary>
     private void NarrowBringIntoView(RequestBringIntoViewEventArgs e)
     {
         if (!ReferenceEquals(e.TargetObject, this) || _header?.TransformToVisual(this) is not { } toRow)
@@ -155,7 +147,6 @@ public sealed class FolderTreeRow : ListBoxItem
     }
 }
 
-/// <summary>行の開閉記号。子を持たない 1 つの部品で、子を持つ行では左クリックで開閉する（行は選択しない）。</summary>
 public sealed class FolderTreeChevron : Control, IFolderTreeRowPart
 {
     public static readonly StyledProperty<Geometry?> DataProperty =

@@ -4,13 +4,10 @@ using Kiriha.Models;
 
 namespace Kiriha.Services;
 
-/// <summary>ディレクトリ / ドライブの列挙を担当するサービス。</summary>
 public static partial class FileSystemService
 {
-    /// <summary>PC（ドライブ一覧）を表す仮想パス。</summary>
     public const string ComputerPath = "";
 
-    /// <summary>ディレクトリを原子的に作成し、この呼び出しが作成した場合だけ true を返す。</summary>
     internal static bool TryCreateDirectory(string path)
     {
         if (CreateDirectory(ToExtendedLengthPath(path), 0))
@@ -27,11 +24,9 @@ public static partial class FileSystemService
         throw new Win32Exception(error);
     }
 
-    /// <summary>作成の直前に同名ファイルまたはフォルダーが現れた競合かを判定する。</summary>
     internal static bool IsAlreadyExistsError(Win32Exception exception)
         => exception.NativeErrorCode == ErrorAlreadyExists;
 
-    /// <summary>CreateDirectoryW でも .NET のファイル API と同じ長い絶対パスを扱える形へ揃える。</summary>
     private static string ToExtendedLengthPath(string path)
     {
         var fullPath = Path.GetFullPath(path);
@@ -52,12 +47,6 @@ public static partial class FileSystemService
     [return: MarshalAs(UnmanagedType.Bool)]
     private static partial bool CreateDirectory(string path, nint securityAttributes);
 
-    /// <summary>
-    /// サイドバー / パンくず / 一覧に表示するドライブラベル（例: "Windows (C:)"）。
-    /// エクスプローラーと同じ文字列にするためシェルの表示名を正本にする。ラベル未設定のドライブを
-    /// 自前で組み立てると "C:" にしかならないが、本家は種別名を補って "ローカル ディスク (C:)" と出す。
-    /// シェルが答えないときだけ従来の組み立てへ落とす。
-    /// </summary>
     public static string GetDriveLabel(DriveInfo drive)
         => ShellDisplayService.TryGetDisplayName(drive.RootDirectory.FullName)
            ?? (string.IsNullOrEmpty(drive.VolumeLabel)
@@ -76,12 +65,6 @@ public static partial class FileSystemService
         }
     }
 
-    /// <summary>
-    /// ドライブ 1 台ぶんの容量表示（"空き 180 GB / 全体 476 GB"）と使用率。
-    /// <see cref="DriveInfo.AvailableFreeSpace"/> / <see cref="DriveInfo.TotalSize"/> は同期 P/Invoke で、
-    /// 切断中のネットワークドライブなどでは例外になりうる。ここで握らないと 1 台の異常で PC ビュー全体が開けなくなるため、
-    /// 失敗したドライブは容量表示なしで一覧に残す。
-    /// </summary>
     public static (string SizeText, double UsedPercent) GetDriveSpace(DriveInfo drive)
     {
         try
@@ -102,17 +85,12 @@ public static partial class FileSystemService
         }
     }
 
-    /// <summary>
-    /// ドライブが使えるか。サイドバー・ツリー・PC ビューが続けて列挙するので、共有を割り当てたドライブは
-    /// 認証の確認を 1 回に合流させ、直前に拒否されていれば試さずに例外にする。
-    /// </summary>
     internal static bool IsDriveReady(DriveInfo drive)
     {
         NetworkAuthenticationError.ThrowIfDenied(drive.Name, automatic: true, followLinks: false);
         return drive.IsReady;
     }
 
-    /// <summary>準備済みのドライブを列挙する。1 台の異常で列挙全体を落とさない。</summary>
     public static List<DriveInfo> GetReadyDrives()
     {
         var drives = new List<DriveInfo>();
@@ -145,7 +123,6 @@ public static partial class FileSystemService
         return drives;
     }
 
-    /// <summary>指定パスのエントリ一覧をフォルダー優先で返す。ComputerPath はドライブ一覧。</summary>
     public static List<FileSystemEntry> GetEntries(string path, ShellOptions options)
     {
         if (path == ComputerPath)
@@ -200,10 +177,6 @@ public static partial class FileSystemService
         return entries;
     }
 
-    /// <summary>
-    /// <see cref="GetEntries"/> のうちフォルダーの行だけを返す（パンくずのサブフォルダー一覧用）。
-    /// 表示しないファイルの行とアイコン解決を作らないために分けている。表示条件と例外の出方は同じ。
-    /// </summary>
     public static List<FileSystemEntry> GetFolders(string path, ShellOptions options)
     {
         if (path == ComputerPath)
@@ -226,12 +199,6 @@ public static partial class FileSystemService
         return folders;
     }
 
-    /// <summary>
-    /// 変更通知で届いた 1 パスぶんの行を作る（フォルダー監視からのピンポイント更新用）。
-    /// 実体が無い・アクセスできない・表示対象外（隠し / 保護された OS 項目）なら null を返す。
-    /// 返す内容は <see cref="GetEntries"/> の 1 行と同じでなければならないため、生成は共通化してある。
-    /// 共有の認証の拒否だけは null にせず例外で返し、同じ項目を続けて試さない。
-    /// </summary>
     public static FileSystemEntry? TryCreateEntry(string fullPath, ShellOptions options)
     {
         try
@@ -256,19 +223,17 @@ public static partial class FileSystemService
             var file = new FileInfo(fullPath);
             return file.Exists ? CreateEntry(file, options, useMaterialIcons, preferLight) : null;
         }
-        catch (Exception ex)
+        catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is null)
         {
             Logger.Log($"変更のあった項目を取得できませんでした: {fullPath}: {ex.GetType().Name}", LogLevel.Warning);
             return null;
         }
     }
 
-    /// <summary>一覧・ツリーに出すか。隠しは設定に従い、隠し + システム（保護された OS 項目）は常に出さない。</summary>
     internal static bool IsListed(FileAttributes attributes, bool showHidden)
         => (attributes & FileAttributes.Hidden) == 0
            || (showHidden && (attributes & FileAttributes.System) == 0);
 
-    /// <summary>フォルダー 1 件ぶんの行。表示対象外なら null。</summary>
     private static FileSystemEntry? CreateEntry(DirectoryInfo dir, ShellOptions options, bool useMaterialIcons, bool preferLight)
     {
         var attributes = dir.Attributes;
@@ -295,17 +260,11 @@ public static partial class FileSystemService
         };
     }
 
-    /// <summary>ファイル 1 件ぶんの行。表示対象外なら null。</summary>
     private static FileSystemEntry? CreateEntry(FileInfo file, ShellOptions options, bool useMaterialIcons, bool preferLight)
     {
         var attributes = file.Attributes;
         var hidden = (attributes & FileAttributes.Hidden) != 0;
-        if (!options.ShowHidden && hidden)
-        {
-            return null;
-        }
-
-        if (hidden && (attributes & FileAttributes.System) != 0)
+        if (!IsListed(attributes, options.ShowHidden))
         {
             return null;
         }

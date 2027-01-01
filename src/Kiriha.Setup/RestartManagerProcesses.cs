@@ -4,7 +4,6 @@ using Kiriha.Services;
 
 namespace Kiriha.Setup;
 
-/// <summary>指定した実ファイルを使用しているプロセスだけを識別する。</summary>
 internal static partial class RestartManagerProcesses
 {
     internal readonly record struct Identity(int ProcessId, long CreationTime);

@@ -2,18 +2,12 @@ using System.Globalization;
 
 namespace Kiriha.Models;
 
-/// <summary>UI 表示言語（ロケール）。設定画面のドロップダウンにそのまま並べる。
-/// 起動エラー表示のために Setup もこのファイルを単独で取り込むので、他の型へ依存させない。</summary>
 public sealed class Locale
 {
-    /// <summary>自動判定にも失敗したときの最終フォールバック。</summary>
     internal const string Fallback = "en_US";
 
-    /// <summary>ドロップダウンに出す表示名。各言語のネイティブ表記で書く。</summary>
     public string Name { get; }
 
-    /// <summary>ロケールキー（例: "ja_JP"）。Assets/Locales/&lt;Key&gt;.axaml と App.axaml の
-    /// ResourceInclude の x:Key に一致させる。settings.json にもこの文字列で保存する。</summary>
     public string Key { get; }
 
     public Locale(string name, string key)
@@ -22,8 +16,6 @@ public sealed class Locale
         Key = key;
     }
 
-    /// <summary>対応言語の一覧（設定ドロップダウンの表示順）。
-    /// ここへ追加したら Assets/Locales に同名の axaml を置き、App.axaml にも ResourceInclude を足す。</summary>
     public static readonly IReadOnlyList<Locale> Supported =
     [
         new Locale("日本語", "ja_JP"),
@@ -45,11 +37,9 @@ public sealed class Locale
         new Locale("Latina (Latin)", "la"),
     ];
 
-    /// <summary>ロケールキーが対応一覧に含まれるか。</summary>
     public static bool IsSupported(string? key)
         => key is not null && Supported.Any(l => string.Equals(l.Key, key, StringComparison.Ordinal));
 
-    /// <summary>カルチャ → 対応ロケールキーの対応付け。通常画面と起動エラー表示で共用する。</summary>
     internal static string Match(CultureInfo culture)
     {
         var exact = culture.Name.Replace('-', '_');

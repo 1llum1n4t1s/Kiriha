@@ -1,6 +1,5 @@
 namespace Kiriha.Tests;
 
-/// <summary>テスト専用の一意な一時ディレクトリ。using で必ず後始末する。</summary>
 public sealed class TempDirectory : IDisposable
 {
     public TempDirectory(string label = "temp")
@@ -40,7 +39,6 @@ public sealed class TempDirectory : IDisposable
 
 internal static class TempFileCleanup
 {
-    /// <summary>Hidden / System / ReadOnly を落としてから再帰削除する（属性付きテストデータを残さない）。</summary>
     public static void DeleteRecursive(string path)
     {
         if (!Directory.Exists(path))

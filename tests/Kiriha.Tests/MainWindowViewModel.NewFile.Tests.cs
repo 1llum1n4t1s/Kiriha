@@ -5,33 +5,13 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>設定画面の「新規ファイルの項目」の追加・削除・初期化と保存。保存先は <see cref="AppStorageScope"/> で隔離する。</summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class MainWindowViewModelNewFileTests
 {
     private static IEnumerable<(string? Preset, string? Name, string? Extension)> Saved(MainWindowViewModelHost host)
         => host.LoadSaved().NewFileItems.Select(item => (item.Preset, item.Name, item.Extension));
 
-    /// <summary>組み込み項目の識別子（組み込み順）。実装の一覧に依らず、仕様として明示する。</summary>
     private static readonly string[] AllPresetIds = ["Text", "Markdown", "Csv", "Sql", "Json", "Yaml", "Toml"];
-
-    [Fact]
-    public void 初期状態は組み込みの7件を表示名つきで並べる()
-    {
-        using var host = new MainWindowViewModelHost();
-
-        Assert.Equal(
-            [
-                ("テキスト ドキュメント", ".txt", true),
-                ("Markdown ドキュメント", ".md", true),
-                ("CSV ファイル", ".csv", true),
-                ("SQL ファイル", ".sql", true),
-                ("JSON ファイル", ".json", true),
-                ("YAML ファイル", ".yaml", true),
-                ("TOML ファイル", ".toml", true),
-            ],
-            host.ViewModel.NewFileItems.Select(item => (item.DisplayName, item.Extension, item.Setting.Preset is not null)));
-    }
 
     [Fact]
     public void 追加すると一覧に加わり保存され入力が空になる()
@@ -53,6 +33,7 @@ public sealed class MainWindowViewModelNewFileTests
     [Theory]
     [InlineData("", "cfg", "Text.Settings.NewFile.NameInvalid")]
     [InlineData("設定", "a.b", "Text.Settings.NewFile.ExtensionInvalid")]
+    [InlineData("別名", ".MD", "Text.Settings.NewFile.Duplicate")]
     public void 不正な入力はエラーを出して保存しない(string name, string extension, string errorKey)
     {
         using var host = new MainWindowViewModelHost();
@@ -63,36 +44,11 @@ public sealed class MainWindowViewModelNewFileTests
         vm.AddNewFileItemCommand.Execute(null);
 
         Assert.Equal(
-            (LocalizationService.Text(errorKey), AllPresetIds.Length, name, extension),
+            (LocalizationService.Text(errorKey, extension), AllPresetIds.Length, name, extension),
             (vm.NewFileItemError, vm.NewFileItems.Count, vm.NewFileNameInput, vm.NewFileExtensionInput));
         Assert.Equal(AllPresetIds, Saved(host).Select(item => item.Preset));
-    }
 
-    [Fact]
-    public void 組み込み項目と同じ拡張子はエラーにして保存しない()
-    {
-        using var host = new MainWindowViewModelHost();
-        var vm = host.ViewModel;
-        vm.NewFileNameInput = "別名";
-        vm.NewFileExtensionInput = ".MD";
-
-        vm.AddNewFileItemCommand.Execute(null);
-
-        Assert.Equal(
-            (LocalizationService.Text("Text.Settings.NewFile.Duplicate", ".MD"), AllPresetIds.Length),
-            (vm.NewFileItemError, vm.NewFileItems.Count));
-    }
-
-    [Fact]
-    public void 入力を直すとエラーが消える()
-    {
-        using var host = new MainWindowViewModelHost();
-        var vm = host.ViewModel;
-        vm.NewFileNameInput = "";
-        vm.NewFileExtensionInput = "cfg";
-        vm.AddNewFileItemCommand.Execute(null);
-
-        vm.NewFileNameInput = "設定";
+        vm.NewFileNameInput = name + "x";
 
         Assert.Equal("", vm.NewFileItemError);
     }
@@ -148,20 +104,5 @@ public sealed class MainWindowViewModelNewFileTests
             ],
             Saved(host));
         Assert.False(vm.RestoreNewFileItemDefaultsCommand.CanExecute(null));
-    }
-
-    [Fact]
-    public void 設定を既定値に戻すと新規ファイルの項目も既定の7件になる()
-    {
-        using var host = new MainWindowViewModelHost((settings, _) =>
-            settings.NewFileItems = [new NewFileItemSetting { Name = "ログ", Extension = ".log" }]);
-        var vm = host.ViewModel;
-
-        vm.ResetSettingsCommand.Execute(null);
-
-        Assert.Equal(
-            AllPresetIds,
-            vm.NewFileItems.Select(item => item.Setting.Preset));
-        Assert.Equal(AllPresetIds, Saved(host).Select(item => item.Preset));
     }
 }

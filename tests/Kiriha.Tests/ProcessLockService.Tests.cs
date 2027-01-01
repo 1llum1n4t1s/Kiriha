@@ -5,10 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// <see cref="ProcessLockService"/>（Restart Manager による使用元の検出と、確認済みロック元の終了）。
-/// ファイルを掴む側は <see cref="FileLockHolder"/> の独立プロセスで、固定時間の待ちは使わない。
-/// </summary>
 public sealed class ProcessLockServiceTests
 {
     public sealed class ExpandToFiles

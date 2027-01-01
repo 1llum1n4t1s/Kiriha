@@ -10,7 +10,6 @@ using Microsoft.Win32;
 
 namespace Kiriha.Views;
 
-/// <summary>アクリル設定と現在のカラーテーマに追従する共通ダイアログ。タイトルバー・本体の面・操作領域の枠を持つ。</summary>
 public partial class ThemedDialogWindow : Window
 {
     private const int SmRemoteSession = 0x1000;
@@ -45,14 +44,12 @@ public partial class ThemedDialogWindow : Window
         Surface.SizeChanged += (_, _) => Surface.Clip = new RectangleGeometry(new Rect(Surface.Bounds.Size), 14, 14);
     }
 
-    /// <summary>本体の面に表示するダイアログ内容。</summary>
     public object? DialogContent
     {
         get => DialogContentPresenter.Content;
         set => DialogContentPresenter.Content = value;
     }
 
-    /// <summary>操作領域のボタン（単体またはパネル）。寸法は共通スタイルに揃える。</summary>
     public Control? DialogActions
     {
         get => DialogActionsPresenter.Content as Control;

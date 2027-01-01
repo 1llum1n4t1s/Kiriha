@@ -60,7 +60,7 @@ public sealed partial class ShellThumbnailServiceTests
     {
         var index = 0;
         Assert.True(SpinWait.SpinUntil(
-            () => ShellThumbnailService.TryGetSystemIconIndex(path, 0, flags, out index, out _, out _), TimeSpan.FromSeconds(10)));
+            () => ShellThumbnailService.TryGetSystemIconIndex(path, 0, flags, out index, out _, out _), TestWait.Limit));
         return index;
     }
 

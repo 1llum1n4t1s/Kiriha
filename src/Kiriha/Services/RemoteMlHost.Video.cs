@@ -1,12 +1,9 @@
 namespace Kiriha.Services;
 
-/// <summary>許可した PC から動画を受け取って高画質化し、できた動画を返す。</summary>
 internal sealed partial class RemoteMlHost
 {
-    /// <summary>送り終えた後、相手の利用者が確認の画面に答えるまで待つ時間。過ぎたら、受け取った動画を消して諦める。</summary>
     private static readonly TimeSpan VideoStartTimeout = TimeSpan.FromMinutes(30);
 
-    /// <summary>動画は何時間もかかるので、画像の順番待ちとは分ける。演算は 1 コマごとに画像と交代する。</summary>
     private readonly RemoteMlQueue _videoQueue = new();
 
     private async Task RunVideoAsync(RemoteMlChannel channel, RemoteMlMessage request, CancellationTokenSource cancellation)
@@ -115,9 +112,6 @@ internal sealed partial class RemoteMlHost
         }
     }
 
-    /// <summary>
-    /// 処理を進め、先に相手が閉じたら止める。止まり切るまで戻らないので、戻った後に一時ファイルを消せる。
-    /// </summary>
     private static async Task<T> RunWhileConnectedAsync<T>(Func<CancellationToken, Task<T>> work, Task<RemoteMlMessage> next,
         CancellationToken cancellationToken)
     {

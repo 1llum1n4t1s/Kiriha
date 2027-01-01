@@ -9,18 +9,8 @@ using Kiriha.ViewModels;
 
 namespace Kiriha.Views;
 
-/// <summary>
-/// 左ペインのフォルダーツリーの右クリックメニュー。
-/// </summary>
-/// <remarks>
-/// 中身の組み立ては統一ビルダー（MainWindow.UnifiedMenu.cs）に任せ、ここは
-/// 「どのノードが対象か」を決めてツリー固有の項目を渡すだけにしてある。
-/// ファイル操作はいずれも <see cref="ContextMenuSource"/> ごとの分岐を持たず、
-/// パス指定版（MainWindow.PathOperations.cs）を通る。
-/// </remarks>
 public partial class MainWindow
 {
-    /// <summary>ツリーの右クリック。ノード上ならそのフォルダー、余白ならツリー全体の操作を出す。</summary>
     private void SidebarTree_PointerReleased(object? sender, PointerReleasedEventArgs e)
     {
         if (sender is not FolderTreeList tree || e.InitialPressMouseButton != MouseButton.Right)
@@ -60,7 +50,6 @@ public partial class MainWindow
         ShowUnifiedContextMenu(tree, target, BuildTreeOwnEntries(vm, node), screen);
     }
 
-    /// <summary>ツリー固有の項目（新規作成・再読み込み・折りたたみ）。</summary>
     private List<ExplorerMenuEntry> BuildTreeOwnEntries(MainWindowViewModel vm, FolderTreeNode? node)
     {
         var entries = new List<ExplorerMenuEntry>();

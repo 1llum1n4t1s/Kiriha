@@ -12,14 +12,10 @@ namespace Kiriha;
 
 public partial class App : Application
 {
-    /// <summary>起動時チェックに加えて定期的に更新を確認する間隔（スリープ運用等で
-    /// アプリを何日も再起動しないユーザーが更新を取りこぼさないようにする）。</summary>
     private static readonly TimeSpan PeriodicUpdateCheckInterval = TimeSpan.FromHours(6);
 
-    /// <summary>フィールドで保持して GC されないようにする（ローカル変数のままだと理論上回収されうる）。</summary>
     private DispatcherTimer? _periodicUpdateCheckTimer;
 
-    /// <summary>Steam が既定フォルダーアプリを迂回して開くスクリーンショットフォルダーを監視する。</summary>
     private Services.SteamScreenshotExplorerBridge? _steamScreenshotExplorerBridge;
 
     public override void Initialize()
@@ -149,10 +145,6 @@ public partial class App : Application
         base.OnFrameworkInitializationCompleted();
     }
 
-    /// <summary>
-    /// 更新の再起動は、ウィンドウを閉じずに別スレッドからプロセスを終わらせる。その場合だけ、開いているタブと
-    /// ウィンドウの位置を UI スレッドで保存する。UI スレッドが応じなければ待つのをやめて終了を優先する。
-    /// </summary>
     private static void SaveSessionBeforeForcedExit(MainWindow mainWindow, Func<bool> isClosed)
     {
         if (Dispatcher.UIThread.CheckAccess()) return;
@@ -174,8 +166,6 @@ public partial class App : Application
         }
     }
 
-    /// <summary>タスクトレイアイコンを構築する。表示条件は「最小化時にトレイへ格納」「起動時にトレイへ格納」の
-    /// いずれかが ON（アプリ起動中は常時表示、Discord 相当）。</summary>
     private void SetupTrayIcon(MainWindow mainWindow, MainWindowViewModel viewModel, IClassicDesktopStyleApplicationLifetime desktop)
     {
         using var iconStream = AssetLoader.Open(new Uri("avares://Kiriha/icon/app_icon.png"));

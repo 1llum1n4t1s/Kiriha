@@ -8,39 +8,25 @@ using System.Text.Json.Serialization;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// 動画を AI で拡大し、コマの間を補って、別ファイル（H.265 の MP4 か、可逆圧縮の FFV1 の MKV）へ保存する。元の動画は変更しない。
-/// 読み書きは別プロセスの ffmpeg に任せ、画素は無圧縮のままパイプで受け渡す（途中で圧縮し直さない）。
-/// </summary>
 internal static partial class VideoEnhanceService
 {
-    /// <summary>作るコマの大きさの上限（DCI 4K）。これを超えると、補間に要る GPU メモリが一般的な量を超える。</summary>
     private const int MaximumSide = 4096;
     private const long MaximumPixels = 4096L * 2304;
 
-    /// <summary>これを超えるコマ数は、時刻の単位が書かれているだけで実際の値ではない。</summary>
     private const double MaximumPlausibleRate = 240;
 
-    /// <summary>無圧縮の RGB に対する FFV1 の大きさの目安。拡大した絵は滑らかなので、普通の動画より縮む。</summary>
     private const double CompressionEstimate = 0.25;
 
-    /// <summary>MP4 の 1 画素あたりのビット数の目安。</summary>
     private const double Mp4BitsPerPixel = 0.15;
 
-    /// <summary>変換中に残しておく空き容量。使い切ると Windows やほかのアプリが止まる。</summary>
     private const long ReservedBytes = 2L * 1024 * 1024 * 1024;
 
     private static readonly Lock StateLock = new();
     private static CancellationTokenSource? _job;
     private static Task _running = Task.CompletedTask;
 
-    /// <summary>別の PC から受けて進めている変換。</summary>
     private static readonly List<(CancellationTokenSource Cancellation, Task Work)> Served = [];
 
-    /// <summary>
-    /// この PC での変換は同時に 1 件だけ（別の PC から受けた分も含む）。2 件を重ねると GPU のメモリが足りなくなる。
-    /// 別の PC に任せている間は持たない。持ったまま待つと、互いに貸し合う 2 台が同時に任せたとき、どちらも相手を待ち続ける。
-    /// </summary>
     private static readonly SemaphoreSlim ConversionGate = new(1, 1);
 
     public static bool IsRunning
@@ -48,7 +34,6 @@ internal static partial class VideoEnhanceService
         get { lock (StateLock) return _job is not null; }
     }
 
-    /// <summary>進行中の変換を中止する。</summary>
     public static void Cancel()
     {
         lock (StateLock) _job?.Cancel();
@@ -56,7 +41,6 @@ internal static partial class VideoEnhanceService
 
     private static long? _shutdownStarted;
 
-    /// <summary>終了時に、動画と画像の変換を止めて書きかけのファイルを消すまで待つ。続けて呼ばれても、待つのは合わせて 10 秒まで。</summary>
     public static void Shutdown()
     {
         Task running;
@@ -75,7 +59,6 @@ internal static partial class VideoEnhanceService
         if (running.IsCompleted) lock (StateLock) _shutdownStarted = null;
     }
 
-    /// <summary>必要なファイルを取得して検証する。</summary>
     public static Task PrepareAsync(IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
         => RunJobAsync(async token =>
         {
@@ -85,18 +68,12 @@ internal static partial class VideoEnhanceService
             return true;
         }, cancellationToken);
 
-    /// <summary>
-    /// 入力として開いてよい形式。拡張子を偽ったプレイリスト（DASH・concat など）は、書かれた別のファイルや
-    /// 共有を開いて認証情報を送ってしまうので、中身が動画そのものの形式だけに限る。
-    /// </summary>
     private static readonly string[] InputLimits =
         ["-protocol_whitelist", "file,pipe", "-format_whitelist", "mov,matroska,avi,asf,mpegts,mpeg,mpegvideo"];
 
-    /// <summary>ffprobe の出力の読み取り。テストで実際の ffprobe を動かさないよう差し替えられる。</summary>
     internal static Func<string, IEnumerable<string>, CancellationToken, Task<string>> ReadProbeAsync { get; set; }
         = FfmpegProcess.ReadOutputAsync;
 
-    /// <summary>動画の情報を読み、何をどう変換するかを決める。</summary>
     public static Task<VideoEnhancePlan> PlanAsync(string path, VideoEnhanceOptions options, CancellationToken cancellationToken)
         => RunJobAsync(token => ReadPlanAsync(path, options, token), cancellationToken);
 
@@ -123,7 +100,6 @@ internal static partial class VideoEnhanceService
         return CreatePlan(source, info, options.Anime, FreeBytes(source), options.Shrink, options.Mp4, options.Denoise);
     }
 
-    /// <summary>コマごとの時刻（1 行に「pts,dts」。無い値は N/A）から、長さと一定のコマ数を決める。</summary>
     internal static VideoSourceInfo MeasureTiming(VideoSourceInfo info, string times)
     {
         double start = double.NaN, first = 0, last = 0, previous = 0, spans = 0;
@@ -161,9 +137,6 @@ internal static partial class VideoEnhanceService
             => double.TryParse(text, NumberStyles.Float, CultureInfo.InvariantCulture, out value);
     }
 
-    /// <summary>
-    /// 音声と字幕を保存できるか、1 本ずつ実際に試して決める。候補が全部だめなものは除く。
-    /// </summary>
     private static async Task<IReadOnlyList<VideoExtraStream>> ResolveExtrasAsync(string source, IReadOnlyList<VideoExtraStream> extras,
         bool mp4, CancellationToken cancellationToken)
     {
@@ -184,10 +157,6 @@ internal static partial class VideoEnhanceService
         return result;
     }
 
-    /// <summary>
-    /// 音声・字幕の保存の形式を、試す順に返す。MKV では、写せない音声を伸長した PCM（音は同じ）にする。
-    /// MP4 では、Kiriha と Windows 標準のプレーヤーで鳴る AAC と MP3（48 kHz・6 ch まで）だけを写し、ほかは AAC にする。
-    /// </summary>
     internal static string[] StoreCandidates(VideoExtraStream extra, bool mp4) => (extra.IsAudio, mp4) switch
     {
         (true, true) => extra is { Codec: "aac" or "mp3", SampleRate: <= 48000, Channels: <= 6 } ? ["copy", Mp4AudioEncoder] : [Mp4AudioEncoder],
@@ -198,9 +167,6 @@ internal static partial class VideoEnhanceService
 
     private const string Mp4AudioEncoder = "aac";
 
-    /// <summary>
-    /// Windows の AAC デコーダーが受け付ける形（48 kHz・5.1 ch まで）。ffmpeg の「5.1」は back の配置で、AC-3 などの side の配置はこれに置き換わる。
-    /// </summary>
     private const string Mp4AudioFormat = "aformat=sample_rates=48000|44100|32000|24000|22050|16000|12000|11025|8000"
         + ":channel_layouts=mono|stereo|3.0|4.0|5.0|5.1";
 
@@ -252,15 +218,10 @@ internal static partial class VideoEnhanceService
         };
     }
 
-    /// <summary>引き伸ばしただけの動画を、高画質化の前に縮小できる大きさ（1080p と 720p）。</summary>
     internal static readonly int[] ShrinkSizes = [1080, SmallShrinkSize];
 
-    /// <summary>縮小した後に、2 倍ではなく 3 倍に拡大する大きさ。どちらの大きさを選んでも約 4K で保存する。</summary>
     internal const int SmallShrinkSize = 720;
 
-    /// <summary>
-    /// 縦横比を保って、16:9 の <paramref name="size"/>p（縦長なら縦横を入れ替えた枠）に収める。元から収まっていれば変えない。
-    /// </summary>
     internal static (int Width, int Height) Shrink(int width, int height, int size)
     {
         if (size == 0) return (width, height);
@@ -270,7 +231,6 @@ internal static partial class VideoEnhanceService
         static int Even(double value) => Math.Max(2, (int)Math.Round(value / 2) * 2);
     }
 
-    /// <summary>拡大の倍率と補間の有無を決める。大きすぎるか、どちらも要らなければ断る。</summary>
     private static (int Scale, bool Interpolate) ChooseProcessing(int sourceWidth, int sourceHeight, double rate, int shrink)
     {
         (sourceWidth, sourceHeight) = Shrink(sourceWidth, sourceHeight, shrink);
@@ -391,7 +351,6 @@ internal static partial class VideoEnhanceService
            || format.Contains("rgba", StringComparison.Ordinal) || format.Contains("bgra", StringComparison.Ordinal)
            || format is "argb" or "abgr" or "pal8" || format.StartsWith("ayuv", StringComparison.Ordinal) || format == "vuya";
 
-    /// <summary>色の深さ。作業と保存も同じ深さで行い、階調を減らさない。</summary>
     private static int BitDepth(string format)
     {
         if (format.Contains("p010", StringComparison.Ordinal) || format.Contains("p210", StringComparison.Ordinal)
@@ -407,7 +366,6 @@ internal static partial class VideoEnhanceService
         return multiByte && !format.StartsWith("rgb5", StringComparison.Ordinal) && !format.StartsWith("bgr5", StringComparison.Ordinal) ? 16 : 8;
     }
 
-    /// <summary>YUV から RGB へ戻すときの規格。書かれていない動画は、再生ソフトと同じく大きさから決める。</summary>
     private static string? Matrix(string value, int width, int height) => value switch
     {
         "bt709" or "fcc" or "smpte240m" => value,
@@ -420,10 +378,6 @@ internal static partial class VideoEnhanceService
     private static readonly VideoRational[] StandardRates =
         [new(24000, 1001), new(24, 1), new(25, 1), new(30000, 1001), new(30, 1), new(50, 1), new(60000, 1001), new(60, 1)];
 
-    /// <summary>
-    /// 一定のコマ数へそろえるときの値。スマートフォンの動画などはコマの間隔が揺れるため、
-    /// 平均に近い代表値か、平均を下回らない標準の値を使って、コマを捨てないようにする。
-    /// </summary>
     internal static VideoRational ChooseRate(VideoRational real, VideoRational average, bool interlaced)
     {
         if (!average.IsValid) average = real;
@@ -438,7 +392,6 @@ internal static partial class VideoEnhanceService
         return average;
     }
 
-    /// <summary>計画どおりに変換し、保存先のパスを返す。</summary>
     public static Task<VideoEnhanceResult> RunAsync(VideoEnhancePlan plan, string memoryMode, IProgress<VideoEnhanceProgress>? progress,
         CancellationToken cancellationToken)
         => RunJobAsync(token => ConvertAsync(plan, memoryMode, progress, token), cancellationToken);
@@ -491,7 +444,6 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <summary>変換して <paramref name="output"/> へ保存する。元の動画を最後まで読めなかったと見られるときは true を返す。</summary>
     private static async Task<bool> ConvertCoreAsync(VideoEnhancePlan plan, string memoryMode, string output,
         IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
     {
@@ -500,20 +452,14 @@ internal static partial class VideoEnhanceService
         return new FileInfo(output).Length > 0 ? isIncomplete : throw ReadFailure("動画の出力が空です。");
     }
 
-    /// <summary>完成した一時ファイルをディスクへ確定し、元の動画の隣の正式な名前へ変える。</summary>
     private static string Publish(string temporary, string source, VideoEnhanceSummary summary, CancellationToken cancellationToken)
     {
         using (var stream = new FileStream(temporary, FileMode.Open, FileAccess.ReadWrite, FileShare.Read)) stream.Flush(flushToDisk: true);
         return GalleryMlService.PublishFile(temporary, source, summary.Label, summary.Mp4 ? ".mp4" : ".mkv", cancellationToken);
     }
 
-    /// <summary>
-    /// 大きなタイルを使う GPU の専用メモリの下限。1080p から 4K への拡大と補間を合わせた実測は約 8.4 GB で、
-    /// 足りないと GPU の応答が止まり、CPU での処理に変わってしまう。
-    /// </summary>
     private const long LargeTileMemory = 10L << 30;
 
-    /// <summary>全部のコマを変換する。元の動画を最後まで読めなかったと見られるときは true を返す。</summary>
     private static async Task<bool> ProcessFramesAsync(VideoEnhancePlan plan, string memoryMode, string output,
         IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
     {
@@ -615,7 +561,6 @@ internal static partial class VideoEnhanceService
         return true;
     }
 
-    /// <summary>見込みより 1 % と 2 秒のどちらも超えて少ないか。音声が少し長いだけの動画は含めない。</summary>
     internal static bool IsIncomplete(long frames, long expected, double rate) => expected - frames > Math.Max(expected * 0.01, rate * 2);
 
     private static VideoEnhanceException ReadFailure(string detail)
@@ -624,7 +569,6 @@ internal static partial class VideoEnhanceService
         return new VideoEnhanceException("Text.VideoEnhance.ReadFailed");
     }
 
-    /// <summary>何時間も進めてから容量不足で失敗しないよう、足りなくなると分かった時点で止める。</summary>
     private static void CheckFreeSpace(string output, long frames, long remaining, ConversionNeed need)
     {
         var needed = frames >= 60 ? (double)new FileInfo(output).Length / frames * remaining : 0;
@@ -658,10 +602,6 @@ internal static partial class VideoEnhanceService
             "-fps_mode", "cfr", "-r", info.Rate.ToString(), "-f", "rawvideo", "pipe:1", .. AlignmentOutput(info, input: 0)];
     }
 
-    /// <summary>
-    /// TS・PS で、映像と音声をそろえるための捨てる出力。ffmpeg は使うストリームだけを見て、先頭を 0 に詰め、つなぎ目の時刻の
-    /// 飛びを直す。映像を読む側と音声を写す側で補正が食い違わないよう、どちらにも同じ組を読ませる。
-    /// </summary>
     private static IEnumerable<string> AlignmentOutput(VideoSourceInfo info, int input)
         => !info.IsTransport ? [] :
         [
@@ -698,9 +638,6 @@ internal static partial class VideoEnhanceService
         return [.. arguments];
     }
 
-    /// <summary>
-    /// Windows の HEVC で再生できる形（YUV 4:2:0、BT.709。8 bit を超える動画は 10 bit）にする。4:2:0 は辺が偶数でないと保存できないので、奇数なら端の 1 画素を落とす。
-    /// </summary>
     private static string Mp4Filter(VideoEnhancePlan plan)
     {
         var crop = plan.OutputWidth % 2 == 0 && plan.OutputHeight % 2 == 0 ? "" : "crop=trunc(iw/2)*2:trunc(ih/2)*2:0:0,";
@@ -720,14 +657,9 @@ internal static partial class VideoEnhanceService
         => new(plan.Info.Width, plan.Info.Height, plan.Info.Rate.Value, plan.Scale, plan.Interpolate, EstimateBytes(plan),
             plan.Info.Extras.Any(extra => extra.Encoder is null), plan.ShrunkFrom?.Width ?? 0, plan.ShrunkFrom?.Height ?? 0, plan.Mp4, plan.Denoise);
 
-    /// <summary>容量が足りずに途中で止まる見込みか。確認の画面で知らせる。</summary>
     internal static bool MayRunOutOfSpace(long estimatedBytes, long freeBytes)
         => freeBytes >= 0 && estimatedBytes + ReservedBytes > freeBytes;
 
-    /// <summary>
-    /// 残り <paramref name="length"/> バイトを受け取れるだけの空きがあるか確かめる。受け取りは変換やほかの受け取りと重なるので、途中でも確かめる。
-    /// </summary>
-    /// <param name="spareForConversion">先に受け取りのほうを止め、進んでいる変換を空きの不足で失わないよう、変換がこの後使う分を残すか。</param>
     internal static void EnsureRoom(string path, long length, bool spareForConversion)
     {
         if (length == 0) return;
@@ -741,7 +673,6 @@ internal static partial class VideoEnhanceService
 
     private static volatile ConversionNeed? _conversionNeed;
 
-    /// <summary>進んでいる変換がこの後使う見込みの大きさ。変換は同時に1件（<see cref="ConversionGate"/>）なので1つだけ持つ。</summary>
     private sealed class ConversionNeed : IDisposable
     {
         private long _bytes;
@@ -764,7 +695,6 @@ internal static partial class VideoEnhanceService
         public void Dispose() => _conversionNeed = null;
     }
 
-    /// <summary>保存先の空き容量。分からなければ -1。</summary>
     private static long FreeBytes(string path)
     {
         if (Path.GetDirectoryName(path) is not { } directory) return -1;
@@ -786,18 +716,12 @@ internal static partial class VideoEnhanceService
     private static string PendingFile => Path.Combine(VideoEnhanceFiles.Directory, "pending.txt");
     private static readonly Lock PendingLock = new();
 
-    /// <summary>今使っている一時ファイルの控え。別の PC から受けた分と自分の分が同時にあり得る。</summary>
     private static readonly HashSet<string> ActiveTemporaries = [];
 
-    /// <summary>
-    /// 書きかけの動画か画像。場所を控えておき、破棄すると消す。強制終了で数十 GB のファイルが残ったとき、次の起動で消すため。
-    /// 同じドライブ文字に別の USB が挿さっていても見分けられるよう、「ボリュームの番号|パス」の形で控える。
-    /// </summary>
     internal sealed class TemporaryFile : IDisposable
     {
         private readonly string _entry;
 
-        /// <summary><paramref name="sourcePath"/> と同じフォルダーに置く場所を決めて控える。ファイルは作らない。</summary>
         public TemporaryFile(string sourcePath)
         {
             Path = GalleryMlService.TemporaryPath(sourcePath);
@@ -812,7 +736,6 @@ internal static partial class VideoEnhanceService
 
         public string Path { get; }
 
-        /// <summary>別の PC から受けた変換で使う、この PC の中の置き場。</summary>
         public static TemporaryFile ForRemote()
         {
             var directory = System.IO.Path.Combine(VideoEnhanceFiles.Directory, "remote");
@@ -827,7 +750,6 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <summary>ボリュームの番号。分からなければ空。共有への認証の拒否は控え、続けて試さないようにする。</summary>
     internal static string VolumeSerial(string path)
     {
         if (Path.GetPathRoot(path) is not { Length: > 0 } root) return "";
@@ -842,7 +764,6 @@ internal static partial class VideoEnhanceService
         lock (PendingLock) UpdatePending(lines => lines.RemoveAll(line => line == entry));
     }
 
-    /// <summary>控えを書き換える。<see cref="PendingLock"/> の中で呼ぶ。</summary>
     private static void UpdatePending(Action<List<string>> change)
     {
         try
@@ -852,8 +773,7 @@ internal static partial class VideoEnhanceService
             if (lines.Count == 0) File.Delete(PendingFile);
             else
             {
-                Directory.CreateDirectory(VideoEnhanceFiles.Directory);
-                File.WriteAllLines(PendingFile, lines);
+                AtomicFile.WriteAllBytes(PendingFile, System.Text.Encoding.UTF8.GetBytes(string.Join(Environment.NewLine, lines) + Environment.NewLine));
             }
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
@@ -862,7 +782,6 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <summary>書きかけを消す。もう無いと確かめられたときも true。圏外などで分からなければ false。</summary>
     private static bool DeleteTemporary(string entry)
     {
         var separator = entry.IndexOf('|');
@@ -883,7 +802,6 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <summary>前回の強制終了などで残った、書きかけの動画と画像を消す。</summary>
     internal static void CleanLeftover()
     {
         try
@@ -916,11 +834,8 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <param name="Pixels">0～1 の値にした画素。前のコマと同じなら書き込まない。</param>
-    /// <param name="Thumbnail">場面の比較に使う縮小画像。使わなければ空。</param>
     private sealed record InputFrame(float[] Pixels, float[] Thumbnail, bool IsRepeated);
 
-    /// <summary>計算と並行して、次のコマを 1 枚だけ先に読み、推論に渡せる形にしておく。</summary>
     private sealed class FrameReader(FfmpegProcess decoder, VideoSourceInfo info, VideoFrameLayout layout, bool needsThumbnail,
         CancellationToken cancellationToken) : IAsyncDisposable
     {
@@ -928,10 +843,8 @@ internal static partial class VideoEnhanceService
         private byte[] _previous = [];
         private Task<InputFrame?> _pending = Task.FromResult<InputFrame?>(null);
 
-        /// <summary><paramref name="pixels"/> へ次のコマを読み始める。前に始めた分を受け取ってから呼ぶ。</summary>
         public void Start(float[] pixels) => _pending = Task.Run(() => ReadAsync(pixels), CancellationToken.None);
 
-        /// <summary>始めておいたコマを受け取る。終わりなら null。</summary>
         public Task<InputFrame?> TakeAsync() => _pending;
 
         private async Task<InputFrame?> ReadAsync(float[] pixels)
@@ -943,7 +856,6 @@ internal static partial class VideoEnhanceService
             return new(pixels, needsThumbnail ? VideoFrameMath.Thumbnail(pixels, layout) : [], IsRepeated: false);
         }
 
-        /// <summary>途中でやめたときは、読みかけのコマを ffmpeg ごと止めて待つ。</summary>
         public async ValueTask DisposeAsync()
         {
             if (!_pending.IsCompleted) decoder.Stop();
@@ -952,7 +864,6 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <summary>計算と書き込みを並行させるため、2 枚の領域を交互に使って ffmpeg へ渡す。</summary>
     private sealed class FrameWriter(FfmpegProcess encoder, int length) : IAsyncDisposable
     {
         private byte[] _next = new byte[length];
@@ -967,7 +878,6 @@ internal static partial class VideoEnhanceService
             _pending = encoder.WriteFrameAsync(_last, cancellationToken);
         }
 
-        /// <summary>直前と同じコマをもう一度書く。</summary>
         public async Task RepeatAsync(CancellationToken cancellationToken)
         {
             await _pending.ConfigureAwait(false);
@@ -984,7 +894,6 @@ internal static partial class VideoEnhanceService
         }
     }
 
-    /// <summary>窓を出さずに動かす ffmpeg / ffprobe。破棄すると止める。</summary>
     private sealed class FfmpegProcess : IDisposable
     {
         private const int ErrorLimit = 4000;
@@ -1011,7 +920,6 @@ internal static partial class VideoEnhanceService
             return text;
         }
 
-        /// <summary>1 コマ読む。終わりなら false。</summary>
         public async Task<bool> ReadFrameAsync(byte[] frame, CancellationToken cancellationToken)
         {
             var read = await _process.StandardOutput.BaseStream
@@ -1035,7 +943,6 @@ internal static partial class VideoEnhanceService
             }
         }
 
-        /// <summary>入力を閉じて終了を待ち、失敗なら ffmpeg の示した理由を伝える。</summary>
         public async Task CompleteAsync(CancellationToken cancellationToken)
         {
             if (_readsInput)
@@ -1086,13 +993,11 @@ internal static partial class VideoEnhanceService
     }
 }
 
-/// <summary>分数で表す値（コマ数、画素の縦横比）。</summary>
 internal readonly record struct VideoRational(long Numerator, long Denominator)
 {
     public bool IsValid => Numerator > 0 && Denominator > 0;
     public double Value => (double)Numerator / Denominator;
 
-    /// <summary>画面とファイル名に出す値。端数は 2 桁まで。</summary>
     public string Display => Format(Value);
 
     public static string Format(double value) => value.ToString("0.##", CultureInfo.InvariantCulture);
@@ -1105,17 +1010,13 @@ internal readonly record struct VideoRational(long Numerator, long Denominator)
     public override string ToString() => string.Create(CultureInfo.InvariantCulture, $"{Numerator}/{Denominator}");
 }
 
-/// <summary>変換する動画の性質。寸法と縦横比は、回転の指定を反映した後のもの。</summary>
 internal sealed record VideoSourceInfo(int StreamIndex, int Width, int Height, int BitDepth, double Duration, VideoRational Rate,
     VideoRational SampleAspect, bool Interlaced, bool IsRgb, string Matrix, string? Primaries, string? Transfer, bool IsUnsupported,
     IReadOnlyList<VideoExtraStream> Extras, double StartTime, bool IsTransport);
 
-/// <summary>映像と一緒に保存する音声・字幕。</summary>
-/// <param name="Encoder">保存の形式。そのまま写すなら copy、保存できなければ null。</param>
 internal sealed record VideoExtraStream(int Index, bool IsAudio, string Codec, string? Encoder, string SampleFormat,
     int SampleRate = 0, int Channels = 0)
 {
-    /// <summary>伸長した値をそのまま持てる PCM。</summary>
     public string LosslessEncoder => SampleFormat switch
     {
         "u8" or "u8p" or "s16" or "s16p" => "pcm_s16le",
@@ -1125,27 +1026,16 @@ internal sealed record VideoExtraStream(int Index, bool IsAudio, string Codec, s
     };
 }
 
-/// <param name="IsIncomplete">元の動画を最後まで読み取れなかったと見られるか。</param>
 internal sealed record VideoEnhanceResult(string Path, bool IsIncomplete);
 
-/// <summary>利用者が選んだ変換のしかた。</summary>
-/// <param name="Anime">アニメ・イラストとして扱うか。</param>
-/// <param name="Mp4">H.265 の MP4 で保存するか。違えば FFV1 の MKV。</param>
-/// <param name="Denoise">先にノイズを除く強さ。</param>
-/// <param name="Shrink">先に縮小する大きさ（<see cref="VideoEnhanceService.ShrinkSizes"/> のどれか）。縮小しなければ 0。</param>
 internal sealed record VideoEnhanceOptions(bool Anime, bool Mp4, MlDenoise Denoise = MlDenoise.None, int Shrink = 0);
 
-/// <summary>動画をどう変換するか。</summary>
-/// <param name="Info">変換する動画の性質。先に縮小するなら、寸法は縮小した後のもの。</param>
 internal sealed record VideoEnhancePlan(string Source, VideoSourceInfo Info, bool Anime, int Scale, bool Interpolate, long FreeBytes)
 {
-    /// <summary>H.265 の MP4 で保存するか。違えば FFV1 の MKV。</summary>
     public bool Mp4 { get; init; }
 
-    /// <summary>先にノイズを除く強さ。</summary>
     public MlDenoise Denoise { get; init; }
 
-    /// <summary>先に縮小するときの、元の寸法。縮小しなければ null。</summary>
     public (int Width, int Height)? ShrunkFrom { get; init; }
 
     public int OutputWidth => Info.Width * Scale;
@@ -1154,19 +1044,12 @@ internal sealed record VideoEnhancePlan(string Source, VideoSourceInfo Info, boo
     public VideoEnhanceSummary Summary => VideoEnhanceService.Summarize(this);
 }
 
-/// <summary>確認の画面と保存する名前に使う、変換の内容。別の PC に任せたときは、その PC から届く。</summary>
-/// <param name="TracksDropped">保存の形式に入れられず、除く音声か字幕があるか。</param>
-/// <param name="OriginalWidth">先に縮小するときの、元の幅。縮小しなければ 0。</param>
-/// <param name="OriginalHeight">先に縮小するときの、元の高さ。縮小しなければ 0。</param>
-/// <param name="Mp4">H.265 の MP4 で保存するか。違えば FFV1 の MKV。</param>
-/// <param name="Denoise">先にノイズを除く強さ。</param>
 internal sealed record VideoEnhanceSummary(int Width, int Height, double Rate, int Scale, bool Interpolate, long EstimatedBytes, bool TracksDropped,
     int OriginalWidth = 0, int OriginalHeight = 0, bool Mp4 = false,
     MlDenoise Denoise = MlDenoise.None)
 {
     private bool IsShrunk => OriginalWidth > 0;
 
-    /// <summary>元の大きさ。先に縮小するなら、縮小した後の大きさも続ける。</summary>
     [JsonIgnore]
     public string Size => IsShrunk
         ? $"{OriginalWidth}×{OriginalHeight} {VideoRational.Format(Rate)} fps → {Width}×{Height}"
@@ -1175,13 +1058,11 @@ internal sealed record VideoEnhanceSummary(int Width, int Height, double Rate, i
     [JsonIgnore]
     public string OutputSize => $"{Width * Scale}×{Height * Scale} {VideoRational.Format(OutputRate)} fps";
 
-    /// <summary>保存する名前に足す部分。</summary>
     [JsonIgnore]
     public string Label => "ML" + (IsShrunk ? $"-{Math.Min(Width, Height)}p" : "")
         + Denoise.Label()
         + (Scale > 1 ? $"-x{Scale}" : "") + (Interpolate ? "-" + VideoRational.Format(OutputRate) + "fps" : "");
 
-    /// <summary>届いた値が、画面と名前に使える範囲か。</summary>
     [JsonIgnore]
     public bool IsValid => Width is > 0 and <= ushort.MaxValue && Height is > 0 and <= ushort.MaxValue && Rate is > 0 and < 1e6
         && Scale is (1 or 2 or 3) && EstimatedBytes >= 0
@@ -1202,13 +1083,9 @@ internal enum VideoEnhancePhase
     Receiving,
 }
 
-/// <param name="Computer">任せた PC の名前。この PC での処理なら null。順番待ちでは、待っている PC の名前。</param>
-/// <param name="Position">順番待ちで何番目か。</param>
-/// <param name="OnCpu">GPU を使えず、CPU で処理しているか。</param>
 internal sealed record VideoEnhanceProgress(VideoEnhancePhase Phase, double Fraction, TimeSpan? Remaining = null, string? Computer = null,
     int Position = 0, bool OnCpu = false);
 
-/// <summary>利用者へ理由を伝える失敗。</summary>
 internal sealed class VideoEnhanceException(string key) : InvalidOperationException(LocalizationService.Text(key))
 {
     public string Key { get; } = key;

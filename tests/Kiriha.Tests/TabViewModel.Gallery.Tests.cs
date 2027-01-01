@@ -7,8 +7,6 @@ using static Kiriha.Tests.TestWait;
 
 namespace Kiriha.Tests;
 
-/// <summary><see cref="TabViewModel"/> の前面でないタブの動画と、認証が拒否された共有の項目ごとの読み込み。
-/// ビットマップを作る経路は、描画基盤の無いこのプロジェクトでは扱わない。</summary>
 [Collection(NetworkAuthenticationCollection.Name)]
 public sealed class TabViewModelGalleryTests
 {

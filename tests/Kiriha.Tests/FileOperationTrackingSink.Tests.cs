@@ -4,10 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// <see cref="FileOperationTrackingSink"/> の項目別の失敗記録。IFileOperation が渡す借用の IShellItem は、
-/// 一時ファイルから作った実際の Shell 項目のポインターで代用する（項目名を取れない通知は 0 を渡す）。
-/// </summary>
 public sealed partial class FileOperationTrackingSinkTests
 {
     private const int AccessDenied = unchecked((int)0x80070005);
@@ -181,7 +177,6 @@ public sealed partial class FileOperationTrackingSinkTests
         Assert.Equal([new FileOperationItemFailure(item.Path, AccessDenied)], sink.Snapshot().Failures);
     }
 
-    /// <summary>実ファイルから作った Shell 項目のポインター。COM をこのスレッドで初期化し、Dispose で戻す。</summary>
     private sealed class ShellItemPointer : IDisposable
     {
         private static readonly Guid IidIShellItem = new("43826d1e-e718-42ee-bc55-a1e261c37bfe");

@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>起動・Setup のエラー画面に出す詳細（<see cref="StartupErrorReporter"/>）。</summary>
 public sealed class StartupErrorReporterTests
 {
     private static readonly string[] DetailKeys =

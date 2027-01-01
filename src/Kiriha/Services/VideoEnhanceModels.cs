@@ -4,7 +4,6 @@ using Microsoft.ML.OnnxRuntime;
 
 namespace Kiriha.Services;
 
-/// <summary>コマの寸法。推論には、辺を 64 の倍数へ広げた <see cref="PaddedWidth"/>×<see cref="PaddedHeight"/> を使う。</summary>
 internal readonly record struct VideoFrameLayout(int Width, int Height, int PaddedWidth, int PaddedHeight)
 {
     public int PlaneSize => PaddedWidth * PaddedHeight;
@@ -15,13 +14,10 @@ internal readonly record struct VideoFrameLayout(int Width, int Height, int Padd
     private static int Align(int value) => (value + 63) / 64 * 64;
 }
 
-/// <summary>モデルの出力を受け取る。値は呼び出しの間だけ有効。</summary>
 internal delegate void VideoModelOutput(ReadOnlySpan<float> output);
 
-/// <summary>GPU での推論の失敗。同じ GPU を使うセッションを全部作り直すと続けられることがある。</summary>
 internal sealed class VideoGpuException(string message, Exception? inner = null) : Exception(message, inner);
 
-/// <summary>GPU（DirectML）か CPU で推論するセッション。GPU の失敗は <see cref="VideoGpuException"/> で伝える。</summary>
 internal sealed class VideoModelSession : IDisposable
 {
     private readonly string _name;
@@ -29,7 +25,6 @@ internal sealed class VideoModelSession : IDisposable
     private readonly IReadOnlyList<string> _outputs;
     private readonly bool _gpu;
 
-    /// <param name="scale">4 倍の出力（名前は output）を、面積の平均で何倍（2 か 3）に縮めて受け取るか。縮めなければ null。</param>
     public VideoModelSession(string path, bool gpu, int? scale = null)
     {
         _name = Path.GetFileName(path);
@@ -57,11 +52,6 @@ internal sealed class VideoModelSession : IDisposable
 
     private const string ShrunkOutput = "kiriha_shrunk";
 
-    /// <summary>
-    /// ONNX のモデルの末尾に足すと、出力を半分に縮める演算（AveragePool）と、その結果の出力が加わるバイト列。
-    /// 縮めるのも GPU で行い、GPU から受け取る量を 1/4 にするため。Protocol Buffers は、つないだバイト列を 1 つのメッセージに
-    /// まとめて読むので、元のモデルを解析しなくても足せる。
-    /// </summary>
     private static readonly byte[] HalvingGraph = Field(7,
     [
         .. Field(1, [.. Field(1, "output"u8), .. Field(2, Encoding.UTF8.GetBytes(ShrunkOutput)), .. Field(4, "AveragePool"u8),
@@ -69,10 +59,6 @@ internal sealed class VideoModelSession : IDisposable
         .. ShrunkOutputInfo(),
     ]);
 
-    /// <summary>
-    /// <see cref="HalvingGraph"/> と同じ方法で、出力（RGB）を 3/4 に縮める演算を足すバイト列。4×4 画素ごとに、重なる面積で重みを付けた
-    /// 3×3 画素の値を畳み込み（Conv）で求め、DepthToSpace で縦横に並べる。
-    /// </summary>
     private static byte[] ThreeQuartersGraph()
     {
         float[][] weights = [[0.75f, 0.25f, 0, 0], [0, 0.5f, 0.5f, 0], [0, 0, 0.25f, 0.75f]];
@@ -98,21 +84,12 @@ internal sealed class VideoModelSession : IDisposable
 
     private static byte[] ShrunkOutputInfo() => Field(12, [.. Field(1, Encoding.UTF8.GetBytes(ShrunkOutput)), .. Field(2, Field(1, [0x08, 1]))]);
 
-    /// <summary>同じ値が 2 つ並ぶ属性（ints は 8 番、種類は 20 番で INTS = 7）。</summary>
     private static byte[] Pair(ReadOnlySpan<byte> name, byte value) => Field(5, [.. Field(1, name), 0x40, value, 0x40, value, 0xA0, 1, 7]);
 
-    /// <summary>整数の属性（i は 3 番、種類は INT = 2）。</summary>
     private static byte[] Integer(ReadOnlySpan<byte> name, byte value) => Field(5, [.. Field(1, name), 0x18, value, 0xA0, 1, 2]);
 
-    /// <summary>参照する位置の表を、縦に何等分して画素を集めるか。</summary>
     internal const int GridParts = 4;
 
-    /// <summary>
-    /// モデルの GridSample（参照する位置の表に従って画素を集める演算）を、表を縦に <see cref="GridParts"/> 等分した GridSample と、
-    /// 結果をつなぐ演算に置き換える。DirectML の GridSample は、表の値が 2^24 個を超えると、超えた分で違う位置を読む
-    /// （float で数えられる整数の上限と一致する）。RIFE の表は画素数の 4 倍なので、約 420 万画素を超えるコマの補間が崩れる。
-    /// 4 等分なら約 1,678 万画素まで収まる。表は別々の画素を指すので、分けても結果は変わらない。
-    /// </summary>
     internal static byte[] SplitGridSamples(byte[] model)
     {
         var number = 0;
@@ -150,9 +127,6 @@ internal sealed class VideoModelSession : IDisposable
         ];
     }
 
-    /// <summary>
-    /// Protocol Buffers のメッセージの項目を順に見て、長さつきの項目を <paramref name="replace"/> の返すバイト列に置き換える。null ならそのまま写す。
-    /// </summary>
     private static byte[] Rewrite(byte[] message, Func<int, byte[], byte[]?> replace)
     {
         using var result = new MemoryStream(message.Length);
@@ -191,7 +165,6 @@ internal sealed class VideoModelSession : IDisposable
         }
     }
 
-    /// <summary>長さつきの Protocol Buffers の項目。</summary>
     internal static byte[] Field(int number, ReadOnlySpan<byte> content)
     {
         var header = new List<byte> { (byte)(number << 3 | 2) };
@@ -200,8 +173,6 @@ internal sealed class VideoModelSession : IDisposable
         return [.. header, (byte)length, .. content];
     }
 
-    /// <summary>1 入力 1 出力のモデルを実行し、出力を <paramref name="consume"/> へ渡す。</summary>
-    /// <param name="imageLength">入力の先頭から、画像の値が並ぶ長さ。</param>
     public void Run(float[] input, int imageLength, long[] shape, long expectedLength, VideoModelOutput consume, CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
@@ -226,24 +197,16 @@ internal sealed class VideoModelSession : IDisposable
         }
     }
 
-    /// <summary>
-    /// GPU の応答が止まると、失敗にならずに全て 0 の出力が返ることがある。入力がほぼ真っ黒なら、出力が 0 でもおかしくない。
-    /// </summary>
     internal static bool IsLost(ReadOnlySpan<float> image, ReadOnlySpan<float> output)
         => !output.ContainsAnyExcept(0f) && image.ContainsAnyExceptInRange(-0.02f, 0.02f);
 
     public void Dispose() => _session.Dispose();
 }
 
-/// <summary>
-/// GPU の失敗から立ち直らせながらモデルを動かす。応答が止まった GPU は、使っているセッションを全部破棄するまで作り直せないため、
-/// 拡大と補間をまとめて <typeparamref name="T"/> で持つ。作り直すたびにタイルを小さくし、続けて失敗したら CPU に切り替える。
-/// </summary>
 internal sealed class VideoModelRunner<T>(Func<int, bool, T> open, int tile) : IDisposable where T : class, IDisposable
 {
     internal const int MaximumFailures = 3;
 
-    /// <summary>これだけ続けて成功したら、それまでの失敗を数えない。長い動画で、まれな失敗の積み重ねを CPU への切り替えにしない。</summary>
     internal const int ForgetAfter = 300;
 
     private T? _models;
@@ -251,7 +214,6 @@ internal sealed class VideoModelRunner<T>(Func<int, bool, T> open, int tile) : I
 
     public bool OnGpu { get; private set; } = true;
 
-    /// <summary><paramref name="work"/> は、失敗すると最初からやり直す。</summary>
     public void Run(Action<T> work, CancellationToken cancellationToken)
     {
         while (true)
@@ -280,7 +242,6 @@ internal sealed class VideoModelRunner<T>(Func<int, bool, T> open, int tile) : I
     public void Dispose() => _models?.Dispose();
 }
 
-/// <summary>1 本の動画に使うモデル。</summary>
 internal sealed class VideoModels(VideoUpscaler? upscaler, VideoInterpolator? interpolator) : IDisposable
 {
     public VideoUpscaler? Upscaler => upscaler;
@@ -308,10 +269,8 @@ internal sealed class VideoModels(VideoUpscaler? upscaler, VideoInterpolator? in
     }
 }
 
-/// <summary>Real-ESRGAN の 4 倍出力を縮めて、コマを 2 倍か 3 倍に拡大する。</summary>
 internal sealed class VideoUpscaler : IDisposable
 {
-    /// <summary>タイルの周囲に足す幅。畳み込み 34 段ぶんの参照範囲を覆う。</summary>
     private const int Margin = 36;
 
     private readonly VideoModelSession _session;
@@ -333,8 +292,6 @@ internal sealed class VideoUpscaler : IDisposable
         _session = new VideoModelSession(model, gpu, scale);
     }
 
-    /// <param name="source">R・G・B の面を順に並べた 0～1 の値。</param>
-    /// <param name="destination"><paramref name="layout"/> の寸法の面を 3 枚並べたもの。</param>
     public unsafe void Run(float[] source, float[] destination, VideoFrameLayout layout, CancellationToken cancellationToken)
     {
         for (var row = 0; row < _rows; row++)
@@ -372,7 +329,6 @@ internal sealed class VideoUpscaler : IDisposable
     public void Dispose() => _session.Dispose();
 }
 
-/// <summary>RIFE で 2 コマのちょうど中間のコマを作る。</summary>
 internal sealed class VideoInterpolator : IDisposable
 {
     private readonly VideoModelSession _session;
@@ -408,12 +364,10 @@ internal sealed class VideoInterpolator : IDisposable
     public void Dispose() => _session.Dispose();
 }
 
-/// <summary>コマの画素の変換と、場面の切り替わりの判定。</summary>
 internal static class VideoFrameMath
 {
     private const int ThumbnailSize = 32;
 
-    /// <summary>ffmpeg の gbrp 系（G・B・R の面）を、R・G・B の面の 0～1 の値にする。</summary>
     public static unsafe void Load(byte[] raw, int width, int height, int bits, float[] destination, VideoFrameLayout layout)
     {
         var scale = 1f / ((1 << bits) - 1);
@@ -437,7 +391,6 @@ internal static class VideoFrameMath
         });
     }
 
-    /// <summary><see cref="Load"/> の逆。広げた部分は捨てる。</summary>
     public static unsafe void Store(float[] source, VideoFrameLayout layout, int bits, byte[] raw)
     {
         var (width, height) = (layout.Width, layout.Height);
@@ -462,7 +415,6 @@ internal static class VideoFrameMath
         });
     }
 
-    /// <summary>広げた部分を端の画素で埋める。</summary>
     public static void FillPadding(float[] frame, VideoFrameLayout layout)
     {
         for (var channel = 0; channel < 3; channel++)
@@ -483,7 +435,6 @@ internal static class VideoFrameMath
         }
     }
 
-    /// <summary>場面の比較に使う、明るさだけの縮小画像。</summary>
     public static float[] Thumbnail(float[] frame, VideoFrameLayout layout)
     {
         var result = new float[ThumbnailSize * ThumbnailSize];
@@ -506,10 +457,8 @@ internal static class VideoFrameMath
         return result;
     }
 
-    /// <summary>場面が切り替わったか。別の場面どうしを補間すると、混ざった絵のコマができる。</summary>
     public static bool IsSceneChange(float[] first, float[] second) => Similarity(first, second) < 0.2;
 
-    /// <summary>縮小画像どうしの構造の近さ（SSIM）。同じなら 1。</summary>
     internal static double Similarity(float[] first, float[] second)
     {
         const int window = 8, step = 4;

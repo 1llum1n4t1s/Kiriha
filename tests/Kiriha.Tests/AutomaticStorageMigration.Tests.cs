@@ -62,7 +62,6 @@ public sealed class AutomaticStorageMigrationTests
         Assert.Equal("移行用Setupの取得が完了していません。", error.Message);
     }
 
-    /// <summary>Content-Length を持たない応答本文（チャンク転送を想定）。</summary>
     private sealed class UnknownLengthContent(byte[] bytes) : HttpContent
     {
         protected override Task SerializeToStreamAsync(Stream stream, TransportContext? context)
@@ -106,4 +105,14 @@ public sealed class AutomaticStorageMigrationTests
         await Assert.ThrowsAsync<IOException>(() => AutomaticStorageMigration.SaveDownloadAsync(content, path, CancellationToken.None));
         Assert.False(File.Exists(path));
     }
+
+    [Theory]
+    [InlineData("""{"Assets":[{"Version":"1.4.8","Type":"Full"}]}""", false)]
+    [InlineData("""{"Assets":[{"Version":"1.4.8","Type":"Full"},{"Version":"1.4.10","Type":"Full"}]}""", true)]
+    [InlineData("""{"Assets":[{"Version":"1.4.9","Type":"Delta"},{"Version":"1.4.8","Type":"Full"}]}""", false)]
+    [InlineData("""{"Assets":[]}""", false)]
+    [InlineData("""{"Other":1}""", false)]
+    [InlineData("<html>", false)]
+    public void 配信中の最新版が違うと分かったときだけSetupの取得を見送る(string releases, bool expected)
+        => Assert.Equal(expected, AutomaticStorageMigration.PublishesOtherVersion(releases, new Version(1, 4, 8, 0)));
 }

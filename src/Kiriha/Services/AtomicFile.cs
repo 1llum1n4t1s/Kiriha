@@ -1,26 +1,17 @@
 namespace Kiriha.Services;
 
-/// <summary>
-/// 「書いている途中で落ちても元ファイルが壊れない」書き込み。
-///
-/// <see cref="File.WriteAllBytes(string, byte[])"/> は先に対象を 0 バイトへ切り詰めてから書くため、
-/// 途中でプロセスが終了したり I/O が失敗したりすると、元の中身が失われた中途半端なファイルが残る。
-/// 設定 JSON なら既定値へ戻るだけで済むが、ギャラリーの回転はユーザーの写真そのものを書き換える
-/// ので、失敗が即データ損失になる。そこで同じディレクトリへ一時ファイルを書き切ってから、
-/// 置き換え（<see cref="File.Replace(string, string, string?)"/>）で本ファイルと差し替える。
-/// 置き換えは「成功して新しい内容」か「失敗して元のまま」のどちらかにしかならない。
-///
-/// 一時ファイルを同じディレクトリに作るのは、別ボリューム間だと置き換えができずコピーになるため
-/// （%TEMP% が別ドライブのことは珍しくない）。
-/// </summary>
 internal static class AtomicFile
 {
-    /// <summary>バイト列を原子的に書き込む。失敗時は例外を投げ、元ファイルは触らない。</summary>
-    /// <param name="backupPath">
-    /// 置き換え前の内容を残す先（設定 JSON のように壊れたとき読み戻したいもの向け）。
-    /// null なら残さない。退避路の移動になった場合は作られない。
-    /// </param>
+    private const int MoveAttempts = 4;
+    private static readonly TimeSpan MoveRetryDelay = TimeSpan.FromMilliseconds(100);
+
     public static void WriteAllBytes(string path, byte[] bytes, string? backupPath = null)
+        => WriteAllBytes(path, bytes, backupPath,
+            static (source, destination, backup) => File.Replace(source, destination, backup, ignoreMetadataErrors: true),
+            static (source, destination) => File.Move(source, destination, overwrite: true));
+
+    internal static void WriteAllBytes(string path, byte[] bytes, string? backupPath,
+        Action<string, string, string?> replace, Action<string, string> move)
     {
         var full = Path.GetFullPath(path);
         var directory = Path.GetDirectoryName(full)
@@ -28,6 +19,8 @@ internal static class AtomicFile
         Directory.CreateDirectory(directory);
 
         var temporary = Path.Combine(directory, $".kiriha-{Guid.NewGuid():N}.tmp");
+        var replacing = false;
+        var denied = false;
         try
         {
             using (var stream = new FileStream(temporary, FileMode.CreateNew, FileAccess.Write, FileShare.None))
@@ -36,13 +29,38 @@ internal static class AtomicFile
                 stream.Flush(flushToDisk: true);
             }
 
-            Replace(temporary, full, backupPath);
+            if (!IsMissing(full))
+            {
+                replacing = true;
+                Replace(temporary, full, backupPath, replace, move);
+                replacing = false;
+            }
+            else
+            {
+                File.Move(temporary, full);
+            }
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.GetCode(ex) is not null)
+        {
+            denied = true;
+            throw;
         }
         finally
         {
             try
             {
-                File.Delete(temporary);
+                if (denied)
+                {
+                    Logger.Log($"共有への認証が拒否されたため、一時ファイルを確かめずに残しました: {temporary}（保存先: {full}）", LogLevel.Error);
+                }
+                else if (replacing && !IsKept(full))
+                {
+                    Logger.Log($"差し替えに失敗し、元のファイルを確認できないため、新しい内容を残しました: {temporary}（保存先: {full}）", LogLevel.Error);
+                }
+                else
+                {
+                    File.Delete(temporary);
+                }
             }
             catch (Exception ex)
             {
@@ -51,20 +69,15 @@ internal static class AtomicFile
         }
     }
 
-    /// <summary>一時ファイルを本ファイルへ差し替える。</summary>
-    private static void Replace(string temporary, string destination, string? backupPath)
+    private static void Replace(string temporary, string destination, string? backupPath,
+        Action<string, string, string?> replace, Action<string, string> move)
     {
-        if (!File.Exists(destination))
-        {
-            File.Move(temporary, destination);
-            return;
-        }
-
         try
         {
-            File.Replace(temporary, destination, backupPath, ignoreMetadataErrors: true);
+            replace(temporary, destination, backupPath);
         }
-        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException)
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or PlatformNotSupportedException
+            && NetworkAuthenticationError.GetCode(ex) is null)
         {
             Logger.Log($"置き換えに失敗したため移動で差し替えます: {destination}（{ex.GetType().Name}）", LogLevel.Debug);
 
@@ -74,13 +87,67 @@ internal static class AtomicFile
                 {
                     File.Copy(destination, backupPath, overwrite: true);
                 }
-                catch (Exception backupEx)
+                catch (Exception backupEx) when (NetworkAuthenticationError.GetCode(backupEx) is null)
                 {
                     Logger.Log($"退避コピーに失敗しました: {backupPath}（{backupEx.GetType().Name}）", LogLevel.Debug);
                 }
             }
 
-            File.Move(temporary, destination, overwrite: true);
+            MoveWithRetry(temporary, destination, move);
+        }
+    }
+
+    private static bool IsMissing(string path)
+    {
+        try
+        {
+            _ = File.GetAttributes(path);
+            return false;
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException && NetworkAuthenticationError.GetCode(ex) is null)
+        {
+            return false;
+        }
+    }
+
+    private static bool IsKept(string path)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                _ = File.GetAttributes(path);
+                return true;
+            }
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+            {
+                if (attempt >= MoveAttempts || NetworkAuthenticationError.GetCode(ex) is not null) return false;
+            }
+
+            Thread.Sleep(MoveRetryDelay);
+        }
+    }
+
+    private static void MoveWithRetry(string temporary, string destination, Action<string, string> move)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                move(temporary, destination);
+                return;
+            }
+            catch (Exception ex) when (attempt < MoveAttempts
+                && ex is (IOException or UnauthorizedAccessException)
+                && NetworkAuthenticationError.GetCode(ex) is null)
+            {
+                if (!IsMissing(destination)) throw;
+                Thread.Sleep(MoveRetryDelay);
+            }
         }
     }
 }

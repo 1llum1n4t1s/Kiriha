@@ -2,10 +2,6 @@ using System.Numerics;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// 静止画のノイズを、超解像の前に減らす。半分ずつ重ねた 32x32 の区画を周波数に分け、ノイズの大きさに近い成分を弱める。
-/// 動画に使う ffmpeg の fftdnoiz と同じ考え方で、画像だけを使う人に ffmpeg を取得させないため、ここで計算する。
-/// </summary>
 internal static class ImageDenoiser
 {
     private const int Size = 32;
@@ -13,14 +9,11 @@ internal static class ImageDenoiser
     private const int Cells = Size * Size;
     private const int BandRows = Step * 4;
 
-    /// <summary>離散コサイン変換の係数と、その転置。</summary>
     private static readonly float[] Forward = CreateTransform();
     private static readonly float[] Inverse = Transposed(Forward);
 
-    /// <summary>重ねた区画をつなぐ重み。半分ずつ重ねると、どの画素でも合計が 1 になる。</summary>
     private static readonly float[] Window = CreateWindow();
 
-    /// <summary>ノイズを除いた RGBA の画素を新しい配列で返す。透明度は変えない。</summary>
     public static byte[] Apply(byte[] source, int width, int height, MlDenoise denoise, CancellationToken cancellationToken)
     {
         if (width < 1 || height < 1 || (long)width * height * 4 != source.Length)
@@ -42,7 +35,6 @@ internal static class ImageDenoiser
         return result;
     }
 
-    /// <summary>横長の帯を 1 本作る。帯にかかる区画をすべて計算するので、帯の並列の順番で結果は変わらない。</summary>
     private static void FilterBand(byte[] source, byte[] result, int width, int height, int top, float noise, Buffers buffers)
     {
         var rows = Math.Min(BandRows, height - top);
@@ -64,7 +56,6 @@ internal static class ImageDenoiser
         Store(source, result, width, top, rows, buffers.Sum);
     }
 
-    /// <summary>区画の画素を明るさと色に分けて読む。画像の外は端で折り返す。</summary>
     private static void Load(byte[] source, int width, int height, int blockX, int blockY, float[] block)
     {
         for (var y = 0; y < Size; y++)
@@ -82,7 +73,6 @@ internal static class ImageDenoiser
         }
     }
 
-    /// <summary>透明な画素に残った見えない色が周りへにじまないよう、透明度を掛けた色で計算する。</summary>
     private static (float Luma, float Blue, float Red) ToYcc(byte[] source, int offset)
     {
         var alpha = source[offset + 3] / 255f;
@@ -115,7 +105,6 @@ internal static class ImageDenoiser
         Multiply(Inverse, work, cells);
     }
 
-    /// <summary>行列の積を転置して書く。2 回続けると縦横の両方に掛かり、向きも元へ戻る。</summary>
     private static void Multiply(float[] matrix, ReadOnlySpan<float> input, Span<float> output)
     {
         Span<float> line = stackalloc float[Size];

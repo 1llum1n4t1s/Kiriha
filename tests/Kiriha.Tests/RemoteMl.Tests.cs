@@ -1,3 +1,4 @@
+using System.Net.Sockets;
 using System.Security.Cryptography;
 using Kiriha.Services;
 using LlmChamber.SuperResolution;
@@ -6,11 +7,10 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>超解像と動画の高画質化を別の PC に任せる通信。この PC の中で、貸す側と任せる側を実際の TLS でつなぐ。</summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class RemoteMlTests : IDisposable
 {
-    private static readonly TimeSpan Limit = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan Limit = TestWait.Limit;
     private readonly TempDirectory _directory = new("remote-ml");
     private readonly RemoteMlIdentity _host;
     private readonly RemoteMlIdentity _client;
@@ -510,8 +510,14 @@ public sealed class RemoteMlTests : IDisposable
     {
         using var host = StartHost();
 
-        var found = await RemoteMlDiscovery.FindAsync(TimeSpan.FromSeconds(1), CancellationToken.None,
-            new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, host.Port));
+        var elapsed = System.Diagnostics.Stopwatch.StartNew();
+        IReadOnlyList<RemoteMlPeer> found;
+        do
+        {
+            found = await RemoteMlDiscovery.FindAsync(TimeSpan.FromSeconds(1), CancellationToken.None,
+                new System.Net.IPEndPoint(System.Net.IPAddress.Loopback, host.Port));
+        }
+        while (found.Count == 0 && elapsed.Elapsed < Limit);
 
         var peer = Assert.Single(found);
         Assert.Equal((_host.Id, $"127.0.0.1:{host.Port}"), (peer.Id, peer.Address));
@@ -951,7 +957,6 @@ public sealed class RemoteMlTests : IDisposable
             """{"streams":[{"index":0,"codec_type":"video","width":1920,"height":1080,"pix_fmt":"yuv420p","r_frame_rate":"30/1","avg_frame_rate":"30/1"}],"format":{"duration":"2"}}"""),
             anime, -1);
 
-    /// <summary>貸す側が受け取った動画を置く場所を、テスト用のフォルダーにする。</summary>
     private sealed class VideoFiles : IDisposable
     {
         public VideoFiles(string directory)
@@ -963,7 +968,6 @@ public sealed class RemoteMlTests : IDisposable
 
         public string Remote { get; }
 
-        /// <summary>貸す側の片付けは、任せる側へ結果が届いた後になる。</summary>
         public async Task WaitUntilEmptyAsync()
         {
             using var limit = new CancellationTokenSource(Limit);
@@ -997,5 +1001,32 @@ public sealed class RemoteMlTests : IDisposable
     private sealed class Slot(Action released) : IDisposable
     {
         public void Dispose() => released();
+    }
+
+    [Fact]
+    public async Task 前のアプリがポートを離すまで待受を試し直す()
+    {
+        var attempts = 0;
+        using var host = await RemoteMlHost.StartAsync(
+            () => ++attempts < 3 ? throw new SocketException((int)SocketError.AddressAlreadyInUse) : StartHost(),
+            () => true, attempts: 5, TimeSpan.Zero);
+        Assert.Equal(3, attempts);
+    }
+
+    [Theory]
+    [InlineData(SocketError.AddressAlreadyInUse, true, 2)]
+    [InlineData(SocketError.AddressAlreadyInUse, false, 1)]
+    [InlineData(SocketError.NetworkDown, true, 1)]
+    public async Task 待受の試し直しは回数と要否と原因で止まる(SocketError error, bool wanted, int expected)
+    {
+        var attempts = 0;
+        await Assert.ThrowsAsync<SocketException>(() => RemoteMlHost.StartAsync(
+            () =>
+            {
+                attempts++;
+                throw new SocketException((int)error);
+            },
+            () => wanted, attempts: 2, TimeSpan.Zero));
+        Assert.Equal(expected, attempts);
     }
 }

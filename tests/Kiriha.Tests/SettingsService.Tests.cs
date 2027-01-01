@@ -6,14 +6,9 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// 設定の読み書き（<see cref="SettingsService"/>）。壊れ耐性・正規化・並行保存のアトミック性・お気に入りの往復を確かめる。
-/// 実ユーザーのデータは <see cref="AppStorageScope"/> で隔離する。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
 public class SettingsServiceTests
 {
-    /// @severity=high
     [Fact]
     public void 壊れた設定ファイルはcorruptJsonへ退避されること()
     {
@@ -29,7 +24,6 @@ public class SettingsServiceTests
         Assert.True(File.Exists(scope.SettingsPath));
     }
 
-    /// @severity=high
     [Fact]
     public void 壊れた設定ファイルはバックアップから復旧されること()
     {
@@ -46,7 +40,6 @@ public class SettingsServiceTests
         Assert.False(settings.CheckUpdatesOnStartup);
     }
 
-    /// @severity=med
     [Fact]
     public void 本体とバックアップの両方が壊れていても既定値を返すこと()
     {
@@ -59,7 +52,6 @@ public class SettingsServiceTests
         Assert.Equal("Details", settings.DefaultViewMode);
     }
 
-    /// @severity=med
     [Fact]
     public void 設定ファイルが無いときは退避せず既定値を返すこと()
     {
@@ -71,7 +63,6 @@ public class SettingsServiceTests
         Assert.Empty(Directory.GetFiles(scope.Directory, "settings-*.corrupt.json"));
     }
 
-    /// @severity=low
     [Fact]
     public void 中身がnullの設定ファイルは退避せず既定値を返すこと()
     {
@@ -84,7 +75,6 @@ public class SettingsServiceTests
         Assert.Empty(Directory.GetFiles(scope.Directory, "settings-*.corrupt.json"));
     }
 
-    /// <summary>Save の File.Replace が本体を .bak へ移した直後に落ちると「本体なし + 正常な .bak」だけが残る。</summary>
     [Fact]
     public void 本体が無くバックアップだけ残っていればバックアップを採用すること()
     {
@@ -109,24 +99,17 @@ public class SettingsServiceTests
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.corrupt.json"));
     }
 
-    [Fact]
-    public void 新規ファイルの項目が無い旧い設定は既定の7件になる()
+    [Theory]
+    [InlineData("""{"SidebarWidth":321}""")]
+    [InlineData("""{"NewFileItems":null}""")]
+    public void 新規ファイルの項目が無いかnullの設定は既定の7件になる(string json)
     {
         using var scope = new AppStorageScope();
-        File.WriteAllText(scope.SettingsPath, """{"SidebarWidth":321}""");
+        File.WriteAllText(scope.SettingsPath, json);
 
         var settings = SettingsService.Load();
 
         Assert.Equal(["Text", "Markdown", "Csv", "Sql", "Json", "Yaml", "Toml"], settings.NewFileItems.Select(item => item.Preset));
-    }
-
-    [Fact]
-    public void nullの新規ファイルの項目は既定の7件になる()
-    {
-        using var scope = new AppStorageScope();
-        File.WriteAllText(scope.SettingsPath, """{"NewFileItems":null}""");
-
-        Assert.Equal(["Text", "Markdown", "Csv", "Sql", "Json", "Yaml", "Toml"], SettingsService.Load().NewFileItems.Select(item => item.Preset));
     }
 
     [Fact]
@@ -152,7 +135,6 @@ public class SettingsServiceTests
             loaded.NewFileItems.Select(item => (item.Preset, item.Name, item.Extension)));
     }
 
-    /// <summary>読めなかった理由が内容の破損ではなく I/O の失敗なら、壊れたものとして退避しない。</summary>
     [Fact]
     public void 本体を開けないだけなら退避せず既定値を返すこと()
     {
@@ -224,13 +206,6 @@ public class SettingsServiceTests
         Assert.False(SettingsService.Load().AvoidDuplicateTabs);
     }
 
-    /// <summary>
-    /// お気に入りが settings.json を往復しても壊れない。
-    /// <see cref="BookmarkNode.Path"/> を <c>[ObservableProperty]</c> にした瞬間、MVVM Toolkit が生成した
-    /// プロパティを System.Text.Json のジェネレーターが見られず、保存時に Path が丸ごと消えた（2026-08-08、
-    /// 開発機の登録済みお気に入りを実際に失った）。ソースジェネレーター同士は互いの出力を見られないので、
-    /// 保存対象のプロパティを生成に頼ると同じことが起きる。ここはその番人。
-    /// </summary>
     [Fact]
     public void 保存して読み直してもお気に入りのリンク先パスが残る()
     {
@@ -256,7 +231,6 @@ public class SettingsServiceTests
         Assert.Equal(@"C:\dev\Komorebi", loaded.Bookmarks[2].Children![0].Path);
     }
 
-    /// @severity=high
     [Fact]
     public async Task 並行保存中でも設定ファイルが常に有効なJSONであること()
     {
@@ -336,7 +310,6 @@ public class SettingsServiceTests
         Assert.Empty(failures);
     }
 
-    /// @severity=high
     [Fact]
     public async Task 並行保存の完了後にLoadが書き込んだ値のいずれかを返すこと()
     {
@@ -363,7 +336,6 @@ public class SettingsServiceTests
     }
 }
 
-/// <summary>AppSettings の書き込み世代を相関させ、途中書き・混線を検出できるようにするヘルパー。</summary>
 internal static class TestSettings
 {
     public static AppSettings Snapshot(double sidebarWidth) => new()
@@ -373,7 +345,6 @@ internal static class TestSettings
         PreviewWidth = sidebarWidth + 2000,
     };
 
-    /// <summary>3つの値が同一世代の書き込みに由来しているか（既定値フォールバックも弾く）。</summary>
     public static bool IsConsistent(AppSettings settings)
         => settings.SidebarWidth >= 300
            && settings.VerticalTabWidth.Equals(settings.SidebarWidth + 1000)

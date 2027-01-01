@@ -5,8 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>お気に入りのアイコン解決とサイドバー（クイックアクセス・ドライブ）の再構築。
-/// クイックアクセスとドライブの列挙は実シェルの読み取りだけを使い、状態は書き換えない。</summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class MainWindowViewModelSidebarTests
 {

@@ -1,6 +1,5 @@
 namespace Kiriha.Services;
 
-/// <summary>インストールと永続データを一つの親の下で分離する。</summary>
 internal static class StorageLayout
 {
     internal static string Root(string local) => Path.GetFullPath(Path.Combine(local, "Kiriha"));
@@ -20,8 +19,12 @@ internal static class StorageLayout
             return false;
         }
         return File.Exists(Path.Combine(Root(local), "Update.exe"))
-            || Directory.Exists(Staging(local)) || Directory.Exists(App(local));
+            || Directory.Exists(Staging(local))
+            || (Directory.Exists(App(local)) && (HasSeparateBackups(local) || !Directory.Exists(Path.Combine(Root(local), "SetupData"))));
     }
+
+    internal static bool HasSeparateBackups(string local)
+        => Directory.Exists(Path.Combine(Root(local), "SetupData")) && Directory.Exists(Path.Combine(local, "Kiriha.SetupData"));
 
     internal static string Data(string local) => UsesLegacyStorage(local)
         ? Path.GetFullPath(Path.Combine(local, "Kiriha.UserData")) : Path.Combine(Root(local), "UserData");

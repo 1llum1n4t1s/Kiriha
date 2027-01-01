@@ -7,7 +7,6 @@ using static Kiriha.Tests.TestWait;
 
 namespace Kiriha.Tests;
 
-/// <summary>タブの監視・検索・並べ替え・選択の表示・操作結果の表示が、重なる処理に打ち消されないこと。</summary>
 [Collection(NetworkAuthenticationCollection.Name)]
 public sealed class TabViewModelOperationsTests : IDisposable
 {
@@ -50,9 +49,10 @@ public sealed class TabViewModelOperationsTests : IDisposable
         {
             var added = temp.CreateFile("added.txt");
             using var searching = new ManualResetEventSlim();
+            var releaseTimedOut = false;
             NetworkAuthenticationError.ReadAttributes = path =>
             {
-                if (path == added) searching.Wait(TimeSpan.FromSeconds(15));
+                if (path == added && !searching.Wait(TestWait.Limit)) Volatile.Write(ref releaseTimedOut, true);
                 return _originalReadAttributes(path);
             };
             var apply = tab.ApplyDirectoryChangesAsync(Batch(new DirectoryChange(DirectoryChangeKind.Created, added)));
@@ -61,6 +61,7 @@ public sealed class TabViewModelOperationsTests : IDisposable
             await apply;
 
             await WaitUntilAsync(() => tab.HasSkippedChanges, "反映の見送り");
+            Assert.False(Volatile.Read(ref releaseTimedOut));
         }
         finally { tab.Detach(); }
     });
@@ -111,12 +112,11 @@ public sealed class TabViewModelOperationsTests : IDisposable
         finally { tab.Detach(); }
     });
 
-    /// <summary>投稿された監視の通知を流しながら待つ。</summary>
     private static async Task PumpAsync(Func<bool>? until = null, int milliseconds = 1500)
     {
         Assert.True(Avalonia.Threading.Dispatcher.UIThread.CheckAccess());
         var watch = System.Diagnostics.Stopwatch.StartNew();
-        while (until?.Invoke() != true && watch.ElapsedMilliseconds < (until is null ? milliseconds : 15000))
+        while (until?.Invoke() != true && watch.ElapsedMilliseconds < (until is null ? milliseconds : TestWait.Limit.TotalMilliseconds))
         {
             Avalonia.Threading.Dispatcher.UIThread.RunJobs();
             await Task.Delay(20);
@@ -456,7 +456,7 @@ public sealed class TabViewModelOperationsTests : IDisposable
             NetworkAuthenticationError.ClearDenial(temp.Root);
             DirectoryObservationService.ResumeAfterAuthentication(temp.Root);
 
-            Assert.True(await reloaded.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.True(await reloaded.Task.WaitAsync(TestWait.Limit));
             Assert.Equal(2, attempts);
         }
         finally

@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>アセットを読まず、テスト用のマニフェストを渡して解決順だけを検証する。</summary>
 public sealed class MaterialIconServiceResolveIconKeyTests
 {
     private static MaterialIconManifest Manifest() => new()

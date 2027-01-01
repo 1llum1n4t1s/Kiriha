@@ -290,8 +290,8 @@
       },
       "SharpCompress": {
         "type": "Transitive",
-        "resolved": "0.50.12",
-        "contentHash": "mWQN8nU4VTF0LMJSQsKLpMScgWzVuF9OE17r9y/kiXb6ssW2JIgWaCjWeNmD1Jt6N5u6Hs1aksJoRdLbb7jTcw=="
+        "resolved": "0.51.0",
+        "contentHash": "1PVdZDzcM9ZK+i0xf/KgEUKiN8pmPy8NSKvtYVZnPdndVr06j+V169igahTiaEIEzHTW5yLEX2S5RJ5/AWKsug=="
       },
       "SkiaSharp": {
         "type": "Transitive",
@@ -447,7 +447,7 @@
           "LlmChamber.SuperResolution": "[1.1.1, )",
           "Microsoft.AI.DirectML": "[1.15.4, )",
           "PDFtoImage": "[6.1.0, )",
-          "SharpCompress": "[0.50.12, )",
+          "SharpCompress": "[0.51.0, )",
           "SuperLightLogger": "[1.0.24, )",
           "VelopackUpdateDialog.Avalonia": "[1.0.29, )"
         }

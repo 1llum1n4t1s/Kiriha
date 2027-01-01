@@ -3,24 +3,8 @@ using System.IO.Compression;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// PNG を 90 度単位で回転して書き戻す（無劣化）。
-///
-/// JPEG は Exif の Orientation を書き換えるだけで回せる（<see cref="ExifOrientationService"/>）が、
-/// PNG に Orientation の概念は無い。ただし PNG の圧縮は可逆なので、画素を並べ替えて再エンコード
-/// しても画質は 1 ビットも落ちない。ここでは zlib ストリームを展開 → 行フィルターを外す →
-/// 画素を並べ替える → 再びフィルターして deflate、という手順でファイルを作り直す。
-/// ビット深度・カラータイプ・パレット・補助チャンク（tEXt / tRNS / gAMA 等）は素通しで保つ。
-///
-/// 対象外（false を返す）:
-/// - インターレース PNG（Adam7）: 展開後の並びが 7 パスに分かれ、扱いが別物になる。
-/// - アニメーション PNG（acTL あり）: 追加のコマ（fdAT）を回さないと壊れる。
-/// - ビット深度 8 未満: 1 バイトに複数画素が詰まっており、バイト単位の入れ替えでは動かせない。
-/// スクリーンショットや一般的な画像編集ソフトの出力はどちらにも当たらない。
-/// </summary>
 internal static class PngRotationService
 {
-    /// <summary>この方式で回転できる拡張子。</summary>
     private static readonly string[] RotatableExtensions = [".png"];
 
     private static readonly byte[] Signature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
@@ -28,9 +12,6 @@ internal static class PngRotationService
     public static bool CanRotate(string extension)
         => Array.IndexOf(RotatableExtensions, extension) >= 0;
 
-    /// <summary>PNG を 90 度回転して同じパスへ書き戻す。成功したら true。</summary>
-    /// <param name="path">対象ファイル。</param>
-    /// <param name="clockwise">true で右回り、false で左回り。</param>
     public static bool TryRotate(string path, bool clockwise)
     {
         try
@@ -55,7 +36,6 @@ internal static class PngRotationService
         }
     }
 
-    /// <summary>PNG のバイト列を回転した新しいバイト列へ変換する。</summary>
     internal static bool TryRotateBytes(byte[] png, bool clockwise, out byte[] rotated)
     {
         rotated = [];
@@ -114,7 +94,11 @@ internal static class PngRotationService
             return false;
         }
 
-        var pixels = Unfilter(raw, width, height, pixelBytes);
+        if (!TryUnfilter(raw, width, height, pixelBytes, out var pixels))
+        {
+            return false;
+        }
+
         var turned = Turn(pixels, width, height, pixelBytes, clockwise);
         var body = Deflate(Filter(turned, height, width, pixelBytes));
 
@@ -122,7 +106,6 @@ internal static class PngRotationService
         return true;
     }
 
-    /// <summary>PNG のチャンク列。</summary>
     private sealed record PngChunk(string Type, byte[] Data);
 
     private static bool TryReadChunks(byte[] png, out List<PngChunk> chunks)
@@ -168,8 +151,6 @@ internal static class PngRotationService
         return joined;
     }
 
-    /// <summary>zlib を展開し、先頭の <paramref name="expectedLength"/> バイトを返す。足りないときと、
-    /// 全体が <paramref name="maxLength"/> を超えるとき（zip bomb 型、または IHDR 詐称）は false を返す。</summary>
     private static bool TryInflate(byte[] compressed, long expectedLength, long maxLength, out byte[] raw)
     {
         raw = [];
@@ -208,42 +189,29 @@ internal static class PngRotationService
         return output.ToArray();
     }
 
-    /// <summary>各行の先頭に付く 1 バイトのフィルターを外して、素の画素バイト列へ戻す。</summary>
-    private static byte[] Unfilter(byte[] raw, int width, int height, int pixelBytes)
+    private static bool TryUnfilter(byte[] raw, int width, int height, int pixelBytes, out byte[] pixels)
     {
         var stride = width * pixelBytes;
-        var pixels = new byte[stride * height];
+        pixels = new byte[stride * height];
+        ReadOnlySpan<byte> previous = new byte[stride];
 
         for (var y = 0; y < height; y++)
         {
             var filter = raw[y * (stride + 1)];
-            var source = (y * (stride + 1)) + 1;
-            var line = y * stride;
-            var previous = line - stride;
-
-            for (var x = 0; x < stride; x++)
+            if (filter > 4)
             {
-                int left = x >= pixelBytes ? pixels[line + x - pixelBytes] : 0;
-                int up = y > 0 ? pixels[previous + x] : 0;
-                int upLeft = y > 0 && x >= pixelBytes ? pixels[previous + x - pixelBytes] : 0;
-
-                var value = raw[source + x] + filter switch
-                {
-                    1 => left,
-                    2 => up,
-                    3 => (left + up) / 2,
-                    4 => Paeth(left, up, upLeft),
-                    _ => 0,
-                };
-
-                pixels[line + x] = (byte)value;
+                return false;
             }
+
+            var row = pixels.AsSpan(y * stride, stride);
+            raw.AsSpan((y * (stride + 1)) + 1, stride).CopyTo(row);
+            PngRowReader.Unfilter(filter, row, previous, pixelBytes);
+            previous = row;
         }
 
-        return pixels;
+        return true;
     }
 
-    /// <summary>行ごとに 5 種類のフィルターを試し、絶対値の和が最小のものを選ぶ（PNG 標準の常套手段）。</summary>
     private static byte[] Filter(byte[] pixels, int width, int height, int pixelBytes)
     {
         var stride = width * pixelBytes;
@@ -310,7 +278,6 @@ internal static class PngRotationService
         return distanceUp <= distanceUpLeft ? up : upLeft;
     }
 
-    /// <summary>画素を 90 度ぶん並べ替える（幅と高さが入れ替わる）。</summary>
     private static byte[] Turn(byte[] pixels, int width, int height, int pixelBytes, bool clockwise)
     {
         var destination = new byte[pixels.Length];
@@ -333,7 +300,6 @@ internal static class PngRotationService
         return destination;
     }
 
-    /// <summary>IHDR の寸法と IDAT だけを差し替え、その他のチャンクは順序ごと保って組み直す。</summary>
     private static byte[] Rebuild(List<PngChunk> chunks, PngChunk header, int width, int height, byte[] body)
     {
         var newHeader = (byte[])header.Data.Clone();

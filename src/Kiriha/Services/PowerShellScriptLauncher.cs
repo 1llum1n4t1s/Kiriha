@@ -2,7 +2,6 @@ using System.ComponentModel;
 
 namespace Kiriha.Services;
 
-/// <summary>選択された PowerShell スクリプトだけを、信頼できるホストで管理者として実行する。</summary>
 internal static class PowerShellScriptLauncher
 {
     private const int ErrorCancelled = 1223;
@@ -13,7 +12,6 @@ internal static class PowerShellScriptLauncher
            && string.Equals(Path.GetExtension(paths[0]), ".ps1", StringComparison.OrdinalIgnoreCase)
            && File.Exists(paths[0]);
 
-    /// <summary>起動失敗時だけメッセージを返す。UAC の取消時には再起動や代替ホストへの切替を行わない。</summary>
     public static string? TryRunAsAdmin(string scriptPath)
     {
         try

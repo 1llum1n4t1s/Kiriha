@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>Shell の解析が、認証を拒否した共有を項目の数だけ試さないことを確かめる。</summary>
 [Collection(NetworkAuthenticationCollection.Name)]
 public sealed class ShellParseTests
 {

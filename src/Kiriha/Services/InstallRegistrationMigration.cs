@@ -3,7 +3,6 @@ using System.Runtime.InteropServices;
 
 namespace Kiriha.Services;
 
-/// <summary>セットアップの実際の登録先を確認し、インストール先移動で変わる既存の起動登録を補正する。</summary>
 internal static partial class InstallRegistrationMigration
 {
     private const string UninstallKey = @"Software\Microsoft\Windows\CurrentVersion\Uninstall\Kiriha";

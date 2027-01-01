@@ -4,7 +4,6 @@ using Kiriha.Services;
 
 namespace Kiriha.ViewModels;
 
-/// <summary>詳細表示の1カラム。幅・表示状態・ソート表示を所有タブへ中継する。</summary>
 public partial class DetailColumnViewModel : ObservableObject
 {
     public DetailColumnViewModel(TabViewModel owner, string key, string titleKey)
@@ -19,7 +18,6 @@ public partial class DetailColumnViewModel : ObservableObject
     public TabViewModel Owner { get; }
     public string Key { get; }
 
-    /// <summary>列見出しのロケールキー。表示名は現在の言語で都度解決する。</summary>
     public string TitleKey { get; }
 
     public string Title => LocalizationService.Text(TitleKey);
@@ -29,10 +27,8 @@ public partial class DetailColumnViewModel : ObservableObject
 
     public bool IsName => Key == SortKeys.Name;
 
-    /// <summary>ユーザー操作で縮められる最小幅。</summary>
     public double MinimumWidth => IsName ? 50 : 60;
 
-    /// <summary>フォルダー別設定へ保存できる最大幅。</summary>
     internal const double MaximumWidth = 2000;
 
     public double Width
@@ -67,12 +63,6 @@ public partial class DetailColumnViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// 画面上で使う列幅。Komorebi の履歴一覧にある <c>Width="*"</c> の主列と同様に、
-    /// 名前列だけが固定列を除いた余りを埋める。測定後は保存幅を下限にせず、ウィンドウが
-    /// 狭くなればユーザーが以前調整した幅に関係なく <see cref="MinimumWidth"/> まで縮める。
-    /// <see cref="Width"/> は表示領域をまだ取得できない起動直後の仮幅としてだけ使う。
-    /// </summary>
     public double DisplayWidth
     {
         get
@@ -99,7 +89,6 @@ public partial class DetailColumnViewModel : ObservableObject
             ? Math.Max(minimumWidth, availableWidth - otherVisibleWidths)
             : preferredWidth;
 
-    /// <summary>「場所」だけは常設 5 列と違い、再帰検索の結果を表示中だけ出す列。</summary>
     public bool IsVisible => Key switch
     {
         SortKeys.Name => true,

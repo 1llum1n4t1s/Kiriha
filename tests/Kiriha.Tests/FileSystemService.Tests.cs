@@ -4,10 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// フォルダー列挙（<see cref="FileSystemService.GetEntries"/>）。実際に一時ディレクトリを作って検証する
-/// （実ユーザーのデータには触れない）。属性付きファイルの列挙は Explorer パリティを確かめる。
-/// </summary>
 public class FileSystemServiceTests
 {
     [Fact]
@@ -80,7 +76,6 @@ public class FileSystemServiceTests
                 x => string.Equals(x.FullPath, Path.GetPathRoot(Environment.SystemDirectory), StringComparison.OrdinalIgnoreCase));
         });
 
-    /// @severity=high
     [Fact]
     public void 隠し属性とシステム属性の両方が付いたファイルは表示設定でも列挙されないこと()
     {
@@ -94,7 +89,6 @@ public class FileSystemServiceTests
         Assert.Equal(new[] { "ふつう.txt" }, entries.Select(e => e.Name));
     }
 
-    /// @severity=high
     [Fact]
     public void 隠し属性とシステム属性の両方が付いたフォルダーは表示設定でも列挙されないこと()
     {
@@ -108,7 +102,6 @@ public class FileSystemServiceTests
         Assert.Equal(new[] { "ふつうフォルダー" }, entries.Select(e => e.Name));
     }
 
-    /// @severity=med
     [Fact]
     public void 拡張子非表示でもドットで始まるファイル名は空にならないこと()
     {
@@ -120,8 +113,6 @@ public class FileSystemServiceTests
         Assert.Equal(".gitignore", Assert.Single(entries).DisplayName);
     }
 
-    /// @severity=med
-    /// @description 「例外を投げない」契約ではなく、TabViewModel が捕捉して案内を出す分担を固定する
     [Fact]
     public void 存在しないフォルダーではDirectoryNotFoundExceptionを投げること()
     {

@@ -7,51 +7,21 @@ using Avalonia.Platform;
 
 namespace Kiriha.Services;
 
-/// <summary>ギャラリー鮮鋭化の強さ（設定 &gt; 表示 で選ぶ。settings.json には名前で保存する）。</summary>
 internal enum SharpenStrength
 {
-    /// <summary>弱め。輪郭が立ちすぎるのが苦手なとき向け。</summary>
     Low,
 
-    /// <summary>標準。RCAS の最大強度で細部を締める。</summary>
     Normal,
 
-    /// <summary>強め。CAS へ切り替えて細部のコントラストを強める。</summary>
     High,
 
-    /// <summary>最強。RCAS ではなく元祖 CAS（3x3 参照）を使う。上限が緩いぶんはっきり効くが、
-    /// 素材によっては輪郭に白フチ（ハロー）が出る。</summary>
     Max,
 }
 
-/// <summary>
-/// RCAS（Robust Contrast Adaptive Sharpening / AMD FidelityFX FSR1 の後段）による鮮鋭化。
-///
-/// 画素を増やす超解像ではなく「持っている解像度を見た目どおりに出す」ための処理。
-/// 拡大で鈍った輪郭を、平坦部やすでに尖っている部分には手を出さずに締める。
-/// 単純なアンシャープマスクと違い、局所的な最小・最大からリンギングの余地を計算して
-/// 掛ける量を決めるため、白フチ（ハロー）と黒潰れが出ない。
-///
-/// 実装は FSR1 の ffx_fsr1.h の 32bit 経路をそのまま素直に写したもので、
-/// 隣接 4 画素（上下左右）だけを見るので前後フレームも動きベクトルも要らない。
-/// だから静止画にも動画フレームにも同じように掛けられる（FSR2 以降は動きベクトルが要るので使えない）。
-/// </summary>
 internal static class ContrastAdaptiveSharpenService
 {
-    /// <summary>鮮鋭化を掛けるか（設定 &gt; 表示 で切り替え。全タブ・動画と共通の状態）。</summary>
     public static bool Enabled { get; set; } = true;
 
-    /// <summary>
-    /// 鮮鋭化の強さ。RCAS で効きを変えられるのは次の 2 つで、段階ごとに組み合わせを変える。
-    ///
-    /// ・sharpness（0 = 最強、2 = ほぼ無効）… 掛ける量そのもの。
-    /// ・ノイズ検出（RCAS_DENOISE）… 細かい凹凸が多い場所で効きを最大半分まで落とす仕組み。
-    ///   写真のノイズやディザを持ち上げないための安全弁だが、切ると細部までしっかり立つ。
-    ///
-    /// 上限そのもの（FSR_RCAS_LIMIT）は動かさない。あれを超えるとリンギング（白フチ）が出て、
-    /// 「くっきり」ではなく「汚い」方向へ行くため。
-    /// 強・最強は CAS へ切り替え、sharpness をそれぞれ 0.85 / 1.0 にする。
-    /// </summary>
     public static SharpenStrength Strength
     {
         get => _strength;
@@ -74,44 +44,20 @@ internal static class ContrastAdaptiveSharpenService
     private static bool _denoise;
     private static bool _useCas;
 
-    /// <summary>0 = 鮮鋭化なし / 1 = RCAS / 2 = CAS。</summary>
     public static int ShaderMode => !Enabled ? 0 : _useCas ? 2 : 1;
 
-    /// <summary>RCAS の sharpness 係数。</summary>
     public static float ShaderSharpness => _con;
 
-    /// <summary>RCAS のノイズ検出を掛けるか。</summary>
     public static bool ShaderDenoise => _denoise;
 
-    /// <summary>CAS の掛かり方を決める係数（負の値）。</summary>
     public static float ShaderCasPeak => _casPeak;
 
-    /// <summary>CAS の掛かり方を決める係数。FSR と同じく -1 / lerp(8, 5, sharpness)。</summary>
     private static float _casPeak = -1f / (8f - 3f * 0.85f);
 
-    /// <summary>FSR_RCAS_LIMIT。掛ける量の上限（0.25 - 1/16）。これ以上はリンギングになる。</summary>
     private const float Limit = 0.25f - 1f / 16f;
 
-    /// <summary>ゼロ除算よけ。FSR は GPU の rcp 近似に任せている箇所。</summary>
     private const float Epsilon = 1e-5f;
 
-    /// <summary>
-    /// 32bpp（BGRA）のビットマップを鮮鋭化した新しいビットマップを返す。
-    /// 32bpp 以外や小さすぎる画像はそのまま返す（呼び出し側は戻り値だけを使えばよい）。
-    /// 元のビットマップは <paramref name="disposeSource"/> のときここで破棄する。
-    /// </summary>
-    /// <summary>
-    /// 表示される画素サイズへリサイズしてから鮮鋭化する。
-    ///
-    /// 順序が肝で、鮮鋭化してから拡大縮小すると、締めた輪郭が再サンプリングでまた鈍る
-    /// （縮小ではほぼ消え、拡大では締めた幅ごと太る）。FSR も EASU で拡大した後段に
-    /// RCAS を置いている。
-    ///
-    /// できあがりの DPI は 96 のまま（＝論理サイズ＝画素数）にすること。画面倍率を掛けた
-    /// DPI を付けると、レイアウトは論理サイズで計算されるのに描画は画素で切り出すため、
-    /// 「左上だけが引き伸ばされて残りが切れる」表示になる（実測で確認済み）。
-    /// 画面上の大きさは呼び出し側が Width / Height と Stretch=Fill で決める。
-    /// </summary>
     public static Bitmap ApplyScaled(Bitmap source, PixelSize target)
     {
         if (!Enabled)
@@ -138,13 +84,6 @@ internal static class ContrastAdaptiveSharpenService
         return Apply(scaled);
     }
 
-    /// <summary>
-    /// 表示サイズへ縮小拡大する。<c>CreateScaledBitmap</c> は Skia が持つ不変ビットマップしか
-    /// 受け付けず、<see cref="WriteableBitmap"/> を渡すと "Invalid source bitmap type." で失敗する
-    /// （実測: シェルのコーデックで現像した RAW と、Exif 回転を掛けた JPEG がこれに当たり、
-    /// 元の解像度のまま描画側へ渡ってしまうため鮮鋭化がほぼ打ち消されていた）。
-    /// その場合は画素を写し取って不変ビットマップへ作り直してから縮小拡大する。
-    /// </summary>
     private static unsafe Bitmap ScaleTo(Bitmap source, PixelSize target)
     {
         if (source is not WriteableBitmap)
@@ -225,13 +164,6 @@ internal static class ContrastAdaptiveSharpenService
         }
     }
 
-    /// <summary>
-    /// シェーダーと突き合わせるテストの基準。
-    /// BGRA 画素の配列を鮮鋭化して転送先へ書き出す。元画素を参照しながら書くので、
-    /// 転送元と転送先は必ず別のバッファにすること（同じにすると隣接画素が処理済みの値になる）。
-    /// </summary>
-    /// <param name="source">元画素（幅 × 高さ、行間の余白なし）。</param>
-    /// <param name="destinationStride">転送先の 1 行あたりの画素数（バイト数ではない）。</param>
     public static void Apply(uint[] source, int width, int height, nint destination, int destinationStride)
     {
         if (width < 3 || height < 3 || source.Length < width * height)
@@ -250,7 +182,6 @@ internal static class ContrastAdaptiveSharpenService
         }
     }
 
-    /// <summary>元画素を固定済みのアドレスで受け取って鮮鋭化する。<see cref="Apply(uint[], int, int, nint, int)"/> の本体。</summary>
     private static void ApplyFromAddress(nint address, int width, int height, nint destination, int destinationStride)
     {
         var chunk = Math.Max(16, height / (Environment.ProcessorCount * 4));
@@ -304,8 +235,6 @@ internal static class ContrastAdaptiveSharpenService
         }
     }
 
-    /// <summary>CAS（3x3 参照）で 1 行ぶんを鮮鋭化する。RCAS より強く掛けられる代わりに、
-    /// 上限が緩いぶん強くしすぎると輪郭に白フチ（ハロー）が出る。</summary>
     private static unsafe void ProcessRowCas(uint* above, uint* row, uint* below, uint* dst, int width)
     {
         Unpack3(above[0], row[0], below[0], out var left);
@@ -320,7 +249,6 @@ internal static class ContrastAdaptiveSharpenService
         }
     }
 
-    /// <summary>1 画素ぶんの RGB（0〜1）。</summary>
     private struct Rgb
     {
         public float R;
@@ -337,7 +265,6 @@ internal static class ContrastAdaptiveSharpenService
         rgb.R = ((pixel >> 16) & 0xFF) * Scale;
     }
 
-    /// <summary>上下左右 4 画素と中心 1 画素から、中心の鮮鋭化後の値を求める。</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint Sharpen(in Rgb b, in Rgb d, in Rgb e, in Rgb f, in Rgb h, uint center)
     {
@@ -371,7 +298,6 @@ internal static class ContrastAdaptiveSharpenService
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float Luma(in Rgb c) => c.B * 0.5f + (c.R * 0.5f + c.G);
 
-    /// <summary>縦に並んだ 3 画素（上・中・下）。CAS は 3x3 を見るので列単位で持ち回す。</summary>
     private struct Column
     {
         public Rgb Top;
@@ -387,12 +313,6 @@ internal static class ContrastAdaptiveSharpenService
         Unpack(bottom, out column.Bottom);
     }
 
-    /// <summary>
-    /// CAS（FidelityFX Contrast Adaptive Sharpening）の 1 画素。
-    ///
-    /// 3x3 の最小・最大から「その場所で白飛び・黒潰れさせずに掛けられる量」を出し、
-    /// 上下左右の 4 画素で中心を引く。RCAS より強く掛かり、強・最強で係数を変える。
-    /// </summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint SharpenCas(in Column left, in Column mid, in Column right, uint center)
     {
@@ -420,7 +340,6 @@ internal static class ContrastAdaptiveSharpenService
                | CasResolve(left.Middle.B, mid.Top.B, mid.Middle.B, mid.Bottom.B, right.Middle.B, weightB);
     }
 
-    /// <summary>この色に掛けられる量（負の値）。周囲が信号の上下限へ近いほど 0 に寄る。</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float CasWeight(float min, float max)
     {
@@ -436,7 +355,6 @@ internal static class ContrastAdaptiveSharpenService
         return (uint)Math.Clamp((int)value, 0, 255);
     }
 
-    /// <summary>この色で許される鮮鋭化量（負の値。0 に近いほど掛けられない）。</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float Lobe(float b, float d, float f, float h, float e)
     {
@@ -453,8 +371,6 @@ internal static class ContrastAdaptiveSharpenService
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static float Min(float a, float b) => MathF.Min(a, b);
 
-    /// <summary>鮮鋭化後の値を 0〜255 の 1 チャンネルへ戻す。丸めは +0.5 の切り捨てで済ませる
-    /// （MathF.Round は最近接偶数の判定が入り、画素ごとに呼ぶには重い）。</summary>
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     private static uint Resolve(float b, float d, float f, float h, float e, float lobe, float rcp)
     {

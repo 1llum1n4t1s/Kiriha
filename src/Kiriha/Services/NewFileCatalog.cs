@@ -5,19 +5,8 @@ using Kiriha.Models;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// 「新規ファイル作成」の一覧の元になる項目を持つ。
-/// 利用者が設定画面で管理する項目（組み込み項目を含む）と、この PC の ShellNew 走査結果を統合する。
-/// 走査はレジストリを大量に読むので UI スレッドでは行わず、結果はメニューを開くたびに手元のものを即表示する。
-/// </summary>
-/// <remarks>
-/// 一覧に出る順は、利用者の項目（保存順）→ Windows の項目（現在のカルチャの表示名順）。
-/// 同じ拡張子は利用者の項目が優先され、Windows 側は落とす（利用者の項目は空のファイルを作る）。
-/// アイコンは拡張子ごとにプロセスの間保持し、足した拡張子は背景で取得して次回から使う。
-/// </remarks>
 internal sealed class NewFileCatalog : IDisposable
 {
-    /// <summary>前回の走査からこの時間を超えていれば、次にメニューを開いたときに背景で再走査する。</summary>
     internal static readonly TimeSpan RefreshInterval = TimeSpan.FromSeconds(60);
 
     private readonly Func<IReadOnlyList<NewFileItemSetting>> _getUserItems;
@@ -34,10 +23,6 @@ internal sealed class NewFileCatalog : IDisposable
     private DateTimeOffset? _lastScan;
     private Task? _running;
 
-    /// <param name="getUserItems">利用者の項目（組み込み項目を含む保存済みの一覧）。</param>
-    /// <param name="scan">この PC の ShellNew を走査する（背景スレッドで呼ばれる）。</param>
-    /// <param name="loadIcon">拡張子のアイコンを取得する（背景スレッドで呼ばれる）。取れなければ null。</param>
-    /// <param name="now">現在時刻（再走査の判定用。テストで差し替える）。</param>
     public NewFileCatalog(
         Func<IReadOnlyList<NewFileItemSetting>> getUserItems,
         Func<CancellationToken, IReadOnlyList<ShellNewEntry>> scan,
@@ -50,16 +35,12 @@ internal sealed class NewFileCatalog : IDisposable
         _now = now;
     }
 
-    /// <summary>アイコンを取得できたとき（取得に失敗して null で確定したときも）、その拡張子を知らせる。呼び出しスレッドは背景。</summary>
     public event Action<string>? IconLoaded;
 
-    /// <summary>初回の走査が終わったか（失敗して空のままのときも true）。</summary>
     public bool HasScanned => _firstScanCompleted.Task.IsCompleted;
 
-    /// <summary>走査を背景で始める。すでに実行中なら何もしない。</summary>
     public void StartRefresh() => _ = RefreshAsync();
 
-    /// <summary>前回の走査から <see cref="RefreshInterval"/> を超えていて、実行中でなければ背景で再走査する。</summary>
     public void RefreshIfStale()
     {
         lock (_gate)
@@ -73,7 +54,6 @@ internal sealed class NewFileCatalog : IDisposable
         StartRefresh();
     }
 
-    /// <summary>走査を背景で行い、終わるまで待つ。実行中ならその完了を待つ。失敗しても例外にせず、前回の結果を使い続ける。</summary>
     public Task RefreshAsync()
     {
         lock (_gate)
@@ -93,13 +73,11 @@ internal sealed class NewFileCatalog : IDisposable
         }
     }
 
-    /// <summary>項目の拡張子。組み込み項目は表の値、未知の組み込み識別子と不正な項目は null。</summary>
     private static string? GetExtension(NewFileItemSetting item)
         => !string.IsNullOrEmpty(item.Preset)
             ? NewFileItemRules.FindPreset(item.Preset)?.Extension
             : item.Extension is { Length: > 0 } extension ? extension : null;
 
-    /// <summary>初回の走査が終わるのを最大 <paramref name="timeout"/> 待つ。待ち切れなくても例外にはしない。</summary>
     public async Task WaitForFirstScanAsync(TimeSpan timeout)
     {
         if (HasScanned)
@@ -110,7 +88,6 @@ internal sealed class NewFileCatalog : IDisposable
         await Task.WhenAny(_firstScanCompleted.Task, Task.Delay(timeout));
     }
 
-    /// <summary>現在の一覧を組み立てる。足りないアイコンは背景で取得し、次回から使う。</summary>
     public IReadOnlyList<NewFileChoice> GetChoices()
     {
         var choices = new List<NewFileChoice>();
@@ -149,11 +126,9 @@ internal sealed class NewFileCatalog : IDisposable
         return choices;
     }
 
-    /// <summary>取得済みのアイコン。まだ（または取得に失敗）なら null。取得は始めない。</summary>
     public IImage? TryGetCachedIcon(string extension)
         => _icons.TryGetValue(extension, out var icon) ? icon : null;
 
-    /// <summary>取得済みのアイコン。まだなら null を返し、背景で取得を始める。</summary>
     public IImage? GetIcon(string extension)
     {
         if (_icons.TryGetValue(extension, out var icon))
@@ -165,7 +140,6 @@ internal sealed class NewFileCatalog : IDisposable
         return null;
     }
 
-    /// <summary>拡張子のアイコンを背景で取得する。取得済み・取得中なら何もしない。</summary>
     public void RequestIcon(string extension)
     {
         if (_lifetime.IsCancellationRequested || _icons.ContainsKey(extension) || !_iconRequests.TryAdd(extension, 0))
@@ -220,7 +194,6 @@ internal sealed class NewFileCatalog : IDisposable
         PrefetchIcons(userExtensions);
     }
 
-    /// <summary>走査後に、一覧へ出るすべての拡張子のアイコンを背景で用意する（メニューを開いた時点で絵が揃っているように）。</summary>
     private void PrefetchIcons(IReadOnlyList<string> userExtensions)
     {
         foreach (var extension in userExtensions)
@@ -234,7 +207,6 @@ internal sealed class NewFileCatalog : IDisposable
         }
     }
 
-    /// <summary>現在のカルチャで、大小文字を無視して比べる。</summary>
     private sealed class CultureNameComparer : IComparer<string>
     {
         public int Compare(string? x, string? y)

@@ -81,7 +81,7 @@ jobs:
 
       - name: 回帰テストを実行
         run: |
-          dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj -c Release --no-restore --timeout 10m
+          & (Join-Path $env:GITHUB_WORKSPACE 'tests/Kiriha.Tests/Run.ps1') -Configuration Release -NoRestore
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
   release:

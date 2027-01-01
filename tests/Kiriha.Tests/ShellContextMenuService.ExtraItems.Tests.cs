@@ -4,10 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// Windows 標準メニュー（Win32）へ足す独自項目の組み立てを確かめる。
-/// メニューはメモリ上に作るだけで表示しない（画面を占有しない）。
-/// </summary>
 public sealed partial class ShellContextMenuServiceExtraItemsTests
 {
     private const uint MfByPosition = 0x0400;

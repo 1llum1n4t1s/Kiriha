@@ -3,15 +3,8 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// 原子的なファイル書き込みの回帰テスト。
-///
-/// この仕組みの目的は「途中で失敗しても元ファイルを壊さない」ことなので、正常系の内容確認だけでなく、
-/// 書き込みが失敗する経路で元の中身が残ること、置き換え用の一時ファイルを残さないことを押さえる。
-/// </summary>
 public class AtomicFileTests
 {
-    /// <summary>置き換えは 1 回の操作で完了し、作業用の一時ファイルをディレクトリに残さない。</summary>
     [Fact]
     public void WriteAllBytes_LeavesNoTemporaryFiles()
     {
@@ -27,10 +20,6 @@ public class AtomicFileTests
         Assert.Equal([path], files);
     }
 
-    /// <summary>
-    /// 置き換えに失敗したときは、元ファイルの中身がそのまま残る（直書きとの決定的な違い）。
-    /// 直書き（File.WriteAllBytes）なら、この状況では先に 0 バイトへ切り詰められてしまう。
-    /// </summary>
     [Fact]
     public void WriteAllBytes_KeepsOriginalWhenReplaceFails()
     {
@@ -46,5 +35,75 @@ public class AtomicFileTests
 
         Assert.Equal(original, File.ReadAllBytes(path));
         Assert.Equal([path], Directory.GetFiles(temp.Root));
+    }
+
+    [Fact]
+    public void 差し替えの途中で元のファイルが消えたら新しい内容を残す()
+    {
+        using var temp = new TempDirectory("atomic-lost");
+        var path = temp.Combine("photo.bin");
+        File.WriteAllBytes(path, [7]);
+
+        Assert.Throws<IOException>(() => AtomicFile.WriteAllBytes(path, [1, 2], null,
+            (_, destination, _) =>
+            {
+                File.Delete(destination);
+                throw new IOException("replace");
+            },
+            (_, _) => throw new IOException("move")));
+
+        var kept = Assert.Single(Directory.GetFiles(temp.Root));
+        Assert.Equal<byte[]>([1, 2], File.ReadAllBytes(kept));
+    }
+
+    [Fact]
+    public void 差し替えの途中で元のファイルが消えても移動をやり直して書き終える()
+    {
+        using var temp = new TempDirectory("atomic-retry");
+        var path = temp.Combine("photo.bin");
+        File.WriteAllBytes(path, [7]);
+        var moves = 0;
+
+        AtomicFile.WriteAllBytes(path, [1, 2], null,
+            (_, destination, _) =>
+            {
+                File.Delete(destination);
+                throw new IOException("replace");
+            },
+            (source, destination) =>
+            {
+                if (++moves == 1) throw new IOException("busy");
+                File.Move(source, destination);
+            });
+
+        Assert.Equal(2, moves);
+        Assert.Equal([path], Directory.GetFiles(temp.Root));
+        Assert.Equal<byte[]>([1, 2], File.ReadAllBytes(path));
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void 認証を拒否されたら続きの操作をせず新しい内容を残す(bool deniedAtReplace)
+    {
+        using var temp = new TempDirectory("atomic-denied");
+        var path = temp.Combine("photo.bin");
+        File.WriteAllBytes(path, [7]);
+        var moves = 0;
+
+        Assert.Throws<IOException>(() => AtomicFile.WriteAllBytes(path, [1, 2], temp.Combine("photo.bak"),
+            (_, _, _) => throw (deniedAtReplace ? Denied() : new IOException("replace")),
+            (_, _) =>
+            {
+                moves++;
+                throw Denied();
+            }));
+
+        Assert.Equal(deniedAtReplace ? 0 : 1, moves);
+        Assert.Equal(!deniedAtReplace, File.Exists(temp.Combine("photo.bak")));
+        Assert.Equal<byte[]>([7], File.ReadAllBytes(path));
+        Assert.Equal<byte[]>([1, 2], File.ReadAllBytes(Assert.Single(Directory.GetFiles(temp.Root, "*.tmp"))));
+
+        static IOException Denied() => new("denied", unchecked((int)0x8007052E));
     }
 }

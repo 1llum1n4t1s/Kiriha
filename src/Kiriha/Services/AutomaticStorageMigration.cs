@@ -1,16 +1,16 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text.Json;
 
 namespace Kiriha.Services;
 
-/// <summary>旧配置から起動した更新済みアプリを、検証済みの既存Setupへ引き継ぐ。</summary>
 internal static class AutomaticStorageMigration
 {
     private static int _running;
 
     internal static bool IsRequired(string local, string? executable)
     {
-        if (executable is null || !StorageLayout.UsesLegacyStorage(local)) return false;
+        if (executable is null || !StorageLayout.UsesLegacyStorage(local) || StorageLayout.HasSeparateBackups(local)) return false;
         var path = Path.GetFullPath(executable);
         return (path.Equals(Path.Combine(StorageLayout.Root(local), "current", "Kiriha.exe"), StringComparison.OrdinalIgnoreCase)
                 && File.Exists(Path.Combine(StorageLayout.Root(local), "Update.exe")))
@@ -24,6 +24,55 @@ internal static class AutomaticStorageMigration
         Architecture.Arm64 => new("https://kiriha.kagayoi.com/Kiriha-win-arm64-Setup.exe"),
         _ => throw new PlatformNotSupportedException("保存先移行に対応しないCPUです。"),
     };
+
+    internal static Uri ReleasesUri(Architecture architecture) => architecture switch
+    {
+        Architecture.X64 => new("https://kiriha.kagayoi.com/releases.win.json"),
+        Architecture.Arm64 => new("https://kiriha.kagayoi.com/releases.win-arm64.json"),
+        _ => throw new PlatformNotSupportedException("保存先移行に対応しないCPUです。"),
+    };
+
+    internal static bool PublishesOtherVersion(string releases, Version current)
+    {
+        try
+        {
+            using var document = JsonDocument.Parse(releases);
+            Version? latest = null;
+            foreach (var asset in document.RootElement.GetProperty("Assets").EnumerateArray())
+            {
+                if (asset.GetProperty("Type").GetString() == "Full"
+                    && Version.TryParse(asset.GetProperty("Version").GetString(), out var version)
+                    && (latest is null || version > latest))
+                {
+                    latest = version;
+                }
+            }
+
+            return latest is not null && latest != new Version(current.Major, current.Minor, Math.Max(0, current.Build));
+        }
+        catch (Exception ex) when (ex is JsonException or KeyNotFoundException or InvalidOperationException)
+        {
+            return false;
+        }
+    }
+
+    private static async Task<bool> PublishesOtherVersionAsync(HttpClient client, CancellationToken cancellationToken)
+    {
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        timeout.CancelAfter(TimeSpan.FromSeconds(10));
+        try
+        {
+            var releases = await client.GetStringAsync(ReleasesUri(RuntimeInformation.ProcessArchitecture), timeout.Token)
+                .ConfigureAwait(false);
+            return PublishesOtherVersion(releases, typeof(AutomaticStorageMigration).Assembly.GetName().Version!);
+        }
+        catch (Exception ex) when (ex is HttpRequestException or OperationCanceledException
+                                   && !cancellationToken.IsCancellationRequested)
+        {
+            Logger.Log($"配信中の版を確かめられませんでした: {ex.Message}", LogLevel.Warning);
+            return false;
+        }
+    }
 
     internal static async Task<bool> TryStartAsync(CancellationToken cancellationToken)
     {
@@ -44,6 +93,12 @@ internal static class AutomaticStorageMigration
             timeout.CancelAfter(TimeSpan.FromMinutes(2));
             using var handler = new HttpClientHandler { AllowAutoRedirect = false };
             using var client = new HttpClient(handler);
+            if (await PublishesOtherVersionAsync(client, timeout.Token).ConfigureAwait(false))
+            {
+                Logger.Log("配信中の版がこのアプリと違うため、保存先の自動移行を次回起動時に回します。");
+                return false;
+            }
+
             using var response = await client.GetAsync(SetupUri(RuntimeInformation.ProcessArchitecture),
                 HttpCompletionOption.ResponseHeadersRead, timeout.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
@@ -88,7 +143,6 @@ internal static class AutomaticStorageMigration
             throw new IOException("移行用Setupの取得が完了していません。");
     }
 
-    /// <summary>残った一時物を清掃し、移行が必要かを返す。不要なときの清掃失敗は移行の失敗にしない。</summary>
     internal static bool PrepareCache(string cache, Func<bool> isRequired)
     {
         var required = isRequired();

@@ -8,7 +8,7 @@ namespace Kiriha.Tests;
 public sealed class PinnedTabUnavailablePathTests
 {
     [Fact]
-    public void 起動時に利用できない固定タブは元のパスを保持すること()
+    public async Task 起動時に利用できない固定タブは元のパスを保持すること()
     {
         using var temp = new TempDirectory("pinned-unavailable");
         var missingPath = temp.Combine("Google Drive");
@@ -21,9 +21,7 @@ public sealed class PinnedTabUnavailablePathTests
 
         try
         {
-            Assert.True(
-                SpinWait.SpinUntil(() => !string.IsNullOrEmpty(tab.StatusText), TimeSpan.FromSeconds(5)),
-                "固定タブの読み込み失敗が完了しませんでした。");
+            await TestWait.WaitUntilAsync(() => !string.IsNullOrEmpty(tab.StatusText), "固定タブの読み込み失敗の完了");
             Assert.True(tab.IsPinned);
             Assert.Equal(missingPath, tab.CurrentPath);
             Assert.Equal(missingPath, tab.PathText);
@@ -49,9 +47,7 @@ public sealed class PinnedTabUnavailablePathTests
 
         try
         {
-            Assert.True(
-                SpinWait.SpinUntil(() => tab.Entries.Count == 1, TimeSpan.FromSeconds(5)),
-                "固定タブの初回一覧が読み込まれませんでした。");
+            await TestWait.WaitUntilAsync(() => tab.Entries.Count == 1, "固定タブの初回一覧の読み込み");
             tab.SetSelection([tab.Entries[0]]);
 
             Directory.Delete(targetPath, recursive: true);
@@ -66,11 +62,9 @@ public sealed class PinnedTabUnavailablePathTests
             File.WriteAllText(Path.Combine(targetPath, "new.txt"), "new");
             tab.EnsureCurrentPathAvailable();
 
-            Assert.True(
-                SpinWait.SpinUntil(
-                    () => tab.Entries is [{ Name: "new.txt" }] && tab.CanCreateNew,
-                    TimeSpan.FromSeconds(5)),
-                "再接続後の一覧が復旧しませんでした。");
+            await TestWait.WaitUntilAsync(
+                () => tab.Entries is [{ Name: "new.txt" }] && tab.CanCreateNew,
+                "再接続後の一覧の復旧");
         }
         finally
         {
@@ -79,7 +73,7 @@ public sealed class PinnedTabUnavailablePathTests
     }
 
     [Fact]
-    public void 起動時に利用できない通常タブは従来どおりPCへ移動すること()
+    public async Task 起動時に利用できない通常タブは従来どおりPCへ移動すること()
     {
         using var temp = new TempDirectory("normal-unavailable");
         var missingPath = temp.Combine("Network Drive");
@@ -91,11 +85,9 @@ public sealed class PinnedTabUnavailablePathTests
 
         try
         {
-            Assert.True(
-                SpinWait.SpinUntil(
-                    () => tab.CurrentPath == FileSystemService.ComputerPath,
-                    TimeSpan.FromSeconds(5)),
-                "通常タブが PC へフォールバックしませんでした。");
+            await TestWait.WaitUntilAsync(
+                () => tab.CurrentPath == FileSystemService.ComputerPath,
+                "通常タブの PC へのフォールバック");
             Assert.False(tab.IsPinned);
         }
         finally

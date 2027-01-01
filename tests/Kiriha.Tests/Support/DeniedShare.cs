@@ -2,8 +2,6 @@ using Kiriha.Services;
 
 namespace Kiriha.Tests;
 
-/// <summary>認証を拒否する架空の共有。属性の取得だけを差し替え、試した回数を数える。
-/// 差し替えは static なので、<see cref="NetworkAuthenticationCollection"/> のテストで使う。</summary>
 internal sealed class DeniedShare : IDisposable
 {
     private readonly Func<string, FileAttributes> _original = NetworkAuthenticationError.ReadAttributes;

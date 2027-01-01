@@ -5,18 +5,8 @@ using Microsoft.Win32;
 
 namespace Kiriha.Services;
 
-/// <summary>この PC の ShellNew 登録から読み取った、新規作成できるファイルの種類 1 件。</summary>
-/// <param name="Extension">先頭ドット付きの拡張子。</param>
-/// <param name="DisplayName">メニューに出す名前（Windows の表示言語のまま）。</param>
-/// <param name="Content">作るファイルの中身。</param>
 internal sealed record ShellNewEntry(string Extension, string DisplayName, NewFileContent Content);
 
-/// <summary>ShellNew の走査が OS から受け取る機能。テストでは差し替える。</summary>
-/// <param name="LoadIndirectString">"@dll,-id" 形式の間接文字列を解決する（解決できなければ null）。</param>
-/// <param name="GetTypeName">拡張子から Windows の種類名を引く（取れなければ null）。</param>
-/// <param name="TemplateDirectories">名前だけの FileName を探すフォルダーを優先順に並べたもの。</param>
-/// <param name="FileExists">テンプレートの実在確認。</param>
-/// <param name="Expand">環境変数の展開。</param>
 internal sealed record ShellNewEnvironment(
     Func<string, string?> LoadIndirectString,
     Func<string, string?> GetTypeName,
@@ -24,7 +14,6 @@ internal sealed record ShellNewEnvironment(
     Func<string, bool> FileExists,
     Func<string, string> Expand)
 {
-    /// <summary>本番の環境。名前だけの FileName は、ユーザーの Templates → 共通 Templates → %WINDIR%\ShellNew の順に探す。</summary>
     public static ShellNewEnvironment CreateDefault()
     {
         var directories = new List<string>();
@@ -53,22 +42,10 @@ internal sealed record ShellNewEnvironment(
     }
 }
 
-/// <summary>
-/// HKEY_CLASSES_ROOT の ShellNew 登録を読み、Kiriha の「新規ファイル作成」へ出せるものだけを取り出す。
-/// NullFile（空ファイル）・Data（固定バイト列）・FileName（テンプレートのコピー）で作れるものが対象で、
-/// Command・Handler など外部のコードを呼ぶ型は出さない（作成先のパスが分からず、名前入力にも乗らないため）。
-/// </summary>
-/// <remarks>
-/// ShellNew キーの探し方は Explorer と少し違う。この PC では HKCU が .docx などの既定値を実在しない ProgID へ
-/// 上書きしていて、実体は <c>.docx\Word.Document.12\ShellNew</c> にある。そのため既定値が指す ProgID で見つからなければ
-/// 拡張子キー直下の他のサブキーも名前順に探す。
-/// </remarks>
 internal static class ShellNewScanner
 {
-    /// <summary>Data として受け付ける最大バイト数。</summary>
     private const int MaxDataBytes = 1024 * 1024;
 
-    /// <summary>ShellNew を探すときに飛ばす、ProgID ではないサブキー。</summary>
     private static readonly HashSet<string> NonProgIdSubKeys = new(StringComparer.OrdinalIgnoreCase)
     {
         "OpenWithProgids",
@@ -78,14 +55,9 @@ internal static class ShellNewScanner
         "ShellNew",
     };
 
-    /// <summary>本番（HKEY_CLASSES_ROOT）を走査する。</summary>
     internal static IReadOnlyList<ShellNewEntry> Scan(CancellationToken cancellationToken)
         => Scan(Registry.ClassesRoot, ShellNewEnvironment.CreateDefault(), cancellationToken);
 
-    /// <summary>
-    /// <paramref name="classesRoot"/> 直下の「.拡張子」キーごとに ShellNew を探し、作成できるものを返す。
-    /// 拡張子単位の読み取り失敗はその拡張子だけ飛ばす。
-    /// </summary>
     internal static IReadOnlyList<ShellNewEntry> Scan(
         RegistryKey classesRoot,
         ShellNewEnvironment environment,
@@ -145,10 +117,6 @@ internal static class ShellNewScanner
         }
     }
 
-    /// <summary>
-    /// ShellNew キーを探す。(1) 拡張子の既定値が指す ProgID の下、(2) 拡張子キー直下、
-    /// (3) その他のサブキーの下（名前順）。見つけた ProgID 名（(2) では null）を一緒に返す。
-    /// </summary>
     private static (RegistryKey? ShellNew, string? ProgId) FindShellNewKey(RegistryKey extensionKey)
     {
         if (extensionKey.GetValue(null) is string defaultValue && defaultValue.Length > 0)
@@ -196,7 +164,6 @@ internal static class ShellNewScanner
         }
     }
 
-    /// <summary>ShellNew の値から作るファイルの中身を決める。Kiriha で作れない型は null。</summary>
     private static NewFileContent? ReadContent(RegistryKey shellNew, ShellNewEnvironment environment)
     {
         var values = new HashSet<string>(shellNew.GetValueNames(), StringComparer.OrdinalIgnoreCase);
@@ -236,10 +203,6 @@ internal static class ShellNewScanner
         return values.Contains("NullFile") ? NewFileContent.Empty : null;
     }
 
-    /// <summary>
-    /// FileName を実在するテンプレートへ解決する。ドライブ文字つきの絶対パスはそのまま、
-    /// 名前だけのものは Templates 系のフォルダーから探す。UNC・デバイスパス・相対指定・".." は除外する。
-    /// </summary>
     private static NewFileContent? ReadFileName(RegistryKey shellNew, ShellNewEnvironment environment)
     {
         var kind = shellNew.GetValueKind("FileName");
@@ -284,7 +247,6 @@ internal static class ShellNewScanner
         return null;
     }
 
-    /// <summary>Data を固定のバイト列として読む。REG_BINARY はそのまま、REG_SZ / REG_EXPAND_SZ は ASCII だけ受け付ける。</summary>
     private static NewFileContent? ReadData(RegistryKey shellNew)
     {
         var kind = shellNew.GetValueKind("Data");
@@ -315,10 +277,6 @@ internal static class ShellNewScanner
         return data.Length == 0 ? NewFileContent.Empty : NewFileContent.FromBytes(data);
     }
 
-    /// <summary>
-    /// メニューに出す名前を決める。(1) MenuText (2) ShellNew を持っていた ProgID の FriendlyTypeName、無ければ既定値
-    /// (3) Windows の種類名 (4) 拡張子の大文字。ItemName は新規作成後の初期名なので使わない。
-    /// </summary>
     private static string ResolveDisplayName(
         RegistryKey classesRoot,
         RegistryKey shellNew,
@@ -362,7 +320,6 @@ internal static class ShellNewScanner
         return extension.TrimStart('.').ToUpperInvariant();
     }
 
-    /// <summary>"@" で始まる値は間接文字列として解決し、そうでなければそのまま返す。空・解決不能は null。</summary>
     private static string? Resolve(string value, ShellNewEnvironment environment)
     {
         var text = value.Trim();

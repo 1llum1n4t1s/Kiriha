@@ -6,9 +6,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// ShellNew 登録の読み取り。実際の HKCR は読まず、HKCU 配下に作った偽の Classes（<see cref="TempRegistryRoot"/>）を渡す。
-/// </summary>
 public sealed class ShellNewScannerTests
 {
     private static ShellNewEnvironment Env(

@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>新規ファイルの項目の検証・正規化・既定値・作成名の組み立て（副作用なしの規則）。</summary>
 public sealed class NewFileItemRulesTests
 {
     [Theory]

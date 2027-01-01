@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>フォルダーツリーのキー操作の判定（<see cref="FolderTreeKeys"/>）。画面に依存しない部分だけを検証する。</summary>
 public sealed class FolderTreeKeysTests
 {
     private sealed class Tree

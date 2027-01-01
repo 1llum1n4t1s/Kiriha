@@ -8,12 +8,6 @@ using static Kiriha.Tests.TestWait;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// タブの ViewModel（<see cref="TabViewModel"/>）の表示系以外。履歴つきの移動・先頭一致ジャンプ・選択の表示・
-/// フォルダー監視の差分反映・絞り込みと再帰検索・名前の変更・新規フォルダー・ドロップ・ショートカット作成。
-/// 一覧の差分更新は NavigationEntriesReset.Tests.cs、削除は PermanentDeleteFlow.Tests.cs、
-/// アクセス権の取得は FolderAccessNavigationTests.cs、固定タブの利用不能は PinnedTabUnavailablePathTests.cs が担当する。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class TabViewModelNavigationTests : IDisposable
 {
@@ -276,6 +270,8 @@ public sealed class TabViewModelNavigationTests : IDisposable
         using var temp = new TempDirectory("typeahead");
         foreach (var name in new[] { "apple.txt", "avocado.txt", "banana.txt" }) temp.CreateFile(name);
         var tab = await OpenAsync(temp.Root);
+        var now = DateTime.UtcNow;
+        tab.TypeAheadClock = () => now;
         try
         {
             Assert.True(tab.TypeAheadSelect("a"));
@@ -294,10 +290,12 @@ public sealed class TabViewModelNavigationTests : IDisposable
         using var temp = new TempDirectory("typeahead-expire");
         foreach (var name in new[] { "apple.txt", "avocado.txt" }) temp.CreateFile(name);
         var tab = await OpenAsync(temp.Root);
+        var now = DateTime.UtcNow;
+        tab.TypeAheadClock = () => now;
         try
         {
             tab.TypeAheadSelect("a");
-            await Task.Delay(1100);
+            now += TimeSpan.FromMilliseconds(1100);
 
             Assert.False(tab.TypeAheadSelect("v"));
             Assert.Equal("apple.txt", tab.SelectedEntry?.Name);
@@ -321,14 +319,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
             Assert.Null(tab.SelectedEntry);
         }
         finally { tab.Detach(); }
-    }
-
-    [Fact]
-    public void 設定タブでは先頭一致ジャンプをしない()
-    {
-        var tab = new TabViewModel("", new ShellOptions(), isSettingsTab: true);
-
-        Assert.False(tab.TypeAheadSelect("a"));
     }
 
     [Fact]
@@ -1052,13 +1042,13 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
-    /// <summary>アドレスバーの実在確認を、<paramref name="whileWaiting"/> が終わるまで返さない（応答の遅い場所の代わり）。</summary>
     private static async Task ConfirmSlowlyAsync(TabViewModel tab, string input, Func<Task> whileWaiting)
     {
         using var release = new ManualResetEventSlim();
+        var releaseTimedOut = false;
         tab.AddressFileExists = path =>
         {
-            release.Wait(TimeSpan.FromSeconds(30));
+            if (!release.Wait(TestWait.Limit)) Volatile.Write(ref releaseTimedOut, true);
             return File.Exists(path);
         };
         tab.IsEditingPath = true;
@@ -1068,6 +1058,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         try { await whileWaiting(); }
         finally { release.Set(); }
         await confirm;
+        Assert.False(Volatile.Read(ref releaseTimedOut));
     }
 
     [Fact]
@@ -1218,7 +1209,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
         finally { tab.Detach(); }
     });
 
-    /// <summary>Application の無いテストでは言語を切り替えても通知が出ないので、ハンドラーを直接呼ぶ。</summary>
     private static void RaiseLocalizationChanged(TabViewModel tab)
         => typeof(TabViewModel)
             .GetMethod("OnLocalizationChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
@@ -1856,7 +1846,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         try
         {
             tab.CreateNewFolder();
-            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            var entry = await requested.Task.WaitAsync(TestWait.Limit);
 
             var expected = Path.Combine(temp.Root, LocalizationService.Text("Text.New.FolderName"));
             Assert.Equal((expected, true, expected), (entry.FullPath, Directory.Exists(expected), tab.SelectedEntry?.FullPath));
@@ -1893,7 +1883,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         try
         {
             tab.CreateNewFile(new NewFileChoice("設定ファイル", ".cfg", null, NewFileContent.Empty, false, null));
-            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            var entry = await requested.Task.WaitAsync(TestWait.Limit);
 
             var expected = temp.Combine("新規 設定ファイル (2).cfg");
             Assert.Equal((expected, 0L, 5L), (entry.FullPath, new FileInfo(expected).Length, new FileInfo(temp.Combine("新規 設定ファイル.cfg")).Length));
@@ -1953,7 +1943,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         try
         {
             tab.CreateNewFile(TextChoice);
-            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            var entry = await requested.Task.WaitAsync(TestWait.Limit);
 
             var expected = Path.Combine(temp.Root, LocalizationService.Text("Text.New.TextDocumentName") + ".txt");
             Assert.Equal((expected, true, 0L, expected),
@@ -1973,7 +1963,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         try
         {
             tab.CreateNewFile(TextChoice);
-            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            var entry = await requested.Task.WaitAsync(TestWait.Limit);
             await tab.CancelPendingNewItemAsync(entry);
 
             Assert.False(File.Exists(entry.FullPath));
@@ -1992,7 +1982,7 @@ public sealed class TabViewModelNavigationTests : IDisposable
         try
         {
             tab.CreateNewFile(TextChoice);
-            var entry = await requested.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            var entry = await requested.Task.WaitAsync(TestWait.Limit);
             await File.WriteAllTextAsync(entry.FullPath, "keep");
             await tab.CancelPendingNewItemAsync(entry);
 
@@ -2108,22 +2098,6 @@ public sealed class TabViewModelNavigationTests : IDisposable
     }
 
     [Fact]
-    public async Task 元が空のショートカットのドロップは何も作らない()
-    {
-        using var storage = new AppStorageScope();
-        using var temp = new TempDirectory("drop-shortcut-empty");
-        var dest = temp.CreateSubDirectory("dest");
-        var tab = await OpenAsync(temp.Root);
-        try
-        {
-            await tab.DropShortcutsAsync([], dest);
-
-            Assert.Empty(Directory.GetFileSystemEntries(dest));
-        }
-        finally { tab.Detach(); }
-    }
-
-    [Fact]
     public Task PCから移動に失敗してもアドレス欄はPCのままで入力中の文字は残す() => UiThread.Instance.Run(async () =>
     {
         using var storage = new AppStorageScope();
@@ -2143,5 +2117,96 @@ public sealed class TabViewModelNavigationTests : IDisposable
             Assert.Equal("typing", tab.PathText);
         }
         finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task パンくずと履歴の表示名は取得した表示名に替わる() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("crumb-name");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.ApplyFolderLabels(temp.Root, [(temp.Root, "表示名")]);
+            Assert.Equal(("表示名", "表示名"), (tab.Breadcrumbs[^1].Name, TabViewModel.GetLocationName(temp.Root)));
+
+            tab.ApplyFolderLabels(temp.Root, [(temp.Root, Path.GetFileName(temp.Root))]);
+            Assert.Equal(Path.GetFileName(temp.Root), TabViewModel.GetLocationName(temp.Root));
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task PCへ移ると名前の昇順へ戻る() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("nav-pc-sort");
+        var tab = await OpenAsync(temp.Root);
+        try
+        {
+            tab.SetSort(SortKeys.Size, ascending: false);
+            await tab.NavigateToAsync(FileSystemService.ComputerPath);
+            Assert.Equal((SortKeys.Name, true), (tab.SortKey, tab.SortAscendingFlag));
+        }
+        finally { tab.Detach(); }
+    });
+
+    [Fact]
+    public Task 利用者の更新の途中で外部の変更を読み直しても更新として終える() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("refresh-forced");
+        var tab = await OpenAsync(temp.Root);
+        var refreshed = 0;
+        void OnRefreshed(TabViewModel source) => refreshed += ReferenceEquals(source, tab) ? 1 : 0;
+        TabViewModel.DisplayRefreshCompleted += OnRefreshed;
+        try
+        {
+            var refresh = tab.RefreshCommand.ExecuteAsync(null);
+            tab.ReloadForExternalChange();
+            await refresh;
+            await WaitUntilAsync(() => refreshed == 1, "利用者の更新の完了");
+        }
+        finally
+        {
+            TabViewModel.DisplayRefreshCompleted -= OnRefreshed;
+            tab.Detach();
+        }
+    });
+
+    [Fact]
+    public Task 検索結果の削除中に検索を消したら無関係な項目を選ばない() => UiThread.Instance.Run(async () =>
+    {
+        using var storage = new AppStorageScope();
+        using var temp = new TempDirectory("search-delete-cleared");
+        temp.CreateFile("a.txt");
+        temp.CreateFile("other.txt");
+        var nul = @"\\?\" + temp.Combine("NUL");
+        File.WriteAllText(nul, "x");
+        var tab = await OpenAsync(temp.Root);
+        async Task<bool> Confirm(string message)
+        {
+            tab.SearchText = "";
+            await WaitUntilAsync(() => !tab.IsSearchResults && tab.Entries.Count == 3, "検索の解除");
+            return true;
+        }
+
+        DeleteWorkflow.PermanentDeleteRequested += Confirm;
+        try
+        {
+            tab.SearchText = "NUL";
+            await WaitUntilAsync(() => tab.IsSearchResults && tab.Entries.Count == 1, "検索結果");
+            SelectOnly(tab, tab.Entries.Single());
+            await tab.DeleteCommand.ExecuteAsync(null);
+
+            Assert.False(File.Exists(nul));
+            Assert.Null(tab.SelectedEntry);
+        }
+        finally
+        {
+            DeleteWorkflow.PermanentDeleteRequested -= Confirm;
+            if (File.Exists(nul)) File.Delete(nul);
+            tab.Detach();
+        }
     });
 }

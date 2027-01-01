@@ -2,12 +2,6 @@ using SkiaSharp;
 
 namespace Kiriha.Services;
 
-/// <summary>シェーダーへ渡す 1 回ぶんの設定値。UI スレッドで組み立て、描画スレッドで使う。</summary>
-/// <param name="Mode">0 = 鮮鋭化なし / 1 = RCAS / 2 = CAS。</param>
-/// <param name="Sharpness">RCAS の sharpness 係数（CPU 版の con と同じ）。</param>
-/// <param name="Denoise">RCAS のノイズ検出を掛けるか（1 = 掛ける）。</param>
-/// <param name="CasPeak">CAS の掛かり方を決める係数（負の値）。</param>
-/// <param name="GammaExponent">ガンマ補正の指数（1 / gamma）。1 なら素通し。</param>
 internal readonly record struct GalleryShaderParameters(
     int Mode,
     float Sharpness,
@@ -15,17 +9,6 @@ internal readonly record struct GalleryShaderParameters(
     float CasPeak,
     float GammaExponent);
 
-/// <summary>
-/// ギャラリーの映像に掛ける鮮鋭化（RCAS / CAS）とガンマ補正の SkSL シェーダー。
-///
-/// 中身のアルゴリズムは <see cref="ContrastAdaptiveSharpenService"/> の CPU 実装と同じで、
-/// フル HD 1 フレームあたり 8〜10ms 掛かっていた処理を描画時の GPU へ移すためのもの。
-/// Skia のリースを取れないときは何も描かない（CPU 版へは切り替えない）。
-///
-/// 隣接画素は「出力側の 1 画素」ぶん離してサンプリングする。拡大して表示しているときは
-/// 元画素より細かく見ても意味がないので、元画素 1 つぶんを下限にする（FSR が EASU で
-/// 拡大した後段に RCAS を置いているのと同じ考え方＝縮小拡大の後に締める）。
-/// </summary>
 internal static class GalleryShaderService
 {
     private const string Source = """
@@ -113,10 +96,8 @@ internal static class GalleryShaderService
     private static SKRuntimeEffect? s_effect;
     private static bool s_compiled;
 
-    /// <summary>コンパイルに失敗した理由（成功時は null）。テストと調査用。</summary>
     public static string? LastError { get; private set; }
 
-    /// <summary>コンパイル済みのシェーダー。作れなければ null（呼び出し側はそのまま描画する）。</summary>
     public static SKRuntimeEffect? Effect
     {
         get
@@ -147,7 +128,6 @@ internal static class GalleryShaderService
         }
     }
 
-    /// <summary>いまの設定からシェーダー用のパラメータを作る。</summary>
     public static GalleryShaderParameters CurrentParameters(double gamma)
         => new(
             ContrastAdaptiveSharpenService.ShaderMode,

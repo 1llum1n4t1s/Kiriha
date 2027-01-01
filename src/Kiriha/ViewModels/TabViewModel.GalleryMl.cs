@@ -12,7 +12,6 @@ public partial class TabViewModel
     private bool CanRunGalleryMl()
         => !_isDetached && IsGalleryView && (ImageEnhanceViewModel.Shared.IsBusy || (!_lastListLoadFailed && CanEnhanceImage(SelectedEntry)));
 
-    /// <summary>ギャラリーのボタン。止まっていれば表示中の画像の高画質化を始め、進行中なら中止する。</summary>
     [RelayCommand(CanExecute = nameof(CanRunGalleryMl), AllowConcurrentExecutions = true)]
     private async Task RunGalleryMlAsync()
     {
@@ -20,13 +19,11 @@ public partial class TabViewModel
         else if (CanRunGalleryMl()) await EnhanceImageAsync(SelectedEntry!.FullPath);
     }
 
-    /// <summary>ツールバーから始められるか。1 件だけ選んでいて、その種類の変換が進行中でないとき。</summary>
     private bool CanEnhanceSelection()
         => !_isDetached && !_lastListLoadFailed && GalleryMlService.Enabled && _selection is [{ IsDirectory: false } entry]
            && (IsGalleryVideo(entry.FullPath) ? !VideoEnhanceViewModel.Shared.IsBusy
                : !ImageEnhanceViewModel.Shared.IsBusy && CanEnhanceImage(entry));
 
-    /// <summary>ツールバーのボタン。選んだ画像か動画の高画質化を始める。中止は進捗の表示から行う。</summary>
     [RelayCommand(CanExecute = nameof(CanEnhanceSelection), AllowConcurrentExecutions = true)]
     private async Task EnhanceSelectionAsync()
     {
@@ -36,7 +33,6 @@ public partial class TabViewModel
         else await EnhanceImageAsync(path);
     }
 
-    /// <summary>選択・表示モード・AI機能・変換の状態が変わったときに、ボタンを押せるかを取り直す。</summary>
     internal void NotifyEnhanceState()
     {
         RunGalleryMlCommand.NotifyCanExecuteChanged();

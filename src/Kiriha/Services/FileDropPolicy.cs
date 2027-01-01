@@ -3,7 +3,6 @@ using Avalonia.Input;
 
 namespace Kiriha.Services;
 
-/// <summary>ドラッグ元の許可と希望、修飾キーからファイル操作を一つ選ぶ。</summary>
 internal static class FileDropPolicy
 {
     internal const DragDropEffects AllEffects = DragDropEffects.Copy | DragDropEffects.Move | DragDropEffects.Link;
@@ -24,6 +23,9 @@ internal static class FileDropPolicy
             return DragDropEffects.None;
         }
     }
+
+    public static DragDropEffects GetReportedEffect(DragDropEffects executed, DragDropEffects allowedEffects, bool ownDrag)
+        => executed == DragDropEffects.Move && !ownDrag ? DragDropEffects.None : executed & allowedEffects;
 
     public static DragDropEffects Resolve(
         KeyModifiers modifiers,

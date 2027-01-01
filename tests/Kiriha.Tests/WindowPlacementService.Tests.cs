@@ -4,10 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// 保存したウィンドウ位置から実在するモニターの作業領域を引き当てる判断。
-/// 実在モニターの作業領域は、同じ Win32 API から読んだ主モニターの値を期待値にする。
-/// </summary>
 public sealed partial class WindowPlacementServiceTests
 {
     private const uint MonitorDefaultToPrimary = 1;

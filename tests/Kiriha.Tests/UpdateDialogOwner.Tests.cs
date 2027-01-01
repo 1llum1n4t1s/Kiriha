@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>自動更新の適用を待つ処理。表示先の選択はウィンドウ基盤が要るためここでは扱わない。</summary>
 public sealed class UpdateDialogOwnerTests
 {
     [Fact]
@@ -17,7 +16,7 @@ public sealed class UpdateDialogOwnerTests
         Assert.False(waiting.IsCompleted);
 
         Volatile.Write(ref busy, false);
-        await waiting.WaitAsync(TimeSpan.FromSeconds(10));
+        await waiting.WaitAsync(TestWait.Limit);
 
         Assert.Equal([true, false], states.Distinct());
     }

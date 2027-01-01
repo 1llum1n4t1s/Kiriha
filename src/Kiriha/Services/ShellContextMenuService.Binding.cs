@@ -6,10 +6,6 @@ namespace Kiriha.Services;
 
 internal static partial class ShellContextMenuService
 {
-    /// <summary>
-    /// 項目は親の GetUIObjectOf、背景は対象フォルダーの CreateViewObject から取得する。
-    /// 独自描画と Win32 表示が同じ対象を扱うための共通境界。PIDL の所有権は呼び出し側に残す。
-    /// </summary>
     internal static unsafe bool TryBindContextMenu(
         nint hwnd,
         IReadOnlyList<nint> pidls,
@@ -88,10 +84,6 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>
-    /// 同じ親を持つ絶対 PIDL 群の child PIDL を集める。先頭は呼び出し側が親を束縛した結果を受け取る。
-    /// 返すポインターは <paramref name="pidls"/> の内部を指すため、個別に解放しない。
-    /// </summary>
     private static bool TryGetChildPidls(IReadOnlyList<nint> pidls, nint firstChild, out nint[] children)
     {
         children = new nint[pidls.Count];

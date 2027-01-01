@@ -3,17 +3,12 @@ using System.Runtime.InteropServices.Marshalling;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// Windows 標準のクイックアクセス（エクスプローラー左ペイン）のフォルダー一覧を
-/// Shell COM（IShellItem / IEnumShellItems、Native AOT 対応の source-generated COM）で取得する。
-/// </summary>
 internal static partial class QuickAccessService
 {
     internal sealed record Snapshot(
         List<(string Name, string Path)> Folders,
         List<(string Name, string Path)> RecentFiles,
         bool IsLive);
-    /// <summary>クイックアクセスの Shell 仮想フォルダー CLSID。</summary>
     private const string QuickAccessParsingName = "shell:::{679f85cb-0220-4080-b29b-5540cc05aab6}";
 
     private static readonly Guid BhidEnumItems = new("94f60519-2850-4924-aa5a-d15e84868039");
@@ -36,7 +31,6 @@ internal static partial class QuickAccessService
         File,
     }
 
-    /// <summary>フォルダーと最近使ったファイルを1回のShell列挙で取得する。</summary>
     public static Snapshot GetSnapshot()
     {
         try
@@ -65,9 +59,6 @@ internal static partial class QuickAccessService
         return GetFallbackSnapshot(verify: true);
     }
 
-    /// <summary>既知フォルダーだけの仮の一覧。</summary>
-    /// <param name="verify">存在を確かめるか。起動時に UI スレッドで作る分は、切断中のリダイレクト先で
-    /// 止まらないよう確かめない（直後の背景の更新が正しい一覧にする）。</param>
     public static Snapshot GetFallbackSnapshot(bool verify = false)
     {
         var folders = new List<(string Name, string Path)>();
@@ -75,11 +66,6 @@ internal static partial class QuickAccessService
         return new Snapshot(folders, [], IsLive: false);
     }
 
-    /// <summary>
-    /// クイックアクセス名前空間にある項目の Shell verb を実行する。
-    /// 元のファイルシステムパスのメニューには <c>unpinfromhome</c> が無いため、
-    /// ピン解除は名前空間項目自身の絶対 PIDL からコンテキストメニューを取得する必要がある。
-    /// </summary>
     public static bool InvokeItemVerb(nint hwnd, string path, string verb)
     {
         var result = ExecuteOnStaThread(
@@ -200,7 +186,6 @@ internal static partial class QuickAccessService
         T Value,
         Exception? Error);
 
-    /// <summary>Quick Access 名前空間へ触る処理を専用 STA で実行し、Shell 停止時は期限内に戻す。</summary>
     internal static StaOperationResult<T> ExecuteOnStaThread<T>(
         Func<T> operation,
         TimeSpan timeout,

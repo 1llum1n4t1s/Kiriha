@@ -4,12 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// 画像ヘッダーからの寸法読み取りのテスト。
-///
-/// この値は「元より大きい幅でデコードしない」判断と、デコード前の画素数上限に使う。
-/// 誤った寸法では巨大な確保や不要な縮小が起きるため、形式ごとのバイト位置を固定しておく。
-/// </summary>
 public sealed class ImageHeaderSizeTests
 {
     [Fact]
@@ -134,10 +128,8 @@ public sealed class ImageHeaderSizeTests
         Assert.Equal(0, ImageDecodeService.TryReadPixelSize(bytes)?.Width ?? 0);
     }
 
-    /// <summary>SOI + 指定バイト列。SOF の位置・種別・長さを変えた JPEG を作る。</summary>
     private static byte[] Jpeg(params byte[] afterSoi) => new byte[] { 0xFF, 0xD8 }.Concat(afterSoi).ToArray();
 
-    /// <summary>高さ 600・幅 800 の SOF 本体（長さ 17）。マーカーは呼び出し側が付ける。</summary>
     private static byte[] SofBody(byte marker)
         => [0xFF, marker, 0x00, 0x11, 0x08, 0x02, 0x58, 0x03, 0x20, 0x03, 0x01, 0x22, 0x00, 0x02, 0x11, 0x01, 0x03, 0x11, 0x01];
 

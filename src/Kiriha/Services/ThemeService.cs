@@ -5,21 +5,10 @@ using Avalonia.Threading;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// Windows のアクセントカラーを Fluent テーマの SystemAccentColor 系リソースに注入する。
-/// OS 側でアクセントカラー / テーマを変更したときは ColorValuesChanged で即追従する
-/// （ダーク / ライト自体は RequestedThemeVariant 未指定で Avalonia が自動追従）。
-/// アクリル（半透明ぼかし）有効時は、同じ仕組みで背景ブラシを半透明版に差し替える。
-/// </summary>
 public static class ThemeService
 {
-    /// <summary>One Dark はダーク系だが Fluent の既定 Dark とは別配色のため、専用の ThemeVariant を用意する。
-    /// InheritVariant を Dark にしておくと、App.axaml に "OneDark" キーが無い FluentTheme 側の内部リソースは
-    /// Dark 配色にフォールバックする。全ページで同一インスタンスを参照するため static で共有する。</summary>
     public static readonly ThemeVariant OneDark = new("OneDark", ThemeVariant.Dark);
 
-    /// <summary>X（旧 Twitter）の「Dim」と同じ、紺寄りのダーク。OneDark と同じ理由で専用の
-    /// ThemeVariant を用意する（カスタムバリアントは x:Static でしか XAML から参照できない）。</summary>
     public static readonly ThemeVariant Dim = new("Dim", ThemeVariant.Dark);
 
     private static bool _acrylicEnabled;
@@ -49,19 +38,14 @@ public static class ThemeService
         ClassicMenuThemeService.SetDark(variant == ThemeVariant.Dark || variant == OneDark || variant == Dim);
     }
 
-    /// <summary>設定画面のトグルからアクリル効果の有効/無効を切り替える。</summary>
     public static void SetAcrylicEnabled(Application app, bool enabled)
     {
         _acrylicEnabled = enabled;
         Apply(app);
     }
 
-    /// <summary>アクリル効果が有効か。ポップアップ側（独自コンテキストメニュー）が
-    /// 自分のウィンドウにも同じ透明度設定を掛けるかの判断に使う。</summary>
     public static bool IsAcrylicEnabled => _acrylicEnabled;
 
-    /// <summary>短時間に重複する OS 通知を UI キューの1回へまとめる。Avalonia 12.1.1 の
-    /// Win32 backend は Popup 作成時にも通知するため、色が同じなら Apply 側でも打ち切る。</summary>
     private static void ScheduleApply(Application app)
     {
         if (Interlocked.Exchange(ref _applyScheduled, 1) != 0)
@@ -120,11 +104,9 @@ public static class ThemeService
         ApplyAcrylicBackgrounds(app);
     }
 
-    /// <summary>黒方向へ暗くする（factor = 残す明るさの割合）。</summary>
     private static Color Shade(Color c, double factor)
         => Color.FromRgb((byte)(c.R * factor), (byte)(c.G * factor), (byte)(c.B * factor));
 
-    /// <summary>白方向へ明るくする。</summary>
     private static Color Tint(Color c, double amount)
         => Color.FromRgb(
             (byte)(c.R + (255 - c.R) * amount),
@@ -152,8 +134,6 @@ public static class ThemeService
     private static readonly Color OneDarkStatusBg = Color.Parse("#282C34");
     private static readonly Color OneDarkTabActiveBg = Color.Parse("#21252B");
 
-    /// <summary>ライトのアクリル時だけ使う地色。通常の #DEE1E6 は無彩色なので、ぼかしで暗い壁紙を
-    /// 拾うとただのくすんだ灰色に見えてしまう。青をわずかに足して、沈んでも淡い青白に見えるようにする。</summary>
     private static readonly Color LightAcrylicBase = Color.Parse("#E4EEFC");
 
     private static readonly Color LightSettingsPageBg = Color.Parse("#F3F6FA");
@@ -168,19 +148,12 @@ public static class ThemeService
     private static readonly Color DimStatusBg = Color.Parse("#1E2732");
     private static readonly Color DimTabActiveBg = Color.Parse("#15202B");
 
-    /// <summary>コンテンツ部の不透明度（文字を読む面なので最も濃い）。</summary>
     private const byte ContentAlpha = 0x99;
 
-    /// <summary>クロム部（サイドバー/アドレスバー/ステータスバー）の不透明度。</summary>
     private const byte ChromeAlpha = 0x99;
 
-    /// <summary>ぼかしの上に敷くテーマ色の膜の不透明度。タブストリップや垂直タブの背後など、
-    /// 面が乗らない場所の濃さはこれで決まる。0 にすると壁紙のぼかしがそのまま出て、
-    /// 不透明な面と明らかに色が違って見えるので、テーマの色味は残る程度に留める。</summary>
     private const byte ScrimAlpha = 0x80;
 
-    /// <summary>独自コンテキストメニューの地色の不透明度。ぼかしの質感は残しつつ、
-    /// 背後のファイル一覧の文字が透けて読めてしまわない濃さにする（本文の面より少し濃い）。</summary>
     private const byte MenuAlpha = 0x99;
 
     private static void ApplyAcrylicBackgrounds(Application app)
@@ -191,7 +164,6 @@ public static class ThemeService
         }
     }
 
-    /// <summary>テーマとアクリル有効状態から、背景系リソース（キーと値）を組み立てる。Application には触れない。</summary>
     internal static Dictionary<string, object> BuildAcrylicResources(ThemeVariant variant, bool acrylicEnabled)
     {
         var resources = new Dictionary<string, object>();

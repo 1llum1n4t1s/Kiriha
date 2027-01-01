@@ -5,7 +5,6 @@ using Kiriha.Services;
 
 namespace Kiriha.ViewModels;
 
-/// <summary>設定画面の「演算する PC」の選択肢。Id が空ならこの PC。</summary>
 public sealed record MlComputerItem(string Id, string Name)
 {
     public override string ToString() => Name;
@@ -19,17 +18,14 @@ public partial class MainWindowViewModel
     private string? _mlLendError;
     private bool _refreshingMlComputers;
 
-    /// <summary>許可した PC の識別子。受付のスレッドから読むので、変えるたびに丸ごと差し替える。</summary>
     private volatile HashSet<string> _mlAllowedIds = [];
 
     public ObservableCollection<MlComputerItem> MlComputers { get; } = [];
 
-    /// <summary>この PC の GPU を使うことを許可した PC。</summary>
     public ObservableCollection<RemoteMlPeer> MlLendClients { get; } = [];
 
     public bool HasMlLendClients => MlLendClients.Count > 0;
 
-    /// <summary>相手の名前と番号を見せて許可を求める。画面側が設定する。</summary>
     internal Func<string, string, CancellationToken, Task<bool>>? ApproveMlPairing { get; set; }
 
     public bool IsMlRemoteSelected => SelectedMlPeer is not null;
@@ -99,7 +95,6 @@ public partial class MainWindowViewModel
         GalleryMlService.ReleaseRemoteIdentity();
     }
 
-    /// <summary>選択肢を作り直す。「この PC」の表示は言語で変わる。</summary>
     private void RefreshMlComputers()
     {
         _refreshingMlComputers = true;
@@ -129,7 +124,6 @@ public partial class MainWindowViewModel
         if (_mlEnableRequested) _ = PrepareGalleryMlAsync();
     }
 
-    /// <summary>登録した PC を選択肢へ足して選ぶ。同じ PC を登録し直したら、名前と住所を新しくする。</summary>
     internal void AddMlComputer(RemoteMlPeer peer)
     {
         _settings.GalleryMlHosts.RemoveAll(existing => existing.Id == peer.Id);
@@ -141,7 +135,6 @@ public partial class MainWindowViewModel
         RefreshMlComputers();
     }
 
-    /// <summary>選んでいる PC を、超解像の実行側へ渡す。</summary>
     private void ApplyMlRemote()
     {
         var peer = SelectedMlPeer;
@@ -170,7 +163,6 @@ public partial class MainWindowViewModel
         ApplyMlRemote();
     }
 
-    /// <summary>この PC の GPU を使うことを許可する。</summary>
     internal void AddMlClient(RemoteMlPeer peer)
     {
         _settings.GalleryMlClients.RemoveAll(existing => existing.Id == peer.Id);
@@ -195,7 +187,6 @@ public partial class MainWindowViewModel
         OnPropertyChanged(nameof(HasMlLendClients));
     }
 
-    /// <summary>受付を設定の状態へ合わせる。切り替えが続いても 1 つずつ行い、前の受付が番号を放す前に次を始めない。</summary>
     private async Task ApplyMlLendingAsync()
     {
         if (_applyingMlLending) return;
@@ -215,7 +206,9 @@ public partial class MainWindowViewModel
 
                 try
                 {
-                    var host = await Task.Run(() => new RemoteMlHost(GalleryMlService.GetRemoteIdentity(), CreateMlHostOptions()));
+                    var host = await RemoteMlHost.StartAsync(
+                        () => new RemoteMlHost(GalleryMlService.GetRemoteIdentity(), CreateMlHostOptions()),
+                        () => !_mlShutdown && _settings.GalleryMlLend, attempts: 20, TimeSpan.FromMilliseconds(250));
                     if (_mlShutdown) host.Dispose();
                     else _mlHost = host;
                 }

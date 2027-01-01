@@ -7,7 +7,6 @@ public sealed class ShellOptionChangedEventArgs(ShellOptionKind kind) : EventArg
     public ShellOptionKind Kind { get; } = kind;
 }
 
-/// <summary>全タブ共通の表示オプション（隠しファイル / 拡張子）。変更時に Changed を発火する。</summary>
 public sealed class ShellOptions
 {
     private bool _showHidden;
@@ -39,7 +38,6 @@ public sealed class ShellOptions
         }
     }
 
-    /// <summary>エクスプローラーの「項目チェックボックス」相当。</summary>
     public bool ShowCheckBoxes
     {
         get => _showCheckBoxes;
@@ -51,7 +49,6 @@ public sealed class ShellOptions
         }
     }
 
-    /// <summary>ファイル一覧で使うアイコンセット。</summary>
     public FileIconSet IconSet
     {
         get => _iconSet;

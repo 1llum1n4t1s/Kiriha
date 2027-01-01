@@ -3,13 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// RCAS 鮮鋭化の性質テスト。
-///
-/// 見た目の良し悪しは数値では測れないので、ここでは「壊れていないこと」を固定する:
-/// 平坦な面は 1 ビットも動かさない（＝ノイズを持ち上げない）、値は 0〜255 に収まる
-/// （＝白飛び・黒潰れを作らない）、アルファは触らない、端の画素は素通しする。
-/// </summary>
 [Collection(SharpenSettingsCollection.Name)]
 public sealed class ContrastAdaptiveSharpenTests
 {
@@ -176,7 +169,6 @@ public sealed class ContrastAdaptiveSharpenTests
         }
     }
 
-    /// <summary>不透明なグレー 1 画素。</summary>
     private static uint Gray(byte value)
         => 0xFF000000u | ((uint)value << 16) | ((uint)value << 8) | value;
 

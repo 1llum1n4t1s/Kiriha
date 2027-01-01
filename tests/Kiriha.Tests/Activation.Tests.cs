@@ -4,10 +4,9 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>起動要求の受領・取り下げと、送信側の渡し直し（<see cref="ActivationInbox"/>・<see cref="Program"/>）。</summary>
 public sealed class ActivationTests
 {
-    private static readonly TimeSpan LongWait = TimeSpan.FromSeconds(30);
+    private static readonly TimeSpan LongWait = TestWait.Limit;
 
     private static string UniquePipeName() => $"Kiriha.Tests.Activation.{Guid.NewGuid():N}";
 

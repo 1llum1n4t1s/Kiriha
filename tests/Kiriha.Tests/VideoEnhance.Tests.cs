@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>動画の高画質化: 動画の情報の読み取り、変換の計画、画素の変換、書きかけの片付け、開始前の確認。</summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class VideoEnhanceTests : IDisposable
 {
@@ -20,9 +19,9 @@ public sealed class VideoEnhanceTests : IDisposable
         Directory.Delete(_root, recursive: true);
     }
 
-    private static string Probe(string video, string others = "", string format = "\"duration\":\"12.5\"")
+    private static string Probe(string video, string others = "", string format = "\"duration\":\"12.5\"", int width = 1920, int height = 1080)
         => """{"streams":[""" + others
-            + """{"index":0,"codec_type":"video","width":1920,"height":1080,"r_frame_rate":"30/1","avg_frame_rate":"30/1",""" + video
+            + $$"""{"index":0,"codec_type":"video","width":{{width}},"height":{{height}},"r_frame_rate":"30/1","avg_frame_rate":"30/1",""" + video
             + """}],"format":{""" + format + "}}";
 
     [Theory]
@@ -41,13 +40,11 @@ public sealed class VideoEnhanceTests : IDisposable
     [InlineData("bt2020nc", "bt2020")]
     [InlineData("bt709", "bt709")]
     [InlineData("unknown", "bt709")]
-    public void 色の規格は書かれた値か大きさから決まる(string space, string expected)
-        => Assert.Equal(expected, VideoEnhanceService.ParseProbe(Probe($"\"pix_fmt\":\"yuv420p\",\"color_space\":\"{space}\"")).Matrix);
-
-    [Fact]
-    public void 小さい動画の色の規格は書かれていなければSDの規格になる()
-        => Assert.Equal("bt601", VideoEnhanceService.ParseProbe(
-            """{"streams":[{"index":0,"codec_type":"video","width":640,"height":480,"pix_fmt":"yuv420p","r_frame_rate":"25/1","avg_frame_rate":"25/1"}]}""").Matrix);
+    [InlineData(null, "bt601", 640, 480)]
+    public void 色の規格は書かれた値か大きさから決まる(string? space, string expected, int width = 1920, int height = 1080)
+        => Assert.Equal(expected, VideoEnhanceService.ParseProbe(Probe(
+            "\"pix_fmt\":\"yuv420p\"" + (space is null ? "" : $",\"color_space\":\"{space}\""),
+            width: width, height: height)).Matrix);
 
     [Theory]
     [InlineData("\"pix_fmt\":\"yuv420p10le\",\"color_transfer\":\"smpte2084\"", true)]
@@ -137,10 +134,11 @@ public sealed class VideoEnhanceTests : IDisposable
     public void ジャケット画像を飛ばして動画を選び字幕と長さも読む()
     {
         var info = VideoEnhanceService.ParseProbe(Probe("\"pix_fmt\":\"yuv420p\",\"field_order\":\"tt\"",
-            """{"index":3,"codec_type":"video","width":500,"height":500,"disposition":{"attached_pic":1}},{"index":4,"codec_type":"subtitle","codec_name":"mov_text"},"""));
+            """{"index":1,"codec_type":"audio","codec_name":"aac","sample_rate":"96000","channels":8},{"index":3,"codec_type":"video","width":500,"height":500,"disposition":{"attached_pic":1}},{"index":4,"codec_type":"subtitle","codec_name":"mov_text"},"""));
 
         Assert.Equal((0, 1920), (info.StreamIndex, info.Width));
-        Assert.Equal([(4, false, "srt")], info.Extras.Select(extra => (extra.Index, extra.IsAudio, extra.Encoder)));
+        Assert.Equal([(1, true, "copy"), (4, false, "srt")], info.Extras.Select(extra => (extra.Index, extra.IsAudio, extra.Encoder)));
+        Assert.Equal((96000, 8), (info.Extras[0].SampleRate, info.Extras[0].Channels));
         Assert.Equal(12.5, info.Duration);
         Assert.True(info.Interlaced);
     }
@@ -239,15 +237,6 @@ public sealed class VideoEnhanceTests : IDisposable
     [InlineData("ass", false, false, "copy")]
     public void 音声と字幕は保存の形式に合う順に試す(string codec, bool isAudio, bool mp4, string expected, int sampleRate = 48000, int channels = 6)
         => Assert.Equal(expected.Split(','), VideoEnhanceService.StoreCandidates(new VideoExtraStream(1, isAudio, codec, "copy", "fltp", sampleRate, channels), mp4));
-
-    [Fact]
-    public void 音声の周波数とチャンネル数を読み取る()
-    {
-        var info = VideoEnhanceService.ParseProbe(Probe("\"pix_fmt\":\"yuv420p\"",
-            """{"index":1,"codec_type":"audio","codec_name":"aac","sample_rate":"96000","channels":8},"""));
-
-        Assert.Equal((96000, 8), (info.Extras[0].SampleRate, info.Extras[0].Channels));
-    }
 
     [Theory]
     [InlineData(8)]
@@ -502,7 +491,6 @@ public sealed class VideoEnhanceTests : IDisposable
         static int CountText(byte[] data, string text) => System.Text.Encoding.Latin1.GetString(data).Split(text).Length - 1;
     }
 
-    /// <summary>image を grid の位置で読んで output に出すだけのモデル（opset 16、align_corners = 1）。</summary>
     private string CreateGridSampleModel()
     {
         byte[] tensor = [.. VideoModelSession.Field(2, VideoModelSession.Field(1, [0x08, 1]))];
@@ -580,7 +568,7 @@ public sealed class VideoEnhanceTests : IDisposable
             await Task.Delay(Timeout.Infinite, token);
             return "";
         };
-        using var safety = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        using var safety = new CancellationTokenSource(TestWait.Limit);
         try
         {
             var planning = VideoEnhanceService.PlanAsync(Path.Combine(_root, "a.mp4"), new(Anime: false, Mp4: true), safety.Token);

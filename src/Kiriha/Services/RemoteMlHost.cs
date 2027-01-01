@@ -9,43 +9,29 @@ using LlmChamber.SuperResolution;
 
 namespace Kiriha.Services;
 
-/// <summary>GPU を貸す側が、アプリの他の部分から受け取る処理。</summary>
 internal sealed class RemoteMlHostOptions
 {
-    /// <summary>この識別子の PC を許可済みか。</summary>
     public required Func<string, bool> IsAllowed { get; init; }
 
-    /// <summary>相手の名前と番号を見せて、この PC の利用者に許可を求める。</summary>
     public required Func<string, string, CancellationToken, Task<bool>> ApproveAsync { get; init; }
 
-    /// <summary>許可した PC を保存する。終わってから相手へ成功を伝える。</summary>
     public required Func<RemoteMlPeer, Task> PairedAsync { get; init; }
 
-    /// <summary>この PC の演算の順番を取る。返した値を破棄すると次へ譲る。</summary>
     public required Func<CancellationToken, Task<IDisposable>> AcquireAsync { get; init; }
 
-    /// <summary>元画像のファイルの中身・モデル・適用量・ノイズを除く強さから、できた PNG を返す。</summary>
     public required Func<byte[], string, int, MlDenoise, IProgress<SuperResolutionProgress>, CancellationToken, Task<byte[]>> ComputeAsync { get; init; }
 
-    /// <summary>この PC で動画を変換する順番を取る。返した値を破棄すると次へ譲る。</summary>
     public required Func<CancellationToken, Task<IDisposable>> AcquireVideoAsync { get; init; }
 
-    /// <summary>受け取った動画のパスと、頼まれた変換のしかたから、変換の内容を決める。足りないファイルがあれば取得し、その割合を知らせる。</summary>
     public required Func<string, VideoEnhanceOptions, IProgress<double>, CancellationToken, Task<VideoEnhancePlan>> PlanVideoAsync { get; init; }
 
-    /// <summary>内容どおりに変換し、渡したパスへ保存する。元の動画を最後まで読めなかったと見られるときは true を返す。</summary>
     public required Func<VideoEnhancePlan, string, IProgress<VideoEnhanceProgress>, CancellationToken, Task<bool>> ConvertVideoAsync { get; init; }
 
     public int Port { get; init; } = RemoteMlProtocol.DefaultPort;
 
-    /// <summary>この PC の中からの接続だけを受ける（テスト用。ファイアウォールの確認を出さない）。</summary>
     public bool LoopbackOnly { get; init; }
 }
 
-/// <summary>
-/// 許可した PC から演算を受け付ける。受け取った画像と結果はメモリだけで扱い、ファイルへ書かない。
-/// 動画はメモリに載らないので、終わるまで一時ファイルに置く。
-/// </summary>
 internal sealed partial class RemoteMlHost : IDisposable
 {
     private const int MaxConnections = 16;
@@ -53,7 +39,6 @@ internal sealed partial class RemoteMlHost : IDisposable
     private const int MaxConnectionsPerAddress = 4;
     private static readonly TimeSpan PairingCooldown = TimeSpan.FromSeconds(30);
 
-    /// <summary>操作を間違えてやり直す人を長く待たせないよう、最初の数回の中断だけ短くする。</summary>
     private static readonly TimeSpan ShortPairingCooldown = TimeSpan.FromSeconds(3);
     private const int ShortPairingCooldowns = 2;
 
@@ -72,7 +57,6 @@ internal sealed partial class RemoteMlHost : IDisposable
     private long _pairingBlockedUntil;
     private int _pairingFailures;
 
-    /// <summary>受け付けを始める。番号が使用中などで始められなければ例外を投げる。</summary>
     public RemoteMlHost(RemoteMlIdentity identity, RemoteMlHostOptions options)
     {
         _identity = identity;
@@ -86,6 +70,22 @@ internal sealed partial class RemoteMlHost : IDisposable
     }
 
     public int Port { get; }
+
+    internal static async Task<RemoteMlHost> StartAsync(Func<RemoteMlHost> create, Func<bool> isWanted, int attempts, TimeSpan delay)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                return await Task.Run(create);
+            }
+            catch (SocketException ex) when (attempt < attempts && isWanted()
+                && ex.SocketErrorCode is (SocketError.AddressAlreadyInUse or SocketError.AccessDenied))
+            {
+                await Task.Delay(delay);
+            }
+        }
+    }
 
     private static TcpListener Listen(int port, bool loopbackOnly)
     {
@@ -120,7 +120,6 @@ internal sealed partial class RemoteMlHost : IDisposable
         }
     }
 
-    /// <summary>許可を取り消した PC の実行中の処理を止める。</summary>
     public void Revoke(string id)
     {
         foreach (var (cancellation, owner) in _active)
@@ -166,7 +165,6 @@ internal sealed partial class RemoteMlHost : IDisposable
         }
     }
 
-    /// <summary>許可していない 1 台が接続の枠を使い切らないよう、全体と相手ごとの両方で数を限る。</summary>
     private bool TryAddConnection(Socket socket, out IPAddress address)
     {
         address = IPAddress.None;
@@ -274,7 +272,6 @@ internal sealed partial class RemoteMlHost : IDisposable
         }
     }
 
-    /// <summary>失敗を伝え、相手が読み終えて閉じるまで少し待つ（先に閉じると、届く前に消えることがある）。</summary>
     private static async Task SendErrorAsync(RemoteMlChannel channel, RemoteMlError error, string? detail, CancellationToken cancellationToken)
     {
         await channel.SendAsync(new RemoteMlMessage { Kind = "error", Error = error.ToString(), Detail = detail }, cancellationToken).ConfigureAwait(false);
@@ -442,7 +439,6 @@ internal sealed partial class RemoteMlHost : IDisposable
         await WaitForCloseAsync(next).ConfigureAwait(false);
     }
 
-    /// <summary>順番を待つ。先に相手が閉じたら待つのをやめる。</summary>
     private static async Task WhileConnectedAsync(Task work, Task<RemoteMlMessage> next, CancellationToken cancellationToken)
     {
         if (await Task.WhenAny(work, next).WaitAsync(cancellationToken).ConfigureAwait(false) == next)
@@ -483,13 +479,11 @@ internal sealed partial class RemoteMlHost : IDisposable
     }
 }
 
-/// <summary>値を受け取ったスレッドでそのまま処理する。<see cref="Progress{T}"/> は別スレッドへ回すので順序が入れ替わる。</summary>
 internal sealed class ImmediateProgress<T>(Action<T> report) : IProgress<T>
 {
     public void Report(T value) => report(value);
 }
 
-/// <summary>複数の PC から届いた演算の順番待ち。届いた順に 1 件ずつ進め、待っている相手へ何番目かを知らせる。</summary>
 internal sealed class RemoteMlQueue
 {
     private readonly Lock _lock = new();
@@ -545,7 +539,6 @@ internal sealed class RemoteMlQueue
         private readonly TaskCompletionSource _turn = new(TaskCreationOptions.RunContinuationsAsynchronously);
         private int _position;
 
-        /// <summary>先頭になると完了する。</summary>
         public Task Turn => _turn.Task;
 
         public void HeadIsWaiting() => queue.SetHeadWaiting(this, true);

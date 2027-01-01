@@ -5,36 +5,21 @@ using Kiriha.Models;
 
 namespace Kiriha.Services;
 
-/// <summary>UI 文字列のローカライズ。
-///
-/// XAML 側は <c>{DynamicResource Text.Xxx}</c> で直接参照する。App.axaml が全言語の
-/// ResourceDictionary を x:Key 付きで保持しており、<see cref="SetLocale"/> が「現在の言語だけ」を
-/// Application.Resources.MergedDictionaries へ差し替えることで、DynamicResource が一斉に更新される。
-///
-/// C# 側から組み立てる文字列（ステータスバー、エラーメッセージ、動的コンテキストメニュー等）は
-/// <see cref="Text(string)"/> / <see cref="Text(string, object?[])"/> で取り出す。こちらは呼び出し時に
-/// 解決するため、言語切り替え直後の再表示は <see cref="Changed"/> を購読して再計算する。</summary>
 public static class LocalizationService
 {
-    /// <summary>自動判定にも失敗したときの最終フォールバック。</summary>
     public const string FallbackLocale = Locale.Fallback;
 
     private static readonly string s_detectedLocale = DetectDefaultLocale();
 
     private static ResourceDictionary? s_activeLocale;
 
-    /// <summary>現在適用中のロケールキー。</summary>
     public static string CurrentLocale { get; private set; } = s_detectedLocale;
 
-    /// <summary>表示言語が切り替わったときに発火する。C# 側で組み立て済みの文字列を持つ
-    /// ビューモデルは、これを購読して再計算する。</summary>
     public static event EventHandler? Changed;
 
-    /// <summary>設定値（空文字なら自動判定）を実際のロケールキーへ解決する。</summary>
     public static string Resolve(string? configured)
         => Locale.IsSupported(configured) ? configured! : s_detectedLocale;
 
-    /// <summary>表示言語を切り替える。App.axaml の ResourceInclude に無いキーは無視する。</summary>
     public static void SetLocale(string? configured)
     {
         var localeKey = Resolve(configured);
@@ -67,12 +52,8 @@ public static class LocalizationService
         Changed?.Invoke(null, EventArgs.Empty);
     }
 
-    /// <summary>Avalonia の Application が無い環境（単体テスト）で文字列解決を差し替えるフック。
-    /// 通常運用では null のままで、Application.Resources から解決する。</summary>
     internal static Func<string, string?>? ResolverOverride { get; set; }
 
-    /// <summary>キーに対応する現在言語の文字列を返す。見つからなければキー自体を返す
-    /// （未翻訳を画面上で発見できるようにするため、例外にはしない）。</summary>
     public static string Text(string key)
     {
         if (ResolverOverride?.Invoke(key) is { } overridden)
@@ -90,7 +71,6 @@ public static class LocalizationService
         return key;
     }
 
-    /// <summary>書式付きの文字列を返す（リソース側は {0} {1} … のプレースホルダーを持つ）。</summary>
     public static string Text(string key, params object?[] args)
     {
         var format = Text(key);
@@ -104,7 +84,6 @@ public static class LocalizationService
         }
     }
 
-    /// <summary>OS の UI 言語から、対応言語のうち最も近いものを選ぶ。</summary>
     internal static string DetectDefaultLocale()
     {
         try
@@ -117,6 +96,5 @@ public static class LocalizationService
         }
     }
 
-    /// <summary>カルチャ → 対応ロケールキーの対応付け（判定ロジック本体は <see cref="Locale.Match"/>）。</summary>
     internal static string MatchLocale(CultureInfo culture) => Locale.Match(culture);
 }

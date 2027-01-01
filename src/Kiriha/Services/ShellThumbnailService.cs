@@ -6,7 +6,6 @@ using Avalonia.Platform;
 
 namespace Kiriha.Services;
 
-/// <summary>Windows Shell のサムネイルハンドラーから動画・RAW画像などのプレビュー画像を取得する。</summary>
 internal static partial class ShellThumbnailService
 {
     private const uint SiigbfIconOnly = 0x00000004;
@@ -27,34 +26,20 @@ internal static partial class ShellThumbnailService
     private const int ShilExtraLarge = 2;
     private const int ShilJumbo = 4;
 
-    /// <summary>SHFILEINFOW 全体の大きさ。先頭 3 フィールドだけを読み、文字列領域は Shell の書き込み先として確保する。</summary>
     private static readonly int ShellFileInfoSize = nint.Size + 4 + 4 + (260 * 2) + (80 * 2);
 
-    /// <summary>登録がまず存在しない拡張子。実パスから返った番号が汎用ファイルアイコンかを判別する。</summary>
     private const string UnregisteredFileExtension = ".kiriha-unregistered-file-type-57d3e86b";
 
-    /// <summary>GetImage が「その画像はまだ用意できていない」ことを示す HRESULT。抽出はシェル側で
-    /// 進んでいるため、少し待って取り直せば取れる一時的な失敗（恒久的な失敗と区別する）。</summary>
     private const int EPending = unchecked((int)0x8000000A);
 
-    /// <summary>E_PENDING の取り直し回数と間隔。呼び出し元は 1 項目につき 1 回しか要求しないため、
-    /// ここで取り切らないとアイコンが空欄のまま残る（実測: 起動直後に一覧の項目を一斉要求すると
-    /// フォルダーがランダムに 0x8000000A を返し、1 回目の取り直しでほぼ埋まる）。
-    /// 待つのはバックグラウンドスレッドで、上限も短いため一覧表示の応答には影響しない。</summary>
     private const int PendingRetryCount = 3;
     private static readonly TimeSpan PendingRetryDelay = TimeSpan.FromMilliseconds(120);
 
-    /// <summary>GetImage が「サムネイルを取り寄せている途中」を示す HRESULT（WTS_E_EXTRACTIONPENDING）。
-    /// OneDrive の同期フォルダーでは、実体がローカルにあるファイルでも、初めて要求したサイズごとに
-    /// まずこの値が返り、1～2 秒後に同じ要求を出し直すと取れる（実測）。</summary>
     private const int ExtractionPending = unchecked((int)0x8004B205);
 
-    /// <summary>準備中のサムネイルを取り直す間隔。最初の 1 秒は細かく、その後は 1 秒おきに、合計約 12 秒待つ。</summary>
     private const int ShortPendingThumbnailRetries = 4;
     private const int MaxPendingThumbnailRetries = 15;
 
-    /// <summary>中身を読むと原本のダウンロードが始まるファイルの属性
-    /// （FILE_ATTRIBUTE_RECALL_ON_OPEN / FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS）。</summary>
     private const FileAttributes RecallAttributes = (FileAttributes)(0x00040000 | 0x00400000);
 
     private static readonly Guid IidIShellItemImageFactory =
@@ -62,14 +47,6 @@ internal static partial class ShellThumbnailService
     private static readonly Guid IidIImageList =
         new("46eb5926-582e-4017-9fdf-e8998daa0950");
 
-    /// <summary>
-    /// Shell が生成したサムネイルを Avalonia の Bitmap へコピーする。
-    /// サムネイルハンドラーやコーデックがない場合は null を返す。
-    /// </summary>
-    /// <param name="path">対象の絶対パス。</param>
-    /// <param name="requestedSize">外接矩形の一辺（画素）。</param>
-    /// <param name="isPending">取り寄せの途中で、<see cref="GetPendingThumbnailRetryDelay"/> だけ待って
-    /// 同じ要求を出し直せば取れる見込みがあるか。恒久的な失敗では false。</param>
     public static Bitmap? TryGetThumbnail(string path, int requestedSize, out bool isPending)
     {
         var bitmap = TryGetShellImage(
@@ -78,9 +55,6 @@ internal static partial class ShellThumbnailService
         return bitmap;
     }
 
-    /// <summary>準備中のサムネイルを、取れるまで呼び出しスレッドで待って取得する。1 枚だけを表示する
-    /// プレビュー・ギャラリー・ビューアー用。多数を並べる一覧では、待つ間に同時実行枠を塞がないよう
-    /// <see cref="TryGetThumbnail"/> を使って枠の外で待つ。</summary>
     public static Bitmap? WaitForThumbnail(string path, int requestedSize, CancellationToken token)
     {
         for (var attempt = 0; !token.IsCancellationRequested; attempt++)
@@ -97,7 +71,6 @@ internal static partial class ShellThumbnailService
         return null;
     }
 
-    /// <summary>原本が手元に無い、OneDrive などのクラウドのみのファイルか。属性だけを見るのでダウンロードは起きない。</summary>
     public static bool IsCloudOnly(string path)
     {
         try
@@ -112,16 +85,11 @@ internal static partial class ShellThumbnailService
 
     internal static bool IsThumbnailPending(int result) => result is ExtractionPending or EPending;
 
-    /// <summary>準備中だった <paramref name="attempt"/> 回目（0 始まり）の要求の後に待つ時間。打ち切るなら null。</summary>
     internal static TimeSpan? GetPendingThumbnailRetryDelay(int attempt)
         => attempt < ShortPendingThumbnailRetries ? TimeSpan.FromMilliseconds(250)
             : attempt < MaxPendingThumbnailRetries ? TimeSpan.FromSeconds(1)
             : null;
 
-    /// <summary>Shell が項目に割り当てた Windows 標準アイコンを取得する。
-    /// サムネイルと違って代わりに出せる絵が無く、取れなければ空欄になってしまうため、
-    /// 一時的な失敗（E_PENDING）はここで取り切る。</summary>
-    /// <param name="isDirectory">呼び出し側が分かっている場合のフォルダーかどうか。true なら属性の照会を省く。</param>
     public static Bitmap? TryGetIcon(string path, int requestedSize, bool? isDirectory = null)
     {
         if (UsesPerItemIcon(Path.GetExtension(path)))
@@ -134,12 +102,6 @@ internal static partial class ShellThumbnailService
             ?? TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount, out _);
     }
 
-    /// <summary>
-    /// 一覧用の <see cref="TryGetIcon(string, int, bool?)"/>。システムイメージ一覧の番号が同じ項目には
-    /// <paramref name="sharedByIndex"/> の画像を共有して返す。<paramref name="isShared"/> が true の画像は
-    /// 呼び出し側で解放しないこと。項目固有のアイコンを持つ形式と一覧から取れない項目は、従来どおり
-    /// 呼び出し側が所有する画像を返す。
-    /// </summary>
     public static Bitmap? TryGetIcon(
         string path, int requestedSize, Dictionary<int, Bitmap> sharedByIndex, out bool isShared,
         bool? isDirectory = null)
@@ -159,11 +121,6 @@ internal static partial class ShellThumbnailService
         return TryGetShellImage(path, requestedSize, SiigbfIconOnly, AlphaFormat.Premul, PendingRetryCount, out _);
     }
 
-    /// <summary>
-    /// 拡張子（".md" など）に登録された Windows のアイコンを取得する。ファイルの実在は要らない。
-    /// 新規ファイルの一覧のように、まだファイルが無い種類の絵を出すために使う。
-    /// 取得できなければ null（呼び出し側はグリフで代用する）。
-    /// </summary>
     public static Bitmap? TryGetExtensionIcon(string extension, int size = 32)
     {
         if (string.IsNullOrEmpty(extension) || size <= 0)
@@ -203,12 +160,6 @@ internal static partial class ShellThumbnailService
         }
     }
 
-    /// <summary>
-    /// フォルダーツリー用の <see cref="TryGetIcon(string, int, bool?)"/>。システムイメージ一覧の番号が同じフォルダーには
-    /// <paramref name="sharedByIndex"/> の画像を共有して返す（呼び出し側は解放しないこと）。
-    /// desktop.ini などの固有アイコンは番号が異なるため、別の画像になる。
-    /// 辞書の参照と追加は辞書自体を lock するので、1 つの辞書を並行する呼び出しで共有できる。
-    /// </summary>
     public static Bitmap? TryGetFolderIcon(string path, int requestedSize, Dictionary<int, Bitmap> sharedByIndex)
     {
         if (UsesPerItemIcon(Path.GetExtension(path)))
@@ -247,7 +198,6 @@ internal static partial class ShellThumbnailService
         return TryGetIcon(path, requestedSize, isDirectory: true);
     }
 
-    /// <summary>番号に対応する共有画像を返し、無ければ作って表へ加える。</summary>
     private static Bitmap? GetOrAddSharedIcon(
         Dictionary<int, Bitmap> sharedByIndex, int index, int requestedSize, nint imageList)
     {
@@ -276,11 +226,6 @@ internal static partial class ShellThumbnailService
         }
     }
 
-    /// <summary>
-    /// Explorer と同じシステムイメージ一覧からアイコンを取得する。クラウドプロバイダーが実パスに
-    /// 汎用ファイルアイコンを返した場合だけ、拡張子に登録されたアイコンへ切り替える。
-    /// <paramref name="sharedByIndex"/> を渡すと、同じ番号の画像を共有して返す。
-    /// </summary>
     private static Bitmap? TryGetSystemImageListIcon(
         string path, int requestedSize, Dictionary<int, Bitmap>? sharedByIndex = null, bool? isDirectory = null)
     {
@@ -370,7 +315,6 @@ internal static partial class ShellThumbnailService
         }
     }
 
-    /// <summary>実パス・拡張子・汎用ファイルの各番号から使用する番号を決める。</summary>
     internal static int? SelectSystemIconIndex(
         int? actualIndex,
         int? extensionIndex,
@@ -390,7 +334,6 @@ internal static partial class ShellThumbnailService
         return extensionIndex ?? actualIndex;
     }
 
-    /// <summary>内容またはメタデータに項目固有のアイコンを持てる形式は実パスの結果を優先する。</summary>
     internal static bool UsesPerItemIcon(string extension)
         => extension.Equals(".exe", StringComparison.OrdinalIgnoreCase)
             || extension.Equals(".lnk", StringComparison.OrdinalIgnoreCase)
@@ -605,8 +548,6 @@ internal static partial class ShellThumbnailService
         }
     }
 
-    /// <summary>CreateDIBSection が返したアンマネージドのピクセル領域を指定値で埋める。
-    /// 呼び出し側が DIB を保持している間（DeleteObject 前）だけ使うこと。</summary>
     private static unsafe void FillUnmanaged(nint bits, int byteCount, byte value)
         => new Span<byte>((void*)bits, byteCount).Fill(value);
 
@@ -623,10 +564,6 @@ internal static partial class ShellThumbnailService
         return false;
     }
 
-    /// <summary>
-    /// 古い mask-only HICON は DrawIconEx 後も alpha が全て 0 のままになる。
-    /// 同じ大きさへ AND mask を描画し、透明部分と不透明部分を alpha に戻す。
-    /// </summary>
     private static bool ApplyIconMask(nint icon, int requestedSize, nint targetBits)
     {
         var info = new BitmapInfo
@@ -774,8 +711,6 @@ internal static partial class ShellThumbnailService
         }
     }
 
-    /// <summary>E_PENDING（まだ用意できていない）だけを取り直しながら画像を取得する。
-    /// それ以外の失敗はハンドラーやコーデックが無いなど恒久的な理由なので即座に諦める。</summary>
     private static bool TryGetImageWithPendingRetry(
         IShellItemImageFactory factory,
         int requestedSize,
@@ -872,7 +807,6 @@ internal static partial class ShellThumbnailService
         return alphaFormat == AlphaFormat.Opaque ? KeepTransparency(bitmap) : bitmap;
     }
 
-    /// <summary>透過のあるサムネイル（透過 PNG など）を、透過を保つ形式で作り直す。不透明として描くと透明な部分が黒くなる。</summary>
     private static unsafe Bitmap KeepTransparency(WriteableBitmap bitmap)
     {
         Bitmap transparent;
@@ -892,7 +826,6 @@ internal static partial class ShellThumbnailService
         return transparent;
     }
 
-    /// <summary>BGRA の画素が、乗算済みの透過を持つか。透過を使わない画像ではアルファがすべて 0 か、意味の無い値のことがある。</summary>
     internal static bool HasTransparency(ReadOnlySpan<byte> pixels)
     {
         bool visible = false, transparent = false;
@@ -1040,7 +973,6 @@ internal partial interface IShellItemImageFactory
         out nint bitmap);
 }
 
-/// <summary>SHGetImageList が返すシステムイメージ一覧。GetIcon までの vtable 順を保つ。</summary>
 [GeneratedComInterface]
 [Guid("46eb5926-582e-4017-9fdf-e8998daa0950")]
 internal partial interface IImageList

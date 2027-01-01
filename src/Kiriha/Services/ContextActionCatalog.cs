@@ -2,8 +2,6 @@ using Kiriha.Models;
 
 namespace Kiriha.Services;
 
-/// <summary>タブ操作に追加した20件の実機能カタログ。
-/// 保持するのはロケールキーで、表示名は ContextAction.Title が都度解決する。</summary>
 public static class ContextActionCatalog
 {
     public static IReadOnlyList<ContextAction> All { get; } = Build();

@@ -4,14 +4,10 @@ using System.Diagnostics;
 
 namespace Kiriha.Services;
 
-/// <summary>共有への認証が拒否された失敗の判定。同じ資格情報で繰り返すと、AD のアカウントがロックされ得る。</summary>
 internal static class NetworkAuthenticationError
 {
-    /// <summary>属性の取得。テストが認証の拒否を起こすためだけに差し替え可能にしている。</summary>
     internal static Func<string, FileAttributes> ReadAttributes = File.GetAttributes;
 
-    /// <summary>フォルダーの存在を確かめる。<see cref="Directory.Exists(string)"/> と違い、認証の拒否だけは
-    /// 「存在しない」に変えず例外のまま返す。</summary>
     public static bool DirectoryExists(string path)
     {
         FileAttributes attributes;
@@ -41,7 +37,6 @@ internal static class NetworkAuthenticationError
         return true;
     }
 
-    /// <summary>自動の読み込みが、直前の拒否を使い回して試さずに済ませる時間。</summary>
     private static readonly TimeSpan DenialLifetime = TimeSpan.FromSeconds(30);
 
     private sealed record Denial(int HResult, string Message, long Timestamp);
@@ -50,26 +45,15 @@ internal static class NetworkAuthenticationError
     private static readonly Dictionary<string, Lazy<Denial?>> Probes = new(WindowsPathIdentity.Instance);
     private static readonly Dictionary<string, Denial> Denials = new(WindowsPathIdentity.Instance);
 
-    /// <summary>ルートがローカルのドライブか。テストが共有の扱いを確かめるためだけに差し替え可能にしている。</summary>
     internal static Func<string, bool> IsLocalRoot = root =>
         !root.StartsWith(@"\\", StringComparison.Ordinal)
         && new DriveInfo(root).DriveType is DriveType.Fixed or DriveType.Removable or DriveType.CDRom or DriveType.Ram;
 
-    /// <summary>リンクの参照先（リンクでなければ null）。参照先へは触れない。テストだけが差し替える。</summary>
     internal static Func<string, string?> ReadLinkTarget = path => new DirectoryInfo(path).LinkTarget;
 
-    /// <summary>認証を共にする範囲の名前。共有ならそのルート、ローカルなら null。</summary>
     public static string? GetShareRoot(string path)
         => Path.GetPathRoot(path) is { Length: > 0 } root && !IsLocalRoot(root) ? root : null;
 
-    /// <summary>
-    /// 共有を読み込む前に認証を 1 回だけ確かめ、拒否なら例外にする。起動時の復元のように同じ共有のタブを
-    /// まとめて読む場合も、確認を 1 回に合流させ、拒否された後は試さない。共有を指すと分かったリンクと
-    /// その配下も同じに扱う。
-    /// </summary>
-    /// <param name="automatic">利用者が頼んだ読み込みでないか。直前の拒否を使い回す。</param>
-    /// <param name="followLinks">ローカルのパスのリンクを読んで覚えるか。項目ごとの読み込みは、
-    /// 普通の項目に I/O を足さないよう false にする。</param>
     public static void ThrowIfDenied(string path, bool automatic, bool followLinks = true)
     {
         var root = GetShareRoot(path);
@@ -103,7 +87,6 @@ internal static class NetworkAuthenticationError
 
     private const string ReusedKey = "Kiriha.ReusedDenial";
 
-    /// <summary>控えた拒否の例外。<see cref="RecordDenial"/> が控え直して期限を延ばさないように印を付ける。</summary>
     private static IOException Reused(Denial denial)
     {
         var exception = new IOException(denial.Message, denial.HResult);
@@ -111,23 +94,17 @@ internal static class NetworkAuthenticationError
         return exception;
     }
 
-    /// <summary>中身を読むときの認証の相手。分かっているリンクとその配下は参照先の共有。I/O で調べない。</summary>
     public static string? GetAuthenticationRoot(string path)
         => GetShareRoot(path) ?? FindLink(path)?.Share;
 
-    /// <summary>
-    /// 項目そのものを削除・移動するときの認証の相手。項目がリンクでも参照先へは触れないので、親で決める。
-    /// </summary>
     public static string? GetAccessRoot(string path)
         => GetShareRoot(path)
            ?? (Path.GetDirectoryName(path) is { Length: > 0 } parent ? FindLink(parent)?.Share : null);
 
-    /// <summary>項目そのものを扱う前の確認。<see cref="ThrowIfDenied"/> を親に対して行う。</summary>
     public static void ThrowIfAccessDenied(string path, bool automatic)
         => ThrowIfDenied(Path.GetDirectoryName(path) is { Length: > 0 } parent ? parent : path,
             automatic, followLinks: false);
 
-    /// <summary>項目そのものがあるか。リンクの参照先へは触れず、認証の拒否は例外のまま返す。</summary>
     public static bool ItemExists(string path)
     {
         try
@@ -141,10 +118,6 @@ internal static class NetworkAuthenticationError
         }
     }
 
-    /// <summary>
-    /// 項目ごとに中身を読む（サムネイル・アイコン・コマ・先読み）直前の確認。背景スレッドで呼ぶ。
-    /// 拒否されるなら <paramref name="denied"/> へ控えて true。
-    /// </summary>
     public static bool IsItemDenied(string path, DeniedShares? denied)
     {
         bool any;
@@ -164,7 +137,6 @@ internal static class NetworkAuthenticationError
         }
     }
 
-    /// <summary>項目を読めなかった後の確認。項目そのものがリンクなら、ここで覚えて確かめる。</summary>
     public static bool IsItemDeniedAfterFailure(string path, DeniedShares? denied)
     {
         LearnLink(path);
@@ -175,7 +147,6 @@ internal static class NetworkAuthenticationError
 
     private static readonly ConcurrentDictionary<string, Link> Links = new(WindowsPathIdentity.Instance);
 
-    /// <summary>自身か祖先に当たる、分かっているリンクのうち最も深いもの。</summary>
     private static Link? FindLink(string path)
     {
         if (Links.IsEmpty) return null;
@@ -188,13 +159,11 @@ internal static class NetworkAuthenticationError
         return null;
     }
 
-    /// <summary>項目そのものが共有へのリンクかを読んで覚える。</summary>
     private static void LearnLink(string path)
     {
         if (GetShareRoot(path) is null) FollowLinks(path);
     }
 
-    /// <summary>手前から順にリンクを探して覚える。参照先の共有へは触れない。</summary>
     private static void FollowLinks(string path)
     {
         if (Path.GetPathRoot(path) is not { Length: > 0 } root) return;
@@ -208,7 +177,6 @@ internal static class NetworkAuthenticationError
         }
     }
 
-    /// <summary>1 つのパスのリンクを読み、対応表を合わせる。そこで辿るのを終えるなら true。</summary>
     private static bool ReadLink(string path)
     {
         try
@@ -237,8 +205,6 @@ internal static class NetworkAuthenticationError
 
     private const int MaxLinkHops = 32;
 
-    /// <summary>ローカルの参照先にあるリンクを辿り、行き着く共有側のパスを返す。共有に着かなければ null。
-    /// 循環は回数の上限で打ち切る。</summary>
     private static string? ResolveToShare(string target)
     {
         for (var hops = 1; GetShareRoot(target) is null; hops++)
@@ -266,13 +232,8 @@ internal static class NetworkAuthenticationError
         return target;
     }
 
-    /// <summary>
-    /// 直前の拒否を控えている共有のパスか。共有へは触れず、控えだけを見る。項目ごとの読み込み（サムネイル・
-    /// アイコンなど）が、拒否された後の残りを試さずに済ませるために使う。
-    /// </summary>
     public static bool HasRecentDenial(string path) => HasRecentDenial(path, GetAuthenticationRoot);
 
-    /// <summary>項目そのものを扱うときの <see cref="HasRecentDenial(string)"/>。</summary>
     public static bool HasRecentAccessDenial(string path) => HasRecentDenial(path, GetAccessRoot);
 
     private static bool HasRecentDenial(string path, Func<string, string?> rootOf)
@@ -290,11 +251,9 @@ internal static class NetworkAuthenticationError
         }
     }
 
-    /// <summary>読み込みの失敗が認証の拒否なら、同じ共有の残りを試さないように控えて true を返す。</summary>
     public static bool RecordDenial(string path, Exception exception)
         => RecordDenial(path, exception, GetAuthenticationRoot, path);
 
-    /// <summary>項目そのものを扱って失敗したときの <see cref="RecordDenial(string, Exception)"/>。</summary>
     public static bool RecordAccessDenial(string path, Exception exception)
         => RecordDenial(path, exception, GetAccessRoot, Path.GetDirectoryName(path));
 
@@ -312,7 +271,6 @@ internal static class NetworkAuthenticationError
         return true;
     }
 
-    /// <summary>認証が通ったと分かった共有の、控えた拒否を消す。</summary>
     public static void ClearDenial(string path)
     {
         lock (Gate)
@@ -347,7 +305,6 @@ internal static class NetworkAuthenticationError
         return denial;
     }
 
-    /// <summary>ドライブや共有へ届かなくなった失敗か。</summary>
     public static bool IsDisconnection(Exception exception)
         => FileOperationService.ToErrorCode(exception.HResult) is
             21
@@ -364,7 +321,6 @@ internal static class NetworkAuthenticationError
             or 1232
             or 1236;
 
-    /// <summary>認証の拒否なら Win32 エラー番号を返す。圏外・サーバー停止・フォルダーのアクセス拒否は含めない。</summary>
     public static int? GetCode(Exception exception)
     {
         var code = exception is Win32Exception win32
@@ -373,7 +329,6 @@ internal static class NetworkAuthenticationError
         return IsDenialCode(code) ? code : null;
     }
 
-    /// <summary>Win32 エラー番号が認証の拒否か。</summary>
     public static bool IsDenialCode(int code)
         => code is
             86

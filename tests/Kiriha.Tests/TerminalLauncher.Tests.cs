@@ -5,15 +5,12 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>実際のプロセスは起動せず、起動処理を記録用の関数へ差し替えて検証する。</summary>
 public sealed class TerminalLauncherTryOpenTests
 {
     private const int ErrorCancelled = 1223;
 
-    /// <summary>引数は値で比べられるよう、改行でつないだ1つの文字列にして持つ。</summary>
     private sealed record Launch(string FileName, string Arguments, string WorkingDirectory, bool RunAsAdmin);
 
-    /// <param name="failures">呼び出し順に投げる例外（null や不足分は成功）。</param>
     private static (List<Launch> Launches, Action<string, IEnumerable<string>, string, bool> Start) Recorder(
         params Exception?[] failures)
     {

@@ -5,10 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// メインウィンドウの ViewModel（<see cref="MainWindowViewModel"/>）のうち、インスタンスを作らずに検証できる部分。
-/// お気に入りの検索・挿入・追従、クイックアクセスの同期、タブの移動先、フォルダーツリーの検索と名前検証。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class MainWindowViewModelTests
 {

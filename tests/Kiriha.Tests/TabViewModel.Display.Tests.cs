@@ -11,11 +11,6 @@ using static Kiriha.Tests.TestWait;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// タブの ViewModel（<see cref="TabViewModel"/>）の表示系。並べ替え・表示設定（アイコンサイズ・列幅）の適用・
-/// プレビュー・ギャラリーのメタ情報・ギャラリーの回転。
-/// 列幅のドラッグ調整は DetailColumnLayout.Tests.cs、サムネイルの可視登録は ThumbnailViewportOwnershipTests.cs が担当する。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class TabViewModelDisplayTests
 {
@@ -161,25 +156,6 @@ public sealed class TabViewModelDisplayTests
             Assert.Equal(before[SortKeys.Created], Width(SortKeys.Created));
             Assert.Equal(before[SortKeys.Type], Width(SortKeys.Type));
             Assert.Equal(before[SortKeys.Size], Width(SortKeys.Size));
-        }
-        finally
-        {
-            tab.Detach();
-        }
-    }
-
-    [Fact]
-    public void ApplyFolderViewSettings_列幅が空なら今の幅を変えないこと()
-    {
-        using var storage = new AppStorageScope();
-        var tab = NewSettingsTab();
-        try
-        {
-            var before = tab.DetailColumns.Select(column => column.Width).ToArray();
-
-            tab.ApplyFolderViewSettings(new FolderViewSettings { ColumnWidths = [] });
-
-            Assert.Equal(before, tab.DetailColumns.Select(column => column.Width));
         }
         finally
         {

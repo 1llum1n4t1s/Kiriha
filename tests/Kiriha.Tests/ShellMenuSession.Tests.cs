@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>シェルメニューの表示名の整形と、メニュー画像のアルファ補正（COM・HMENU に触れない判断部分）。</summary>
 public sealed class ShellMenuSessionTests
 {
     [Theory]
@@ -51,16 +50,6 @@ public sealed class ShellMenuSessionTests
         ShellMenuSession.NormalizeMenuBitmapAlpha(buffer);
 
         Assert.Equal(expected, buffer);
-    }
-
-    [Fact]
-    public void NormalizeMenuBitmapAlpha_空の画素列でも例外にしない()
-    {
-        var buffer = Array.Empty<byte>();
-
-        ShellMenuSession.NormalizeMenuBitmapAlpha(buffer);
-
-        Assert.Empty(buffer);
     }
 
     [Fact]

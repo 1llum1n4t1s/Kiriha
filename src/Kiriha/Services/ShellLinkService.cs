@@ -3,12 +3,6 @@ using System.Runtime.InteropServices.Marshalling;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// ドロップ先に .lnk ショートカットを作る（Link 操作または右ドラッグのメニュー）。
-/// エクスプローラーと同じく Windows の IShellLink / IPersistFile を使い、名前も
-/// 「元の名前 - ショートカット.lnk」（既存 .lnk は元の名前、重複時は「 (2)」を付ける）に揃える。
-/// Native AOT 対応のため source-generated COM と source-generated P/Invoke を使う。
-/// </summary>
 internal static partial class ShellLinkService
 {
     private static readonly Guid ClsidShellLink = new("00021401-0000-0000-c000-000000000046");
@@ -19,14 +13,12 @@ internal static partial class ShellLinkService
     private const uint SlgpRawPath = 0x4;
     private const int MaxPathChars = 32768;
 
-    /// <summary>指定した各パスへのショートカットを destDir に作る。1 件でも失敗したらそこで打ち切る。</summary>
     public static FileOperationResult Create(
         IReadOnlyList<string> targets,
         string destDir,
         List<string>? created = null)
         => CreateCore(targets.Select(target => (Path: target, IdList: (byte[]?)null)), destDir, created);
 
-    /// <summary>スタートメニュー等の仮想 Shell 項目へのリンクを作る。</summary>
     public static FileOperationResult CreateShellItems(
         IReadOnlyList<byte[]> idLists, string destDir, List<string>? created = null)
         => CreateCore(idLists.Select(idList => (Path: "", IdList: (byte[]?)idList)), destDir, created);
@@ -96,7 +88,6 @@ internal static partial class ShellLinkService
     private static bool IsShortcut(string path)
         => string.Equals(Path.GetExtension(path), ".lnk", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>.lnk のリンク先を読み取る。UI は出さず、解決できないリンクは false。</summary>
     public static bool TryResolveTarget(string shortcutPath, out string target)
     {
         target = "";
@@ -228,14 +219,9 @@ internal static partial class ShellLinkService
         }
     }
 
-    /// <summary>実際のファイル有無を見て、重複しないショートカットのフルパスを決める。</summary>
     private static string BuildUniqueShortcutPath(string target, string destDir)
         => Path.Combine(destDir, BuildShortcutFileName(target, destDir, File.Exists));
 
-    /// <summary>
-    /// エクスプローラーと同じ命名の .lnk ファイル名を作る。既存判定は <paramref name="exists"/> に委ねる
-    /// （テストから実ファイルなしで検証できるようにするため）。
-    /// </summary>
     internal static string BuildShortcutFileName(string target, string destDir, Func<string, bool> exists)
     {
         var baseName = Path.GetFileName(target.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar));
@@ -265,8 +251,6 @@ internal static partial class ShellLinkService
     private static partial int SHGetNameFromIDList(nint idList, uint nameKind, out nint name);
 }
 
-/// <summary>ショートカット（.lnk）の作成に使う COM。メソッドは vtable 順に並べる必要があるため、
-/// 使わないメソッドも省略せず宣言する（使わないものは引数を nint のままにしてある）。</summary>
 [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16)]
 [Guid("000214f9-0000-0000-c000-000000000046")]
 internal partial interface IShellLinkW
@@ -326,7 +310,6 @@ internal partial interface IShellLinkW
     int SetPath(string file);
 }
 
-/// <summary>IPersistFile（先頭 1 メソッドは IPersist 由来）。Save 以外は使わない。</summary>
 [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16)]
 [Guid("0000010b-0000-0000-c000-000000000046")]
 internal partial interface IPersistFile

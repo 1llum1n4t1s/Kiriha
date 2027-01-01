@@ -4,13 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// 名前が NUL の項目の確認つき完全削除の全体の流れ（事前の列挙 → 確認 → NUL だけの完全削除 → 残りの Shell の通常削除）。
-/// 流れは Shell を差し替え口で置き換え、Shell の UI を出さない。
-/// 純関数（Classify / TargetsForShell / Combine / IsNulLeaf / FormatCandidateList）は cognitive が 5 以下で正規表現も無いため、
-/// 単体のテストを書かず、この流れで確かめる。
-/// 削除の流れへ渡すパスは、すべて隔離した一時フォルダーの中だけにする（保護の判定は差し替え口で確かめ、実在のルートは渡さない）。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class PermanentDeleteFlowTests
 {
@@ -27,8 +20,6 @@ public sealed class PermanentDeleteFlowTests
 
     private static bool ProtectedUnderGuarded(string path) => path.Contains("guarded", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>本番の Shell のフラグは、確認（FOF_NOCONFIRMATION）と進捗の確認を省かない。
-    /// 省くと、ごみ箱へ入らない項目が警告なしで完全に消える。</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -46,10 +37,8 @@ public sealed class PermanentDeleteFlowTests
 
         public List<IReadOnlyList<string>> Conventional { get; } = [];
 
-        /// <summary>1 回目の通常削除（Shell）へ渡された対象。</summary>
         public List<IReadOnlyList<string>> FirstPasses { get; } = [];
 
-        /// <summary>1 回目の通常削除（Shell）へ渡された permanent の値。</summary>
         public List<bool> FirstPassPermanent { get; } = [];
 
         public Func<string, Task<bool>> Confirm(bool answer) => message =>
@@ -65,8 +54,6 @@ public sealed class PermanentDeleteFlowTests
                 return result;
             };
 
-        /// <summary>渡された対象を記録して結果を返す 1 回目の通常削除。<paramref name="delete"/> が true なら対象（ファイル・フォルダー）を消す。
-        /// <paramref name="atShell"/> は Shell が呼ばれた時点の状態を確かめる処理。</summary>
         public Func<IReadOnlyList<string>, bool, List<RecycledItem>, FileOperationResult> First(
             FileOperationResult result,
             bool delete = false,
@@ -213,8 +200,6 @@ public sealed class PermanentDeleteFlowTests
         Assert.False(ExtendedPathDeleter.Exists(nul));
     }
 
-    /// <summary>(1) と (3): フォルダー内に NUL とほかのファイルがある。承認すると NUL だけが Win32 で消え、
-    /// フォルダーは完全削除に回らず、Shell の通常削除へ（ごみ箱なら permanent=false、Shift+Delete なら true のまま）渡る。</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -260,7 +245,6 @@ public sealed class PermanentDeleteFlowTests
         Assert.False(Directory.Exists(folder));
     }
 
-    /// <summary>(2) と (3): キャンセルすると何も消えず、Shell も呼ばれない。ごみ箱でも Shift+Delete でも同じ。</summary>
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -327,8 +311,6 @@ public sealed class PermanentDeleteFlowTests
         }
     }
 
-    /// <summary>どの経路でも、利用者が Kiriha の確認に答える前に、NUL も普通のファイルも Shell へ渡らず消えない。
-    /// 承認後は、NUL が先に消えてから普通のファイルが Shell（確認つき）で処理される。</summary>
     [Theory]
     [InlineData(true, true)]
     [InlineData(false, true)]
@@ -397,7 +379,6 @@ public sealed class PermanentDeleteFlowTests
         Assert.True(File.Exists(plain));
     }
 
-    /// <summary>NUL がディレクトリなら、中身も一緒に完全削除されることと中身の件数を確認文に出す。NUL がファイルなら出さない。</summary>
     [Fact]
     public async Task NULのディレクトリは中身も消えることと件数を確認文に出す()
     {
@@ -429,8 +410,6 @@ public sealed class PermanentDeleteFlowTests
         }
     }
 
-    /// <summary>承認して完全削除したあとに Shell の確認が取消になっても、完全削除した件数は返し、
-    /// 保護されて消さなかった NUL の失敗は取消に埋もれさせず失敗として返す。</summary>
     [Fact]
     public async Task Shellの確認が取消でも完全削除の件数を返し保護されたNULの失敗も報告する()
     {
@@ -463,7 +442,6 @@ public sealed class PermanentDeleteFlowTests
         }
     }
 
-    /// <summary>(6): 保護された場所の NUL は消えず、確認にも出ない。ほかの対象は Shell へ渡り、保護された NUL は失敗として報告する。</summary>
     [Fact]
     public async Task 保護された場所のNULは消さず確認にも出さずほかの対象だけをShellへ渡す()
     {
@@ -530,7 +508,6 @@ public sealed class PermanentDeleteFlowTests
         }
     }
 
-    /// <summary>失敗ダイアログの対象名は、選んだ対象の先頭ではなく、失敗したパスから作る。</summary>
     [Fact]
     public async Task 失敗ダイアログの対象名は失敗したパスから作る()
     {

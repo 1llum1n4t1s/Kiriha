@@ -34,7 +34,7 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         record.Invoke(observation, [DirectoryChangeKind.Deleted, Path.Combine(path, "memo.txt")]);
         record.Invoke(observation, [DirectoryChangeKind.Created, Path.Combine(path, "MEMO.txt")]);
 
-        var change = Assert.Single((await delivered.Task.WaitAsync(TimeSpan.FromSeconds(10))).Changes);
+        var change = Assert.Single((await delivered.Task.WaitAsync(TestWait.Limit)).Changes);
         Assert.Equal(Path.Combine(path, "MEMO.txt"), change.FullPath);
     }
 
@@ -172,7 +172,7 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
 
         beforeOverflow = DateTime.UtcNow;
         RaiseWatcherEvent(watcher, "OnError", new ErrorEventArgs(new InternalBufferOverflowException()));
-        await Task.WhenAll(firstReload.Task, secondReload.Task).WaitAsync(TimeSpan.FromSeconds(10));
+        await Task.WhenAll(firstReload.Task, secondReload.Task).WaitAsync(TestWait.Limit);
         Assert.InRange((await firstReload.Task).LastEventUtc, beforeOverflow, DateTime.UtcNow);
         Assert.Same(firstSource, GetObservationSource(firstPath));
         Assert.Same(secondSource, GetObservationSource(secondPath));
@@ -185,7 +185,7 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         var elapsed = Stopwatch.StartNew();
         var writtenTicks = DateTime.UtcNow.Ticks;
         await File.WriteAllTextAsync(path, content);
-        while (!delivered.IsCompleted && elapsed.Elapsed < TimeSpan.FromSeconds(10))
+        while (!delivered.IsCompleted && elapsed.Elapsed < TestWait.Limit)
         {
             if (lastReloadTicks() >= writtenTicks)
             {
@@ -194,7 +194,7 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
             }
             await Task.WhenAny(delivered, Task.Delay(50));
         }
-        Assert.True(delivered.IsCompleted, "変更が 10 秒以内に配信されませんでした。");
+        Assert.True(delivered.IsCompleted, "変更が時間内に配信されませんでした。");
     }
 
     private static object GetObservationSource(string path)
@@ -234,9 +234,9 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         Directory.Delete(Path.GetDirectoryName(watched)!, recursive: true);
         watcher.EnableRaisingEvents = true;
         RaiseWatcherEvent(watcher, "OnError", new ErrorEventArgs(new InternalBufferOverflowException()));
-        await missingReload.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await missingReload.Task.WaitAsync(TestWait.Limit);
         Directory.CreateDirectory(watched);
-        await restoredReload.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await restoredReload.Task.WaitAsync(TestWait.Limit);
         Assert.Same(source, GetObservationSource(watched));
     }
 
@@ -255,7 +255,7 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         });
         Assert.NotNull(subscription);
         Directory.Delete(watched);
-        await log.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await log.Stopped.Task.WaitAsync(TestWait.Limit);
         subscription.Dispose();
         Volatile.Write(ref unsubscribed, true);
         Directory.CreateDirectory(watched);
@@ -292,12 +292,12 @@ public sealed class DirectoryObservationRecoveryTests : IDisposable
         Assert.NotNull(second);
 
         Directory.Delete(watched);
-        await log.Stopped.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await log.Stopped.Task.WaitAsync(TestWait.Limit);
         await Task.Delay(TimeSpan.FromMilliseconds(700));
         Assert.DoesNotContain(log.Messages, message => message.Contains("フォルダー監視を再開できませんでした"));
 
         Directory.CreateDirectory(watched);
-        await Task.WhenAll(firstReload.Task, secondReload.Task).WaitAsync(TimeSpan.FromSeconds(20));
+        await Task.WhenAll(firstReload.Task, secondReload.Task).WaitAsync(TestWait.Limit);
         await WriteUntilDeliveredAsync(createdFile, "復帰後の変更", changed.Task, () => Volatile.Read(ref lastReloadTicks));
     }
 

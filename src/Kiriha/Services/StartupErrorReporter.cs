@@ -5,7 +5,6 @@ using System.Xml;
 
 namespace Kiriha.Services;
 
-/// <summary>設定・Avalonia を初期化できない段階のエラーを OS の言語で表示する。</summary>
 internal static partial class StartupErrorReporter
 {
     private const string ResourcePrefix = "Kiriha.Startup.Locales.";
@@ -15,10 +14,6 @@ internal static partial class StartupErrorReporter
     internal static void Show(string key, Exception exception)
         => MessageBoxW(0, ReadText(key) + "\n\n" + Detail(exception), "Kiriha", 0x10);
 
-    /// <summary>
-    /// 自前の例外に画面用の翻訳キーと引数を付ける。キーを省くと画面には本文を出さない。
-    /// 呼び出し元の catch が型を見るので、例外の型は変えずに <see cref="Exception.Data"/> へ持たせる。
-    /// </summary>
     internal static T Tag<T>(T exception, string? key = null, params string[] args) where T : Exception
     {
         exception.Data[DetailData] = (string[])[key ?? "Text.Startup.Detail.Internal", .. args];

@@ -10,7 +10,6 @@ using Kiriha.Services;
 
 namespace Kiriha.Views;
 
-/// <summary>メール認証を挟んでKagayoi Supportへ問い合わせを登録するダイアログ。</summary>
 internal sealed class SupportDialog : ThemedDialogWindow
 {
     internal const double CompactMinHeight = 470;

@@ -3,16 +3,8 @@ using System.IO.Compression;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// テスト用の PNG を組み立てる。<c>using static Kiriha.Tests.TestPng;</c> で
-/// <see cref="BuildPng"/> と <see cref="WriteChunk"/> を直接呼ぶ（PNG の回転と、ギャラリーの回転表示のテストで共有）。
-/// </summary>
 internal static class TestPng
 {
-    /// <summary>指定した画素（RGBA 8bit）から PNG を組み立てる。フィルターは全行 None。</summary>
-    /// <param name="pixel">(x, y) の画素を 0xRRGGBBAA で返す。</param>
-    /// <param name="physical">null でなければ pHYs チャンクとして IHDR の直後へ入れる。</param>
-    /// <param name="textChunk">true なら、補助チャンクの保持を確かめるための tEXt チャンクを入れる。</param>
     internal static byte[] BuildPng(
         int width, int height, Func<int, int, uint> pixel, byte[]? physical = null, bool textChunk = true)
     {
@@ -62,7 +54,6 @@ internal static class TestPng
         return output.ToArray();
     }
 
-    /// <summary>長さ・種別・本体・CRC の順に PNG のチャンクを 1 つ書く。</summary>
     internal static void WriteChunk(Stream output, string type, byte[] data)
     {
         Span<byte> length = stackalloc byte[4];

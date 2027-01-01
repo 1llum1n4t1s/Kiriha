@@ -8,7 +8,6 @@ using Kiriha.ViewModels;
 
 namespace Kiriha.Views;
 
-/// <summary>設定タブの中身（MainWindow.axaml から分離）。DataContext は設定タブの TabViewModel。</summary>
 public partial class SettingsView : UserControl
 {
     public SettingsView()
@@ -19,21 +18,10 @@ public partial class SettingsView : UserControl
     private void StartupPath_LostFocus(object? sender, RoutedEventArgs e)
     {
         if (sender is not TextBox box) return;
-        if (box.ContextFlyout is { IsOpen: true } menu)
-        {
-            if (menu.Target != box) menu.Closed += OnClosed;
-            return;
-
-            void OnClosed(object? s, EventArgs args)
-            {
-                menu.Closed -= OnClosed;
-                if (!box.IsFocused && TopLevel.GetTopLevel(box) is not Window { IsActive: false }) TrimText(box);
-            }
-        }
-        Dispatcher.UIThread.Post(() =>
+        TextBoxFocus.RunWhenLeft(box, () => Dispatcher.UIThread.Post(() =>
         {
             if (TopLevel.GetTopLevel(box) is not Window { IsActive: false }) TrimText(box);
-        });
+        }));
     }
 
     private void StartupPath_KeyDown(object? sender, KeyEventArgs e)

@@ -16,7 +16,6 @@ using Kiriha.Models;
 
 namespace Kiriha.Controls;
 
-/// <summary>行の中にあって、読み上げではノードそのものとして扱う部品。</summary>
 public interface IFolderTreeRowPart;
 
 public sealed class FolderTreeRowBorder : Border, IFolderTreeRowPart
@@ -67,12 +66,6 @@ public sealed class FolderTreeRowImage : Image, IFolderTreeRowPart
         => FolderTreeAutomation.PeerForPart(this) ?? base.OnCreateAutomationPeer();
 }
 
-/// <summary>1 つのツリーのノードの読み上げ部品を管理する。読み上げ側が問い合わせるまで作らない。</summary>
-/// <remarks>
-/// Avalonia の ControlAutomationPeer は所有者のイベントを部品ごとに購読し、解除する手段が無い。画面座標への変換に
-/// 要るので所有者は外せないため、大きさの変わらない専用のコントロールを所有者にして通知が出ないようにする。
-/// 作った部品はツリーが破棄されるまで残る。
-/// </remarks>
 internal sealed class FolderTreeAutomation(FolderTreeList tree, Control anchor)
 {
     private readonly ConditionalWeakTable<FolderTreeNode, FolderTreeNodeAutomationPeer> _peers = new();
@@ -83,18 +76,14 @@ internal sealed class FolderTreeAutomation(FolderTreeList tree, Control anchor)
 
     private IReadOnlyList<FolderTreeNode> Rows => Tree.ItemsSource as IReadOnlyList<FolderTreeNode> ?? [];
 
-    /// <summary>Control が 1 回だけ作って保持する読み上げ部品。Avalonia にフィールドが無くなると
-    /// <see cref="MissingFieldException"/> になる（テストで確かめる）。</summary>
     [UnsafeAccessor(UnsafeAccessorKind.Field, Name = "_automationPeer")]
     internal static extern ref AutomationPeer? PeerField(Control control);
 
-    /// <summary>行の部品が返すノードの読み上げ部品。行に属していなければ null。</summary>
     public static AutomationPeer? PeerForPart(Control part)
         => part.FindAncestorOfType<FolderTreeRow>(includeSelf: true) is { Node: { } node, Owner: { } owner }
             ? owner.Automation.PeerOf(node)
             : null;
 
-    /// <summary>行を別のノードに使い回すので、行と中の部品が保持する読み上げ部品を捨てる。</summary>
     public static void ResetRowPeers(FolderTreeRow row)
     {
         PeerField(row) = null;
@@ -107,7 +96,6 @@ internal sealed class FolderTreeAutomation(FolderTreeList tree, Control anchor)
     public FolderTreeNodeAutomationPeer PeerOf(FolderTreeNode node)
         => _peers.GetValue(node, n => new FolderTreeNodeAutomationPeer(anchor, this, n));
 
-    /// <summary>表示中のノードの親の部品。ルートの親は一覧、表示に無いノードは null。</summary>
     public AutomationPeer? FindParent(FolderTreeNode node)
     {
         var index = Tree.Items.IndexOf(node);
@@ -128,7 +116,6 @@ internal sealed class FolderTreeAutomation(FolderTreeList tree, Control anchor)
         }
     }
 
-    /// <summary>増減した行の親の子一覧を作り直させる。</summary>
     public void RowsChanged(NotifyCollectionChangedEventArgs e)
     {
         var (changed, index) = e.NewItems is { } added ? (added, e.NewStartingIndex) : (e.OldItems, e.OldStartingIndex);
@@ -165,7 +152,6 @@ internal sealed class FolderTreeAutomation(FolderTreeList tree, Control anchor)
     }
 }
 
-/// <summary>ツリー全体の部品。子はルートのノードとスクロールバー。</summary>
 internal sealed class FolderTreeListAutomationPeer(FolderTreeList tree) : ControlAutomationPeer(tree), ISelectionProvider
 {
     public bool CanSelectMultiple => false;
@@ -201,7 +187,6 @@ internal sealed class FolderTreeListAutomationPeer(FolderTreeList tree) : Contro
     }
 }
 
-/// <summary>ノード単位の行の部品。行が実体化していなくても親子をたどれる。</summary>
 internal sealed class FolderTreeNodeAutomationPeer(Control anchor, FolderTreeAutomation automation, FolderTreeNode node)
     : ControlAutomationPeer(anchor), IExpandCollapseProvider, ISelectionItemProvider
 {
@@ -220,7 +205,6 @@ internal sealed class FolderTreeNodeAutomationPeer(Control anchor, FolderTreeAut
 
     public ISelectionProvider? SelectionContainer => automation.ListPeer.GetProvider<ISelectionProvider>();
 
-    /// <summary>開く。選択は変えず、キーボードフォーカスをこの行へ移す（TreeView と同じ）。</summary>
     public void Expand() => SetExpanded(true);
 
     public void Collapse() => SetExpanded(false);

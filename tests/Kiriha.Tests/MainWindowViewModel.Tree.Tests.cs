@@ -6,8 +6,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>サイドバーのフォルダーツリーの現在地同期・新規作成入力行・再列挙。
-/// 子の列挙は UI ディスパッチャーを介するため、テストでは列挙済みの木を直接組み立てて使う。</summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class MainWindowViewModelTreeTests
 {
@@ -22,7 +20,6 @@ public sealed class MainWindowViewModelTreeTests
         return node;
     }
 
-    /// <summary>root(一時フォルダー) > a > b の列挙済みの木をサイドバーへ載せる（モードは切り替えない）。</summary>
     private static (FolderTreeNode Root, FolderTreeNode A, FolderTreeNode B) AttachTree(MainWindowViewModelHost host)
     {
         host.Temp.CreateSubDirectory("a");
@@ -220,7 +217,7 @@ public sealed class MainWindowViewModelTreeTests
         fresh.Children.Add(keep);
         var previous = new FolderTreeNode { Name = "p", Path = @"C:\Fresh", Icon = "" };
 
-        await MainWindowViewModel.ReloadNodeRecursivelyAsync(fresh, previous).WaitAsync(TimeSpan.FromSeconds(5));
+        await MainWindowViewModel.ReloadNodeRecursivelyAsync(fresh, previous).WaitAsync(TestWait.Limit);
 
         Assert.Same(keep, Assert.Single(fresh.Children));
         Assert.False(fresh.HasLoadedChildren);

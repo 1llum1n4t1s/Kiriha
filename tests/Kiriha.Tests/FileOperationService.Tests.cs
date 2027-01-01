@@ -3,11 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// <see cref="FileOperationService"/> のテスト。完了の分類・エラー説明は純粋関数、
-/// 名前変更・移動・コピー・ごみ箱の往復は実際の IFileOperation（隔離した一時フォルダーだけ）で確かめる。
-/// 衝突・使用中などシェルの UI が出得る経路は、ここでは作らない。
-/// </summary>
 public sealed class FileOperationServiceTests
 {
     private const int CoprocErrorCancelled = unchecked((int)0x80270000);
@@ -399,4 +394,21 @@ public sealed class FileOperationServiceTests
             Assert.Empty(restored);
         }
     }
+
+    [Fact]
+    public Task 末尾に区切りが付いた元フォルダーを既存のフォルダーへ結合しても履歴に入れない() => UiThread.Instance.Run(() =>
+    {
+        using var temp = new TempDirectory("trailing-merge");
+        var source = temp.CreateSubDirectory("item");
+        var destination = temp.CreateSubDirectory("dest");
+        Directory.CreateDirectory(Path.Combine(destination, "item"));
+        var completed = new List<FileOperationTransfer>();
+
+        var result = FileOperationService.CopyOrMove(
+            [source + Path.DirectorySeparatorChar], destination, move: false, completed: completed);
+
+        Assert.True(result.IsSuccess);
+        Assert.False(Assert.Single(completed).Undoable);
+        return Task.CompletedTask;
+    });
 }

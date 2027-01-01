@@ -4,7 +4,6 @@ using System.Runtime.InteropServices;
 
 namespace Kiriha.Services;
 
-/// <summary>Win32 メニューを追跡している間だけ、所有ウィンドウの通知をシェル拡張へ転送する。</summary>
 internal sealed partial class ShellMenuMessageHook : IDisposable
 {
     private const uint WmDrawItem = 0x002B;
@@ -50,7 +49,6 @@ internal sealed partial class ShellMenuMessageHook : IDisposable
         return new ShellMenuMessageHook(hwnd, id);
     }
 
-    /// <summary>シェルへ渡すメニュー通知を限定し、IContextMenu3 の LRESULT を保持する。</summary>
     internal static bool TryHandleMessage(IContextMenu menu, uint message, nint wParam, nint lParam, out nint result)
     {
         result = 0;

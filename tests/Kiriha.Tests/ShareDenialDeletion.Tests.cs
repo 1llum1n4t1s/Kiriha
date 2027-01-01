@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>届かない・認証を拒否する共有での削除と履歴。属性の取得を差し替え、Shell の画面は出さない。</summary>
 [Collection(NetworkAuthenticationCollection.Name)]
 public sealed class ShareDenialDeletionTests : IDisposable
 {

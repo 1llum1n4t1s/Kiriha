@@ -4,10 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// Shell で消せない項目（名前が NUL のディレクトリ・ファイル、260 文字超のパスなど）を <c>\\?\</c> で完全削除する処理。
-/// 実ユーザーデータには触れず、テスト用の一時フォルダーの中だけで作って消す。
-/// </summary>
 public sealed partial class ExtendedPathDeleterTests
 {
     private static string Ext(string path) => @"\\?\" + path;

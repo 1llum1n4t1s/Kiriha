@@ -640,7 +640,7 @@
 
                         <Grid Grid.Row="2" ColumnDefinitions="Auto,Auto,*,Auto,Auto">
 
-                            <Border Grid.Column="0" Background="{DynamicResource SidebarBg}"
+                            <Border Grid.Column="0" Classes="leftpane" Background="{DynamicResource SidebarBg}"
                                     Width="{Binding $parent[Window].((vm:MainWindowViewModel)DataContext).SidebarWidth}">
                                 <Border.IsVisible>
                                     <MultiBinding Converter="{x:Static BoolConverters.And}">
@@ -903,7 +903,7 @@
                                 </Grid>
                             </Border>
 
-                            <Thumb Grid.Column="1" Classes="colsplit panesplit"
+                            <Thumb Grid.Column="1" Classes="colsplit panesplit leftpane"
                                    AutomationProperties.Name="{DynamicResource Text.A11y.ResizeSidebar}"
                                    DragDelta="SidebarThumb_DragDelta">
                                 <Thumb.IsVisible>

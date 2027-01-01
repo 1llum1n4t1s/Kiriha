@@ -3,14 +3,6 @@ using System.Runtime.InteropServices.Marshalling;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// Windows シェルのプロパティストア（IShellItem2 / IPropertyStore）から画像の Exif・メタ情報を読み、
-/// 表示用の (ラベル, 値) 一覧にして返す。値の整形は propsys の PSFormatForDisplay に委ねるため、
-/// "f/2.8" や "1/125 秒"、"4032 x 3024" などのローカライズ済み表記になる。
-///
-/// Native AOT 対応のため source-generated COM（<see cref="IPropertyStore"/>）と
-/// source-generated P/Invoke を使う。Exif を持たない形式（PNG 等）でも寸法・種類・サイズは取得できる。
-/// </summary>
 internal static partial class ImageMetadataService
 {
     private static readonly Guid IidIPropertyStore = new("886d8eeb-8cf2-4446-8d02-cdba1dbdcf99");
@@ -21,8 +13,6 @@ internal static partial class ImageMetadataService
     private static readonly Guid FmtVideo = new("64440491-4c8b-11d1-8b70-080036b11a03");
     private static readonly Guid FmtLens = new("e6ddcaf7-29c5-4f0a-9a68-d19412ec7090");
 
-    /// <summary>表示するプロパティ（この順で、値があるものだけ出す）。
-    /// ラベルはロケールキーで持ち、<see cref="Read"/> のたびに現在の言語へ解決する。</summary>
     private static readonly (string LabelKey, Guid FmtId, uint Pid)[] Keys =
     [
         ("Text.Exif.Type", FmtSummary, 4u),
@@ -41,7 +31,6 @@ internal static partial class ImageMetadataService
         ("Text.Exif.Flash", FmtPhoto, 37385u),
     ];
 
-    /// <summary>指定ファイルのメタ情報一覧を返す。取得できない場合は空リスト。</summary>
     public static List<(string Label, string Value)> Read(string path)
     {
         var result = new List<(string, string)>();
@@ -72,7 +61,6 @@ internal static partial class ImageMetadataService
         return result;
     }
 
-    /// <summary>動画の寸法とフレームレートを返す。Windows が読めない形式なら null。</summary>
     public static (int Width, int Height, double Rate)? ReadVideoFrame(string path)
     {
         (int, int, double)? result = null;
@@ -135,7 +123,6 @@ internal static partial class ImageMetadataService
         }
     }
 
-    /// <summary>PROPVARIANT を、そのプロパティの登録済み書式で表示用文字列へ整形する。</summary>
     private static string? Format(PropertyKey key, PropVariant pv)
     {
         if (pv.Vt is 0 or 1)
@@ -175,7 +162,6 @@ internal struct PropertyKey
     public uint Pid;
 }
 
-/// <summary>PROPVARIANT（x64/ARM64 で 24 バイト）。値の解釈は propsys 側に任せるので中身は不透明に扱う。</summary>
 [StructLayout(LayoutKind.Sequential)]
 internal struct PropVariant
 {

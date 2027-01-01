@@ -252,7 +252,6 @@ public sealed class DecodeSizeLimitTests
         Assert.Null(ImageDecodeService.TryDecodeToWidth(path, 32));
     }
 
-    /// <summary>署名と IHDR（長さ 13・型・幅・高さ）だけの 24 バイトの PNG 先頭部。</summary>
     private static byte[] PngHeader(int width, int height)
     {
         var header = new byte[24];

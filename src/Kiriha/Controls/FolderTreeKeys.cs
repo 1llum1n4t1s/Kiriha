@@ -4,7 +4,6 @@ using Kiriha.Models;
 
 namespace Kiriha.Controls;
 
-/// <summary>フォルダーツリーの行で扱うキー操作。</summary>
 internal enum FolderTreeCommand
 {
     None,
@@ -22,30 +21,18 @@ internal enum FolderTreeCommand
     RecursiveToggle,
 }
 
-/// <summary>キー操作の結果として行う開閉と選択の移動。</summary>
-/// <param name="Handled">キーを消費するか。</param>
-/// <param name="Changes">この順に設定する展開状態。</param>
-/// <param name="Select">選択してフォーカスを移すノード。移さないなら null。</param>
 internal sealed record FolderTreeKeyPlan(
     bool Handled,
     IReadOnlyList<(FolderTreeNode Node, bool IsExpanded)> Changes,
     FolderTreeNode? Select);
 
-/// <summary>
-/// フォルダーツリーのキー操作の判定（画面に依存しない部分）。
-/// 開閉のキーは、行そのもので変えるものが無ければ親、その親へと順に試す（TreeView でキーが親の項目へ
-/// 伝わっていた動きと同じ）。親を畳んで元の行が隠れても、選択（＝タブの場所）は移さない。
-/// </summary>
 internal static class FolderTreeKeys
 {
     private static readonly FolderTreeKeyPlan NotHandled = new(false, [], null);
 
-    /// <summary>戻る / 進む / 上へ / ホームとして、ウィンドウ側へ流すキー。</summary>
     public static bool PassesToWindow(Key key, KeyModifiers modifiers)
         => modifiers.HasFlag(KeyModifiers.Alt) && key is Key.Left or Key.Right or Key.Up or Key.Home;
 
-    /// <summary>行や行の中で処理されなかったキーを、ListBox の標準処理へ渡すか。標準の移動は左右キーや
-    /// Alt 付きの方向キーも消費して選択し直すので渡さない。行の上下キーは、端で処理しなかった分も渡さない。</summary>
     public static bool PassesToList(Key key, KeyModifiers modifiers, bool fromRow)
     {
         var isAltNavigation = modifiers.HasFlag(KeyModifiers.Alt) && (key == Key.Down || PassesToWindow(key, modifiers));
@@ -77,10 +64,6 @@ internal static class FolderTreeKeys
         };
     }
 
-    /// <summary><paramref name="index"/> の行で <paramref name="command"/> を実行する内容を決める。
-    /// ページ移動は表示範囲が要るので <see cref="PageTarget"/> を使う。</summary>
-    /// <param name="rows">表示中の行（<see cref="FolderTreeNode.Depth"/> 設定済みの深さ優先順）。</param>
-    /// <param name="isExpanded">ノードの現在の展開状態。</param>
     public static FolderTreeKeyPlan Plan(
         IReadOnlyList<FolderTreeNode> rows,
         int index,
@@ -112,8 +95,6 @@ internal static class FolderTreeKeys
         };
     }
 
-    /// <summary><paramref name="before"/> より手前で、深さが <paramref name="depth"/> より小さい最初の行（親の行）。
-    /// 無ければ -1。</summary>
     public static int ParentIndex(IReadOnlyList<FolderTreeNode> rows, int before, int depth)
     {
         var index = before - 1;
@@ -125,12 +106,6 @@ internal static class FolderTreeKeys
         return index;
     }
 
-    /// <summary>
-    /// エクスプローラーと同じページ移動の行き先。表示範囲の端の行より手前にいれば端の行へ、
-    /// 端の行にいれば 1 画面ぶん先へ進む。
-    /// </summary>
-    /// <param name="firstVisible">全体が見えている最初の行（無ければ -1）。</param>
-    /// <param name="lastVisible">全体が見えている最後の行（無ければ -1）。</param>
     public static int PageTarget(int current, int firstVisible, int lastVisible, int count, bool down)
     {
         var page = Math.Max(1, lastVisible - firstVisible);
@@ -148,7 +123,6 @@ internal static class FolderTreeKeys
     private static FolderTreeKeyPlan Change(FolderTreeNode node, bool isExpanded)
         => new(true, [(node, isExpanded)], null);
 
-    /// <summary>行から親へ順に、最初に変更のある行を探して開閉だけを返す。どこにも無ければ null。</summary>
     private static FolderTreeKeyPlan? Climb(
         IReadOnlyList<FolderTreeNode> rows,
         int index,
@@ -166,7 +140,6 @@ internal static class FolderTreeKeys
         return null;
     }
 
-    /// <summary>読み込み済みの部分木のうち、子を持ち展開状態が <paramref name="expand"/> と違うノードを親から順に返す。</summary>
     private static List<(FolderTreeNode Node, bool IsExpanded)> SubtreeChanges(
         FolderTreeNode root,
         bool expand,

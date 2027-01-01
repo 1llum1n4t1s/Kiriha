@@ -14,24 +14,16 @@ using Kiriha.Models;
 
 namespace Kiriha.Controls;
 
-/// <summary><see cref="FolderTreeList.IconRequested"/> の対象ノード。</summary>
 public sealed class FolderTreeNodeEventArgs(FolderTreeNode node) : EventArgs
 {
     public FolderTreeNode Node { get; } = node;
 }
 
-/// <summary>
-/// 表示中のノードを 1 本に並べた一覧（<c>ViewModels.FolderTreeRows</c>）を、仮想化したツリーとして表示する。
-/// 開閉はノードの <see cref="FolderTreeNode.IsExpanded"/> を書き換えるだけで、行の増減は一覧側が行う。
-/// 行の中身はデータテンプレートで与え、当たる部品には FolderTreeRowText などの行の部品を使う（読み上げのため）。
-/// </summary>
 public sealed class FolderTreeList : ListBox
 {
     public static readonly StyledProperty<int> IconGenerationProperty =
         AvaloniaProperty.Register<FolderTreeList, int>(nameof(IconGeneration));
 
-    /// <summary>ノードの読み上げの部品が所有者にする、画面上の大きさ 0 のコントロール（画面座標への変換に要る）。
-    /// 大きさが変わると全ノードが通知を出すので、左上に固定する。</summary>
     private readonly Control _peerAnchor = new()
     {
         Width = 0,
@@ -41,7 +33,6 @@ public sealed class FolderTreeList : ListBox
         IsHitTestVisible = false,
     };
 
-    /// <summary>最後にキーボードフォーカスを持った行（入力行を含む）。画面外へ出ても回収させない。</summary>
     private FolderTreeRow? _focusedRow;
     private FolderTreeAutomation? _automation;
     private bool _isRestorePosted;
@@ -71,35 +62,26 @@ public sealed class FolderTreeList : ListBox
         };
     }
 
-    /// <summary>行が追加されたあとと一覧が表示されたときに、まとめて 1 回発生する。画面側は
-    /// 保持している選択を <see cref="RestoreSelection"/> で戻す。</summary>
     public event EventHandler? SelectionRestoreRequested;
 
-    /// <summary>行が実体化・再利用されたときと <see cref="IconGeneration"/> が変わったときに、
-    /// そのノードのアイコンを要求する。</summary>
     public event EventHandler<FolderTreeNodeEventArgs>? IconRequested;
 
-    /// <summary>アイコンの世代。変わると実体化中の全行で <see cref="IconRequested"/> を呼び直す。</summary>
     public int IconGeneration
     {
         get => GetValue(IconGenerationProperty);
         set => SetValue(IconGenerationProperty, value);
     }
 
-    /// <summary>テーマは ListBox のものを使う。型の選択子は StyleKey で一致するので、ツリー固有の見た目は
-    /// <c>ListBox.foldertree</c> で指定する。</summary>
     protected override Type StyleKeyOverride => typeof(ListBox);
 
     internal FolderTreeAutomation Automation => _automation ??= new FolderTreeAutomation(this, _peerAnchor);
 
-    /// <summary>ノードの行を見える位置へスクロールしてキーボードフォーカスを移す（選択は変えない）。</summary>
     public void FocusNode(FolderTreeNode node, NavigationMethod method = NavigationMethod.Unspecified)
     {
         ScrollIntoView(node);
         ContainerFromItem(node)?.Focus(method);
     }
 
-    /// <summary>消えていた選択を戻す。表示範囲は動かさない。</summary>
     internal void RestoreSelection(FolderTreeNode node)
     {
         _isRestoringSelection = true;
@@ -113,7 +95,6 @@ public sealed class FolderTreeList : ListBox
         }
     }
 
-    /// <summary>行にフォーカスがあるときのキー操作。処理したキーだけを消費する。</summary>
     internal void HandleRowKey(FolderTreeRow row, KeyEventArgs e)
     {
         var command = FolderTreeKeys.Resolve(e.Key, e.KeyModifiers);
@@ -135,7 +116,6 @@ public sealed class FolderTreeList : ListBox
         Apply(plan);
     }
 
-    /// <summary>実体化中の行のノードの状態が変わったことを読み上げ側へ反映する。</summary>
     internal void NotifyNodeChanged(FolderTreeNode node) => _automation?.NodeChanged(node);
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -146,7 +126,6 @@ public sealed class FolderTreeList : ListBox
         }
     }
 
-    /// <summary>Enter は開閉に使い、行の選択のきっかけにしない。</summary>
     protected override bool ShouldTriggerSelection(Visual selectable, KeyEventArgs eventArgs)
         => eventArgs.Key != Key.Enter && base.ShouldTriggerSelection(selectable, eventArgs);
 
@@ -233,7 +212,6 @@ public sealed class FolderTreeList : ListBox
         PostSelectionRestore();
     }
 
-    /// <summary>フォーカスのあった行が無くなったあと、Tab の戻り先を選択行にする。</summary>
     private void ResetTabStop()
     {
         if (_focusedRow is null)
@@ -342,11 +320,6 @@ public sealed class FolderTreeList : ListBox
     }
 }
 
-/// <summary>
-/// 実体化した行の最大幅を保ち、縦スクロール中に横幅が縮まないようにする。
-/// 行が減る・入れ替わるときは作り直す。
-/// 行をスクロール位置の基準にせず、TreeView と同じく上の行が増減しても位置を動かさない。
-/// </summary>
 public sealed class FolderTreePanel : VirtualizingStackPanel
 {
     private double _maxWidth;

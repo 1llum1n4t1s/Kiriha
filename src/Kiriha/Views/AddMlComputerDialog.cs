@@ -10,10 +10,6 @@ using Kiriha.Services;
 
 namespace Kiriha.Views;
 
-/// <summary>
-/// 超解像の演算を任せる PC を登録するダイアログ。同じネットワークの PC を一覧に出し、選ぶか名前を入力して接続し、
-/// 相手と同じ番号が出ていることを確かめてもらう。登録できたら <see cref="RemoteMlPeer"/>、やめたら null を返す。
-/// </summary>
 internal sealed class AddMlComputerDialog : ThemedDialogWindow
 {
     private readonly CancellationTokenSource _closed = new();

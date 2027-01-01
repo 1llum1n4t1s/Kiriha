@@ -3,10 +3,6 @@ using Kiriha.Services;
 
 namespace Kiriha.ViewModels;
 
-/// <summary>
-/// 動画の高画質化のボタン。変換は長く続くので、タブやビューアーを閉じても止めず、アプリ全体で 1 件だけ進める。
-/// ギャラリーとビューアーは同じものを表示し、進行中に押すと中止する。
-/// </summary>
 internal sealed partial class VideoEnhanceViewModel : EnhanceViewModel
 {
     public static VideoEnhanceViewModel Shared { get; } = new();
@@ -15,22 +11,16 @@ internal sealed partial class VideoEnhanceViewModel : EnhanceViewModel
     private VideoEnhanceProgress? _progress;
     private string _name = "";
 
-    /// <summary>対象をアニメ・イラストとして扱うか。設定から渡す。</summary>
     public bool Anime { get; set; }
 
-    /// <summary>H.265 の MP4 で保存するか。違えば FFV1 の MKV。設定から渡す。</summary>
     public bool Mp4 { get; set; } = true;
 
-    /// <summary>先にノイズを除く強さ。設定から渡す。</summary>
     internal MlDenoise Denoise { get; set; }
 
-    /// <summary>題名と本文を出して、続けてよいか尋ねる。画面側が設定する。</summary>
     internal Func<string, string, Task<bool>>? ConfirmRequested { get; set; }
 
-    /// <summary>題名と本文を出して、先に縮小する大きさ（1080 か 720）を選んでもらう。取りやめたら 0。画面側が設定する。</summary>
     internal Func<string, string, Task<int>>? ShrinkRequested { get; set; }
 
-    /// <summary>題名と本文を知らせる。失敗と完了は何時間も後になるので、消えない形で出す。</summary>
     internal Func<string, string, Task>? NoticeRequested { get; set; }
 
     public override string ButtonText => !IsBusy
@@ -74,13 +64,10 @@ internal sealed partial class VideoEnhanceViewModel : EnhanceViewModel
         _ => LocalizationService.Text("Text.VideoEnhance.Processing", _name, ShownFraction),
     };
 
-    /// <summary>進行中の処理へ中止を伝えたか。</summary>
     internal bool IsCancelRequested => _cancellation?.IsCancellationRequested ?? false;
 
-    /// <summary>進行中なら中止する。確認の表示中や準備中も含む。</summary>
     public override void Cancel() => _cancellation?.Cancel();
 
-    /// <summary>止まっていれば <paramref name="path"/> の変換を始め、進行中なら中止する。</summary>
     [RelayCommand(AllowConcurrentExecutions = true)]
     private async Task ToggleAsync(string? path)
     {
@@ -161,7 +148,6 @@ internal sealed partial class VideoEnhanceViewModel : EnhanceViewModel
         if (notice is not null && NoticeRequested is { } show) await show(title, notice);
     }
 
-    /// <summary>設定に従って、別の PC かこの PC で変換する。確認で取りやめたら null。</summary>
     private async Task<VideoEnhanceResult?> RunAsync(string path, VideoEnhanceOptions options, string title, Func<string, string, Task<bool>> confirm,
         IProgress<VideoEnhanceProgress> progress, CancellationToken cancellationToken)
     {
@@ -177,7 +163,6 @@ internal sealed partial class VideoEnhanceViewModel : EnhanceViewModel
         }
     }
 
-    /// <summary>この PC で変換する。確認で取りやめたら null。</summary>
     private async Task<VideoEnhanceResult?> RunLocalAsync(string path, VideoEnhanceOptions options, string title, Func<string, string, Task<bool>> confirm,
         IProgress<VideoEnhanceProgress> progress, CancellationToken cancellationToken, string prefix = "")
     {
@@ -198,10 +183,6 @@ internal sealed partial class VideoEnhanceViewModel : EnhanceViewModel
         return await VideoEnhanceService.RunAsync(plan, GalleryMlService.MemoryMode, progress, cancellationToken);
     }
 
-    /// <summary>
-    /// 別の PC に任せる。確認で取りやめたら null。送るのに時間がかかるので、確認は送る前に済ませ、
-    /// 送った後は、除く音声や空き容量の不足が分かったときだけ尋ねる。
-    /// </summary>
     private static async Task<VideoEnhanceResult?> RunRemoteAsync(string path, RemoteMlPeer remote, VideoEnhanceOptions options, string title,
         Func<string, string, Task<bool>> confirm, IProgress<VideoEnhanceProgress> progress, CancellationToken cancellationToken)
     {
@@ -217,7 +198,6 @@ internal sealed partial class VideoEnhanceViewModel : EnhanceViewModel
         return await VideoEnhanceService.ReceiveAsync(path, job, progress, cancellationToken);
     }
 
-    /// <summary>動画の種類。ノイズを除くなら、次の行に強さも続ける。</summary>
     private static string KindText(bool anime, MlDenoise denoise)
     {
         var text = LocalizationService.Text(anime ? "Text.Settings.VideoKind.Anime" : "Text.Settings.VideoKind.General");
@@ -225,12 +205,9 @@ internal sealed partial class VideoEnhanceViewModel : EnhanceViewModel
             : text + "\n" + LocalizationService.Text("Text.VideoEnhance.Denoise", LocalizationService.Text($"Text.Settings.VideoDenoise.{denoise}"));
     }
 
-    /// <summary>保存の形式と、再生できるプレーヤーの説明。</summary>
     private static string SaveText(bool mp4)
         => LocalizationService.Text(mp4 ? "Text.VideoEnhance.SaveMp4" : "Text.VideoEnhance.SaveLossless");
 
-    /// <summary>始める前に、できるものと必要な容量を示す文。</summary>
-    /// <param name="fullComputer">空き容量が足りなくなる見込みの、任せる PC の名前。</param>
     internal static string Describe(string path, VideoEnhanceSummary summary, bool anime, long freeBytes, string? fullComputer = null)
     {
         var text = LocalizationService.Text("Text.VideoEnhance.Confirm", Path.GetFileName(path), summary.Size, summary.OutputSize,

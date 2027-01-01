@@ -6,13 +6,8 @@ using static Kiriha.Tests.TestPng;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// PNG の無劣化回転（画素の並べ替え＋再エンコード）の回帰テスト。
-/// 「4 回回すと元の画素へ完全に戻る」ことを軸に、寸法・補助チャンク・非対応形式の扱いを確認する。
-/// </summary>
 public class PngRotationTests
 {
-    /// <summary>PNG を読み戻して (幅, 高さ, 画素) を取り出す。テスト側の独立した検証用デコーダー。</summary>
     private static (int Width, int Height, uint[] Pixels) Decode(byte[] png)
     {
         var position = 8;
@@ -86,7 +81,6 @@ public class PngRotationTests
         return a <= b && a <= c ? left : b <= c ? up : upLeft;
     }
 
-    /// <summary>座標がそのまま値になる画素（並べ替えの誤りを見逃さないため）。</summary>
     private static uint Coordinate(int x, int y) => (uint)(((x + 1) << 24) | ((y + 1) << 16) | 0x00A0FF);
 
     [Theory]
@@ -155,7 +149,6 @@ public class PngRotationTests
         Assert.Equal(1, rotated[index + 8]);
     }
 
-    /// <summary>チャンク種別を探して、そのデータ部の開始位置を返す。</summary>
     private static int IndexOfChunk(byte[] png, string type)
     {
         var position = 8;
@@ -222,7 +215,6 @@ public class PngRotationTests
 
     private static readonly byte[] PngSignature = [0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A];
 
-    /// <summary>1 行をフィルター種別 <paramref name="type"/> で符号化する（テスト側の独立実装）。</summary>
     private static byte[] FilterRow(int type, byte[] row, byte[] previous, int bytesPerPixel)
     {
         var result = new byte[row.Length + 1];
@@ -246,7 +238,6 @@ public class PngRotationTests
         return result;
     }
 
-    /// <summary>画素バイト列（行ごと）とフィルター種別の並びから、任意の形式の PNG を組み立てる。</summary>
     private static byte[] BuildRawPng(int width, int height, int colorType, int bitDepth, int bytesPerPixel,
         byte[] pixels, Func<int, int> filterOf, int idatChunks = 1, byte[]? plte = null)
     {
@@ -291,7 +282,6 @@ public class PngRotationTests
         return output.ToArray();
     }
 
-    /// <summary>任意形式の PNG から画素バイト列を取り出す（インターレースなし・全フィルター対応）。</summary>
     private static (int Width, int Height, byte[] Pixels) DecodeRaw(byte[] png, int bytesPerPixel)
     {
         var position = 8;
@@ -346,7 +336,6 @@ public class PngRotationTests
         return (width, height, pixels);
     }
 
-    /// <summary>画素バイト列を時計回りに 90 度回した期待値（手書きの対応式）。</summary>
     private static byte[] ExpectedClockwise(byte[] pixels, int width, int height, int bytesPerPixel)
     {
         var result = new byte[pixels.Length];
@@ -362,7 +351,6 @@ public class PngRotationTests
         return result;
     }
 
-    /// <summary>画素ごとに異なる値を持つ決定的なバイト列。</summary>
     private static byte[] Pattern(int length) =>
         Enumerable.Range(0, length).Select(i => (byte)((i * 37) + 11)).ToArray();
 
@@ -652,5 +640,13 @@ public class PngRotationTests
         var (width, height, decoded) = DecodeRaw(File.ReadAllBytes(path), 4);
         Assert.Equal((3, 2), (width, height));
         Assert.Equal(ExpectedClockwise(ExpectedClockwise(pixels, 3, 2, 4), 2, 3, 4), decoded);
+    }
+
+    [Fact]
+    public void TryRotateBytes_未知のフィルターが付いた行があれば断る()
+    {
+        var png = BuildRawPng(2, 2, 6, 8, 4, Pattern(16), _ => 5);
+
+        Assert.False(PngRotationService.TryRotateBytes(png, clockwise: true, out _));
     }
 }

@@ -3,7 +3,6 @@ using System.Text;
 
 namespace Kiriha.Services;
 
-/// <summary>セットアップの成否をまたいで旧データを保持し、成功後にだけ新しい保存先へ補完する。</summary>
 internal static class SetupUserDataBackup
 {
     private const string CompleteMarker = "legacy-migration-complete.txt";
@@ -27,6 +26,10 @@ internal static class SetupUserDataBackup
 
     internal static void Prepare(string localAppData)
     {
+        if (StorageLayout.HasSeparateBackups(localAppData))
+            throw StartupErrorReporter.Tag(new IOException("旧・新の複数のセットアップ保全先があります。両方のデータを確認してください。"),
+                "Text.Startup.Detail.DuplicateData",
+                Path.Combine(localAppData, "Kiriha.SetupData") + "\n" + Path.Combine(StorageLayout.Root(localAppData), "SetupData"));
         var root = GetBackupRoot(localAppData);
         WithStorageLock(localAppData, root, () =>
         {

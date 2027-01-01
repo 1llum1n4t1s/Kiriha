@@ -1,28 +1,22 @@
 namespace Kiriha.Services;
 
-/// <summary>アプリ全体で記録するファイル操作履歴の種別。</summary>
 internal enum FileHistoryOperationKind
 {
-    /// <summary>現在はごみ箱にあり、元に戻すと復元する項目。</summary>
     Deleted,
 
-    /// <summary>現在はファイルシステムにあり、元に戻すとごみ箱へ送る項目。</summary>
     Created,
 
-    /// <summary>現在のパスと元のパスの間を移動する項目（名前変更を含む）。</summary>
     Moved,
 }
 
-/// <summary>
-/// 元に戻す / やり直す 1 回分の操作。要求時のパスではなく Shell が完了通知で返した実パスを持つため、
-/// 名前衝突時の自動改名・部分成功・ごみ箱内の同名項目を取り違えない。
-/// </summary>
 internal sealed record FileHistoryEntry(
     FileHistoryOperationKind Kind,
     IReadOnlyList<RecycledItem> RecycledItems,
     IReadOnlyList<string> CreatedPaths,
     IReadOnlyList<FileOperationTransfer> Transfers)
 {
+    public long Sequence { get; init; }
+
     public int ItemCount => Kind switch
     {
         FileHistoryOperationKind.Deleted => RecycledItems.Count,
@@ -41,25 +35,20 @@ internal sealed record FileHistoryEntry(
         => new(FileHistoryOperationKind.Moved, [], [], transfers.ToArray());
 }
 
-/// <summary>
-/// Undo / Redo 実行中に別の利用者操作が完了したかを照合するための履歴取り出し記録。
-/// 非同期の Shell 操作が終わるまでに新しい操作が積まれた場合、古い Redo を復活させない。
-/// </summary>
-internal sealed record FileHistoryTransaction(FileHistoryEntry Entry, long NewOperationVersion);
+internal sealed record FileHistoryTransaction(FileHistoryEntry Entry, long NewOperationVersion, long ForgottenVersion, long Sequence);
 
-/// <summary>
-/// Ctrl+Z / Ctrl+Y 用の操作履歴。ウィンドウやタブではなくアプリ全体で 1 本持つため、
-/// どこから実行したファイル操作でも直後のショートカットで同じ順序に戻せる。
-/// </summary>
+internal sealed record FileHistoryMark(long Sequence, long ForgottenVersion);
+
 internal static class FileUndoService
 {
-    /// <summary>積みっぱなしでメモリを食わないよう、エクスプローラー同様に履歴数を制限する。</summary>
     private const int Capacity = 32;
 
     private static readonly List<FileHistoryEntry> UndoEntries = [];
     private static readonly List<FileHistoryEntry> RedoEntries = [];
     private static readonly Lock Gate = new();
     private static long NewOperationVersion;
+    private static long ForgottenVersion;
+    private static long LastSequence;
 
     public static bool CanUndo
     {
@@ -83,7 +72,6 @@ internal static class FileUndoService
         }
     }
 
-    /// <summary>ごみ箱へ移した実項目を履歴へ追加する。</summary>
     public static void RecordDeleted(IReadOnlyList<RecycledItem> recycled)
     {
         if (recycled.Count > 0)
@@ -92,21 +80,50 @@ internal static class FileUndoService
         }
     }
 
-    /// <summary>コピー・移動で完了した実項目を、その操作に対応する履歴へ追加する。</summary>
-    public static void RecordCompletedTransfers(IReadOnlyList<FileOperationTransfer> transfers, bool move)
+    public static void RecordCompletedTransfers(
+        IReadOnlyList<FileOperationTransfer> transfers, bool move, FileHistoryMark? started = null)
     {
-        if (move)
+        transfers = [.. transfers.Where(transfer =>
+            !WindowsPathIdentity.Instance.Equals(transfer.SourcePath, transfer.DestinationPath))];
+        if (transfers.Count == 0)
         {
-            RecordMoved(transfers);
+            return;
         }
-        else
+
+        lock (Gate)
         {
-            RecordCreated(transfers.Select(transfer => transfer.DestinationPath).ToArray());
+            if (started is not null && started.ForgottenVersion != ForgottenVersion)
+            {
+                ClearEntries();
+                return;
+            }
+
+            if (transfers.Any(transfer => !transfer.Undoable))
+            {
+                ClearEntries();
+            }
+
+            if (move)
+            {
+                RecordMoved(transfers, started);
+            }
+            else
+            {
+                RecordCreated(
+                    [.. transfers.Where(transfer => transfer.Undoable).Select(transfer => transfer.DestinationPath)], started);
+            }
         }
     }
 
-    /// <summary>新規作成・コピーで新たに生まれた実パスを履歴へ追加する。</summary>
-    public static void RecordCreated(IReadOnlyList<string> paths)
+    public static FileHistoryMark MarkStart()
+    {
+        lock (Gate)
+        {
+            return new FileHistoryMark(++LastSequence, ForgottenVersion);
+        }
+    }
+
+    public static void RecordCreated(IReadOnlyList<string> paths, FileHistoryMark? started = null)
     {
         var distinct = paths
             .Where(path => path.Length > 0)
@@ -114,12 +131,11 @@ internal static class FileUndoService
             .ToArray();
         if (distinct.Length > 0)
         {
-            RecordNew(FileHistoryEntry.Created(distinct));
+            RecordNew(FileHistoryEntry.Created(distinct), started);
         }
     }
 
-    /// <summary>移動・名前変更の実際の前後パスを履歴へ追加する。</summary>
-    public static void RecordMoved(IReadOnlyList<FileOperationTransfer> transfers)
+    public static void RecordMoved(IReadOnlyList<FileOperationTransfer> transfers, FileHistoryMark? started = null)
     {
         var distinct = transfers
             .Where(transfer => transfer.Undoable && transfer.SourcePath.Length > 0 && transfer.DestinationPath.Length > 0)
@@ -127,11 +143,10 @@ internal static class FileUndoService
             .ToArray();
         if (distinct.Length > 0)
         {
-            RecordNew(FileHistoryEntry.Moved(distinct));
+            RecordNew(FileHistoryEntry.Moved(distinct), started);
         }
     }
 
-    /// <summary>新規フォルダー・新規ファイルの名前入力をキャンセルして実体を消したとき、その作成履歴も取り除く。</summary>
     public static void ForgetCreatedPath(string path)
     {
         lock (Gate)
@@ -141,44 +156,107 @@ internal static class FileUndoService
         }
     }
 
-    /// <summary>Undo スタックの最新項目を処理中として取り出す。</summary>
+    public static void Clear()
+    {
+        lock (Gate)
+        {
+            ClearEntries();
+        }
+    }
+
+    public static void ClearKeeping(FileHistoryTransaction transaction, FileHistoryEntry? counterpart, bool undo)
+    {
+        lock (Gate)
+        {
+            var interrupted = transaction.ForgottenVersion != ForgottenVersion
+                || transaction.NewOperationVersion != NewOperationVersion;
+            ClearEntries();
+            if (!interrupted && counterpart is not null && counterpart.ItemCount > 0)
+            {
+                if (undo)
+                {
+                    PushRedo(counterpart);
+                }
+                else
+                {
+                    InsertUndo(counterpart, transaction.Sequence);
+                }
+            }
+        }
+    }
+
+    private static void ClearEntries()
+    {
+        UndoEntries.Clear();
+        RedoEntries.Clear();
+        ForgottenVersion++;
+    }
+
     public static FileHistoryTransaction? TakeUndo()
         => Take(UndoEntries);
 
-    /// <summary>Redo スタックの最新項目を処理中として取り出す。</summary>
     public static FileHistoryTransaction? TakeRedo()
         => Take(RedoEntries);
 
-    /// <summary>
-    /// Undo の結果を履歴へ反映する。部分成功時は未処理分を Undo 側に、成功分だけを Redo 側に残し、
-    /// 既に戻せた項目を次回 Ctrl+Z で再実行しない。
-    /// </summary>
     public static void CompleteUndo(
         FileHistoryTransaction transaction,
         FileHistoryEntry? remainingUndo,
         FileHistoryEntry? redo)
-        => Complete(
-            UndoEntries,
-            transaction.NewOperationVersion,
-            remainingUndo,
-            RedoEntries,
-            redo,
-            keepRemainingAfterNewOperation: true);
+    {
+        lock (Gate)
+        {
+            if (!TryContinue(transaction))
+            {
+                return;
+            }
 
-    /// <summary>Redo の結果を Undo / Redo スタックへ反映する。</summary>
+            if (remainingUndo is { ItemCount: > 0 })
+            {
+                InsertUndo(remainingUndo, transaction.Entry.Sequence);
+            }
+
+            if (transaction.NewOperationVersion == NewOperationVersion && redo is { ItemCount: > 0 })
+            {
+                PushRedo(redo);
+            }
+        }
+    }
+
     public static void CompleteRedo(
         FileHistoryTransaction transaction,
         FileHistoryEntry? remainingRedo,
         FileHistoryEntry? undo)
-        => Complete(
-            RedoEntries,
-            transaction.NewOperationVersion,
-            remainingRedo,
-            UndoEntries,
-            undo,
-            keepRemainingAfterNewOperation: false);
+    {
+        lock (Gate)
+        {
+            if (!TryContinue(transaction))
+            {
+                return;
+            }
 
-    /// <summary>テストの開始状態を安定させるため履歴を空にする。</summary>
+            if (transaction.NewOperationVersion != NewOperationVersion)
+            {
+                if (undo is { ItemCount: > 0 })
+                {
+                    UndoEntries.RemoveAll(entry => entry.Sequence < transaction.Sequence);
+                    ForgottenVersion++;
+                }
+
+                return;
+            }
+
+            if (remainingRedo is { ItemCount: > 0 })
+            {
+                PushRedo(remainingRedo);
+            }
+
+            if (undo is { ItemCount: > 0 })
+            {
+                InsertUndo(undo, transaction.Sequence);
+            }
+        }
+    }
+
     internal static void ClearForTests()
     {
         lock (Gate)
@@ -189,11 +267,11 @@ internal static class FileUndoService
         }
     }
 
-    private static void RecordNew(FileHistoryEntry entry)
+    private static void RecordNew(FileHistoryEntry entry, FileHistoryMark? started = null)
     {
         lock (Gate)
         {
-            Push(UndoEntries, entry);
+            InsertUndo(entry, started?.Sequence ?? ++LastSequence);
             RedoEntries.Clear();
             NewOperationVersion++;
         }
@@ -210,50 +288,33 @@ internal static class FileUndoService
 
             var entry = entries[^1];
             entries.RemoveAt(entries.Count - 1);
-            return new FileHistoryTransaction(entry, NewOperationVersion);
+            return new FileHistoryTransaction(entry, NewOperationVersion, ForgottenVersion, ++LastSequence);
         }
     }
 
-    private static void Complete(
-        List<FileHistoryEntry> source,
-        long expectedNewOperationVersion,
-        FileHistoryEntry? remainingSource,
-        List<FileHistoryEntry> destination,
-        FileHistoryEntry? completedDestination,
-        bool keepRemainingAfterNewOperation)
+    private static bool TryContinue(FileHistoryTransaction transaction)
     {
-        lock (Gate)
+        if (transaction.ForgottenVersion == ForgottenVersion)
         {
-            if (expectedNewOperationVersion != NewOperationVersion)
-            {
-                if (keepRemainingAfterNewOperation && remainingSource is not null && remainingSource.ItemCount > 0)
-                {
-                    var newEntries = Math.Min(
-                        (ulong)source.Count,
-                        (ulong)(NewOperationVersion - expectedNewOperationVersion));
-                    source.Insert(source.Count - (int)newEntries, remainingSource);
-                    TrimToCapacity(source);
-                }
-
-                return;
-            }
-
-            if (remainingSource is not null && remainingSource.ItemCount > 0)
-            {
-                Push(source, remainingSource);
-            }
-
-            if (completedDestination is not null && completedDestination.ItemCount > 0)
-            {
-                Push(destination, completedDestination);
-            }
+            return true;
         }
+
+        ClearEntries();
+        return false;
     }
 
-    private static void Push(List<FileHistoryEntry> entries, FileHistoryEntry entry)
+    private static void PushRedo(FileHistoryEntry entry)
     {
-        entries.Add(entry);
-        TrimToCapacity(entries);
+        RedoEntries.Add(entry);
+        TrimToCapacity(RedoEntries);
+    }
+
+    private static void InsertUndo(FileHistoryEntry entry, long sequence)
+    {
+        UndoEntries.Insert(
+            UndoEntries.FindLastIndex(other => other.Sequence <= sequence) + 1,
+            entry with { Sequence = sequence });
+        TrimToCapacity(UndoEntries);
     }
 
     private static void TrimToCapacity(List<FileHistoryEntry> entries)
@@ -288,7 +349,7 @@ internal static class FileUndoService
             }
             else
             {
-                entries[i] = FileHistoryEntry.Created(remaining);
+                entries[i] = entry with { CreatedPaths = remaining };
             }
         }
     }

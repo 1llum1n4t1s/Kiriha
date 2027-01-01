@@ -3,55 +3,25 @@ using System.Runtime.InteropServices.Marshalling;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// シェルコンテキストメニューの末尾へ足すアプリ独自の項目。
-/// シェル側の verb ではないので、選択時は <see cref="Invoke"/> をそのまま呼ぶ。
-/// </summary>
-/// <param name="Text">メニューに出す表示名（ローカライズ済みの文字列。「&amp;」はアクセスキーとして解釈される）。</param>
-/// <param name="Invoke">選択されたときに実行する処理。<see cref="Children"/> を持つ項目では呼ばれない。</param>
-/// <param name="StockIconId">項目の左に出すシェル標準アイコン（SIID_*）。</param>
 internal sealed record ShellMenuExtraItem(string Text, Action Invoke, uint StockIconId)
 {
-    /// <summary>区切り線。<see cref="Children"/> の中の区切りに使う。</summary>
     public static ShellMenuExtraItem Separator { get; } = new(string.Empty, static () => { }, 0) { IsSeparator = true };
 
-    /// <summary>
-    /// この項目が肩代わりするシェル verb。同じ機能が 2 行並ばないよう、メニューから取り除く。
-    /// 判定は表示名ではなく正規 verb 名で行う（表示名は Windows の UI 言語で変わる）。
-    /// </summary>
     public IReadOnlyCollection<string> ReplacesShellVerbs { get; init; } = [];
 
-    /// <summary>子の項目。1 件以上あればサブメニューとして出す。</summary>
     public IReadOnlyList<ShellMenuExtraItem> Children { get; init; } = [];
 
-    /// <summary>
-    /// 先頭ドット付きの拡張子（例: ".md"）。指定すると、その拡張子に登録された Windows のアイコンを使い、
-    /// 取れなかったときだけ <see cref="StockIconId"/> へ戻す。
-    /// </summary>
     public string? IconExtension { get; init; }
 
-    /// <summary>
-    /// アイコン用の Segoe Fluent Icons の字形。指定すると <see cref="GlyphColor"/> で描いた字形を使い、
-    /// 描けなかったときだけ <see cref="StockIconId"/> へ戻す。シェルの標準アイコンに合う色付きの絵が無い項目
-    /// （「新規ファイル作成」）を、ツールバーと同じ絵で出すために使う。
-    /// </summary>
     public string? Glyph { get; init; }
 
-    /// <summary><see cref="Glyph"/> の色（0xRRGGBB）。</summary>
     public uint GlyphColor { get; init; }
 
-    /// <summary>選べる状態か。false なら灰色で出す。</summary>
     public bool IsEnabled { get; init; } = true;
 
-    /// <summary>区切り線か。</summary>
     public bool IsSeparator { get; init; }
 }
 
-/// <summary>
-/// Windows 標準のシェルコンテキストメニュー（IContextMenu）を表示する。
-/// Windows 11 の新デザインメニューは Explorer 内部実装で公開 API が無いため、
-/// 機能同一の OS 標準メニュー（「その他のオプションを確認」相当）を使用する。
-/// </summary>
 internal static partial class ShellContextMenuService
 {
     private static readonly Guid IidIShellFolder = new("000214E6-0000-0000-C000-000000000046");
@@ -75,7 +45,6 @@ internal static partial class ShellContextMenuService
     private const uint MiimFType = 0x0100;
     private const uint MftSeparator = 0x0800;
 
-    /// <summary>Windows の「新規作成」サブメニューの正規 verb（実測）。Kiriha の「新規ファイル作成」と重なるので落とす。</summary>
     public const string NewMenuVerb = "New";
 
     private const uint FileAttributeNormal = 0x0080;
@@ -87,30 +56,21 @@ internal static partial class ShellContextMenuService
     private const int SmCySmIcon = 50;
     private const uint DiNormal = 0x0003;
 
-    /// <summary>SIID_FOLDER。エクスプローラーと同じ標準のフォルダーアイコン。</summary>
     public const uint StockIconFolder = 3;
     private const uint ShgsiIcon = 0x0000_0100;
     private const uint ShgsiSmallIcon = 0x0000_0001;
 
-    /// <summary>アプリ独自項目のコマンド ID。シェル項目は 1〜0x7FFF を使うので、その外側を割り当てる。</summary>
     internal const int ExtraItemCommandId = 0x8000;
 
-    /// <summary>CMIC_MASK_UNICODE。立てると *W フィールドが使われる。</summary>
     private const uint CmicMaskUnicode = 0x0000_4000;
 
-    /// <summary>Shell の機能へ渡せなかった項目を知らせる先。第 2 引数は認証の拒否のエラー番号（拒否でなければ 0）。</summary>
     internal static Action<IReadOnlyList<string>, int>? ReportProblem { get; set; }
 
-    /// <summary>解析名の解決。テストが認証の拒否を起こすためだけに差し替える。</summary>
     internal delegate int ShellPathParser(string path, out nint pidl);
 
-    /// <summary>解析の結果。<paramref name="Pidls"/> は呼び出し側が解放する。認証の拒否なら空。</summary>
     internal sealed record ShellParseResult(
         List<nint> Pidls, List<string> Parsed, List<string> Skipped, int DenialCode);
 
-    /// <summary>
-    /// 複数パスを PIDL にする。別の項目になる名前はその項目だけを飛ばし、認証の拒否は残りを解析せずに打ち切る。
-    /// </summary>
     internal static ShellParseResult ParsePaths(IReadOnlyList<string> paths, ShellPathParser? parse = null)
     {
         parse ??= ParseDisplayName;
@@ -199,13 +159,11 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>Shell の項目やメニューを出せる対象が 1 件でもあるか。共有へは触れない。</summary>
     internal static bool HasShellTarget(IReadOnlyList<string> paths)
         => paths.Count > 0
            && !NetworkAuthenticationError.HasRecentAccessDenial(paths[0])
            && paths.Any(FileOperationService.IsExactPath);
 
-    /// <summary>Shell へ渡した解析名が、書いたとおりの項目を指すか。</summary>
     internal static bool IsExactTarget(string path)
     {
         if (!FileOperationService.IsExactPath(path))
@@ -228,7 +186,6 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>単独の項目を Shell へ渡さなかったことを知らせる。</summary>
     internal static void ReportUnavailable(string path)
     {
         var denial = NetworkAuthenticationError.HasRecentAccessDenial(path) ? ProbeDenial(path) : 0;
@@ -262,20 +219,9 @@ internal static partial class ShellContextMenuService
     [LibraryImport("shell32.dll")]
     private static partial int SHGetNameFromIDList(nint idList, uint nameKind, out nint name);
 
-    /// <summary>表示するシェルメニューに渡す QueryContextMenu フラグを作る。</summary>
     internal static uint CreateQueryContextMenuFlags(bool extendedVerbs)
         => CmfNormal | CmfCanRename | (extendedVerbs ? CmfExtendedVerbs : 0);
 
-    /// <summary>
-    /// lpDirectory（作業ディレクトリ）を渡して IContextMenu.InvokeCommand を実行する。
-    /// これを省くと、起動されるプログラムのカレントディレクトリが Kiriha のプロセスのものになる。
-    /// 「管理者として実行」では昇格した別プロセスとして起動されるため、そのカレントは
-    /// C:\Windows\System32 になり、`ESETUninstaller.exe /force` のように自分と同じフォルダーの
-    /// ファイルを相対参照するバッチが「認識されていません」で失敗する。エクスプローラーは
-    /// 対象フォルダーを lpDirectory として渡しており、それに合わせる。
-    /// </summary>
-    /// <param name="verbName">verb 名。メニュー項目をコマンド ID で実行するときは null。</param>
-    /// <param name="commandId">MAKEINTRESOURCE 相当のコマンド ID（verbName が null のときに使う）。</param>
     internal static unsafe int InvokeCommandInDirectory(
         IContextMenu menu,
         nint hwnd,
@@ -311,8 +257,6 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>シェル実行の作業ディレクトリ。背景は表示中フォルダー自身、項目はその親を使う。
-    /// ドライブ直下などで親が取れない場合はそのパス自身を使う。</summary>
     internal static string? ResolveWorkingDirectory(string path, bool isBackground = false)
     {
         try
@@ -336,10 +280,6 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>
-    /// 指定パスに対してシェル verb を直接実行する（例: "unpinfromhome" = クイックアクセスから外す、
-    /// "pintohome" = クイックアクセスにピン留め）。
-    /// </summary>
     public static bool InvokeVerb(nint hwnd, string path, string verb)
     {
         if (!IsExactTarget(path))
@@ -364,11 +304,9 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>仮想名前空間上の項目を、その絶対 PIDL の親フォルダー経由で実行する。</summary>
     internal static bool InvokeVerbForPidl(nint hwnd, nint pidl, string verb, string pathForLog)
         => InvokeVerbForPidls(hwnd, [pidl], verb, pathForLog);
 
-    /// <summary>同じ親を持つ複数の絶対 PIDL をまとめて対象にし、その親フォルダー経由で verb を実行する。</summary>
     private static bool InvokeVerbForPidls(nint hwnd, IReadOnlyList<nint> pidls, string verb, string pathForLog)
     {
         if (!TryBindContextMenu(hwnd, pidls, isBackground: false, out var folder, out var menu, out _))
@@ -420,11 +358,6 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>
-    /// 指定フォルダーの背景コンテキストメニューにある Shell verb を実行する。
-    /// RDP の FileGroupDescriptorW / FileContents など、パスを持たない仮想ファイルの
-    /// 貼り付けは Explorer と同じ "paste" verb に処理を任せる。
-    /// </summary>
     public static bool InvokeDirectoryBackgroundVerb(nint hwnd, string directoryPath, string verb)
     {
         if (hwnd == 0)
@@ -522,16 +455,9 @@ internal static partial class ShellContextMenuService
     private static void LogVerbFailure(string verb, string path, string step)
         => Logger.Log($"Shell verb \"{verb}\" の実行失敗: {step}, path={path}", LogLevel.Warning);
 
-    /// <summary>指定パスのシェルコンテキストメニューをスクリーン座標 (x, y) に表示する。コマンド実行時 true。</summary>
     public static bool Show(nint hwnd, string path, int x, int y, params ShellMenuExtraItem?[] extraItems)
         => Show(hwnd, [path], x, y, extraItems);
 
-    /// <summary>
-    /// 複数パス（同一フォルダー内の複数選択）のシェルコンテキストメニューを表示する。
-    /// Explorer と同じく、削除・コピー・送る等の verb は選択全体に対して実行される。
-    /// <paramref name="extraItems"/> を渡すと、区切り線を挟んでアプリ独自の項目を末尾に足す
-    /// （渡した順に並ぶ）。null 要素は無視するので、条件付きの項目はそのまま並べてよい。
-    /// </summary>
     public static bool Show(nint hwnd, IReadOnlyList<string> paths, int x, int y, params ShellMenuExtraItem?[] extraItems)
         => Show(
             hwnd,
@@ -544,8 +470,6 @@ internal static partial class ShellContextMenuService
             isBackground: false,
             extraItems);
 
-    /// <summary>実行されたシェル項目の正規 verb を呼び出し側へ返す版。
-    /// Kiriha 独自の追加項目では callback を呼ばない。</summary>
     public static bool Show(
         nint hwnd,
         IReadOnlyList<string> paths,
@@ -715,11 +639,6 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>
-    /// Kiriha 自身が登録したエクスプローラー用の verb（「Kiriha で開く」）をメニューから取り除く。
-    /// 自分の中で自分を開き直す項目は意味が無いため。判定は表示名ではなく正規 verb 名で行う
-    /// （表示名は 17 言語で変わるが、verb 名はレジストリのキー名で固定）。
-    /// </summary>
     private static void RemoveOwnVerbItems(
         IContextMenu menu, nint hmenu, IReadOnlyList<ShellMenuExtraItem> extraItems)
     {
@@ -744,10 +663,6 @@ internal static partial class ShellContextMenuService
         CollapseSeparators(hmenu);
     }
 
-    /// <summary>
-    /// 項目を取り除いた跡に残る、先頭と連続の区切り線を畳む（Win32 のメニューは自動では畳まない）。
-    /// 末尾の区切り線は、この後ろに独自項目を足すので残す。
-    /// </summary>
     internal static unsafe void CollapseSeparators(nint hmenu)
     {
         var previousIsSeparator = true;
@@ -766,22 +681,12 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>
-    /// 位置 <paramref name="position"/> の項目のコマンド ID。サブメニューの項目も含める
-    /// （GetMenuItemID はサブメニューに -1 を返すが、Windows の「新規作成」はサブメニューの項目自体に
-    /// ID と verb "New" を持つ —— 実測で確認）。
-    /// </summary>
     private static unsafe int GetCommandIdAt(nint hmenu, int position)
     {
         var info = new MenuItemInfoW { Size = (uint)sizeof(MenuItemInfoW), Mask = MiimId };
         return GetMenuItemInfo(hmenu, (uint)position, true, ref info) ? (int)info.Id : 0;
     }
 
-    /// <summary>
-    /// アプリ独自の項目を <paramref name="hmenu"/> の末尾へ足す。子を持つ項目はサブメニューにする（再帰）。
-    /// 選べる項目には <c>ExtraItemCommandId + actions の添字</c> をコマンド ID として割り当てる。
-    /// </summary>
-    /// <param name="bitmaps">作成したアイコンの HBITMAP。メニューを破棄した後に呼び出し側が解放する。</param>
     internal static void AppendExtraItems(
         nint hmenu, IReadOnlyList<ShellMenuExtraItem> items, List<Action> actions, List<nint> bitmaps)
     {
@@ -824,11 +729,6 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>
-    /// 位置 <paramref name="position"/> のメニュー項目の左へアイコンを付ける。戻り値は作成した HBITMAP
-    /// （メニューを破棄した後に <c>DeleteObject</c> する。0 なら付けられなかった）。
-    /// </summary>
-    /// <remarks>サブメニューの項目はコマンド ID を持たないので、位置で指定する。</remarks>
     private static unsafe nint SetMenuItemIcon(nint hmenu, int position, ShellMenuExtraItem item)
     {
         var bitmap = item.Glyph is { Length: > 0 } glyph ? CreateGlyphBitmap(glyph, item.GlyphColor) : 0;
@@ -862,7 +762,6 @@ internal static partial class ShellContextMenuService
         return bitmap;
     }
 
-    /// <summary>シェルの標準アイコンを、メニューが扱える 32bpp のビットマップへ描き起こす。</summary>
     private static unsafe nint CreateStockIconBitmap(uint stockIconId)
     {
         var icon = new ShStockIconInfo { Size = (uint)sizeof(ShStockIconInfo) };
@@ -874,9 +773,6 @@ internal static partial class ShellContextMenuService
         return CreateIconBitmap(icon.Icon);
     }
 
-    /// <summary>
-    /// 拡張子に登録されたアイコン（小）を描き起こす。ファイルは実在しなくてよい（SHGFI_USEFILEATTRIBUTES）。
-    /// </summary>
     private static unsafe nint CreateExtensionIconBitmap(string extension)
     {
         var info = new ShFileInfoW();
@@ -890,11 +786,6 @@ internal static partial class ShellContextMenuService
         return CreateIconBitmap(info.Icon);
     }
 
-    /// <summary>
-    /// 字形 1 文字を色 <paramref name="rgb"/>（0xRRGGBB）で、アルファ付き 32bpp のビットマップへ描く。
-    /// GDI の文字描画はアルファを書かないので、黒地に白で描いた明るさをそのまま不透明度に使う
-    /// （ClearType の色にじみを避けるため、グレースケールのアンチエイリアスで描く）。
-    /// </summary>
     private static unsafe nint CreateGlyphBitmap(string glyph, uint rgb)
     {
         var cx = GetSystemMetrics(SmCxSmIcon);
@@ -975,10 +866,6 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>
-    /// <paramref name="faces"/> のうち最初に使える書体のフォントを作る。どれも無ければ 0。
-    /// 戻り値は呼び出し側が <c>DeleteObject</c> する。
-    /// </summary>
     internal static nint CreateInstalledFont(nint hdc, int height, params string[] faces)
     {
         foreach (var face in faces)
@@ -1010,7 +897,6 @@ internal static partial class ShellContextMenuService
         return GetTextFace(hdc, faceSize, buffer) > 0 ? new string(buffer) : string.Empty;
     }
 
-    /// <summary>HICON をメニューが扱える 32bpp のビットマップへ描き起こし、HICON は破棄する。</summary>
     private static unsafe nint CreateIconBitmap(nint hicon)
     {
         try
@@ -1055,7 +941,6 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>メニュー項目 cmd の正規 verb 名が指定の名前と一致するかを調べる。</summary>
     private static bool IsVerb(IContextMenu menu, int cmd, string verb)
         => string.Equals(TryGetVerb(menu, cmd), verb, StringComparison.OrdinalIgnoreCase);
 
@@ -1073,7 +958,6 @@ internal static partial class ShellContextMenuService
         return 0;
     }
 
-    /// <summary>メニュー項目 cmd の正規 verb 名。取得できなければ null（シェル拡張は大半が null）。</summary>
     private static string? TryGetVerb(IContextMenu menu, int cmd)
     {
         unsafe
@@ -1098,9 +982,6 @@ internal static partial class ShellContextMenuService
     [LibraryImport("shell32.dll")]
     private static partial int SHMultiFileProperties(nint pdtobj, uint flags);
 
-    /// <summary>CMINVOKECOMMANDINFOEX。Unicode 版のフィールド（*W）まで持つ拡張版で、
-    /// 作業ディレクトリを Unicode で渡すために使う（ANSI の lpDirectory だけだと、
-    /// システム ANSI コードページで表せないフォルダー名が壊れる）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct CmInvokeCommandInfoEx
     {
@@ -1264,7 +1145,6 @@ internal static partial class ShellContextMenuService
     [LibraryImport("shell32.dll", EntryPoint = "SHGetFileInfoW", StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint SHGetFileInfo(string path, uint fileAttributes, ref ShFileInfoW info, uint infoSize, uint flags);
 
-    /// <summary>SHFILEINFOW。</summary>
     [StructLayout(LayoutKind.Sequential)]
     private unsafe struct ShFileInfoW
     {

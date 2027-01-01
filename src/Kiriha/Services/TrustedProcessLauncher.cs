@@ -2,26 +2,16 @@ using System.Diagnostics;
 
 namespace Kiriha.Services;
 
-/// <summary>閲覧中フォルダーを検索対象にせず、信頼できる実行ファイルだけを起動する。</summary>
 internal static class TrustedProcessLauncher
 {
     private static readonly char[] CmdShellMetaChars = ['&', '|', '<', '>', '\n', '\r'];
 
-    /// <param name="runAsAdmin">
-    /// 管理者として起動する（ShellExecuteEx の "runas" verb）。昇格するのは<b>起動される側だけ</b>で、
-    /// Kiriha 自身は通常権限のまま。エクスプローラーが非管理者のまま「管理者として実行」を出せるのと同じ仕組み。
-    /// ユーザーが UAC を拒否すると <see cref="System.ComponentModel.Win32Exception"/>
-    /// （<c>NativeErrorCode</c> = 1223 / ERROR_CANCELLED）が飛ぶので、呼び出し側はそれを失敗と区別する。
-    /// </param>
     public static void Start(
         string fileName, IEnumerable<string> arguments, string workingDirectory, bool runAsAdmin = false)
     {
         Process.Start(CreateStartInfo(fileName, arguments, workingDirectory, runAsAdmin, hidden: false))?.Dispose();
     }
 
-    /// <summary>起動して終了を待ち、終了コードを返す。窓は出さない。
-    /// <paramref name="runAsAdmin"/> と UAC 取消（<see cref="System.ComponentModel.Win32Exception"/>、
-    /// <c>NativeErrorCode</c> = 1223）の扱いは <see cref="Start"/> と同じ。</summary>
     public static async Task<int> RunAndWaitAsync(
         string fileName, IEnumerable<string> arguments, string workingDirectory, bool runAsAdmin,
         CancellationToken cancellationToken = default)
@@ -33,7 +23,6 @@ internal static class TrustedProcessLauncher
         return process.ExitCode;
     }
 
-    /// <summary>標準入出力をつないで窓なしで動かすときの起動情報。実行ファイルは絶対パスだけを受け付ける。</summary>
     internal static ProcessStartInfo CreatePipedStartInfo(
         string executable, IEnumerable<string> arguments, string workingDirectory, bool redirectInput, bool redirectOutput)
     {
@@ -122,7 +111,6 @@ internal static class TrustedProcessLauncher
             Environment.GetEnvironmentVariable("PATH"),
             Environment.GetEnvironmentVariable("PATHEXT"));
 
-    /// <summary>テスト用に PATH と PATHEXT を引数で受ける。null は環境変数が未設定の場合と同じ扱い。</summary>
     internal static string ResolveExecutable(string fileName, string? pathVariable, string? pathExtVariable)
     {
         var systemDirectory = Environment.SystemDirectory;

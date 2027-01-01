@@ -12,30 +12,12 @@ using Kiriha.Models;
 
 namespace Kiriha.Controls;
 
-/// <summary>
-/// Windows 11 のエクスプローラー風に自前描画するコンテキストメニュー。
-/// </summary>
-/// <remarks>
-/// <para>
-/// 項目の実体は <see cref="ExplorerMenuEntry"/>。シェル由来の項目も Kiriha 自前の項目も
-/// 同じモデルで受け取り、ここで Avalonia の <see cref="MenuItem"/> へ組み替える。
-/// </para>
-/// <para>
-/// <b>選択された処理はメニューが閉じてから実行する。</b>ポップアップが出たままシェル拡張の verb を
-/// 呼ぶと、拡張側が出すモーダル UI がメニューの下敷きになったり、メニューが閉じずに残ったりする。
-/// クリック時は実行内容を <c>_pending</c> に控えるだけにして、<see cref="ContextMenu.Closed"/> の後の
-/// <see cref="DispatcherPriority.Background"/> で実行し、そこで COM セッションも破棄する。
-/// </para>
-/// </remarks>
 public sealed partial class ExplorerContextMenu : ContextMenu
 {
-    /// <summary>DWMWA_WINDOW_CORNER_PREFERENCE。</summary>
     private const uint DwmwaWindowCornerPreference = 33;
 
-    /// <summary>DWMWCP_ROUND。ウィンドウの角を DWM に丸めさせる。</summary>
     private const int DwmwcpRound = 2;
 
-    /// <summary>上部のアイコン行を出すかどうか（テンプレートの可視性バインド用）。</summary>
     public static readonly StyledProperty<bool> HasHeaderEntriesProperty =
         AvaloniaProperty.Register<ExplorerContextMenu, bool>(nameof(HasHeaderEntries));
 
@@ -54,8 +36,6 @@ public sealed partial class ExplorerContextMenu : ContextMenu
 
     private static Rect? s_keyboardAnchor;
 
-    /// <summary><paramref name="show"/> の中で（同期的に）開くメニューを、マウス位置ではなく基準矩形に出す。
-    /// マウス用の組み立てをキーボードからも通すため。</summary>
     internal static void ShowAnchored(Rect anchor, Action show)
     {
         s_keyboardAnchor = anchor;
@@ -69,19 +49,6 @@ public sealed partial class ExplorerContextMenu : ContextMenu
         }
     }
 
-    /// <summary>
-    /// メニューを組み立ててマウス位置に表示する。
-    /// </summary>
-    /// <param name="target">配置の基準にするコントロール（この論理ツリー上にメニューがぶら下がる）。</param>
-    /// <param name="entries">縦に並べる項目。</param>
-    /// <param name="headerEntries">上部に横並びにするアイコン項目（空なら行ごと出さない）。</param>
-    /// <param name="session">項目の実行に必要な COM セッション。閉じた後にここで破棄する。</param>
-    /// <param name="afterInvoke">何か実行されたときだけ最後に呼ぶ後処理（一覧の再読み込み等）。</param>
-    /// <param name="anchor">
-    /// キーボード（アプリケーションキー / Shift+F10）から開くときの基準矩形。<paramref name="target"/> 上の
-    /// 座標で指定する。null ならマウス位置に出す。マウスが別の場所にあるまま
-    /// <see cref="PlacementMode.Pointer"/> で出すと、選択中の項目と無関係な位置に出てしまうため。
-    /// </param>
     public static void Show(
         Control target,
         IReadOnlyList<ExplorerMenuEntry> entries,
@@ -190,7 +157,6 @@ public sealed partial class ExplorerContextMenu : ContextMenu
         return item;
     }
 
-    /// <summary>左のアイコン列に置く中身。シェル項目は画像、自前項目はアイコンフォントのグリフ。</summary>
     private static Control? BuildIcon(ExplorerMenuEntry entry)
     {
         if (entry.Image is { } image)
@@ -298,22 +264,6 @@ public sealed partial class ExplorerContextMenu : ContextMenu
             DispatcherPriority.Background);
     }
 
-    /// <summary>
-    /// メニューを載せているポップアップウィンドウ自体の見た目を整える（透明度と角丸）。
-    /// </summary>
-    /// <remarks>
-    /// <para>
-    /// 透明度を明示しないと、ポップアップは既定のままでテンプレートの
-    /// <c>ExperimentalAcrylicBorder</c> が掘る先にぼかし面が無く、背後がそのまま素通しになる。
-    /// アクリル無効時は None を指定して普通の不透明ウィンドウへ戻す。
-    /// </para>
-    /// <para>
-    /// <b>角丸は DWM に切り取らせる。</b>アクリルはポップアップ<em>ウィンドウ全体</em>に掛かるので、
-    /// 角丸の Border を自前で描くだけだと、その外側（四隅と、影用に余白を取った場合はその帯）に
-    /// 四角いアクリルが残り「下地が枠からはみ出している」ように見える。ウィンドウ自体を
-    /// 丸く切り取れば下地そのものが無くなり、影も OS が付けてくれる。
-    /// </para>
-    /// </remarks>
     private static void ApplyPopupChrome(TopLevel? popupRoot)
     {
         if (popupRoot is null)
@@ -332,7 +282,6 @@ public sealed partial class ExplorerContextMenu : ContextMenu
         }
     }
 
-    /// <summary>サブメニューは別のポップアップウィンドウに載るので、そちらにも同じ設定を掛ける。</summary>
     private static void OnSubmenuOpened(object? sender, RoutedEventArgs e)
     {
         if (sender is MenuItem { Items.Count: > 0 } item && item.Items[0] is Control child)

@@ -5,24 +5,14 @@ using Kiriha.Models;
 
 namespace Kiriha.ViewModels;
 
-/// <summary>
-/// サイドバーのフォルダーツリーで表示中のノードを、深さ優先で 1 本に並べた行の一覧（仮想化リストの ItemsSource）。
-/// ノードの展開状態と子の一覧に追従し、一覧は行を作った側だけが書き換える（利用側は読み取りと通知の購読のみ）。
-/// 行が減ったことは <c>CollectionChanged</c> の Remove で分かる。
-/// 購読するのは行に出ているノードだけで、行から外すときに解除する。隠れている間の変化は再び展開したときに読み直す。
-/// UI スレッドから使うこと。
-/// </summary>
 public sealed class FolderTreeRows : AvaloniaList<FolderTreeNode>
 {
-    /// <summary>行に出ているノードを、子の一覧から引けるようにする（子の変更通知は一覧が送り元になる）。</summary>
     private readonly Dictionary<object, FolderTreeNode> _parentsByChildren = new(ReferenceEqualityComparer.Instance);
 
     private int _changing;
 
-    /// <summary>行を足し引きしている最中か。一覧はこの間に選択の変化を同期的に通知する。</summary>
     public bool IsChanging => _changing > 0;
 
-    /// <summary>ルートを差し替え、展開状態どおりに行を作り直す。</summary>
     public void SetRoot(FolderTreeNode root)
     {
         RemoveRows(0, Count);
@@ -52,7 +42,6 @@ public sealed class FolderTreeRows : AvaloniaList<FolderTreeNode>
         CollectVisibleDescendants(node, into);
     }
 
-    /// <summary>index の行の部分木の直後の位置。</summary>
     private int SubtreeEnd(int index)
     {
         var depth = this[index].Depth;
@@ -65,7 +54,6 @@ public sealed class FolderTreeRows : AvaloniaList<FolderTreeNode>
         return end;
     }
 
-    /// <summary>まとめて挿入し、変更通知を 1 回にする。</summary>
     private void InsertRows(int index, List<FolderTreeNode> rows)
     {
         if (rows.Count == 0)
@@ -113,7 +101,6 @@ public sealed class FolderTreeRows : AvaloniaList<FolderTreeNode>
         }
     }
 
-    /// <summary>parent より下の行を、現在の展開状態と子の一覧から作り直す。</summary>
     private void RebuildDescendants(FolderTreeNode parent)
     {
         var index = IndexOf(parent);
@@ -149,7 +136,6 @@ public sealed class FolderTreeRows : AvaloniaList<FolderTreeNode>
         }
     }
 
-    /// <summary>追加された子（とその表示中の子孫）を、次の兄弟の行の手前へ差し込む。</summary>
     private void InsertChildren(FolderTreeNode parent, int childIndex, int childCount)
     {
         var next = childIndex + childCount;

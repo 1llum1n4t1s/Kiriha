@@ -6,15 +6,8 @@ using SkiaSharp;
 
 namespace Kiriha.Services;
 
-/// <summary>PDF の先頭ページを、環境の Shell 拡張に依存せずサムネイル化する。</summary>
 internal static class PdfThumbnailService
 {
-    /// <summary>
-    /// サムネイル化を諦めるファイルサイズ。pdfium へ渡す前に全体をメモリへ読み切る作りなので、
-    /// 巨大なスキャン PDF が並んだフォルダーでは同時実行ぶんの巨大配列が積み上がる。
-    /// 画像側の上限（32MB）より緩いのは、PDF は 1 ファイルが大きくなりやすい一方で
-    /// 表示に使うのは先頭ページだけであり、実運用のスキャン PDF を取りこぼしたくないため。
-    /// </summary>
     public const long MaxFileBytes = 64 * 1024 * 1024;
 
     private const int MaxRenderDimension = 4096;

@@ -1,6 +1,5 @@
 namespace Kiriha.Services;
 
-/// <summary>ルートを監視できない権限構成で、列挙中だけフォルダーを開いて差分を通知する。</summary>
 internal static class DirectoryPollingSource
 {
     public static IDisposable Subscribe(string path, Action<DirectoryChangeKind, string> changed, Action<Exception> error)

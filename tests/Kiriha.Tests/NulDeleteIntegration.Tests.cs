@@ -4,15 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// 実際の IFileOperation（Shell）で、名前が NUL の項目を含む削除の流れを確かめる。隔離した一時フォルダーだけを対象にする。
-/// Shell の UI を一切出さないため、すべての Shell 呼び出しは <see cref="SilentShellFlags"/>（FOFX_SHOWELEVATIONPROMPT を外し、
-/// FOF_NOERRORUI | FOF_NOCONFIRMATION | FOF_SILENT | FOFX_EARLYFAILURE を付ける）で行い、呼ぶ前にフラグを確かめる。
-/// 本番の 1 回目のフラグは昇格の確認を含み、NUL のファイルを含むフォルダーでは「管理者の権限が必要です」が出るため使わない。
-/// 標準 UI での続行（FOF_NOERRORUI を外す 2 回目）は実際の Shell では呼ばず、差し替え口の記録だけを確かめる。
-/// 名前が NUL の項目は Shell へ渡さず（事前の列挙で集め、確認のうえ Win32 で完全削除する）、残りの対象だけを Shell の通常削除へ渡す。
-/// 完全削除の対象はごみ箱へ送らない（permanent: true）ので、利用者のごみ箱にも触れない。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class NulDeleteIntegrationTests
 {
@@ -27,10 +18,8 @@ public sealed class NulDeleteIntegrationTests
 
         public List<IReadOnlyList<string>> Conventional { get; } = [];
 
-        /// <summary>1 回目の通常削除（実 Shell）へ渡された対象。</summary>
         public List<string> GivenToShell { get; } = [];
 
-        /// <summary>名前が NUL の対象は、Shell へは渡されない（事前の列挙で集め、Win32 で完全削除する）。</summary>
         public void AssertNotGivenToShell(string target) => Assert.DoesNotContain(target, GivenToShell);
 
         public async Task<(FileOperationResult Result, int Deleted)> ExecuteAsync(List<string> targets, bool approve = true)

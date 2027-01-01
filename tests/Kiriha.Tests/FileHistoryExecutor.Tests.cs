@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>履歴の実行で、消えた項目が残りの項目を止めないことを一時フォルダーで確かめる。</summary>
 public sealed class FileHistoryExecutorTests : IDisposable
 {
     private readonly TempDirectory _temp = new("history-executor");

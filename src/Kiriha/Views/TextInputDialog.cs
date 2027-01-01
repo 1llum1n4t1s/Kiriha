@@ -6,7 +6,6 @@ using Kiriha.Services;
 
 namespace Kiriha.Views;
 
-/// <summary>名前入力専用ダイアログ。OK は入力値、キャンセル・Esc・×は null を返す。</summary>
 internal sealed class TextInputDialog : ThemedDialogWindow
 {
     internal TextInputDialog(string title, string initial, int selectionLength, bool useAcrylic) : base(useAcrylic)

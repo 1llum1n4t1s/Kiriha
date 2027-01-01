@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>失敗時の診断ログの書式化（COM・I/O を使わない純関数）。</summary>
 public sealed class FileOperationDiagnosticsTests
 {
     private static FileOperationSinkSummary Sink(params FileOperationItemFailure[] failures)

@@ -1,20 +1,18 @@
+using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Text;
 using Microsoft.Win32;
 
 namespace Kiriha.Services;
 
-/// <summary>キューに積んだ項目の Shell 情報。取得に失敗した値は null。</summary>
 internal sealed record ShellItemInfo(string? ParsingName, uint? Attributes);
 
-/// <summary>ボリュームのごみ箱の可否に関わる設定（読み取り専用で集める）。値が無い・読めないときは null。</summary>
 internal sealed record VolumeRecycleInfo(
     string? VolumeGuid,
     int? NukeOnDelete,
     int? NoRecycleFilesUser,
     int? NoRecycleFilesMachine);
 
-/// <summary>失敗した操作の項目 1 件分の診断情報。</summary>
 internal sealed record ItemDiagnostics(
     string Path,
     ShellItemInfo? Shell,
@@ -24,7 +22,6 @@ internal sealed record ItemDiagnostics(
     string? FileSystem,
     VolumeRecycleInfo? Recycle);
 
-/// <summary>失敗ログ 1 件分の入力。COM を使わない純関数 <see cref="FileOperationDiagnostics.Format"/> へ渡す。</summary>
 internal sealed record FailureDiagnostics(
     uint Flags,
     bool HasOwnerWindow,
@@ -33,15 +30,8 @@ internal sealed record FailureDiagnostics(
     IReadOnlyList<ItemDiagnostics> Items,
     FileOperationSinkSummary Sink);
 
-/// <summary>
-/// IFileOperation の失敗原因を確定するための診断情報の収集と書式化。成功時には使わない（ログを増やさない）。
-/// 収集は全て読み取りだけで、失敗しても例外を外へ出さない。
-/// 項目ごとの Shell 情報は先頭 <see cref="MaxItems"/> 件だけ控え、全件数は別のカウンターで持つ
-/// （大量削除の開始を遅らせないため）。
-/// </summary>
 internal static partial class FileOperationDiagnostics
 {
-    /// <summary>項目ごとの診断を出す上限件数。</summary>
     internal const int MaxItems = 10;
 
     private const int SigdnDesktopAbsoluteParsing = unchecked((int)0x80028000);
@@ -76,20 +66,14 @@ internal static partial class FileOperationDiagnostics
         (SfgaoRemovable, "REMOVABLE"),
     ];
 
-    /// <summary>キューに積んだ項目。操作ごとに専用 STA スレッドが立つので、スレッド単位で持つ。</summary>
     [ThreadStatic]
     private static List<(string Path, ShellItemInfo? Shell)>? t_tracked;
 
-    /// <summary>キューに積んだ全件数（<see cref="t_tracked"/> は先頭 <see cref="MaxItems"/> 件しか持たない）。</summary>
     [ThreadStatic]
     private static int t_trackedCount;
 
-    /// <summary>このスレッドの操作で、削除など項目を積む操作として <see cref="Track"/> が呼ばれたか。</summary>
     internal static bool HasTracked => t_trackedCount > 0;
 
-    /// <summary>DeleteItem でキューに積む時点（STA スレッド上）の Shell 情報を控える。
-    /// 大量削除の開始を遅らせないよう、Shell への問い合わせは先頭 <see cref="MaxItems"/> 件だけで、
-    /// 以降は全件数のカウントだけを進める。例外は外へ出さない。</summary>
     internal static void Track(string path, IShellItem item)
     {
         t_trackedCount++;
@@ -99,14 +83,12 @@ internal static partial class FileOperationDiagnostics
         }
     }
 
-    /// <summary>このスレッドで控えた項目を捨てる。操作の終わりに必ず呼ぶ。</summary>
     internal static void ClearTracked()
     {
         t_tracked?.Clear();
         t_trackedCount = 0;
     }
 
-    /// <summary>失敗ログ用の入力を集める。呼び出しは失敗時だけ。</summary>
     internal static FailureDiagnostics Collect(
         uint flags,
         bool hasOwnerWindow,
@@ -199,26 +181,28 @@ internal static partial class FileOperationDiagnostics
         }
     }
 
-    private static uint? ReadReparseTag(string path)
+    internal static uint? ReadReparseTag(string path, bool throwWhenDenied = false)
     {
         try
         {
-            var handle = FindFirstFileW(path, out var data);
+            var handle = FindFirstFileW(ExtendedPathDeleter.ToExtendedPath(path) ?? path, out var data);
             if (handle == -1 || handle == 0)
             {
-                return null;
+                var error = Marshal.GetLastPInvokeError();
+                return throwWhenDenied && NetworkAuthenticationError.IsDenialCode(error)
+                    ? throw new Win32Exception(error)
+                    : null;
             }
 
             FindClose(handle);
             return data.Reserved0;
         }
-        catch (Exception)
+        catch (Exception ex) when (!throwWhenDenied || NetworkAuthenticationError.GetCode(ex) is null)
         {
             return null;
         }
     }
 
-    /// <summary>項目が載っているボリュームのマウントポイント（例: C:\）。junction 先の別ボリュームも拾える。</summary>
     private static unsafe string? TryGetVolumePath(string path)
     {
         try
@@ -277,7 +261,6 @@ internal static partial class FileOperationDiagnostics
         }
     }
 
-    /// <summary><c>\\?\Volume{GUID}\</c> から <c>{GUID}</c> を取り出す。形式が違えば null。</summary>
     internal static string? ExtractVolumeGuid(string volumeName)
     {
         var start = volumeName.IndexOf('{');
@@ -285,7 +268,6 @@ internal static partial class FileOperationDiagnostics
         return start >= 0 && end > start ? volumeName[start..(end + 1)] : null;
     }
 
-    /// <summary>診断を 1 回の書き出しにまとめた文字列へ整形する。COM・I/O を使わない純関数。</summary>
     internal static string Format(FailureDiagnostics diagnostics)
     {
         var sink = diagnostics.Sink;
@@ -356,7 +338,6 @@ internal static partial class FileOperationDiagnostics
 
     private static string FormatDword(int? value) => value is { } v ? v.ToString() : "未設定";
 
-    /// <summary>SFGAO 属性を 16 進と名前の並びにする。</summary>
     internal static string FormatShellAttributes(uint? attributes)
     {
         if (attributes is not { } value)
@@ -386,7 +367,7 @@ internal static partial class FileOperationDiagnostics
         public fixed char AlternateFileName[14];
     }
 
-    [LibraryImport("kernel32.dll", StringMarshalling = StringMarshalling.Utf16)]
+    [LibraryImport("kernel32.dll", SetLastError = true, StringMarshalling = StringMarshalling.Utf16)]
     private static partial nint FindFirstFileW(string fileName, out Win32FindData data);
 
     [LibraryImport("kernel32.dll")]

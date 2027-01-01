@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>タブの ViewModel（<see cref="TabViewModel"/>）。移動・先頭一致ジャンプ・表示設定の適用・フォルダー作成。</summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class TabViewModelTests
 {
@@ -66,9 +65,6 @@ public sealed class TabViewModelTests
         Assert.Equal(-1, TabViewModel.FindTypeAheadIndex([], "s", -1));
     }
 
-    /// @severity=high
-    /// @description Enum.TryParse が受け入れる未定義の数値文字列で、一覧の全表示モードを
-    /// false にしないこと。
     [Fact]
     public void 未定義の表示モードは現在の有効な表示を維持すること()
     {

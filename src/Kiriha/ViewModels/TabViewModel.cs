@@ -17,9 +17,6 @@ using SysEntry = System.IO.Enumeration.FileSystemEntry;
 
 namespace Kiriha.ViewModels;
 
-/// <summary>並べ替え・列を識別するキーの単一情報源。settings.json にこの名前のまま永続化されるため変更しないこと。
-/// XAML の CommandParameter（MainWindow.axaml の並べ替えメニュー等）は文字列リテラルのままなので、
-/// 追加時は両方を揃える。</summary>
 public static class SortKeys
 {
     public const string Name = "Name";
@@ -30,7 +27,6 @@ public static class SortKeys
     public const string Location = "Location";
 }
 
-/// <summary>1 タブ分の状態（現在パス・エントリ一覧・履歴・表示モード・固定状態）を持つ ViewModel。</summary>
 public partial class TabViewModel : ObservableObject
 {
     private readonly Stack<string> _back = new();
@@ -39,8 +35,6 @@ public partial class TabViewModel : ObservableObject
     private readonly ShellOptions _options;
     private readonly FolderViewSettingsService? _folderViewSettings;
 
-    /// <summary>設定画面で決めた「フォルダーの既定表示」を取り出す（表示設定を保存していない
-    /// フォルダーへ移ったときに使う）。ドロップ表示用のタブなど、既定を持たない場合は null。</summary>
     private readonly Func<FolderViewSettings>? _defaultViewSettings;
     private readonly CancellationTokenSource _lifetimeCts = new();
     private CancellationTokenSource? _filterDebounceCts;
@@ -50,30 +44,20 @@ public partial class TabViewModel : ObservableObject
     private long _searchGeneration;
     private long _navigationGeneration;
 
-    /// <summary>表示する場所を変え得る操作の世代。いまのフォルダーの背景の読み直しでは進めない。</summary>
     private long _destinationGeneration;
 
-    /// <summary>非同期の確認を待った要求が、後から始まった移動を上書きしないための読み取り口。</summary>
     internal long DestinationGeneration => _destinationGeneration;
 
-    /// <summary>読み込み中の移動先。読み込んでいないときの値は意味を持たない（<see cref="_isLoadingEntries"/> と組で見る）。</summary>
     private string? _loadingPath;
     private long _addressRequestGeneration;
 
-    /// <summary>アドレスバーの確定で実在を確かめている要求の番号。無ければ 0。
-    /// 確定すると編集は終わるが、入力はまだ使うので、背景の読み直しで書き戻さない。</summary>
     private long _resolvingAddressRequest;
 
-    /// <summary>アドレスバーの確定でファイルの実在を確かめる処理。テストでは応答の遅い場所の代わりに差し替える。</summary>
     internal Func<string, bool> AddressFileExists { get; set; } = File.Exists;
-    /// <summary>起動引数のファイルを親フォルダーへ解決し終えるまで、「上へ」が一時的なファイルパスを
-    /// 現在地と誤認しないよう待ち合わせる初回ナビゲーション。</summary>
     private readonly Task _initialNavigationTask = Task.CompletedTask;
 
-    /// <summary>初回ナビゲーションを始めた直後の <see cref="_destinationGeneration"/>。</summary>
     private readonly long _initialDestinationGeneration;
 
-    /// <summary>初回読み込みの完了を待つための公開口（テスト用）。</summary>
     internal Task InitialNavigationTask => _initialNavigationTask;
     private long _tabIconGeneration;
     private string? _tabIconPath;
@@ -85,22 +69,18 @@ public partial class TabViewModel : ObservableObject
     [ObservableProperty]
     private string _title = "PC";
 
-    /// <summary>タブ行へ出す絵文字アイコン。画像アイコンが無いときのフォールバックでもある。</summary>
     [ObservableProperty]
     private string _tabIcon = "📁";
 
-    /// <summary>選択中のアイコンセットに応じたタブ画像（Material / Windows Shell）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(HasTabIconImage))]
     private IImage? _tabIconImage;
 
     public bool HasTabIconImage => TabIconImage is not null;
 
-    /// <summary>アドレスバーの編集用テキスト（確定前はナビゲーションに影響しない）。</summary>
     [ObservableProperty]
     private string _pathText = "";
 
-    /// <summary>ステータスバー左側（項目数）。</summary>
     [ObservableProperty]
     private string _statusText = "";
 
@@ -108,13 +88,10 @@ public partial class TabViewModel : ObservableObject
     private object?[] _statusArguments = [];
     private bool _isRefreshingStatusText;
 
-    /// <summary>操作エラーは翻訳済み文字列ではなくコードを保持し、言語変更時にも再翻訳する。</summary>
     private sealed record StatusOperationError(int Code);
 
-    /// <summary>状態欄の引数に入れる翻訳キー。表示のたびにいまの言語で解決する。</summary>
     private sealed record StatusResource(string Key);
 
-    /// <summary>操作エラーを表示した時点の <see cref="FileOperationService.OperationSequence"/>。</summary>
     private long _operationErrorSequence = -1;
 
     internal void SetStatus(string key, params object?[] arguments)
@@ -132,21 +109,12 @@ public partial class TabViewModel : ObservableObject
     internal void SetStatusError(string key, int code)
         => SetStatus(key, new StatusOperationError(code));
 
-    /// <summary>件数（{0}）とエラー（{1}）を 1 つの文にまとめた操作エラーを出す
-    /// （完全削除した分と、残りの削除の失敗を、重ねずに伝えるため）。</summary>
     internal void SetStatusError(string key, int count, int code)
         => SetStatus(key, count, new StatusOperationError(code));
 
-    /// <summary>ステータスバーが操作エラー（削除失敗など）を表示中か。</summary>
     internal bool IsShowingOperationError
         => _statusKey is not null && _statusArguments.Any(argument => argument is StatusOperationError);
 
-    /// <summary>表示中の操作エラーが、その後に新しいファイル操作が始まっていない最新の結果か。
-    /// 外部変更の読み直しで上書きしないのはこの間だけ。新しい操作が成功して監視の差分だけで
-    /// 一覧が更新される経路（右クリックの削除・名前の変更等）では、古いエラーを件数表示へ戻す。
-    /// FileOperationService を通らない Shell 独自の動詞（他社製メニュー項目等）は番号を進めないため、
-    /// その後は移動・F5・検索・次の操作まで前のエラーが残る。右クリックの削除は Kiriha 側で処理し、
-    /// その失敗がメニュー終了直後の再読込で消えないよう、ここでは明示的な消去口を設けていない。</summary>
     private bool IsShowingLatestOperationError
         => IsShowingOperationError && _operationErrorSequence == FileOperationService.OperationSequence;
 
@@ -192,27 +160,21 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>ステータスバーの選択情報（「3 個の項目を選択 12.5 KB」）。</summary>
     [ObservableProperty]
     private string _selectionText = "";
 
     [ObservableProperty]
     private FileSystemEntry? _selectedEntry;
 
-    /// <summary>Chrome のタブ固定に相当。固定タブは現在の階層に固定され、終了時に保存される。</summary>
     [ObservableProperty]
     private bool _isPinned;
 
-    /// <summary>アドレスバーがパンくず表示ではなくテキスト編集中かどうか。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBreadcrumbVisible), nameof(IsPathTextVisible))]
     private bool _isEditingPath;
 
-    /// <summary>アドレスバーにパンくずを出すか。検索結果の表示中は検索語を見せるため出さない。
-    /// 固定タブの保存先が使えない場合など、まだ一度もフォルダーを開けていないタブも空欄になるので出さない。</summary>
     public bool IsBreadcrumbVisible => !IsEditingPath && SearchText.Length == 0 && Breadcrumbs.Count > 0;
 
-    /// <summary>編集中でないアドレスバーに、パンくずの代わりに <see cref="PathText"/> を文字で出すか。</summary>
     public bool IsPathTextVisible => !IsEditingPath && !IsBreadcrumbVisible;
 
     [ObservableProperty]
@@ -225,75 +187,45 @@ public partial class TabViewModel : ObservableObject
         nameof(IsViewGallery))]
     private ViewMode _viewMode = ViewMode.Details;
 
-    /// <summary>タブ自身（✕ ボタン / コンテキストメニュー）からの閉じる要求。</summary>
     public event EventHandler? CloseRequested;
 
-    /// <summary>固定タブから別階層へ移動しようとしたとき、新しい通常タブで開く要求。</summary>
     internal event Action<TabNavigationRequest>? PinnedNavigationRequested;
 
-    /// <summary>名前の変更 UI の表示要求（View 側でダイアログを出す）。</summary>
     public event EventHandler<FileSystemEntry>? RenameRequested;
 
-    /// <summary>再読み込み・表示モード切替後に複数選択の復元を View（ListBox 所有側）へ依頼する。
-    /// タブは動的に生成・破棄されるため、購読管理が単純な static イベントにしている
-    /// （ClipboardFileService.CutStateChanged と同じ方式。購読者は MainWindow 1 つ）。</summary>
     public static event Action<TabViewModel, IReadOnlyList<FileSystemEntry>>? SelectionRestoreRequested;
 
-    /// <summary>一覧の特定行までスクロールする要求。スクロールは ListBox が持つ機能なので View へ委ねる
-    /// （SelectionRestoreRequested と同じ理由で static イベント）。</summary>
     public static event Action<TabViewModel, RevealRequest>? RevealEntryRequested;
 
-    /// <summary>クリップボード操作の結果をウィンドウ上のトーストで知らせる要求（購読者は MainWindow 1 つ）。</summary>
     public static event Action<TabViewModel, ToastRequest>? ToastRequested;
 
-    /// <summary>移動・再読み込みが完了して一覧を入れ替えたことの通知。
-    /// 一覧の行コンテナが作り直されるとフォーカスを持っていた行ごと消えるため、View 側で
-    /// キーボードフォーカスの行き先を立て直す（<see cref="RevealEntryRequested"/> と同じ理由で static）。</summary>
     public static event Action<TabViewModel>? NavigationCompleted;
 
-    /// <summary>手動更新で表示を作り直す前後。View がスクロール位置を保持し、再描画する。</summary>
     public static event Action<TabViewModel>? DisplayRefreshStarting;
     public static event Action<TabViewModel>? DisplayRefreshCompleted;
 
-    /// <summary>ギャラリー表示に入った（true）/ 出た（false）ことの通知。
-    /// 入る・出るで表示中のコントロールが丸ごと入れ替わり、フォーカスの行き先が無くなるため
-    /// View 側で当て直す。</summary>
     public static event Action<TabViewModel, bool>? GalleryTransitioned;
 
-    /// <summary>アクセス拒否のフォルダーを、Explorer と同じく権限を取得して開いてよいかの確認要求
-    /// （購読者は MainWindow 1 つ）。引数は対象フォルダーのパス。購読者が「続行」を選んだときだけ true を返す。
-    /// 購読者がいなければ確認できないので、従来どおり失敗として表示する。</summary>
     public static event Func<string, Task<bool>>? FolderAccessRequested;
 
-    /// <summary>確認中のフォルダー。同じフォルダーへ確認を重ねて出さないために使う（比較は Windows のパス規則）。</summary>
     private static readonly HashSet<string> FolderAccessPending = new(WindowsPathIdentity.Instance);
 
-    /// <summary>確認の差し替え口（テスト用）。null なら <see cref="FolderAccessRequested"/> を使う。</summary>
     internal Func<string, Task<bool>>? FolderAccessConfirm { get; set; }
 
-    /// <summary>権限付与の差し替え口（テスト用に、UAC・実 ACL 変更を起こさないため）。</summary>
     internal Func<string, Task<FolderAccessGrantResult>> FolderAccessGranter { get; set; }
         = FolderAccessGrant.GrantReadAsync;
 
-    /// <summary>一覧の行を見せる要求。Center が true なら画面中央へ、false なら最小移動で収める。</summary>
-    /// <param name="Entry">見せたい行。</param>
-    /// <param name="Center">一覧の中央へスクロールするか。</param>
     public readonly record struct RevealRequest(FileSystemEntry Entry, bool Center);
 
-    /// <summary>トーストの表示内容。Label は操作名のチップ、Message は本文。</summary>
-    /// <param name="Label">操作名（「コピー」など）。</param>
-    /// <param name="Message">結果の説明文。</param>
     public readonly record struct ToastRequest(string Label, string Message);
 
     private List<FileSystemEntry> _selection = new();
     private readonly HashSet<string> _pendingNewItemPaths = new(StringComparer.OrdinalIgnoreCase);
     private readonly SemaphoreSlim _newItemGate = new(1, 1);
-    /// <summary>アプリ全体の Ctrl+Z / Ctrl+Y を直列化し、キー連打で履歴を飛ばさない。</summary>
     internal static readonly SemaphoreSlim FileHistoryGate = new(1, 1);
 
     public ObservableCollection<DetailColumnViewModel> DetailColumns { get; }
 
-    /// <summary>現在の複数選択（切り取り / コピー / 削除の対象）。</summary>
     public IReadOnlyList<FileSystemEntry> Selection => _selection;
 
     [ObservableProperty]
@@ -308,27 +240,14 @@ public partial class TabViewModel : ObservableObject
         nameof(NameSortGlyph), nameof(ModifiedSortGlyph), nameof(TypeSortGlyph), nameof(SizeSortGlyph), nameof(CreatedSortGlyph), nameof(LocationSortGlyph))]
     private bool _sortAscendingFlag = true;
 
-    /// <summary>実行中・表示中の検索語。アドレスバーに検索語を入力して Enter で設定され、解除すると空に戻る。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsBreadcrumbVisible), nameof(IsPathTextVisible))]
     private string _searchText = "";
 
-    /// <summary>サブフォルダーを含む再帰検索の結果を表示中か(詳細表示の「場所」列の表示切替に使う)。
-    /// SearchRecursiveAsync が結果を反映する直前に true にする。通常のフォルダー内容へ戻る経路
-    /// (ApplyFilter・NavigateToAsync 経由の移動 / 再読み込み)はすべて ApplyFilter を通るため、
-    /// そこで false へ戻す一箇所に集約している。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private bool _isSearchResults;
 
-    /// <summary>
-    /// 詳細表示の列ヘッダーへ掛ける横方向のずらし（一覧の横スクロールに追従させる）。
-    ///
-    /// ヘッダーは一覧の外（別の Grid 行）にあるので一覧のスクロールには乗らない。
-    /// ギャラリーの拡大縮小と同じ理由で、<c>RenderTransform</c> はビジュアルツリーの外に居て
-    /// DataContext を継承しないため、X を個別に Binding しても効かない。ここで組み立てた
-    /// Transform をまるごと渡し、値の更新はコードビハインドから <see cref="SetDetailHeaderOffset"/> で行う。
-    /// </summary>
     public Transform DetailHeaderTransform { get; }
 
     private readonly TranslateTransform _detailHeaderTranslate = new();
@@ -336,14 +255,8 @@ public partial class TabViewModel : ObservableObject
     private double _detailContentWidth;
     private double _detailPreferredContentWidth;
 
-    /// <summary>詳細表示で列が利用できる横幅（一覧の余白を除いた ScrollViewer の表示幅）。</summary>
     public double DetailContentWidth => _detailContentWidth;
 
-    /// <summary>
-    /// 列の実効幅が表示領域を超える場合だけ水平スクロールを有効にする。
-    /// Avalonia の Auto は Extent と Viewport が同じでもバーの枠を残すことがあるため、
-    /// 余裕がある状態は Hidden ではなく Disabled にしてテンプレートごと無効化する。
-    /// </summary>
     public ScrollBarVisibility DetailHorizontalScrollBarVisibility
         => HasDetailHorizontalOverflow ? ScrollBarVisibility.Auto : ScrollBarVisibility.Disabled;
 
@@ -352,17 +265,11 @@ public partial class TabViewModel : ObservableObject
            && DetailColumns.Where(column => column.IsVisible).Sum(column => column.DisplayWidth)
               - _detailContentWidth > 0.5;
 
-    /// <summary>
-    /// 列の描画に使う横幅。固定列を右へ広げたとき、名前列を左へ押し縮めず一覧の横スクロールへ
-    /// 逃がせるよう、一時的に Viewport より広くなる。ウィンドウ幅が変わると Viewport へ戻す。
-    /// </summary>
     public double DetailLayoutWidth => Math.Max(_detailContentWidth, _detailPreferredContentWidth);
 
-    /// <summary>一覧の横スクロール量をヘッダーへ反映する（コードビハインドの ScrollChanged から）。</summary>
     public void SetDetailHeaderOffset(double offsetX)
         => _detailHeaderTranslate.X = -offsetX;
 
-    /// <summary>一覧の表示幅を実効列幅へ反映する（コードビハインドの ScrollChanged から）。</summary>
     public void SetDetailContentWidth(double width)
     {
         width = Math.Max(0, width);
@@ -375,10 +282,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// 詳細列をドラッグ量だけ変更する。名前列は星幅なので、Komorebi の DataGrid と同じく
-    /// 右側の表示列へ逆向きに幅を受け渡し、一覧全体の充填を保つ。
-    /// </summary>
     public void ResizeDetailColumn(DetailColumnViewModel column, double delta)
     {
         if (!double.IsFinite(delta) || Math.Abs(delta) < 0.01 || !DetailColumns.Contains(column))
@@ -440,17 +343,9 @@ public partial class TabViewModel : ObservableObject
         TransferFollowingColumnWidths(followingFixedColumns, grown, increase: false);
     }
 
-    /// <summary>
-    /// 固定列のドラッグ中だけ使った一時的な描画幅を解除する。表示領域に収まる余地があれば
-    /// 名前列が残り幅へ戻り、本当に最小幅の合計を超える場合だけ横スクロールが残る。
-    /// </summary>
     internal void CompleteDetailColumnResize()
         => SetDetailPreferredContentWidth(0);
 
-    /// <summary>
-    /// 固定列の右境界をドラッグ方向へそのまま動かす。右側の固定列と幅を受け渡し、それだけでは
-    /// 足りない拡大量は横スクロール可能な描画幅へ逃がすため、左側の名前列は動かない。
-    /// </summary>
     private void ResizeFixedDetailColumn(
         DetailColumnViewModel column,
         double delta,
@@ -568,7 +463,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>詳細表示のカラム幅（ヘッダーの Thumb ドラッグで変更）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private double _colNameWidth = AppSettings.DefaultColNameWidth;
@@ -589,12 +483,10 @@ public partial class TabViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private double _colCreatedWidth = AppSettings.DefaultColCreatedWidth;
 
-    /// <summary>「場所」列（再帰検索結果でだけ表示）の幅。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private double _colLocationWidth = AppSettings.DefaultColLocationWidth;
 
-    /// <summary>列の表示 / 非表示（ヘッダー右クリックで切替、エクスプローラー互換）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private bool _showColModified = true;
@@ -611,48 +503,35 @@ public partial class TabViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(DetailHorizontalScrollBarVisibility))]
     private bool _showColCreated;
 
-    /// <summary>ステータスバー右側（選択が 1 件のときだけ出す更新日時）。
-    /// 複数選択では日時が一意に決まらないので空にする。</summary>
     [ObservableProperty]
     private string _selectionModifiedText = "";
 
-    /// <summary>コンパクトビュー（行の高さを詰める）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(RowHeight), nameof(ListRowHeight))]
     private bool _isCompactView;
 
     public double RowHeight => IsCompactView ? 24 : 36;
 
-    /// <summary>Windows エクスプローラーの一覧表示に合わせた行高。</summary>
     public double ListRowHeight => IsCompactView ? 18 : 22;
 
     private bool _previewEnabled;
     private CancellationTokenSource? _previewCts;
 
-    /// <summary>プレビュー画像（画像ファイル選択時）。</summary>
     [ObservableProperty]
     private Bitmap? _previewBitmap;
 
-    /// <summary>プレビュー画像の伸縮方法。表示サイズちょうどで作った 1 枚は
-    /// <see cref="Stretch.Fill"/> と明示サイズで「描画先＝画素数」に合わせて 1:1 で描く
-    /// （ここで伸縮させると、鮮鋭化した輪郭が描画時の再サンプリングでまた鈍ってしまう）。
-    /// それ以外は従来どおり <see cref="Stretch.Uniform"/> で領域へ収める。</summary>
     [ObservableProperty]
     private Stretch _previewStretch = Stretch.Uniform;
 
-    /// <summary>プレビュー画像を描く論理サイズ。NaN は「指定なし（従来どおり領域に収める）」。
-    /// ビットマップの DPI 解釈に頼らず、ここで描画先の大きさを直接決める。</summary>
     [ObservableProperty]
     private double _previewDisplayWidth = double.NaN;
 
     [ObservableProperty]
     private double _previewDisplayHeight = double.NaN;
 
-    /// <summary>プレビューテキスト（テキストファイル選択時の先頭部分）。</summary>
     [ObservableProperty]
     private string _previewText = "";
 
-    /// <summary>プレビュー下部のファイル情報。</summary>
     [ObservableProperty]
     private string _previewInfo = "";
 
@@ -673,7 +552,6 @@ public partial class TabViewModel : ObservableObject
     private static readonly string[] TextExtensions =
         [".txt", ".md", ".log", ".json", ".xml", ".yaml", ".yml", ".ini", ".cs", ".js", ".ts", ".py", ".html", ".css", ".csv", ".bat", ".ps1"];
 
-    /// <summary>プレビューペインの有効 / 無効（ウィンドウ設定から伝播）。</summary>
     public void SetPreviewEnabled(bool enabled)
     {
         _previewEnabled = enabled;
@@ -696,14 +574,10 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>ギャラリーの読み直しが自動で選んだ項目。別の項目を選ぶと消え、利用者の選択と区別する。</summary>
     private FileSystemEntry? _autoSelectedEntry;
 
-    /// <summary>利用者が選択を外したままか。行が消えて選択が無くなった場合は立てない。</summary>
     private bool _userClearedSelection;
 
-    /// <summary>利用者が一覧の項目を押したことを View から知らせる。自動で選ばれた項目を押すと選択の変更は
-    /// 通知されないが、以後は利用者の選択として扱う。</summary>
     internal void NoteUserPicked(FileSystemEntry entry)
     {
         if (IsAutoSelected(entry))
@@ -712,7 +586,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>利用者が選択をすべて外したことを View から知らせる。行の消滅による解除とは区別できないため。</summary>
     internal void NoteUserClearedSelection() => _userClearedSelection = true;
 
     partial void OnSelectedEntryChanged(FileSystemEntry? value)
@@ -743,16 +616,13 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>ギャラリー表示の左側に出す、選択中画像のメタ情報（Exif 等）。</summary>
     public ObservableCollection<GalleryMetadataItem> GalleryMetadata { get; } = new();
 
-    /// <summary>ギャラリー表示中で、選択中画像のメタ情報が 1 件も取れなかったとき true（「情報なし」表示用）。</summary>
     [ObservableProperty]
     private bool _galleryMetadataEmpty;
 
     private CancellationTokenSource? _metadataCts;
 
-    /// <summary>選択中画像のメタ情報を読み直してパネルへ反映する（ギャラリー表示時のみ）。</summary>
     private async void UpdateGalleryMetadata()
     {
         _metadataCts?.Cancel();
@@ -809,7 +679,6 @@ public partial class TabViewModel : ObservableObject
         GalleryMetadataEmpty = false;
     }
 
-    /// <summary>ギャラリー表示で選択を前後に送る（メイン画像上のホイールでの切り替え用）。delta 正=次, 負=前。</summary>
     public void MoveGallerySelection(int delta)
     {
         if (_entries.Count == 0)
@@ -824,32 +693,22 @@ public partial class TabViewModel : ObservableObject
         SelectedEntry = _entries[next];
     }
 
-    /// <summary>ギャラリー拡大率の下限。</summary>
     public const double GalleryZoomMinimum = 0.2;
 
-    /// <summary>ギャラリー拡大率の上限。</summary>
     public const double GalleryZoomMaximum = 8.0;
 
-    /// <summary>表示領域の中心を原点へ寄せる（回転と拡大をこの原点まわりで掛けるため）。</summary>
     private readonly TranslateTransform _galleryCenter = new();
     private readonly RotateTransform _galleryRotate = new();
     private readonly ScaleTransform _galleryScale = new();
     private readonly TranslateTransform _galleryPan = new();
 
-    /// <summary>メイン画像領域の大きさ（コードビハインドの SizeChanged から流し込む）。
-    /// 拡大の基準点を領域の中心へ置くために要る。</summary>
     private Size _galleryViewport;
 
-    /// <summary>ドラッグで動かした量。中心合わせの補正とは別に持ち、拡大率が変わっても保つ。</summary>
     private double _galleryPanX;
     private double _galleryPanY;
 
-    /// <summary>メイン画像へ掛ける拡大・平行移動。RenderTransform はビジュアルツリーの外に居て
-    /// DataContext を継承しないため、XAML から ScaleX 等を個別に Binding できない。
-    /// ここで組み立てた Transform をまるごと渡す。</summary>
     public Transform GalleryImageTransform { get; }
 
-    /// <summary>ギャラリーの拡大率（1.0 = 表示領域に収まるサイズ）。</summary>
     [ObservableProperty]
     private double _galleryZoom = 1.0;
 
@@ -875,22 +734,15 @@ public partial class TabViewModel : ObservableObject
         ScheduleGalleryReloadIfModeChanged();
     }
 
-    /// <summary>表示中の倍率（コントロールバーに出す文字列）。この表示自体が
-    /// 「押すと 100% へ戻る」ボタンになっている。</summary>
     public string GalleryZoomText => $"{GalleryZoom * 100:0}%";
 
-    /// <summary>等倍・回転なしの状態から動いている（＝リセットに意味がある）。</summary>
     public bool CanResetGalleryView
         => Math.Abs(GalleryZoom - 1.0) > 0.005 || GalleryDisplayRotation != 0;
 
-    /// <summary>画面の拡大率（125% なら 1.25）。表示画素サイズを求めるのに要る。</summary>
     private double _galleryScaling = 1.0;
 
-    /// <summary>領域サイズが変わったときの再デコードをまとめるタイマー（ドラッグ中に毎回走らせない）。</summary>
     private DispatcherTimer? _viewportReloadTimer;
 
-    /// <summary>メイン画像領域の大きさが変わったときに呼ぶ（拡大の基準点が領域の中心のため）。
-    /// 表示サイズでデコードし直す必要もあるので、画面の拡大率も一緒に受け取る。</summary>
     public void SetGalleryViewport(Size size, double scaling)
     {
         var scalingChanged = Math.Abs(_galleryScaling - scaling) > 0.001;
@@ -928,26 +780,14 @@ public partial class TabViewModel : ObservableObject
         return timer;
     }
 
-    /// <summary>表示サイズちょうどでデコードする経路が有効か
-    /// （＝鮮鋭化 ON・ギャラリー表示・領域サイズが分かっている・等倍表示）。
-    ///
-    /// 拡大中は除く。拡大は <see cref="GalleryImageTransform"/> で掛けるので、表示サイズで
-    /// 作った 1 枚を拡大すると元の解像度より粗くなる。拡大中は元の解像度のまま渡して
-    /// 従来どおり描画側に伸ばしてもらう（等倍へ戻したら作り直す）。</summary>
     private bool IsDisplaySizedPreview
         => IsGalleryView
            && ContrastAdaptiveSharpenService.Enabled
            && _galleryViewport is { Width: >= 1, Height: >= 1 }
            && Math.Abs(GalleryZoom - 1.0) < 0.005;
 
-    /// <summary>いま出しているプレビューが表示サイズで作られたものか（拡大の出入りで作り直す判断に使う）。</summary>
     private bool _displaySizedPreviewActive;
 
-    /// <summary>
-    /// これから出す 1 枚の描き方を決める。表示サイズで作った画像は、描画先の論理サイズを
-    /// 明示して <see cref="Stretch.Fill"/> で描く（画素数と描画先が一致するので実質 1:1 の転送になる）。
-    /// <paramref name="bitmap"/> が null、または表示サイズ経路で作られていない場合は従来どおり領域に収める。
-    /// </summary>
     private void ApplyPreviewDisplaySize(GalleryImage? image)
     {
         _displaySizedPreviewActive = image is { DisplaySized: true } && IsDisplaySizedPreview;
@@ -964,7 +804,6 @@ public partial class TabViewModel : ObservableObject
         PreviewStretch = Stretch.Uniform;
     }
 
-    /// <summary>拡大率が等倍を出入りしたら、その状態に合う 1 枚へ作り直す（連続操作はまとめる）。</summary>
     private void ScheduleGalleryReloadIfModeChanged()
     {
         if (IsDisplaySizedPreview != _displaySizedPreviewActive)
@@ -973,7 +812,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>表示中の 1 枚を作り直す。連続操作（リサイズ・スライダー）は最後の 1 回にまとめる。</summary>
     private void ScheduleGalleryReload()
     {
         if (!IsGalleryView)
@@ -986,10 +824,6 @@ public partial class TabViewModel : ObservableObject
         _viewportReloadTimer.Start();
     }
 
-    /// <summary>
-    /// ギャラリーで実際に画面へ出る画素サイズ。領域に収める倍率（拡大はしない。XAML の
-    /// StretchDirection=DownOnly と同じ）に、画面の拡大率を掛けた大きさになる。
-    /// </summary>
     private PixelSize? GalleryDisplayPixelSize(PixelSize source)
     {
         if (!IsDisplaySizedPreview || source.Width < 1 || source.Height < 1)
@@ -1004,20 +838,6 @@ public partial class TabViewModel : ObservableObject
         return width >= 2 && height >= 2 ? new PixelSize(width, height) : null;
     }
 
-    /// <summary>
-    /// ギャラリーへ出す 1 枚をデコードする。鮮鋭化が有効なら「デコード → 表示サイズへ縮小拡大
-    /// → 鮮鋭化」の順に通し、描画時の再サンプリングが要らない状態で返す
-    /// （呼び出し側は <see cref="PreviewStretch"/> を Stretch.None にする）。
-    /// </summary>
-    /// <summary>
-    /// ギャラリーへ出す 1 枚の元画像を作る。RAW と新世代フォーマットはシェルのコーデックに
-    /// 現像してもらい、それ以外は表示領域とズームに応じて Skia でデコードする。
-    /// 後段の鮮鋭化・ガンマ・表示サイズ調整は形式を問わず共通に掛かる。
-    ///
-    /// シェルは要求サイズを外接矩形として扱い、埋め込みプレビューの実寸を超えて拡大はしない。
-    /// 実測（30MB の CR2）では要求 1024 と 2560 で所要時間が変わらない（どちらも現像 1 回で
-    /// 620〜740ms）ため、ギャラリーでは常に GalleryDecodeWidth を要求してよい。
-    /// </summary>
     private Bitmap? DecodeGallerySource(string path, CancellationToken token)
     {
         if (!IsShellDecodedImage(Path.GetExtension(path).ToLowerInvariant()))
@@ -1063,13 +883,6 @@ public partial class TabViewModel : ObservableObject
         return new GalleryImage(result, DisplaySized: result.PixelSize == size);
     }
 
-    /// <summary>
-    /// 回転・拡大・移動をまとめて Transform へ反映する。
-    ///
-    /// 基準点は表示領域の中心。<c>RenderTransformOrigin</c> に任せると要素の実寸に依存して
-    /// 左上方向へ広がることがあるため、XAML 側の原点は左上に固定し、ここで
-    /// 「中心へ寄せる → 回す → 拡大する → 中心へ戻す（＋ドラッグ量）」の順に組み立てる。
-    /// </summary>
     private void ApplyGalleryTransform()
     {
         var centerX = _galleryViewport.Width / 2;
@@ -1085,33 +898,19 @@ public partial class TabViewModel : ObservableObject
         _galleryPan.Y = centerY + _galleryPanY;
     }
 
-    /// <summary>
-    /// 90 度・270 度回転したときに、回った映像が表示領域へ収まるよう掛ける補正倍率。
-    ///
-    /// 回転は表示領域と同じ大きさのパネルごと回すため、補正しないと横長の映像を縦にしたときに
-    /// 左右がはみ出す。等倍時に実際に描かれている大きさ（Uniform で収めた結果）から算出する。
-    /// </summary>
     private double RotationFitScale()
     {
-        if (GalleryDisplayRotation % 180 == 0
-            || _galleryViewport.Width <= 0 || _galleryViewport.Height <= 0)
+        if (GalleryDisplayRotation % 180 == 0)
         {
             return 1.0;
         }
 
         var source = Video.VideoFrame?.Size ?? PreviewBitmap?.PixelSize;
-        if (source is not { Width: > 0, Height: > 0 } pixels)
-        {
-            return 1.0;
-        }
-
-        var fit = Math.Min(_galleryViewport.Width / pixels.Width, _galleryViewport.Height / pixels.Height);
-        var renderedWidth = pixels.Width * fit;
-        var renderedHeight = pixels.Height * fit;
-        return Math.Min(_galleryViewport.Width / renderedHeight, _galleryViewport.Height / renderedWidth);
+        return source is { } pixels
+            ? RotationFit.QuarterTurnScale(_galleryViewport, new Size(pixels.Width, pixels.Height))
+            : 1.0;
     }
 
-    /// <summary>表示だけの回転角（0 / 90 / 180 / 270）。動画はファイルを書き換えず、ここだけを回す。</summary>
     [ObservableProperty]
     private double _galleryDisplayRotation;
 
@@ -1121,14 +920,11 @@ public partial class TabViewModel : ObservableObject
         OnPropertyChanged(nameof(CanResetGalleryView));
     }
 
-    /// <summary>等倍より拡大されている（ドラッグでの移動を受け付ける）。</summary>
     public bool IsGalleryZoomed => GalleryZoom > 1.0;
 
-    /// <summary>ホイールやスライダーからの相対ズーム。</summary>
     public void ZoomGalleryBy(double delta)
         => GalleryZoom = Math.Clamp(GalleryZoom + delta, GalleryZoomMinimum, GalleryZoomMaximum);
 
-    /// <summary>拡大中に画像をドラッグで動かす。</summary>
     public void PanGalleryBy(double deltaX, double deltaY)
     {
         if (!IsGalleryZoomed)
@@ -1141,7 +937,6 @@ public partial class TabViewModel : ObservableObject
         ApplyGalleryTransform();
     }
 
-    /// <summary>拡大率と移動量を初期状態（100%）へ戻す。表示だけの回転も戻す。</summary>
     [RelayCommand]
     public void ResetGalleryZoom()
     {
@@ -1152,16 +947,11 @@ public partial class TabViewModel : ObservableObject
         ApplyGalleryTransform();
     }
 
-    /// <summary>選択中のファイルを無劣化で回転できるか（回転ボタンの活性制御）。</summary>
     [ObservableProperty]
     private bool _canRotateSelected;
 
-    /// <summary>回転の書き込みに時間がかかっていると警告するまでの時間。Exif の書き換えは一瞬で終わるが、
-    /// PNG は画素の並べ替えと再圧縮を挟むため、通常の大きな画像では警告されない長さにしてある。</summary>
     private static readonly TimeSpan RotateTimeout = TimeSpan.FromSeconds(60);
 
-    /// <summary>いま回転の書き込みが走っているファイル。同じ画像が複数のタブで開かれていても
-    /// 二重に回さないよう、タブ単位ではなくアプリ全体で 1 本持つ（<see cref="FileUndoService"/> と同じ考え方）。</summary>
     internal static readonly ConcurrentDictionary<string, byte> RotatingPaths = new(StringComparer.OrdinalIgnoreCase);
 
     [RelayCommand(AllowConcurrentExecutions = true)]
@@ -1170,9 +960,6 @@ public partial class TabViewModel : ObservableObject
     [RelayCommand(AllowConcurrentExecutions = true)]
     private Task RotateSelectedRight() => RotateSelectedAsync(clockwise: true);
 
-    /// <summary>静止画を無劣化で回転して保存し、表示とサムネイルを作り直す
-    /// （JPEG / TIFF は Exif の向きだけ、PNG は画素の並べ替えと再圧縮）。
-    /// 動画はファイルを触らず、表示の向きだけを回す。</summary>
     private async Task RotateSelectedAsync(bool clockwise)
     {
         if (!CanRotateSelected || SelectedEntry is not { IsDirectory: false } entry)
@@ -1244,10 +1031,6 @@ public partial class TabViewModel : ObservableObject
         _ = EnsureThumbnailAsync(current);
     }
 
-    /// <summary>
-    /// 所定時間を超えたことは通知するが、キャンセル不能な書き込みの最終結果が出るまで待つ。
-    /// 遅延成功を失敗として返すと、利用者の再操作で同じ画像へ意図せず二度目の回転を適用し得るため。
-    /// </summary>
     internal static async Task<bool> WaitForRotationCompletionAsync(
         Task<bool> work,
         TimeSpan warningAfter,
@@ -1273,27 +1056,15 @@ public partial class TabViewModel : ObservableObject
         PreviewInfo = "";
     }
 
-    /// <summary>ギャラリー通常表示のデコード幅の下限。シェル経路ではこの幅を要求する。
-    ///
-    /// 高 DPI（例: 2560x1440 を 125% 表示）では画面幅そのものが 2560 物理画素あり、
-    /// 1920 でデコードすると等倍で出せる素材まで 1.33 倍に引き伸ばされてぼける。
-    /// 元より大きい幅を要求しても ImageDecodeService 側で元の幅に丸められるので、
-    /// 小さい画像が無駄に大きなビットマップになることはない。</summary>
     private const int GalleryDecodeWidth = 2560;
 
-    /// <summary>プレビューペインのデコード幅（ギャラリーと違い、脇に小さく出すだけ）。</summary>
     private const int PreviewPaneDecodeWidth = 480;
 
-    /// <summary>ファイル全体をメモリへ読む通常画像のプレビュー上限。大容量PNGは別経路。</summary>
     private const long PreviewSizeLimit = 64 * 1024 * 1024;
 
-    /// <summary>Skia が扱えないため、シェルのコーデックに現像してもらう拡張子か（RAW・新世代フォーマット）。</summary>
     internal static bool IsShellDecodedImage(string ext)
         => ShellImageThumbnailExtensions.Contains(ext) || RawThumbnailExtensions.Contains(ext);
 
-    /// <summary>プレビュー・ギャラリーで画像としてデコードを試みる対象か。
-    /// サイズ上限を掛けるのは Skia でデコードするものだけ。シェル経由はファイル全体を
-    /// managed メモリへ読み込まないので、30MB 級の RAW でも上限を気にする必要がない。</summary>
     internal static bool IsPreviewableImage(FileSystemEntry entry)
     {
         if (entry.IsDirectory)
@@ -1307,33 +1078,24 @@ public partial class TabViewModel : ObservableObject
                    || (ext == ".png" && entry.Size is <= ImageDecodeService.MaxLargePngBytes)));
     }
 
-    /// <summary>先読み済みのビットマップ（キーは絶対パス）。取り出した時点で所有権も渡す。
-    /// 「表示サイズで作ったものか」も一緒に持つ（作った当時の状態でしか判断できないため）。</summary>
     private readonly Dictionary<string, PrefetchedGalleryImage> _prefetched = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>先読みした 1 枚と、読んだ時点のファイルの状態・掛けたガンマ・表示領域。</summary>
     private sealed record PrefetchedGalleryImage(
         GalleryImage Image, DateTime ModifiedUtc, long Length, double Gamma, Size Viewport, double Scaling);
 
-    /// <summary>先読みした画像を今の設定と表示領域でそのまま出せるか。表示サイズで作っていない画像は領域を問わない。</summary>
     private bool IsPrefetchedCurrent(PrefetchedGalleryImage prefetched)
         => IsCurrentGamma(prefetched.Gamma)
            && (!prefetched.Image.DisplaySized
                || (prefetched.Viewport == _galleryViewport && Math.Abs(prefetched.Scaling - _galleryScaling) <= 0.001));
 
-    /// <summary>表示中の静止画に掛けたガンマ。他のタブで変えられたかの判断に使う。</summary>
     private double _appliedGamma = GammaAdjustService.Neutral;
 
     private static bool IsCurrentGamma(double gamma) => Math.Abs(gamma - GammaAdjustService.Gamma) < 0.0005;
 
-    /// <summary>ギャラリーへ出す 1 枚と、それが表示サイズちょうどで作られたかどうか。</summary>
-    /// <param name="Bitmap">表示するビットマップ。</param>
-    /// <param name="DisplaySized">画面に出る画素数で作ってあり、Width / Height 指定で 1:1 に描けるか。</param>
     private readonly record struct GalleryImage(Bitmap Bitmap, bool DisplaySized);
 
     private CancellationTokenSource? _prefetchCts;
 
-    /// <summary>先読み済みなら取り出す。取り出したものはキャッシュから外れ、破棄責任は呼び出し側へ移る。</summary>
     private PrefetchedGalleryImage? TakePrefetched(string path)
     {
         if (!IsGalleryView)
@@ -1355,7 +1117,6 @@ public partial class TabViewModel : ObservableObject
         return prefetched;
     }
 
-    /// <summary>ギャラリーの 1 枚を用意する。先読みのあとでファイルが書き換えられていたら捨てて読み直す。</summary>
     private GalleryImage? UsePrefetched(PrefetchedGalleryImage? prefetched, string path, CancellationToken token)
     {
         if (prefetched is not null)
@@ -1382,7 +1143,6 @@ public partial class TabViewModel : ObservableObject
         return token.IsCancellationRequested ? null : DecodeGalleryBitmap(path, token);
     }
 
-    /// <summary>先読みを打ち切り、抱えているビットマップを破棄する。</summary>
     private void ClearPrefetched()
     {
         _prefetchCts?.Cancel();
@@ -1397,8 +1157,6 @@ public partial class TabViewModel : ObservableObject
         _prefetched.Clear();
     }
 
-    /// <summary>ギャラリーの表示中画像を読み直す（鮮鋭化の ON/OFF を今見ている画像へ反映するため）。
-    /// 先読み済みのビットマップは切り替え前の設定で作られているので一緒に捨てる。</summary>
     public void ReloadGalleryPreview()
     {
         if (!IsGalleryView)
@@ -1418,7 +1176,6 @@ public partial class TabViewModel : ObservableObject
         UpdatePreview();
     }
 
-    /// <summary>選択中の前後 1 枚を裏でデコードしておく。隣でなくなったものはここで捨てる。</summary>
     private void PrefetchGalleryNeighbors()
     {
         if (!IsGalleryView || SelectedEntry is not { } current)
@@ -1473,9 +1230,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>この項目をギャラリーの先読み対象にできるか（動画・巨大ファイル・フォルダーは除く）。
-    /// RAW と新世代フォーマットも対象に含める。シェルの現像は 1 枚あたり 0.6 秒ほどかかるので、
-    /// Skia でデコードする通常の画像よりむしろ先読みの効果が大きい。</summary>
     private static bool IsPrefetchable(FileSystemEntry entry)
         => IsPreviewableImage(entry);
 
@@ -1531,10 +1285,8 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>このタブのギャラリーで使う動画再生。</summary>
     public VideoPlayerViewModel Video { get; }
 
-    /// <summary>ギャラリーはメインウィンドウの中に描くので、メインウィンドウを描画フレームの供給元にする。</summary>
     private static bool RequestMainWindowFrame(Action<TimeSpan> callback)
     {
         var topLevel = (Avalonia.Application.Current?.ApplicationLifetime
@@ -1548,26 +1300,12 @@ public partial class TabViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>メイン画像に重ねるオーバーレイ（＝ギャラリーを閉じるボタン）を今出しているか。
-    /// 常時出しっぱなしだと鑑賞の邪魔になるので、プレビュー領域でマウスを動かしている間だけ
-    /// true にして、止まったら自動で引っ込める
-    /// （表示の起点と自動非表示のタイマーは MainWindow 側が持つ）。</summary>
     [ObservableProperty]
     private bool _isGalleryOverlayVisible;
 
-    /// <summary>
-    /// 鮮鋭化設定のように、フレームが変わらなくても描き直したいときに増やす値。
-    /// <see cref="Controls.VideoFrameView"/> がこれを見て再描画する
-    /// （一時停止中は新しいフレームが来ないので、これが無いと設定変更が反映されない）。
-    /// </summary>
     [ObservableProperty]
     private int _videoRenderRevision;
 
-    /// <summary>
-    /// ギャラリーで動画を見ているときの ← / → 。再生中は早送り・巻き戻し、
-    /// 一時停止中はコマ送りへ割り当てる（画像送りは filmstrip のクリックとナビボタンで行う）。
-    /// 扱ったら true を返す。
-    /// </summary>
     public bool TryHandleVideoArrow(int direction)
     {
         if (!IsGalleryView || !Video.IsVideoPreview || !Video.IsPlaybackReady)
@@ -1587,7 +1325,6 @@ public partial class TabViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>ガンマ補正（1.0 で無変換）。全タブ・静止画・動画で共通。</summary>
     public double GalleryGamma
     {
         get => GammaAdjustService.Gamma;
@@ -1607,20 +1344,15 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>コントロールバーに出すガンマ値。</summary>
     public string GalleryGammaText => $"γ {GalleryGamma:0.00}";
 
-    /// <summary>ガンマが既定値から動いている（＝リセットに意味がある）。</summary>
     public bool CanResetGalleryGamma => !GammaAdjustService.IsNeutral;
 
-    /// <summary>ガンマを 1.00 へ戻す。</summary>
     [RelayCommand]
     private void ResetGalleryGamma() => GalleryGamma = GammaAdjustService.Neutral;
 
-    /// <summary>キー操作 1 回ぶんのガンマ変化量。スライダーの範囲（0.4〜2.5）を約 40 段で動かす。</summary>
     internal const double GammaKeyStep = 0.05;
 
-    /// <summary>ギャラリーの ↑ / ↓ からガンマを 1 段動かす。</summary>
     public void AdjustGalleryGamma(int direction)
     {
         if (!IsGalleryView)
@@ -1631,17 +1363,14 @@ public partial class TabViewModel : ObservableObject
         GalleryGamma += direction * GammaKeyStep;
     }
 
-    /// <summary>別のタブへ切り替わるときに呼ぶ。見えていないタブで音が鳴り続けないよう再生を畳む。</summary>
     public void SuspendGalleryVideo()
     {
         _isForeground = false;
         Video.Stop();
     }
 
-    /// <summary>前面のタブか。通知を受けずに使う単独のタブは前面として扱う。</summary>
     private bool _isForeground = true;
 
-    /// <summary>このタブへ戻ってきたときに呼ぶ。ギャラリーで動画を選んだままなら再生し直す。</summary>
     public void ResumeGalleryVideo()
     {
         _isForeground = true;
@@ -1799,7 +1528,6 @@ public partial class TabViewModel : ObservableObject
         PreviewText = "";
     }
 
-    /// <summary>フォルダー選択時のプレビュー情報（項目数と合計サイズを非同期計算、上限あり）。</summary>
     private async Task LoadFolderPreviewInfoAsync(FileSystemEntry entry, CancellationToken token)
     {
         try
@@ -1844,7 +1572,6 @@ public partial class TabViewModel : ObservableObject
 
     private IDisposable? _watcherSubscription;
 
-    /// <summary><see cref="_watcherSubscription"/> が見ているフォルダー。</summary>
     private string? _watcherPath;
 
     private void SetupWatcher(string path)
@@ -1864,7 +1591,6 @@ public partial class TabViewModel : ObservableObject
         _ = SubscribeWatcherAsync(path, previous: null);
     }
 
-    /// <summary><paramref name="previous"/> を閉じて購読を確立し、呼び出し元のスレッド（UI スレッド）で受け取る。</summary>
     private async Task SubscribeWatcherAsync(string path, IDisposable? previous)
     {
         var subscription = await Task.Run(() =>
@@ -1887,13 +1613,6 @@ public partial class TabViewModel : ObservableObject
         _watcherPath = path;
     }
 
-    /// <summary>
-    /// 利用者の「最新の情報に更新」で一覧を取り直せた後に、監視も作り直す。購読先は最初に解決した実体を
-    /// 見続けるため、ジャンクションの参照先が変わっても気付かず、止まった後の再試行も間隔が空くため。
-    /// 取り直せなかったときは呼ばない（フォルダーの復帰を待っている購読を捨てると、自動で戻らなくなる）。
-    /// 参照先が変わったか監視が止まっていた場合は、列挙より後の変更が通知されないので差分だけを拾う。
-    /// 全体を読み直すと、直後の選択や次の更新を打ち消すので行わない。
-    /// </summary>
     private async Task RestartWatcherAsync(string path)
     {
         if (_watcherSubscription is not { } own) return;
@@ -1904,12 +1623,8 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// 移動先の購読を列挙の前に始め、一覧を差し替えるまで通知を溜める。差し替えずに終われば閉じる。
-    /// </summary>
     private sealed class ArrivalWatch(TabViewModel tab, string? watchedPath) : IDisposable
     {
-        /// <summary>購読の確立を列挙の前に待つ上限。手元のドライブはすぐ確立し、遅い共有は待たずに後で差を拾う。</summary>
         private const int EstablishWaitMilliseconds = 200;
 
         private readonly List<DirectoryChangeBatch> _batches = [];
@@ -1919,7 +1634,6 @@ public partial class TabViewModel : ObservableObject
         private bool _committed;
         private bool _closed;
 
-        /// <summary>列挙の直前に背景スレッドで呼ぶ。</summary>
         public void Start(string path)
         {
             if (path == FileSystemService.ComputerPath || WindowsPathIdentity.Instance.Equals(path, watchedPath)) return;
@@ -1950,7 +1664,6 @@ public partial class TabViewModel : ObservableObject
                 else _batches.Add(batch);
             });
 
-        /// <summary>移動が確定したので、監視を移動先へ切り替える。扱えなければ false。</summary>
         public bool TryCommit(string path)
         {
             if (_subscription is not { } pending || !WindowsPathIdentity.Instance.Equals(path, _path)
@@ -2001,7 +1714,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>フォルダーを背景で列挙し、いまの一覧との差だけを監視の通知と同じ経路で反映する。</summary>
     private async Task CatchUpWithFolderAsync(string path)
     {
         List<FileSystemEntry> found;
@@ -2059,15 +1771,8 @@ public partial class TabViewModel : ObservableObject
         });
     }
 
-    /// <summary>現在パスの一覧列挙を最後に開始した UTC 時刻。多重リフレッシュ抑止の判定に使う。</summary>
     internal DateTime LastListLoadStartUtc { get; private set; }
 
-    /// <summary>
-    /// シェル verb / ドラッグ移動後の「時限の保険リフレッシュ」が必要かどうか。
-    /// フォルダー監視が生きていれば変更はイベント経由で反映されるため保険は不要。
-    /// 監視を開始できなかった場合（PC ビュー・監視失敗）だけ true。
-    /// 検索結果の表示中は NavigateTo が検索を打ち切ってしまうため常に false（F5 は別経路）。
-    /// </summary>
     internal bool NeedsShellRefreshBackup
         => _watcherSubscription is null && SearchText.Length == 0;
 
@@ -2098,14 +1803,6 @@ public partial class TabViewModel : ObservableObject
         _ = ApplyDirectoryChangesAsync(batch);
     }
 
-    /// <summary>
-    /// フォルダー監視が知らせてきた変更を、変わった項目だけに適用する。
-    ///
-    /// 以前はどんな変更でもフォルダー全体を読み直していたため、1 ファイル消えただけでも
-    /// 全行の再構築（ItemsSource の差し替え）が起きて、進行中のクリック・ダブルクリックが
-    /// 巻き添えで落ちていた。ここでは変化した項目の情報だけを取り直し、増減した行だけを
-    /// 一覧へ足し引きするので、他の行のコンテナには一切触れない。
-    /// </summary>
     internal async Task ApplyDirectoryChangesAsync(DirectoryChangeBatch batch)
     {
         if (_isLoadingEntries)
@@ -2133,27 +1830,18 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>適用待ちの監視バッチ。enqueue も dequeue も UI スレッドからしか起きない
-    /// （<see cref="OnObservedDirectoryChanged"/> の Post 内で開始し、await の再開も UI スレッド）ため、
-    /// ロックは要らない。</summary>
     private readonly Queue<DirectoryChangeBatch> _pendingChangeBatches = new();
 
     private bool _isApplyingChangeBatches;
 
-    /// <summary>一覧の読み込み中に届いた監視バッチ。同じフォルダーの読み直しなら、差し替えた後に反映し直す。</summary>
     private readonly List<DirectoryChangeBatch> _batchesDuringLoad = [];
 
-    /// <summary>検索中・別フォルダーの読み込み中に反映を見送ったフォルダー変更があるか。一覧を読み直したら下ろす。</summary>
     internal bool HasSkippedChanges { get; set; }
 
-    /// <summary>操作の結果をまだ一覧へ反映していないか。移動に譲った後でその移動に失敗したときなどに、検索結果を探し直すのに使う。</summary>
     private bool _operationReloadPending;
 
-    /// <summary>読み込みを始めるときに下ろした印の控え。一覧を差し替えずに終わったら戻す。</summary>
     private bool _changesSkippedBeforeLoad;
 
-    /// <summary>1 バッチぶんの変更を適用する。呼び出しは
-    /// <see cref="ApplyDirectoryChangesAsync"/> が到着順に直列化する。</summary>
     internal async Task ApplyDirectoryChangeBatchAsync(DirectoryChangeBatch batch)
     {
         while (true)
@@ -2224,8 +1912,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>変更のあった項目の現在の内容を取り直す。途中で認証が拒否されたら、残りを試さず例外にする。</summary>
-    /// <param name="incomplete">消えたと確かめられない失敗があり、その項目以降を返さなかった。</param>
     internal static List<(DirectoryChange Change, FileSystemEntry? Fresh)> ResolveChanges(
         string folder, List<DirectoryChange> targets, ShellOptions options, out bool incomplete)
     {
@@ -2267,7 +1953,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>取得し直した内容を母集合へ反映し、変化があれば並べ替え・絞り込みを通して一覧へ出す。</summary>
     private void ApplyResolvedChanges(List<(DirectoryChange Change, FileSystemEntry? Fresh)> resolved)
     {
         var removed = new HashSet<FileSystemEntry>();
@@ -2362,15 +2047,6 @@ public partial class TabViewModel : ObservableObject
         RefreshPreviewForChangedContent(changedSelected);
     }
 
-    /// <summary>
-    /// 監視差分で消えた行を、選択の側からも取り除く。
-    ///
-    /// 選択の実体は ListBox が持ち、通常は行が消えた時点で SelectionChanged →
-    /// <see cref="SetSelection"/> と伝わる。ところが選択中でないタブには ListBox 自体が無く
-    /// （タブの中身は SelectedTab の DataTemplate で作られるため）、裏で監視だけが進む。
-    /// その間に選択中のファイルが外部から消されると、タブへ戻ってきたときに一覧からは消えているのに
-    /// 「1 個の項目を選択」だけが残り、切り取り / 削除 / 名前変更が存在しないパスへ向く（実測で再現）。
-    /// </summary>
     private void ReconcileSelectionWithEntries()
     {
         if (SelectedEntry is null && _selection.Count == 0) return;
@@ -2387,7 +2063,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>path が parent の直下の項目か（監視は非再帰なので通常は真だが、念のため確かめる）。</summary>
     private static bool IsDirectChild(string parent, string path)
     {
         try
@@ -2403,12 +2078,6 @@ public partial class TabViewModel : ObservableObject
 
     private CancellationTokenSource? _searchCts;
 
-    /// <summary>
-    /// サブフォルダーを含む検索を実行する（最大 1000 件）。走査は複数のワーカーで並列に行い、
-    /// 結果は全件が揃うのを待たず、見つかった順に少しずつ一覧へ出す。
-    /// </summary>
-    /// <param name="redoAfterOperation">ファイル操作の後の探し直しなら true。操作の結果や移動の失敗の表示を
-    /// 検索の件数で消さず、項目を選んでいるときは選択が外れないよう、全件が揃ってから 1 回で差し替える。</param>
     public async Task SearchRecursiveAsync(bool redoAfterOperation = false)
     {
         var query = SearchText.Trim();
@@ -2580,10 +2249,8 @@ public partial class TabViewModel : ObservableObject
         SetStatus(truncated ? "Text.Search.Truncated" : "Text.Search.Found", shown.Count);
     }
 
-    /// <summary>検索結果を一覧へ足すときの 1 回あたりの最大件数。一覧の差分更新（MaxPatchedEntryChanges）に収める。</summary>
     private const int SearchBatchSize = 128;
 
-    /// <summary>検索結果を一覧へ足す最短の間隔（ミリ秒）。</summary>
     private const int SearchFlushIntervalMs = 60;
 
     private ThumbnailScope? _thumbnailScope;
@@ -2595,10 +2262,8 @@ public partial class TabViewModel : ObservableObject
     private readonly ConcurrentDictionary<FileSystemEntry, int> _thumbnailVisibleEntries = new();
     private bool _thumbnailTrimPending;
 
-    /// <summary>表示世代の切替後、残っている行のビューポート通知を View から再登録する。</summary>
     public event EventHandler? ThumbnailViewportResetRequested;
 
-    /// <summary>行コントロールをキーに実際の可視状態を登録する。再利用時は旧 entry の登録を外す。</summary>
     public void SetThumbnailViewport(object owner, FileSystemEntry? entry, bool visible)
     {
         if (_isDetached || !visible || entry is null || !ReferenceEquals(GetImageEntry(entry.FullPath), entry))
@@ -2637,7 +2302,6 @@ public partial class TabViewModel : ObservableObject
             _thumbnailVisibleEntries[previous] = count - 1;
     }
 
-    /// <summary>利用者の操作で読めると分かったら、認証の拒否で止めた世代だけを作り直し、見えている行を要求し直す。</summary>
     private void RetryDeniedImages(string path)
     {
         var thumbnails = _thumbnailScope?.Denied.Covers(path) == true;
@@ -2733,9 +2397,6 @@ public partial class TabViewModel : ObservableObject
     private const int WindowsIconPixelSize = 256;
     private ThumbnailScope? _windowsIconScope;
 
-    /// <summary>サムネイル読み込みの世代。フォルダー移動のたびに作り直して旧フォルダー分を打ち切る。
-    /// 同時実行枠と読み込み中セットも世代ごとに分けることで、応答の遅い項目（クラウド同期フォルダー等）が
-    /// 移動先フォルダーの読み込みを塞がないようにする。</summary>
     private sealed class ThumbnailScope
     {
         private readonly CancellationTokenSource _cts;
@@ -2749,15 +2410,10 @@ public partial class TabViewModel : ObservableObject
 
         public ConcurrentDictionary<string, byte> Loading { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Windows アイコンの世代で、システムイメージ一覧の番号ごとに共有する画像。
-        /// 行が参照している間は使うので解放せず、参照が無くなったら GC に任せる。</summary>
         public Dictionary<int, Bitmap> SharedIcons { get; } = [];
 
-        /// <summary>認証を拒否した範囲。世代が替わるまで、その範囲の残りを試さない。</summary>
         public DeniedShares Denied { get; } = new();
 
-        /// <summary>この世代を打ち切る。linked CTS は _lifetimeCts へコールバック登録が残るため必ず破棄し、
-        /// Gate は実行中のタスクが Release するので破棄せず GC に任せる。</summary>
         public void Cancel()
         {
             _cts.Cancel();
@@ -2765,7 +2421,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>サムネイル読み込みを新しい世代へ切り替える（旧世代は即座に打ち切る）。</summary>
     private void ResetThumbnailScope()
     {
         var previous = _thumbnailScope;
@@ -2815,7 +2470,6 @@ public partial class TabViewModel : ObservableObject
         SaveFolderViewSettings();
     }
 
-    /// <summary>直前のギャラリー状態。遷移（入る / 出る）を 1 回だけ処理するために保持する。</summary>
     private bool _wasGalleryView;
 
     private void HandleGalleryTransition()
@@ -2995,8 +2649,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>同時実行枠を確保してサムネイル生成（または Windows 標準アイコン取得）を1段だけ実行する。
-    /// 枠は段ごとに解放し、高解像度読み込みが他項目の低解像度読み込みを追い越さないようにする。</summary>
     private static async Task<Bitmap?> LoadThumbnailAsync(
         ThumbnailScope scope,
         CancellationToken token,
@@ -3017,17 +2669,12 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>共有の読み込みの直前に背景スレッドで呼ぶ。認証が拒否されるなら世代へ印を付けて true。</summary>
     private static bool IsAccessDenied(ThumbnailScope? scope, string path)
         => NetworkAuthenticationError.IsItemDenied(path, scope?.Denied);
 
-    /// <summary>読めなかった後の確認。項目そのものが共有へのリンクなら、ここで覚えて確かめる。</summary>
     private static bool IsAccessDeniedAfterFailure(ThumbnailScope? scope, string path)
         => NetworkAuthenticationError.IsItemDeniedAfterFailure(path, scope?.Denied);
 
-    /// <summary>読み込み済みサムネイルを UI スレッドへ渡す。読み込み自体は ConfigureAwait(false) で
-    /// UI スレッドを経由させず、反映だけを入力より低い優先度で流すことで、画像が大量にあるフォルダーでも
-    /// ダブルクリックやスクロールがサムネイル処理に待たされないようにする。</summary>
     private void PostThumbnail(FileSystemEntry entry, Bitmap? bitmap, CancellationToken token, bool isFinal,
         ThumbnailScope? completedScope = null, int version = 0)
         => Dispatcher.UIThread.Post(() =>
@@ -3054,8 +2701,6 @@ public partial class TabViewModel : ObservableObject
             if (outdated is not null) _ = EnsureThumbnailAsync(outdated);
         }, DispatcherPriority.Background);
 
-    /// <summary>読み込んだサムネイルを現行 entry へ渡す。アイコンと同様、リフレッシュで entry が
-    /// 置き換わっていたら同一パスの現行 entry を探して引き渡す。</summary>
     private void PublishThumbnail(FileSystemEntry entry, Bitmap? bitmap, CancellationToken token, bool isFinal)
     {
         var target = token.IsCancellationRequested || _isDetached || !UsesThumbnails
@@ -3081,14 +2726,10 @@ public partial class TabViewModel : ObservableObject
     [RelayCommand]
     private void ToggleCompactView() => IsCompactView = !IsCompactView;
 
-    /// <summary>フィルタ前の全エントリ（検索の母集合）。</summary>
     private List<FileSystemEntry> _allEntries = new();
 
-    /// <summary>通常フォルダーのパス→現行エントリの対応表。監視差分と画像反映の線形探索を避ける
-    /// （数万件フォルダーでは全件スクロールで累積 O(n²) になるため）。</summary>
     private Dictionary<string, FileSystemEntry> _entryByPath = new(WindowsPathIdentity.Instance);
 
-    /// <summary>再帰検索の行は通常フォルダーの監視対象とは別に所有する。</summary>
     private readonly Dictionary<string, FileSystemEntry> _searchEntryByPath = new(WindowsPathIdentity.Instance);
 
     private FileSystemEntry? GetImageEntry(string path)
@@ -3100,7 +2741,6 @@ public partial class TabViewModel : ObservableObject
         _searchEntryByPath.Clear();
     }
 
-    /// <summary>_allEntries と _entryByPath を常に同時に差し替える。</summary>
     private void SetAllEntries(List<FileSystemEntry> entries)
     {
         _allEntries = entries;
@@ -3113,7 +2753,6 @@ public partial class TabViewModel : ObservableObject
         UpdateLastBreadcrumbSubfolders();
     }
 
-    /// <summary>現在フォルダーの「›」の有無を、いまの一覧にフォルダーがあるかに合わせる。</summary>
     private void UpdateLastBreadcrumbSubfolders()
     {
         if (Breadcrumbs.Count > 0)
@@ -3124,26 +2763,20 @@ public partial class TabViewModel : ObservableObject
 
     private bool _isLoadingEntries = true;
 
-    /// <summary>いまのフォルダーの一覧を取得できていないか。別のフォルダーを開けなかっただけでは立てない。</summary>
     private bool _lastListLoadFailed;
 
-    /// <summary>一覧を一度でも取得できたか。</summary>
     private bool _hasLoadedEntries;
 
-    /// <summary>いまのフォルダーとは別のフォルダーを読み込んでいる最中か。</summary>
     private bool IsLoadingAnotherFolder
         => _isLoadingEntries && _loadingPath is not null
            && !WindowsPathIdentity.Instance.Equals(_loadingPath, CurrentPath);
 
-    /// <summary>実際に読み込みが完了した空フォルダーだけを空表示にする。
-    /// 読み込み中・失敗・検索0件は StatusText が状態を説明するため重ねて表示しない。</summary>
     public bool HasNoEntries
         => _allEntries.Count == 0
            && !_isLoadingEntries
            && !_lastListLoadFailed
            && SearchText.Trim().Length == 0;
 
-    /// <summary>最後の一覧の読み込みに失敗し、残っている項目を操作できない状態か。</summary>
     public bool IsListLoadFailed => _lastListLoadFailed;
 
     private void SetListLoadState(bool loading, bool failed)
@@ -3158,8 +2791,6 @@ public partial class TabViewModel : ObservableObject
         PasteCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>選択と一覧の状態に依存する操作コマンド（切り取り・コピー・削除・完全削除・名前の変更）の
-    /// 実行可否の再評価を通知する。貼り付けは選択に依存しないので含めない。</summary>
     private void NotifySelectionCommandsChanged()
     {
         CutCommand.NotifyCanExecuteChanged();
@@ -3170,8 +2801,6 @@ public partial class TabViewModel : ObservableObject
         RenameCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>選択中フォルダーのサイズ集計を中止し、解除トークンを破棄する。
-    /// 集計中の結果が後から届いて、消した・変わった選択情報を書き戻さないようにする。</summary>
     private void CancelSelectionSizeWalk()
     {
         _selectionSizeCts?.Cancel();
@@ -3179,11 +2808,9 @@ public partial class TabViewModel : ObservableObject
         _selectionSizeCts = null;
     }
 
-    /// <summary>アドレス欄に出すパス表記。ドライブ一覧（空文字パス）は "PC" と表示する。</summary>
     private static string ToPathText(string path)
         => path == FileSystemService.ComputerPath ? "PC" : path;
 
-    /// <summary>利用不能になった固定先の古い行と選択を破棄し、同名パスへの誤操作を防ぐ。</summary>
     private void ClearEntriesForUnavailablePath()
     {
         ClearSearchEntries();
@@ -3220,8 +2847,6 @@ public partial class TabViewModel : ObservableObject
 
     private string _currentPath = FileSystemService.ComputerPath;
 
-    /// <summary>現在表示中のパス。FileSystemService.ComputerPath ならドライブ一覧。
-    /// 変更通知はサイドバーのツリー同期（MainWindowViewModel）が購読する。</summary>
     public string CurrentPath
     {
         get => _currentPath;
@@ -3237,25 +2862,16 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>「PC」（ドライブ一覧）を表示中か。</summary>
     public bool IsComputerRoot => CurrentPath == FileSystemService.ComputerPath;
 
-    /// <summary>
-    /// 表示方法を切り替えられるか。「PC」はドライブの名前・空き容量・使用率バーを見る場所なので
-    /// 並べて表示に固定し、メニュー・Ctrl+ホイールのどちらからも変えられないようにする。
-    /// </summary>
     public bool CanChangeViewMode => !IsComputerRoot && !IsSettingsTab;
 
     private readonly FileEntryCollection _entries = new();
 
-    /// <summary>表示中の一覧。増減は差分で通知されるので、1 件の変化で全行が作り直されることはない
-    /// （<see cref="ReplaceEntries"/> と <see cref="FileEntryCollection"/> を参照）。</summary>
     public FileEntryCollection Entries => _entries;
 
-    /// <summary>Entries を差し替えた回数。非同期処理が「自分が見ていた一覧のままか」を確かめるのに使う。</summary>
     private int _entriesRevision;
 
-    /// <summary>表示中の行が増減・並べ替えのたびに変わる番号。範囲選択の控えが古くなったかの判断に使う。</summary>
     internal int EntriesVersion { get; private set; }
 
     public ObservableCollection<BreadcrumbSegment> Breadcrumbs { get; } = new();
@@ -3266,23 +2882,15 @@ public partial class TabViewModel : ObservableObject
 
     public bool IsIconsView => ViewMode is ViewMode.ExtraLargeIcons or ViewMode.LargeIcons or ViewMode.MediumIcons;
 
-    /// <summary>エクスプローラーの「並べて表示」。サイズはスライダーに追従せず固定（本家と同じ）。</summary>
     public bool IsTilesView => ViewMode == ViewMode.Tiles;
 
-    /// <summary>サムネイルを読み込む表示か。並べて表示も 48px のサムネイルを出す（エクスプローラーと同じ）。
-    /// ギャラリーは下部フィルムストリップがサムネイルそのものなので、当然ここに含める。</summary>
     public bool UsesThumbnails => IsIconsView || IsTilesView || IsGalleryView;
 
-    /// <summary>小アイコンは横方向へ折り返し、一覧は縦方向を埋めてから次の列へ進む。</summary>
     public Avalonia.Layout.Orientation ListOrientation
         => ViewMode == ViewMode.SmallIcons
             ? Avalonia.Layout.Orientation.Horizontal
             : Avalonia.Layout.Orientation.Vertical;
 
-    /// <summary>
-    /// アイコン表示のサイズ（Finder のスライダーと同じ無段階ズーム）。
-    /// 表示メニューの 特大 / 大 / 中 はこの値のプリセット。
-    /// </summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(
         nameof(IconFontSize), nameof(IconItemWidth), nameof(IconCellWidth), nameof(IconCellHeight))]
@@ -3290,25 +2898,12 @@ public partial class TabViewModel : ObservableObject
 
     public double IconFontSize => IconSize;
 
-    /// <summary>ギャラリー表示か。ナビゲーション / プレビューを隠し、1 枚を大きく表示して
-    /// 下部フィルムストリップで送る。
-    ///
-    /// 以前は「アイコン表示 かつ サイズスライダーが最大」という派生状態だったが、
-    /// スライダーを一番右まで動かしただけで意図せず入ってしまうため、
-    /// ステータスバー / 表示メニューから選ぶ独立した <see cref="ViewMode"/> にした（2026-08-06）。
-    /// スライダーは <see cref="IsIconsView"/> のときだけ出るので、ギャラリー中は表示されない。</summary>
     public bool IsGalleryView => ViewMode == ViewMode.Gallery;
 
-    /// <summary>アイコンビューのセル幅（アイコンサイズに追従）。</summary>
     public double IconItemWidth => Math.Max(96, IconSize * 1.7);
 
-    /// <summary>ListBoxItem の余白を含む、仮想化パネル上のセル幅。
-    /// 内訳は 中身(IconItemWidth) + Padding 4×2 + Margin 6×2 で、
-    /// Margin ぶんがタイル同士の隙間（範囲ドラッグの掴みしろ）になる。</summary>
     public double IconCellWidth => IconItemWidth + 20;
 
-    /// <summary>アイコン・2 行の名前・ListBoxItem の余白を含む、仮想化パネル上のセル高。
-    /// AutoItemHeight により実際の行高はこの値を下限として内容に合わせて伸びる。</summary>
     public double IconCellHeight => IconSize + 50;
 
     public bool IsViewExtraLarge => ViewMode == ViewMode.ExtraLargeIcons;
@@ -3324,18 +2919,14 @@ public partial class TabViewModel : ObservableObject
 
     public bool ShowExtensions => _options.ShowExtensions;
 
-    /// <summary>Chrome の設定タブに相当（ファイル UI の代わりにオプション画面を表示）。</summary>
     public bool IsSettingsTab { get; }
 
     public bool IsNormalTab => !IsSettingsTab;
 
-    /// <summary>「戻る」履歴（先頭 = 直前）。ナビゲーションボタンの右クリックメニュー用。</summary>
     public IReadOnlyList<string> BackHistory => _back.ToArray();
 
-    /// <summary>「進む」履歴（先頭 = 直後）。</summary>
     public IReadOnlyList<string> ForwardHistory => _forward.ToArray();
 
-    /// <summary>同じ場所のタブへの統合、または固定タブからの移動で履歴を引き継ぐ。</summary>
     internal void RestoreNavigationHistory(IReadOnlyList<string> back, IReadOnlyList<string> forward)
     {
         _back.Clear();
@@ -3354,7 +2945,6 @@ public partial class TabViewModel : ObservableObject
         GoForwardCommand.NotifyCanExecuteChanged();
     }
 
-    /// <summary>履歴メニューから N 段まとめて戻る / 進む。</summary>
     public void GoHistorySteps(int steps, bool back)
         => _ = NavigateHistoryAsync(steps, back);
 
@@ -3363,7 +2953,6 @@ public partial class TabViewModel : ObservableObject
     {
     }
 
-    /// <summary>表示範囲に入った項目の Windows Shell アイコンをバックグラウンドで取得する。</summary>
     public async Task EnsureWindowsIconAsync(FileSystemEntry entry)
     {
         if (_options.IconSet != FileIconSet.Windows || _isDetached || entry.WindowsIcon is not null
@@ -3405,10 +2994,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>取得した Windows 標準アイコンを現行 entry へ渡す（UI スレッド）。
-    /// 一覧のリフレッシュで entry インスタンスが置き換わっていた場合、旧 entry ごと捨てると
-    /// 新 entry 側の読み込みは重複ガードで弾かれた後なので誰もアイコンを持てなくなる。
-    /// 同一世代の現行 entry へ引き渡す。手動更新で取り消した世代の結果は破棄する。</summary>
     private void PublishWindowsIcon(FileSystemEntry entry, Bitmap? bitmap, bool isShared, CancellationToken token)
     {
         var target = bitmap is null || token.IsCancellationRequested || _isDetached || _options.IconSet != FileIconSet.Windows
@@ -3431,17 +3016,12 @@ public partial class TabViewModel : ObservableObject
                 ? name
                 : path;
 
-    /// <summary>行を作る側が使うアイコンの条件。読み込みの間に変わったかを比べるために控える。</summary>
     private (FileIconSet Set, bool LightTheme) CurrentIconState()
     {
         var set = _options.IconSet;
         return (set, set == FileIconSet.Material && MaterialIconService.IsLightTheme());
     }
 
-    /// <summary>
-    /// 背景で作った行を一覧へ入れる直前に、読み込みの間に変わった状態を付け直す（UI スレッドで呼ぶ）。
-    /// まだ一覧に無い行は切り取り・テーマの通知が届かないため。アイコンは条件が変わったときだけ計算し直す。
-    /// </summary>
     internal void RefreshLoadedState(IEnumerable<FileSystemEntry> entries, FileIconSet loadedIconSet, bool loadedLightTheme)
     {
         var (set, light) = CurrentIconState();
@@ -3453,7 +3033,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>明暗で絵が違う Material アイコンを、タブと一覧に付け直す。</summary>
     internal void RefreshThemeIcons()
     {
         if (_options.IconSet != FileIconSet.Material) return;
@@ -3466,7 +3045,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>現在パスとアイコン設定からタブの表示アイコンを更新する。</summary>
     private void RefreshTabIcon()
     {
         var path = CurrentPath;
@@ -3575,13 +3153,10 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>タブバーへのフォルダードロップ中に挿入位置を示す、表示専用の半透明プレビュータブか。</summary>
     public bool IsDropPreview { get; }
 
-    /// <summary>タブ行の不透明度（プレビュータブは半透明で仮配置される）。</summary>
     public double TabRowOpacity => IsDropPreview ? 0.45 : 1.0;
 
-    /// <summary>ドロップ位置プレビュー用のタブを作る。フォルダー列挙・監視は行わない表示専用。</summary>
     internal static TabViewModel CreateDropPreview(string path, ShellOptions options)
         => new(path, options, folderViewSettings: null, initialViewSettings: null,
             isSettingsTab: false, isDropPreview: true);
@@ -3656,7 +3231,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>タブを閉じるときに共有イベントの購読・リソースを解放する。</summary>
     public void Detach()
     {
         if (_isDetached) return;
@@ -3770,7 +3344,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>「PC」の空き容量の文言は一覧を作るときに組み立てるので、読み直して作り直す。</summary>
     private void RebuildDriveTexts()
     {
         if (SearchText.Length > 0)
@@ -3787,9 +3360,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>切り取り状態の変化を全エントリの半透明表示へ反映する（エクスプローラーと同じ見た目）。
-    /// 再帰検索の行は <see cref="_allEntries"/> とは別インスタンスとして <see cref="_searchEntryByPath"/> が
-    /// 所有しているため、両方を走査する（片方だけだと検索結果の行で半透明表示が出ない）。</summary>
     private void OnCutStateChanged(object? sender, EventArgs e)
     {
         foreach (var entry in _allEntries)
@@ -3811,12 +3381,9 @@ public partial class TabViewModel : ObservableObject
 
     public bool ShowOriginalIcons => _options.IconSet == FileIconSet.Original;
 
-    /// <summary>指定パスへ移動する。失敗時は現状維持でステータスにエラーを出す。</summary>
     public void NavigateTo(string path, bool record = true)
         => _ = NavigateToAsync(path, record);
 
-    /// <summary>フォルダー監視の全体読み直し・監視が無いときの保険の再読込など、外部変更による現在フォルダーの読み直し。
-    /// 操作エラーの表示を件数で上書きしない（<see cref="ApplyFilter"/> の keepOperationError 参照）。</summary>
     internal void ReloadForExternalChange()
         => _ = ReloadForExternalChangeAsync();
 
@@ -3824,21 +3391,15 @@ public partial class TabViewModel : ObservableObject
         => NavigateToCoreAsync(CurrentPath, record: false, allowPinnedPathUpdate: false, forceRefresh: false,
             externalChange: true);
 
-    /// <summary>「開けませんでした」のステータスに入れる理由。アクセス拒否は OS の英文でなくロケールの文言にする。</summary>
     private static object OpenFailedMessage(Exception ex)
         => ex is UnauthorizedAccessException
             ? new StatusResource("Text.Error.AccessDenied")
             : ex.Message;
 
-    /// <summary>権限の取得中に飛ばした <c>record: false</c> の要求を再現する引数。</summary>
     private sealed record SkippedNavigation(string Path, bool AllowPinnedPathUpdate, bool ForceRefresh, bool ExternalChange);
 
-    /// <summary>権限の取得中に飛ばした最後の要求。取得の結果が出たら必ず下ろす。</summary>
     private SkippedNavigation? _skippedDuringFolderAccess;
 
-    /// <summary>権限の取得が失敗に終わったあと、取得中に飛ばした要求を 1 回だけ再実行する。成功した読み直しは件数で
-    /// ステータスを上書きするため、再実行が別の移動を挟まず、取得を試みた元のフォルダーに留まっている場合だけ
-    /// 失敗表示を（ステータスだけ）出し直す。別のパスへ移ったときは「開けませんでした」を残さない。</summary>
     private async Task ReplaySkippedNavigationAsync(SkippedNavigation skipped, string origin, Exception ex)
     {
         var before = Volatile.Read(ref _navigationGeneration);
@@ -3852,7 +3413,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>タブが選択された時点で、表示中の実フォルダーが引き続き存在するか確認する。</summary>
     public void EnsureCurrentPathAvailable()
         => _ = EnsureCurrentPathAvailableAsync();
 
@@ -3921,13 +3481,8 @@ public partial class TabViewModel : ObservableObject
 
     private enum FolderAccessOutcome { NotApplicable, Denied, Granted }
 
-    /// <summary>権限の取得中。確認から付与の完了までの間、確認を伴わない読み直しを飛ばすための印。
-    /// 確認が重なったり、残したまま別の移動が終わったりするので、真偽ではなく始めた移動の世代で持つ。</summary>
     private long? _folderAccessGeneration;
 
-    /// <summary>アクセス拒否のフォルダーの権限取得。対象外（再解析ポイント・ネットワーク・ドライブ直下・
-    /// UNC・ディレクトリでない）は <see cref="FolderAccessOutcome.NotApplicable"/>、確認の取消・UAC の取消・
-    /// icacls の失敗・購読者なしは <see cref="FolderAccessOutcome.Denied"/>。どちらも呼び出し側が失敗として表示する。</summary>
     private async Task<FolderAccessOutcome> ObtainFolderAccessAsync(string path, long generation)
     {
         _folderAccessGeneration = generation;
@@ -3949,8 +3504,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>アクセス拒否のフォルダーについて、確認を出し、「続行」なら昇格した icacls で権限を付与する。
-    /// 確認の取消・UAC の取消・icacls の失敗・購読者なしはすべて false（呼び出し側が失敗として表示する）。</summary>
     private async Task<bool> RequestFolderAccessAsync(string path)
     {
         var confirm = FolderAccessConfirm ?? FolderAccessRequested;
@@ -4021,6 +3574,7 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
+        var skipsRecentDenial = !explicitOpen && !forceRefresh && (!afterOperation || reuseDenial);
         if (!explicitOpen && _folderAccessGeneration == _navigationGeneration)
         {
             HasSkippedChanges |= WindowsPathIdentity.Instance.Equals(path, CurrentPath);
@@ -4035,6 +3589,8 @@ public partial class TabViewModel : ObservableObject
             HasSkippedChanges = true;
         }
 
+        forceRefresh |= _pendingForceRefreshPath is { } pending && WindowsPathIdentity.Instance.Equals(pending, path);
+        _pendingForceRefreshPath = forceRefresh ? path : null;
         var keepsAddressInput = externalChange || afterOperation;
         var generation = Interlocked.Increment(ref _navigationGeneration);
         if (!isUnrequestedReload)
@@ -4072,7 +3628,7 @@ public partial class TabViewModel : ObservableObject
                     string? selectionPath = null;
                     if (!accessChecked)
                     {
-                        NetworkAuthenticationError.ThrowIfDenied(navigationPath, automatic: !explicitOpen && !forceRefresh && (!afterOperation || reuseDenial));
+                        NetworkAuthenticationError.ThrowIfDenied(navigationPath, automatic: skipsRecentDenial);
                     }
 
                     if (File.Exists(navigationPath))
@@ -4217,6 +3773,7 @@ public partial class TabViewModel : ObservableObject
             _changesSkippedBeforeLoad = false;
             if (generation == _navigationGeneration)
             {
+                _pendingForceRefreshPath = null;
                 SetListLoadState(loading: false, failed: _lastListLoadFailed || !_hasLoadedEntries
                     || LosesPinnedList() || WindowsPathIdentity.Instance.Equals(path, CurrentPath));
             }
@@ -4228,6 +3785,7 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
+        _pendingForceRefreshPath = null;
         RefreshLoadedState(entries, loadedIcons.Set, loadedIcons.LightTheme);
 
         var isReload = WindowsPathIdentity.Instance.Equals(path, CurrentPath);
@@ -4410,11 +3968,11 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>アドレスバーに、まだ使う利用者の入力があるか（編集中、または確定して実在を確かめている間）。</summary>
     private bool HasAddressInput => IsEditingPath || _resolvingAddressRequest != 0;
 
-    /// <summary>直近でフォルダー別設定を適用したパス。初回ナビゲーション判定に使う。</summary>
     private string? _lastViewSettingsPath;
+
+    private string? _pendingForceRefreshPath;
 
     private void ApplySavedFolderViewSettings(string path)
     {
@@ -4429,6 +3987,11 @@ public partial class TabViewModel : ObservableObject
             try
             {
                 ViewMode = ViewMode.Tiles;
+                if (pathChanged)
+                {
+                    SortKey = SortKeys.Name;
+                    SortAscendingFlag = true;
+                }
             }
             finally
             {
@@ -4467,8 +4030,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>フォルダー別の記憶（または設定画面の既定）をこのタブへ流し込む。
-    /// 適用中は保存を止めるので、既定を当てただけでフォルダーの記憶が作られることはない。</summary>
     internal void ApplyFolderViewSettings(FolderViewSettings settings)
     {
         _isApplyingFolderViewSettings = true;
@@ -4503,8 +4064,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>保存済みの列幅を反映する。持っていない列は今の幅のままにする
-    /// （新しい列を追加したときに 0 幅で潰れないようにするため）。</summary>
     private void ApplyColumnWidths(Dictionary<string, double>? widths)
     {
         if (widths is null || widths.Count == 0)
@@ -4557,7 +4116,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>検索結果を閉じるときに、「場所」で並べる前の並べ替えへ戻す。</summary>
     private bool RestoreSortAfterSearch()
     {
         if (SortKey != SortKeys.Location)
@@ -4594,17 +4152,10 @@ public partial class TabViewModel : ObservableObject
         _ = ApplyFilterDebouncedAsync(cts.Token);
     }
 
-    /// <summary>アドレスバーの入力が止まってから、自動で検索を始めるまでの待ち時間（ミリ秒）。</summary>
     internal const int AddressSearchDebounceMs = 300;
 
     private CancellationTokenSource? _addressSearchCts;
 
-    /// <summary>
-    /// アドレスバーの編集中に語が打たれたら、入力が止まって <see cref="AddressSearchDebounceMs"/> 後に検索を始める。
-    /// 検索語として扱うのは Enter 確定と同じ規則（<see cref="LooksLikeSearchWord"/>）で、
-    /// いまのフォルダーに同名の項目がある語は、Enter で開く対象なので検索しない。
-    /// 語を消して空にしたら、表示中の検索結果を解除して通常の一覧へ戻す。
-    /// </summary>
     partial void OnPathTextChanged(string value)
     {
         _addressSearchCts?.Cancel();
@@ -4714,14 +4265,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>同一フォルダーの読み直し結果を、表示中の項目へ合流させる（entries を直接書き換える）。
-    ///
-    /// 毎回すべて作り直すと、読み込み済みのサムネイル / シェルアイコンを捨てたうえで一覧を
-    /// 丸ごと差し替えることになり、フォルダー監視が発火するたびに全ファイルのアイコンが
-    /// 一斉に消えて読み直される（＝一覧が点滅する）。同じファイルを指す行は既存インスタンスを
-    /// 使い回して値だけその場で更新し、増減した行だけを実際の差し替えにする。
-    ///
-    /// 使い回さなかった（消えた・作り直した）旧項目の画像だけをここで解放する。</summary>
     private void MergeReloadedEntries(List<FileSystemEntry> entries)
     {
         var previousByPath = _entryByPath;
@@ -4768,8 +4311,6 @@ public partial class TabViewModel : ObservableObject
         RefreshPreviewForChangedContent(changedSelected);
     }
 
-    /// <summary>選択中の行の中身が変わったら、プレビューとメタ情報を取り直す。
-    /// 動画は頭から再生し直さないよう除き、複数選択の要約は残す。</summary>
     private void RefreshPreviewForChangedContent(FileSystemEntry? changed)
     {
         if (changed is null || !ReferenceEquals(changed, SelectedEntry) || Video.IsVideoPreview)
@@ -4788,12 +4329,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>検索テキストで現在のフォルダー内容を絞り込む。</summary>
-    /// <param name="keepOperationError">フォルダー監視など外部変更による読み直しのとき true。
-    /// 削除失敗などの操作エラーを表示中なら件数表示で上書きしない。大きなフォルダーの削除が途中で止まると、
-    /// 監視の通知が失敗表示の直後にまとめて届き、エラーが一瞬で「N 個の項目」に置き換わって
-    /// 利用者からは何も表示されずに終わったように見えていた。移動・F5・検索・次の操作では通常どおり置き換える。</param>
-    /// <param name="keepStatus">いまの表示を種類によらず残すとき true。</param>
     internal void ApplyFilter(bool forceReset = false, bool keepOperationError = false, bool keepStatus = false)
     {
         if (IsSearchResults && UsesThumbnails) ResetThumbnailScope();
@@ -4824,10 +4359,6 @@ public partial class TabViewModel : ObservableObject
         ShowItemCountStatus(filtered.Count, query);
     }
 
-    /// <summary>一覧をスナップショット単位で置換し、3 つの ListBox へ各 1 回だけ通知する。
-    /// どの経路（更新・並べ替え・絞り込み・監視による自動更新）でも選択が飛ばないよう、
-    /// 置換前の選択をパスで記憶し、置換後の新インスタンスへ復元する。別フォルダーへの移動では
-    /// パスが一致しないため自然に復元なしとなる。</summary>
     private void ReplaceEntries(IEnumerable<FileSystemEntry> entries, bool forceReset = false)
     {
         var next = entries as List<FileSystemEntry> ?? entries.ToList();
@@ -4897,8 +4428,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>差分適用で消えた行だけを選択から外す。ListBox は行が消えるたびに選択を選び直し、
-    /// アンカーの行では残りの複数選択も失う。裏のタブには ListBox が無く、消えた行が選択に残る。</summary>
     private void KeepSelectionAfterPatch(
         List<FileSystemEntry> next, IReadOnlyList<FileSystemEntry> selection, FileSystemEntry? anchor)
     {
@@ -4928,9 +4457,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>増減だけで現在の一覧を目的の並びへ持っていけるなら、その差分を適用して true を返す。
-    /// 並べ替え（共通する行の前後関係が変わる）や差分が大きすぎる場合は、何も変更せず false を返して
-    /// 呼び出し側の一括置換に任せる。</summary>
     private bool TryPatchEntries(List<FileSystemEntry> next)
     {
         if (_entries.Count == 0 || next.Count == 0)
@@ -4986,12 +4512,8 @@ public partial class TabViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>増減で反映する上限。これを超えるなら一括置換（Reset 1 回）の方が速い。</summary>
     private const int MaxPatchedEntryChanges = 128;
 
-    /// <summary>2 つの一覧が「同じ項目が同じ順に並んでいる」か。行の同一性はインスタンス参照で見る。
-    /// MergeReloadedEntries が同じファイルの行を使い回すので、参照が違うのは増減・並べ替え・
-    /// 作り直しが実際に起きたときだけになる。</summary>
     private static bool IsSameEntrySequence(IReadOnlyList<FileSystemEntry> current, IReadOnlyList<FileSystemEntry> next)
     {
         if (ReferenceEquals(current, next)) return true;
@@ -5004,7 +4526,6 @@ public partial class TabViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>詳細表示のカラムヘッダークリック（同じ列なら昇順 / 降順をトグル、エクスプローラーと同じ）。</summary>
     [RelayCommand]
     private void SortByColumn(string key)
     {
@@ -5021,7 +4542,6 @@ public partial class TabViewModel : ObservableObject
         ResortEntries();
     }
 
-    /// <summary>ディスクを再列挙せず、現在の母集合と表示中の結果だけを並べ替える。</summary>
     public void ResortEntries()
     {
         var selectedPath = SelectedEntry?.FullPath;
@@ -5043,7 +4563,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>並べ替え条件をまとめて変更し、一覧へ 1 回だけ反映する。</summary>
     public void SetSort(string key, bool ascending)
     {
         SortKey = key;
@@ -5085,14 +4604,102 @@ public partial class TabViewModel : ObservableObject
         foreach (var part in rest.Split(Path.DirectorySeparatorChar))
         {
             current = $"{current}{Path.DirectorySeparatorChar}{part}";
-            Breadcrumbs.Add(new BreadcrumbSegment { Name = part, Path = current });
+            Breadcrumbs.Add(new BreadcrumbSegment
+            {
+                Name = FolderLabelCache.GetValueOrDefault(current, part),
+                Path = current,
+            });
+        }
+
+        RefreshFolderLabels(path, root);
+    }
+
+    private static readonly Dictionary<string, string> FolderLabelCache = new(WindowsPathIdentity.Instance);
+
+    internal static string GetLocationName(string path)
+    {
+        if (path == FileSystemService.ComputerPath)
+        {
+            return "PC";
+        }
+
+        return FolderLabelCache.TryGetValue(path, out var label)
+            ? label
+            : Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar)) is { Length: > 0 } name ? name : path;
+    }
+
+    private void RefreshFolderLabels(string path, string root)
+    {
+        if (root.StartsWith(@"\\", StringComparison.Ordinal))
+        {
+            return;
+        }
+
+        var folders = Breadcrumbs.Skip(2).Select(segment => segment.Path).ToList();
+        _ = Task.Run(() =>
+        {
+            var labels = ReadFolderLabels(root, folders);
+            if (labels.Count > 0)
+            {
+                Dispatcher.UIThread.Post(() => ApplyFolderLabels(path, labels));
+            }
+        });
+    }
+
+    internal static List<(string Path, string Name)> ReadFolderLabels(string root, IReadOnlyList<string> folders)
+    {
+        var labels = new List<(string Path, string Name)>();
+        try
+        {
+            if (new DriveInfo(root).DriveType is not (DriveType.Fixed or DriveType.Removable or DriveType.Ram or DriveType.CDRom))
+            {
+                return labels;
+            }
+
+            foreach (var folder in folders)
+            {
+                labels.Add((folder, ShellDisplayService.GetFolderDisplayName(
+                    folder, Path.GetFileName(folder), File.GetAttributes(folder))));
+            }
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException)
+        {
+            Logger.Log($"パンくずの表示名を取得できませんでした: {root} ({ex.GetType().Name})", LogLevel.Warning);
+        }
+
+        return labels;
+    }
+
+    internal void ApplyFolderLabels(string path, IReadOnlyList<(string Path, string Name)> labels)
+    {
+        foreach (var (folder, name) in labels)
+        {
+            if (string.Equals(name, Path.GetFileName(folder), StringComparison.Ordinal))
+            {
+                FolderLabelCache.Remove(folder);
+            }
+            else
+            {
+                FolderLabelCache[folder] = name;
+            }
+        }
+
+        if (_isDetached || !WindowsPathIdentity.Instance.Equals(CurrentPath, path))
+        {
+            return;
+        }
+
+        foreach (var (folder, name) in labels)
+        {
+            if (Breadcrumbs.FirstOrDefault(segment => WindowsPathIdentity.Instance.Equals(segment.Path, folder)) is { } segment)
+            {
+                segment.Name = name;
+            }
         }
     }
 
-    /// <summary>ドライブ表記（例: "Windows (C:)"）のセッション内キャッシュ。UI スレッドからのみ触る。</summary>
     private static readonly Dictionary<string, string> DriveLabelCache = new(WindowsPathIdentity.Instance);
 
-    /// <summary>ボリュームラベルを背景で取得し、パンくずのルート表記とキャッシュを最新化する。</summary>
     private void RefreshDriveLabelAsync(string root)
     {
         _ = Task.Run(() =>
@@ -5123,11 +4730,8 @@ public partial class TabViewModel : ObservableObject
         });
     }
 
-    /// <summary>ギャラリーへ入る直前の表示モード。閉じたときはここへ戻す
-    /// （利用者が選んでいた表示を、ギャラリーを覗いただけで失わせないため）。</summary>
     private ViewMode _viewModeBeforeGallery = ViewMode.LargeIcons;
 
-    /// <summary>ギャラリー表示へ入る。抜ける先を覚えるため、ここが唯一の入口。</summary>
     public void EnterGallery()
     {
         if (!CanChangeViewMode || IsGalleryView)
@@ -5139,9 +4743,6 @@ public partial class TabViewModel : ObservableObject
         ViewMode = ViewMode.Gallery;
     }
 
-    /// <summary>ギャラリー表示を終える（Esc / ✕ / フィルムストリップ上の Ctrl+ホイール）。
-    /// 入る前の表示モードへ戻す。フォルダー別記憶からギャラリーで復元された場合は
-    /// 覚えている直前値が無いので、大アイコンへ戻す。</summary>
     public void LeaveGallery()
     {
         if (!IsGalleryView)
@@ -5154,21 +4755,15 @@ public partial class TabViewModel : ObservableObject
             : _viewModeBeforeGallery;
     }
 
-    /// <summary>
-    /// ギャラリーで画像として扱う拡張子か。通常の画像に加えて、シェルのコーデック任せで
-    /// 表示する新世代フォーマットと各社の RAW も含める。
-    /// </summary>
     public static bool IsGalleryImage(string path)
     {
         var ext = Path.GetExtension(path).ToLowerInvariant();
         return ImageExtensions.Contains(ext) || IsShellDecodedImage(ext);
     }
 
-    /// <summary>ギャラリーで再生できる動画か。</summary>
     public static bool IsGalleryVideo(string path)
         => VideoPlaybackSession.IsPlayable(Path.GetExtension(path));
 
-    /// <summary>指定エントリを選んだ状態でギャラリー表示へ入る（全画面化は呼び出し側が行う）。</summary>
     public void OpenInGallery(FileSystemEntry entry)
     {
         SelectedEntry = entry;
@@ -5176,7 +4771,6 @@ public partial class TabViewModel : ObservableObject
         SelectedEntry = entry;
     }
 
-    /// <summary>エントリを開く（フォルダーは移動、ファイルは関連付けで起動）。</summary>
     public void Open(FileSystemEntry entry)
     {
         if (entry.IsDirectory)
@@ -5196,10 +4790,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// アドレスバーの入力を確定して移動する。
-    /// %VAR% の環境変数展開・~ のホーム展開・ファイルパス（関連付けで起動）にも対応。
-    /// </summary>
     public void NavigateToPathText()
         => _ = NavigateToPathTextAsync();
 
@@ -5308,32 +4898,11 @@ public partial class TabViewModel : ObservableObject
             accessChecked: accessChecked);
     }
 
-    /// <summary>
-    /// アドレスバーの入力が、パスではなく検索語に見えるか。
-    /// ドライブ・区切り・環境変数・引用符・ホームの記号を含まない 1 語以上の文字列だけを検索語の候補にする
-    /// （これらを含むものは、実在しなくても従来どおりパスとして開こうとし、失敗を表示する）。
-    /// 候補でも、いま開いているフォルダーに同名の項目があれば検索せずそちらを開く（呼び出し側で確認する）。
-    /// </summary>
     internal static bool LooksLikeSearchWord(string text)
         => text.Length > 0
            && text.IndexOfAny(['\\', '/', ':', '"', '%']) < 0
            && text[0] != '~';
 
-    /// <summary>
-    /// アドレスバーに打ち込まれた文字列を、実際に開くパスへ直す。
-    ///
-    /// <c>C:</c> のようなドライブ相対表記は、Windows では「ドライブ直下」ではなく
-    /// 「そのプロセスにおける C: のカレントディレクトリ」を指す（実測: <c>Directory.Exists("C:")</c> は true、
-    /// <c>new DirectoryInfo("C:").FullName</c> はカレントディレクトリ）。そのまま開くと、エクスプローラーが
-    /// <c>C:\</c> を開くのに対して Kiriha は実行ファイルの場所を開いてしまい、しかも <c>CurrentPath</c> ・
-    /// 監視キー・フォルダー別設定のキーに <c>C:</c> という相対表記が残る。
-    ///
-    /// 相対パスの基準はプロセスのカレントディレクトリ（＝インストール先）ではなく、
-    /// いま表示しているフォルダーにする。エクスプローラーのアドレスバーと同じ解釈で、
-    /// 利用者にとって意味のある基準はこちらしかないため。
-    ///
-    /// 解決できない文字列はそのまま返し、呼び出し側の「開けませんでした」に任せる。
-    /// </summary>
     internal static string ResolveTypedPath(string input, string currentPath)
     {
         input = WindowsPathIdentity.TrimShellQuotes(input);
@@ -5361,10 +4930,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// アドレス入力を確定せずに終える（Esc / フォーカス喪失）。
-    /// 次に編集を始めたときや検索結果の表示では PathText をそのまま出すため、入力途中のテキストを現在地の表記へ戻す。
-    /// </summary>
     public void CancelPathEditing()
     {
         _resolvingAddressRequest = 0;
@@ -5372,17 +4937,14 @@ public partial class TabViewModel : ObservableObject
         PathText = CurrentAddressText();
     }
 
-    /// <summary>編集していないときのアドレス欄の表記。検索結果の表示中は検索語。</summary>
     private string CurrentAddressText() => SearchText.Length > 0 ? SearchText : ToPathText(CurrentPath);
 
-    /// <summary>検索結果の表示を終え、いまのフォルダーの通常の一覧とパスの表記へ戻す。</summary>
     public void ClearSearch()
     {
         SearchText = "";
         PathText = ToPathText(CurrentPath);
     }
 
-    /// <summary>エクスプローラーと同じ規則で並べ替える（フォルダー優先）。</summary>
     internal IEnumerable<FileSystemEntry> ApplySort(List<FileSystemEntry> entries)
     {
         var grouped = entries.OrderByDescending(e => e.IsDirectory);
@@ -5412,7 +4974,6 @@ public partial class TabViewModel : ObservableObject
             : sorted;
     }
 
-    /// <summary>複数選択の変化を受けてステータスバー・コマンド活性を更新する。</summary>
     public void SetSelection(IReadOnlyList<FileSystemEntry> selection)
     {
         _selection = selection.ToList();
@@ -5461,7 +5022,6 @@ public partial class TabViewModel : ObservableObject
     private int _selectionFolderCount;
     private bool _selectionFolderComputing;
 
-    /// <summary>プレビューの情報欄をいまの内容と言語で組み立て直す処理。</summary>
     private Func<string>? _buildPreviewInfo;
 
     private void ShowPreviewInfo(Func<string> build)
@@ -5470,7 +5030,6 @@ public partial class TabViewModel : ObservableObject
         PreviewInfo = build();
     }
 
-    /// <summary>出ている選択の要約と情報欄の文字だけを作り直す。集計や読み込みはやり直さない。</summary>
     private void RefreshSelectionTexts()
     {
         if (_selection.Count > 0 && SelectionText.Length > 0) BuildSelectionTexts();
@@ -5504,10 +5063,8 @@ public partial class TabViewModel : ObservableObject
             hasSize || _selectionFolderCount > 0, breakdown, _selectionFolderComputing);
     }
 
-    /// <summary>プレビューペインが複数選択の要約を出しているか。</summary>
     private bool _showingSelectionSummary;
 
-    /// <summary>読み込み中のプレビューを打ち切り、選択の要約を出す。</summary>
     private void ShowSelectionSummary()
     {
         _previewCts?.Cancel();
@@ -5531,28 +5088,14 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>選択中フォルダーの中身を数え終えるまで、途中経過を書き換えるための解除トークン。</summary>
     private CancellationTokenSource? _selectionSizeCts;
 
-    /// <summary>ステータスバーの「n 個の項目を選択 …」を組み立てる。集計中はサイズの後ろに … を付ける。</summary>
     private static string BuildSelectionText(int count, long size, bool hasSize, string breakdown, bool computing)
     {
         var sizeText = hasSize ? $" {FileSystemEntry.FormatSize(size)}{(computing ? "…" : "")}" : "";
         return LocalizationService.Text("Text.Status.ItemsSelected", count) + sizeText + breakdown;
     }
 
-    /// <summary>
-    /// フォルダー配下のファイルサイズを再帰的に列挙する（フォルダーサイズ走査の唯一の定義）。
-    /// 選択サイズの集計（<see cref="SumFolderSizesAsync"/>）とフォルダープレビューの項目数・合計
-    /// （<see cref="LoadFolderPreviewInfoAsync"/>）で共用する。件数上限や途中経過の通知は呼び出し側が持つ。
-    /// <para>
-    /// AttributesToSkip はフォルダーだけでなくファイルにも効くため、ここで ReparsePoint を
-    /// 弾くと OneDrive のプレースホルダー（未ダウンロードのクラウドファイルは再解析ポイント）
-    /// まで合計から丸ごと落ちる。除きたいのは「リンク先へ潜ること」だけなので、
-    /// ファイルは数え、再帰の可否だけを ShouldRecursePredicate で止める。
-    /// </para>
-    /// 列挙は遅延評価で、キャンセル時は列挙中に <see cref="OperationCanceledException"/> を投げる。
-    /// </summary>
     private static System.IO.Enumeration.FileSystemEnumerable<long> EnumerateFileSizes(string folder, CancellationToken token)
     {
         var options = new EnumerationOptions
@@ -5575,18 +5118,11 @@ public partial class TabViewModel : ObservableObject
             ShouldRecursePredicate = (ref SysEntry entry) =>
             {
                 token.ThrowIfCancellationRequested();
-                return (entry.Attributes & FileAttributes.ReparsePoint) == 0;
+                return !DirectoryLink.IsLink(ref entry);
             },
         };
     }
 
-    /// <summary>
-    /// 選択されたフォルダーの中身を再帰的に足し合わせ、途中経過をステータスバーへ流す。
-    ///
-    /// 走査は当然ながら重い（数万ファイルのフォルダーなら秒単位）ので、UI スレッドでは絶対に行わず、
-    /// 選択が変わったら即座に解除する。再解析ポイント（ジャンクション / シンボリックリンク）は
-    /// たどらない ― 循環すると終わらなくなるうえ、エクスプローラーも実体の中身だけを数えるため。
-    /// </summary>
     private async Task SumFolderSizesAsync(List<string> folders, bool isMultiple, CancellationToken token)
     {
         await Task.Run(() =>
@@ -5651,10 +5187,8 @@ public partial class TabViewModel : ObservableObject
         }, CancellationToken.None);
     }
 
-    /// <summary>フォルダー集計の途中経過をステータスバーへ出す間隔（ミリ秒）。</summary>
     private const int SelectionSizeReportIntervalMs = 300;
 
-    /// <summary>詳細表示の列の表示 / 非表示を切り替える（ヘッダー右クリック）。</summary>
     [RelayCommand]
     private void ToggleColumn(string key)
     {
@@ -5685,37 +5219,15 @@ public partial class TabViewModel : ObservableObject
 
     private bool HasSelection => _selection.Count > 0;
 
-    /// <summary>
-    /// 「パスをコピー」（Ctrl+Shift+C）が使えるか。選択があればその選択、無ければ現在のフォルダーを
-    /// コピーする（エクスプローラーの Ctrl+Shift+C と同じ）ので、選択なしでも有効。ドライブ一覧の
-    /// 「PC」はコピーできる実体のパスが無いので除く。コピー自体はクリップボードを持つ View 側
-    /// （<c>MainWindow.CopySelectedPaths</c>）が行うため、コマンドではなく活性判定だけを公開する。
-    /// </summary>
     public bool CanCopyPath => !IsSettingsTab && (HasSelection || CanCopyFolderPath);
 
-    /// <summary>
-    /// アドレスバー隣の「リンクをコピー」が使えるか。こちらは選択に関係なく現在のフォルダー
-    /// そのもののパスをコピーするボタンなので、選択の有無では変化しない。
-    /// </summary>
     public bool CanCopyFolderPath => !IsSettingsTab && !IsComputerRoot && CurrentPath.Length > 0;
 
-    /// <summary>
-    /// コマンドバーの「パスのコピー」が使えるか。アドレスバー隣のボタンと役割を分けるため、
-    /// こちらは選択した項目専用でフォルダーへのフォールバックを持たない。
-    /// </summary>
     public bool CanCopySelectedPath => !IsSettingsTab && HasSelection;
 
-    /// <summary>
-    /// ドライブ・UNC 共有ルートは切り取り / コピー / 削除 / 名前変更の対象にしない（誤操作防止）。
-    /// クリップボードへ載せた時点で、貼り付け先でドライブ・共有中身の移動・コピーになり得るため、
-    /// 削除だけでなくコピーも同じ判定で塞ぐ。「ルートか」の判定は WindowsPathIdentity.IsRoot が
-    /// 唯一の正本（統一メニュー・ドラッグと同じ）。IsDrive は PC ビューのドライブ行にしか立たず、
-    /// ネットワーク一覧で選択した \\server\share 行を通してしまうため使わない。
-    /// </summary>
     private bool HasModifiableSelection
         => !_lastListLoadFailed && _selection.Count > 0 && _selection.All(e => !WindowsPathIdentity.IsRoot(e.FullPath));
 
-    /// <summary>クリップボード・削除に渡してよい選択（ドライブ・共有ルートを除いたもの）。</summary>
     private List<FileSystemEntry> ModifiableSelection
         => _lastListLoadFailed
             ? []
@@ -5724,7 +5236,6 @@ public partial class TabViewModel : ObservableObject
     private bool HasSingleSelection
         => !_lastListLoadFailed && _selection.Count == 1 && !WindowsPathIdentity.IsRoot(_selection[0].FullPath);
 
-    /// <summary>新規作成が可能か（PC ビューでは不可）。</summary>
     public bool CanCreateNew
         => !_lastListLoadFailed && CurrentPath != FileSystemService.ComputerPath && !IsSettingsTab;
 
@@ -5734,10 +5245,6 @@ public partial class TabViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(HasModifiableSelection))]
     private void Copy() => SetClipboard(cut: false);
 
-    /// <summary>
-    /// 選択をクリップボードへ載せる。RelayCommand.Execute は CanExecute を見ずに走るので、
-    /// ドライブの除外は活性判定だけに任せずここでも行う。
-    /// </summary>
     private void SetClipboard(bool cut)
     {
         var targets = ModifiableSelection;
@@ -5764,7 +5271,6 @@ public partial class TabViewModel : ObservableObject
     private bool CanPaste
         => !_lastListLoadFailed && CurrentPath != FileSystemService.ComputerPath && ClipboardFileService.HasFiles();
 
-    /// <summary>ウィンドウのアクティブ化などでクリップボード状態を再評価する。</summary>
     public void NotifyClipboardChanged() => PasteCommand.NotifyCanExecuteChanged();
 
     [RelayCommand(CanExecute = nameof(CanPaste))]
@@ -5798,6 +5304,7 @@ public partial class TabViewModel : ObservableObject
                 return;
             }
 
+            FileUndoService.Clear();
             foreach (var delayMs in (int[])[500, 2000])
             {
                 await Task.Delay(delayMs);
@@ -5810,18 +5317,7 @@ public partial class TabViewModel : ObservableObject
             return;
         }
 
-        var sameDir = !isCut && files.Any(f => WindowsPathIdentity.Instance.Equals(
-            Path.GetDirectoryName(f), dest));
-
-        var completed = new List<FileOperationTransfer>();
-        var result = await Task.Run(() => FileOperationService.CopyOrMove(
-            files,
-            dest,
-            move: isCut,
-            renameOnCollision: sameDir,
-            completed: completed));
-        FileUndoService.RecordCompletedTransfers(completed, isCut);
-        if (result.IsSuccess && isCut) ClipboardFileService.ClearIfUnchanged(clipboardSequence);
+        var result = await PasteWorkflow.PasteFilesAsync(files, dest, isCut, clipboardSequence);
         if (result.IsSuccess)
         {
             ReloadAfterOperation();
@@ -5840,7 +5336,6 @@ public partial class TabViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(HasModifiableSelection))]
     private Task DeleteAsync() => DeleteCoreAsync(permanent: false);
 
-    /// <summary>Shift+Delete の完全削除（ごみ箱を経由しない、システム確認あり）。</summary>
     [RelayCommand(CanExecute = nameof(HasModifiableSelection))]
     private Task DeletePermanent() => DeleteCoreAsync(permanent: true);
 
@@ -5855,6 +5350,7 @@ public partial class TabViewModel : ObservableObject
         var targets = deletable.Select(e => e.FullPath).ToList();
         var anchorIndex = _entries.IndexOf(deletable[0]);
         var folder = CurrentPath;
+        var wasSearchResults = IsSearchResults;
         var knownPaths = CaptureSelectionPaths(targets);
 
         var recycled = new List<RecycledItem>();
@@ -5866,6 +5362,7 @@ public partial class TabViewModel : ObservableObject
         await ReloadAfterOperationAsync(operationError: result.NativeErrorCode);
         userMoved |= HasSelectionOutside(knownPaths)
                      || SearchText.Length > 0
+                     || IsSearchResults != wasSearchResults
                      || IsLoadingAnotherFolder
                      || !WindowsPathIdentity.Instance.Equals(CurrentPath, folder);
 
@@ -5917,19 +5414,12 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>Ctrl+Z。アプリ全体の直近ファイル操作を、実際に完了した項目だけ元に戻す。</summary>
     public Task UndoLastOperationAsync() => ExecuteHistoryAsync(undo: true);
 
-    /// <summary>Ctrl+Y。Ctrl+Z で戻した直近のファイル操作を、実際の出力パスへやり直す。</summary>
     public Task RedoLastOperationAsync() => ExecuteHistoryAsync(undo: false);
 
-    /// <summary>元に戻す・やり直すで名前が変わった（旧パス、新パス）。お気に入りや開いているタブの追従に使う。</summary>
     public event Action<string, string>? RenamedByHistory;
 
-    /// <summary>
-    /// 履歴の実行で実際に完了した移動のうち、同じフォルダー内の改名を（旧パス、新パス）で返す。
-    /// <paramref name="counterpart"/> は反対操作の履歴なので、元に戻したときは向きが逆になる。
-    /// </summary>
     internal static IEnumerable<(string OldPath, string NewPath)> RenamedPairs(FileHistoryEntry? counterpart, bool undo)
         => (counterpart?.Transfers ?? [])
             .Select(transfer => undo
@@ -5988,63 +5478,49 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>名前の変更を確定する（View のダイアログから呼ばれる）。バリデーション付き。</summary>
-    /// <returns>
-    /// 実際に改名できたときは新しいパス、そうでなければ null。
-    /// 呼び出し側はこれを見てお気に入りのパスを追従させる（お気に入りは名前を持たず実体名を出すため）。
-    /// </returns>
     public async Task<string?> CommitRenameAsync(FileSystemEntry entry, string newName)
     {
         if (_isDetached) return null;
         _pendingNewItemPaths.Remove(entry.FullPath);
 
-        if (RenameWorkflow.NormalizeNewName(newName, entry.Name) is not { } normalized) return null;
-        newName = normalized;
-
-        if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        var plan = RenameWorkflow.PlanRename(entry.FullPath, newName, entry.Name);
+        if (plan.Status == RenamePlanStatus.InvalidChars)
         {
             SetStatus("Text.Rename.InvalidChars");
             return null;
         }
 
-        var dir = Path.GetDirectoryName(entry.FullPath);
-        if (dir is null)
+        if (plan.Status != RenamePlanStatus.Ready)
         {
             return null;
         }
 
-        var newPath = Path.Combine(dir, newName);
+        var newPath = plan.NewPath;
         var knownPaths = CaptureSelectionPaths([entry.FullPath, newPath]);
-        if (!RenameWorkflow.IsCaseOnly(entry.FullPath, newPath))
+        var originalPath = entry.FullPath;
+        var folder = CurrentPath;
+        var destination = _destinationGeneration;
+        RenameTargetCheck target;
+        try
         {
-            var originalPath = entry.FullPath;
-            var folder = CurrentPath;
-            var destination = _destinationGeneration;
-            bool exists;
-            try
-            {
-                exists = await Task.Run(() =>
-                {
-                    NetworkAuthenticationError.ThrowIfDenied(dir, automatic: false);
-                    return NetworkAuthenticationError.ItemExists(newPath);
-                }, _lifetimeCts.Token);
-            }
-            catch (OperationCanceledException) { return null; }
-            catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(newPath, ex))
-            {
-                Logger.LogException($"名前の変更先を確認できませんでした: {newPath}", ex);
-                SetStatusError("Text.Op.RenameFailed", NetworkAuthenticationError.GetCode(ex) ?? 0);
-                return null;
-            }
-            var movedAway = destination != _destinationGeneration
-                && (IsLoadingAnotherFolder || !WindowsPathIdentity.Instance.Equals(folder, CurrentPath));
-            if (_isDetached || movedAway
-                || !string.Equals(originalPath, entry.FullPath, StringComparison.Ordinal)) return null;
-            if (exists)
-            {
-                SetStatus("Text.Rename.AlreadyExists", newName);
-                return null;
-            }
+            target = await RenameWorkflow.CheckTargetAsync(originalPath, plan, _lifetimeCts.Token);
+        }
+        catch (OperationCanceledException) { return null; }
+
+        if (target.Status == RenameTargetStatus.Denied)
+        {
+            SetStatusError("Text.Op.RenameFailed", target.NativeErrorCode);
+            return null;
+        }
+
+        var movedAway = destination != _destinationGeneration
+            && (IsLoadingAnotherFolder || !WindowsPathIdentity.Instance.Equals(folder, CurrentPath));
+        if (_isDetached || movedAway
+            || !string.Equals(originalPath, entry.FullPath, StringComparison.Ordinal)) return null;
+        if (target.Status == RenameTargetStatus.AlreadyExists)
+        {
+            SetStatus("Text.Rename.AlreadyExists", plan.Name);
+            return null;
         }
 
         var outcome = await RenameWorkflow.RenameAsync(entry.FullPath, newPath);
@@ -6100,7 +5576,6 @@ public partial class TabViewModel : ObservableObject
         SetSort(SortKey, ascending == "True");
     }
 
-    /// <summary>ドロップ / DnD 移動のファイル操作（背景スレッド実行 + 完了後更新）。</summary>
     public async Task DropFilesAsync(IReadOnlyList<string> files, string destDir, bool move)
     {
         if (files.Count == 0 || destDir.Length == 0)
@@ -6120,9 +5595,10 @@ public partial class TabViewModel : ObservableObject
             && (IsLoadingAnotherFolder || !WindowsPathIdentity.Instance.Equals(currentPathAtStart, CurrentPath));
         var movedCurrentPath = ResolveMovedCurrentPath(effective, currentPathAtStart, destDir, move);
         var completed = new List<FileOperationTransfer>();
+        var started = FileUndoService.MarkStart();
         var result = await Task.Run(() => FileOperationService.CopyOrMove(
             effective, destDir, move, renameOnCollision, completed));
-        FileUndoService.RecordCompletedTransfers(completed, move);
+        FileUndoService.RecordCompletedTransfers(completed, move, started);
         string? navigationTarget = null;
         object? openFailure = null;
         var denial = result.NativeErrorCode;
@@ -6191,8 +5667,6 @@ public partial class TabViewModel : ObservableObject
         SetStatus(move ? "Text.Op.Moved" : "Text.Op.Copied", effective.Count);
     }
 
-    /// <summary>ドロップ元を実行対象へ正規化する。同一フォルダー内の移動だけを除外し、
-    /// コピーは Explorer と同じく自動リネームで複製する。</summary>
     internal static (List<string> Effective, bool RenameOnCollision) PrepareDropOperation(
         IReadOnlyList<string> files,
         string destDir,
@@ -6261,7 +5735,6 @@ public partial class TabViewModel : ObservableObject
             : FileSystemService.ComputerPath;
     }
 
-    /// <summary>Link ドロップと右ドラッグメニューのショートカット作成。既存 .lnk は内容を保って複製する。</summary>
     public async Task DropShortcutsAsync(IReadOnlyList<string> files, string destDir)
         => await DropShortcutsCoreAsync(files.Count, destDir,
             created => ShellLinkService.Create(files, destDir, created));
@@ -6301,7 +5774,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>新規フォルダーを作成し、選択して即リネーム入力へ（エクスプローラーと同じ）。</summary>
     public void CreateNewFolder()
     {
         if (!CanCreateNew)
@@ -6313,11 +5785,6 @@ public partial class TabViewModel : ObservableObject
         _ = CreateNewItemAsync(directory => CreateUniqueDirectory(directory, baseName));
     }
 
-    /// <summary>
-    /// 一覧で選んだ種類の新規ファイルを作成し、選択して即リネーム入力へ。
-    /// 名前は組み込み項目なら言語ごとの完全名（例: 「新しいテキスト ドキュメント」）、
-    /// それ以外は「新規 {表示名}」で、エクスプローラーの「新規作成」と同じく拡張子の前に番号を付けて重複を避ける。
-    /// </summary>
     public void CreateNewFile(NewFileChoice choice)
     {
         ArgumentNullException.ThrowIfNull(choice);
@@ -6332,8 +5799,6 @@ public partial class TabViewModel : ObservableObject
         _ = CreateNewItemAsync(directory => CreateUniqueFile(directory, stem, extension, content));
     }
 
-    /// <summary>新規フォルダー・新規ファイルの共通処理。作成・Undo 登録・再読み込み・選択・名前入力を行う。</summary>
-    /// <param name="create">現在のフォルダーを受け取り、排他作成した項目のパスを返す（バックグラウンドで実行）。</param>
     private async Task CreateNewItemAsync(Func<string, string> create)
     {
         if (CurrentPath == FileSystemService.ComputerPath)
@@ -6393,10 +5858,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// 空き名の確認後に別タブや外部プロセスが同名フォルダーを作っても、その項目を自分の
-    /// 作成履歴へ入れない。排他作成に失敗したときだけ名前を取り直す。
-    /// </summary>
     internal static string CreateUniqueDirectory(string directory, string baseName)
     {
         const int maxAttempts = 16;
@@ -6421,18 +5882,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// 新規ファイルを排他作成する（FileMode.CreateNew）。空き名の確認後に同名項目が現れたら、
-    /// 上書きせずに名前を取り直す。名前は「stem (2).ext」の形で番号を付ける（エクスプローラーと同じ）。
-    /// </summary>
-    /// <param name="content">中身。省略時は空ファイル。テンプレートは更新日時・属性・代替データストリームを引き継がないよう、
-    /// File.Copy ではなく内容だけを新しいファイルへ書く。</param>
-    /// <remarks>
-    /// 順序は「テンプレートを先に開く → 名前を決めて排他作成（競合時だけ再試行）→ 書き込み」。
-    /// 書き込みの失敗を名前の競合と取り違えないよう、作成と書き込みは別の try にする
-    /// （自分が作った直後のファイルは「同名項目が存在する」状態なので、同じ try だと書きかけを残して再試行してしまう）。
-    /// 書き込みに失敗したときは、自分が作ったファイルだけを消して例外を再送出する。
-    /// </remarks>
     internal static string CreateUniqueFile(string directory, string stem, string extension, NewFileContent? content = null)
     {
         const int maxAttempts = 16;
@@ -6504,13 +5953,8 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>作った項目の名前入力を始めずに終える。保留を残すと、後の通常の名前変更の取消で消してしまう。</summary>
     public void KeepPendingNewItem(FileSystemEntry entry) => _pendingNewItemPaths.Remove(entry.FullPath);
 
-    /// <summary>
-    /// 新規フォルダー・新規ファイルの名前入力をキャンセルした場合だけ、作成済みの空の項目を取り消す。
-    /// 入力中に中身が書き込まれていた場合は消さない。
-    /// </summary>
     public async Task CancelPendingNewItemAsync(FileSystemEntry entry)
     {
         if (!_pendingNewItemPaths.Remove(entry.FullPath))
@@ -6562,25 +6006,16 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>「PC」と設定タブにはカレントディレクトリが無いのでターミナルを開けない。</summary>
     public bool CanOpenTerminal => !IsSettingsTab && !IsComputerRoot && CurrentPath.Length > 0;
 
-    /// <summary>
-    /// ターミナルを開くコマンドの表示名。設定「ターミナルを管理者として開く」が ON なら
-    /// 昇格することが分かる文言に差し替える（UAC が出る操作なので、押す前に見えている必要がある）。
-    /// </summary>
     public string OpenTerminalText => LocalizationService.Text(
         TerminalLauncher.RunAsAdmin ? "Text.Common.OpenInTerminalAsAdmin" : "Text.Common.OpenInTerminal");
 
-    /// <summary>設定「ターミナルを管理者として開く」が切り替わったときに表示名を取り直す。</summary>
     public void NotifyTerminalOptionChanged() => OnPropertyChanged(nameof(OpenTerminalText));
 
-    /// <summary>ターミナル（Windows Terminal、無ければ cmd）を現在のフォルダーで開く。</summary>
     [RelayCommand(CanExecute = nameof(CanOpenTerminal))]
     private void OpenTerminal() => OpenTerminalAt(CurrentPath);
 
-    /// <summary>指定フォルダーをターミナルで開く。
-    /// コンテキストメニューの「ターミナルで開く」も、選択したフォルダーを渡してここを通る。</summary>
     public void OpenTerminalAt(string path)
     {
         if (TerminalLauncher.TryOpen(path) is { } error)
@@ -6589,14 +6024,10 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>現在のフォルダーをエクスプローラーで開く。</summary>
     [RelayCommand]
     private void OpenInExplorer()
         => OpenFolderInExplorer(CurrentPath == FileSystemService.ComputerPath ? null : CurrentPath);
 
-    /// <summary>指定フォルダー（null なら PC）をエクスプローラーで開く。
-    /// コンテキストメニューの「エクスプローラーで開く」もここを通る。</summary>
-    /// <returns>開けなかった理由。開けたら null。</returns>
     public string? OpenFolderInExplorer(string? path)
     {
         try
@@ -6696,10 +6127,6 @@ public partial class TabViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// 一つ上の階層へ移動する。移動後は「いま出てきたフォルダー」を選択し、一覧の中央へスクロールする
-    /// （エクスプローラーと同じで、どこから上がってきたのかを見失わないため）。
-    /// </summary>
     [RelayCommand]
     private async Task GoUpAsync()
     {
@@ -6720,7 +6147,6 @@ public partial class TabViewModel : ObservableObject
         RevealEntry(from, center: true);
     }
 
-    /// <summary>操作を始めた時点の選択と操作対象のパス。処理中に利用者が別の項目を選んだかの判定に使う。</summary>
     private HashSet<string> CaptureSelectionPaths(IEnumerable<string> targets)
     {
         _userClearedSelection = false;
@@ -6734,13 +6160,11 @@ public partial class TabViewModel : ObservableObject
         return paths;
     }
 
-    /// <summary>利用者が、控えたパス以外の項目を選んでいるか、選択をすべて外したか。ギャラリーの読み直しが自動で選んだ項目は数えない。</summary>
     private bool HasSelectionOutside(HashSet<string> paths)
         => _selection.Exists(e => !paths.Contains(e.FullPath) && !IsAutoSelected(e))
            || (SelectedEntry is { } anchor && !paths.Contains(anchor.FullPath) && !IsAutoSelected(anchor))
            || (_userClearedSelection && _selection.Count == 0 && SelectedEntry is null);
 
-    /// <summary>ギャラリーは常に 1 枚を表示するので、選択が無ければ先頭を選び、自動で選んだことを記録する。</summary>
     private void SelectFirstForGallery()
     {
         if (SelectedEntry is null)
@@ -6753,8 +6177,6 @@ public partial class TabViewModel : ObservableObject
     private bool IsAutoSelected(FileSystemEntry? entry)
         => entry is not null && ReferenceEquals(entry, _autoSelectedEntry);
 
-    /// <summary>指定パスの行を選択し、View へスクロール（表示）を依頼する。
-    /// 固定タブが移動を別タブへ委譲した場合など、一覧に無いパスは何もしない。</summary>
     private void RevealEntry(string path, bool center)
     {
         if (_isDetached || _entryByPath.GetValueOrDefault(path) is not { } entry || !_entries.Contains(entry))
@@ -6766,17 +6188,13 @@ public partial class TabViewModel : ObservableObject
         RevealEntryRequested?.Invoke(this, new RevealRequest(entry, center));
     }
 
-    /// <summary>打ち込み途中の文字列。最後の入力から一定時間が空くと捨てる。</summary>
     private string _typeAheadPrefix = "";
     private DateTime _typeAheadAtUtc;
 
-    /// <summary>この間隔が空いたら打ち直しとみなす（エクスプローラーの体感に合わせた 1 秒）。</summary>
+    internal Func<DateTime> TypeAheadClock { get; set; } = () => DateTime.UtcNow;
+
     private static readonly TimeSpan TypeAheadResetDelay = TimeSpan.FromSeconds(1);
 
-    /// <summary>
-    /// 一覧へ文字が入力されたときの移動先を決めて選択する。移動したら true。
-    /// 「S → O」と続けて打てば SoftwareDistribution のように、打った文字列の先頭一致で移動する。
-    /// </summary>
     public bool TypeAheadSelect(string text)
     {
         if (IsSettingsTab || text.Length == 0 || char.IsControl(text[0]))
@@ -6784,7 +6202,7 @@ public partial class TabViewModel : ObservableObject
             return false;
         }
 
-        var now = DateTime.UtcNow;
+        var now = TypeAheadClock();
         var expired = now - _typeAheadAtUtc > TypeAheadResetDelay;
         if (text[0] == ' ' && (expired || _typeAheadPrefix.Length == 0))
         {
@@ -6806,12 +6224,6 @@ public partial class TabViewModel : ObservableObject
         return true;
     }
 
-    /// <summary>
-    /// 先頭一致ジャンプの移動先を求める（該当なしは -1）。エクスプローラーと同じ 2 つの規則に従う。
-    /// 1 文字だけのとき、および同じ文字を続けて打ったときは「次の候補へ送る」ので現在位置の次から探す。
-    /// 2 文字以上の打ち込みは現在位置を含めて探す（打ち足して絞り込む操作なので、今の行が該当なら留まる）。
-    /// どちらも末尾まで行ったら先頭へ回り込む。
-    /// </summary>
     internal static int FindTypeAheadIndex(IReadOnlyList<FileSystemEntry> entries, string prefix, int currentIndex)
     {
         if (entries.Count == 0 || prefix.Length == 0)
@@ -6846,13 +6258,6 @@ public partial class TabViewModel : ObservableObject
     [RelayCommand]
     private Task RefreshAsync() => NavigateToAsync(CurrentPath, record: false, forceRefresh: true);
 
-    /// <summary>
-    /// ファイル操作の結果を一覧へ出す。場所は変えないので、利用者が始めた移動やアドレスバーの入力は打ち消さず、
-    /// 別のフォルダーの読み込み中は譲る（移動に失敗したときに読み直す）。戻った時点で一覧が新しいとは限らない。
-    /// </summary>
-    /// <param name="keepTypedSearch">アドレスバーへ打っている語の検索を続けるか。続けたときは <see cref="SearchText"/> が
-    /// 空にならず、一覧は検索結果のままなので、呼び出し側は項目を選ばない。</param>
-    /// <param name="operationError">操作の Win32 エラー番号。認証の拒否なら、同じ共有を続けて試さない。</param>
     internal Task ReloadAfterOperationAsync(bool keepTypedSearch = true, int operationError = 0)
     {
         var denied = NetworkAuthenticationError.IsDenialCode(operationError);
@@ -6873,14 +6278,12 @@ public partial class TabViewModel : ObservableObject
         foreach (var entry in entries) entry.AlignFolderCase(folder);
     }
 
-    /// <summary>大文字・小文字だけ改名されたフォルダーの配下にある、一覧と検索結果の行のパスを新しい表記にする。</summary>
     internal void FollowEntryFolderCase(string folder)
     {
         AlignFolderCase(_allEntries, folder);
         AlignFolderCase(_searchEntryByPath.Values, folder);
     }
 
-    /// <summary>表示中の場所の表記が、大文字・小文字だけの改名で変わったときの追従。</summary>
     internal Task FollowCaseRenameAsync(string path)
     {
         if (!IsLoadingAnotherFolder && !HasAddressInput && SearchText.Length == 0)
@@ -6900,22 +6303,15 @@ public partial class TabViewModel : ObservableObject
 
     private void ReloadAfterOperation() => _ = ReloadAfterOperationAsync();
 
-    /// <summary>操作の結果をまだ反映していなければ、消えた項目や変わる前の名前を検索結果に残さないよう、同じ語で探し直す。</summary>
     private void SearchAgainAfterOperation()
     {
         if (!_operationReloadPending) return;
         _ = SearchRecursiveAsync(redoAfterOperation: true);
     }
 
-    /// <summary>操作の後の読み直しを待ったあと、成功の表示を出してよいか。読み直しの失敗や、
-    /// 待つ間に移った先のフォルダーの表示は消さない。</summary>
     private bool CanShowResultOver(string folder)
         => !_lastListLoadFailed && WindowsPathIdentity.Instance.Equals(CurrentPath, folder);
 
-    /// <summary>
-    /// パンくずのセグメントクリックで移動する。上の階層へ移ったときは「上へ」と同じく、
-    /// 通ってきたフォルダーを選択して一覧の中央へ出す（エクスプローラーと同じ）。
-    /// </summary>
     [RelayCommand]
     private void NavigateToPath(string path)
         => _ = NavigateToBreadcrumbAsync(path);

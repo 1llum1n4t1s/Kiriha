@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>Application を作らず、リソースの組み立てだけを検証する。</summary>
 public sealed class ThemeServiceBuildAcrylicResourcesTests
 {
     private static Color BrushColor(Dictionary<string, object> resources, string key)

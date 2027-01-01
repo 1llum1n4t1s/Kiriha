@@ -4,16 +4,10 @@ using SkiaSharp;
 
 namespace Kiriha.Services;
 
-/// <summary>ギャラリーの元画像を超解像し、元画像と既存の出力を残して別の PNG へ保存する。</summary>
 internal static class GalleryMlService
 {
-    /// <summary>利用者が始めた超解像は、どの PC で演算するかによらず同時に 1 件だけ。</summary>
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
-    /// <summary>
-    /// この PC での演算は同時に 1 件だけ（別の PC から受けた分も含む）。別の PC に任せている間は持たない。
-    /// 持ったまま待つと、互いに貸し合う 2 台が同時に任せたとき、どちらも相手を待ち続ける。
-    /// </summary>
     private static readonly SemaphoreSlim ComputeGate = new(1, 1);
     private static string _model = "RealEsrgan";
     private static readonly object StateLock = new();
@@ -28,7 +22,6 @@ internal static class GalleryMlService
     private static string? _remoteFoundAddress;
     private static bool _fallbackToLocal = true;
 
-    /// <summary>自分の超解像か動画の高画質化、別の PC から受けた演算の実行中か。確認の表示や結果の送信など、その前後も含む。</summary>
     public static bool IsProcessing
     {
         get
@@ -38,35 +31,30 @@ internal static class GalleryMlService
         }
     }
 
-    /// <summary>返した値を破棄するまで処理中として扱う。演算の順番は取らない。</summary>
     internal static IDisposable HoldProcessing()
     {
         lock (StateLock) _heldJobs++;
         return new ProcessingHold();
     }
 
-    /// <summary>演算を任せる PC。null ならこの PC で演算する。</summary>
     public static RemoteMlPeer? Remote
     {
         get { lock (StateLock) return _remote; }
         set { lock (StateLock) _remote = value; }
     }
 
-    /// <summary><see cref="Remote"/> を前に探して見つけた住所。登録した住所の次に試す。</summary>
     public static string? RemoteFoundAddress
     {
         get { lock (StateLock) return _remoteFoundAddress; }
         set { lock (StateLock) _remoteFoundAddress = value; }
     }
 
-    /// <summary>任せる PC につながらないとき、この PC で演算するか。</summary>
     public static bool FallbackToLocal
     {
         get { lock (StateLock) return _fallbackToLocal; }
         set { lock (StateLock) _fallbackToLocal = value; }
     }
 
-    /// <summary>この PC を相手に示す鍵。初めて使うときに作る。</summary>
     internal static RemoteMlIdentity GetRemoteIdentity()
     {
         lock (IdentityLock)
@@ -84,7 +72,6 @@ internal static class GalleryMlService
         }
     }
 
-    /// <summary>終了時に鍵を放す。放さないと、Windows が読み込み用に作った鍵のファイルが起動のたびに残る。</summary>
     internal static void ReleaseRemoteIdentity()
     {
         lock (IdentityLock)
@@ -103,11 +90,7 @@ internal static class GalleryMlService
         get { lock (StateLock) return _enabled; }
         set
         {
-            lock (StateLock)
-            {
-                _enabled = value;
-                if (!value) _activeJob?.Cancel();
-            }
+            lock (StateLock) _enabled = value;
         }
     }
 
@@ -138,7 +121,6 @@ internal static class GalleryMlService
         set { lock (StateLock) _memoryMode = NormalizeMemoryMode(value); }
     }
 
-    /// <summary>超解像の前にノイズを除く強さ。</summary>
     public static MlDenoise Denoise
     {
         get { lock (StateLock) return _denoise; }
@@ -223,7 +205,6 @@ internal static class GalleryMlService
         }
     }
 
-    /// <summary>終了時に進行中の処理を中止し、書きかけを消し終わるまで待てるように、その処理を返す。</summary>
     internal static Task CancelForShutdown()
     {
         lock (StateLock)
@@ -233,7 +214,6 @@ internal static class GalleryMlService
         }
     }
 
-    /// <summary>画面のスレッドの外で進める本体。終了時に画面のスレッドで待つので、続きを画面へ戻さない。</summary>
     private static async Task<string> ProcessAsync(string fullPath, string model, int strength, MlDenoise denoise, string memoryMode,
         RemoteMlPeer? remote, string? foundAddress, bool fallbackToLocal, IProgress<GalleryMlProgress>? progress, CancellationToken cancellationToken)
     {
@@ -291,7 +271,6 @@ internal static class GalleryMlService
         }
     }
 
-    /// <summary>ノイズの除去、推論、適用量に応じた通常補間との混合を行う。補間にもノイズを除いた画像を使う。</summary>
     private static async Task<SuperResolutionImage> ComputeAsync((byte[] Pixels, int Width, int Height) input, string model, int strength,
         MlDenoise denoise, string memoryMode, IProgress<SuperResolutionProgress>? progress, CancellationToken cancellationToken)
     {
@@ -318,7 +297,6 @@ internal static class GalleryMlService
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>別の PC から受けた演算や動画の 1 コマぶんの演算の順番を、ほかの演算と合わせて取る。</summary>
     internal static async Task<IDisposable> AcquireComputeAsync(CancellationToken cancellationToken)
     {
         await ComputeGate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -346,7 +324,6 @@ internal static class GalleryMlService
         }
     }
 
-    /// <summary>別の PC から受けた元画像を超解像し、PNG にして返す。分割の大きさはこの PC の設定に従う。</summary>
     internal static async Task<byte[]> ComputeForRemoteAsync(byte[] source, string model, int strength, MlDenoise denoise,
         IProgress<SuperResolutionProgress> progress, CancellationToken cancellationToken)
     {
@@ -359,7 +336,6 @@ internal static class GalleryMlService
         }, cancellationToken).ConfigureAwait(false);
     }
 
-    /// <summary>元画像のファイルを別の PC へ送り、できた PNG を元画像の隣へ保存する。</summary>
     private static async Task<string> RunOnRemoteAsync(string fullPath, string temporary, RemoteMlPeer remote, string? foundAddress, string model, int strength,
         MlDenoise denoise, IProgress<GalleryMlProgress>? progress, CancellationToken cancellationToken)
     {
@@ -373,7 +349,6 @@ internal static class GalleryMlService
         return Publish(temporary, fullPath, model, denoise, cancellationToken);
     }
 
-    /// <summary>受け取ったものが、期待した大きさの PNG かを確かめてから公開する。</summary>
     internal static void VerifyResult(string path, int width, int height, string computer)
     {
         Span<byte> header = stackalloc byte[24];
@@ -387,7 +362,6 @@ internal static class GalleryMlService
 
     private static ReadOnlySpan<byte> PngSignature => [0x89, (byte)'P', (byte)'N', (byte)'G', 0x0D, 0x0A, 0x1A, 0x0A];
 
-    /// <summary>進み具合を、画面へ出す文言のキーと引数にする。</summary>
     internal static (string Key, object?[] Arguments) StatusText(string modelName, GalleryMlProgress value) => value.Phase switch
     {
         GalleryMlPhase.Preparing => ("Text.Status.MlPreparing", []),
@@ -405,7 +379,6 @@ internal static class GalleryMlService
         _ => ("Text.Status.MlProcessing", [modelName, value.Completed, value.Total]),
     };
 
-    /// <summary>通常の4倍補間とML結果を混合する。全サイズの補間画像を別に確保せず、出力を更新する。</summary>
     internal static void ApplyStrength(byte[] source, int width, int height, SuperResolutionImage result,
         int strengthPercent, CancellationToken cancellationToken)
     {
@@ -460,7 +433,6 @@ internal static class GalleryMlService
         }
     }
 
-    /// <summary>表示用の鮮鋭化・ガンマを通さず、元画像の寸法と向きを使う。</summary>
     internal static (byte[] Pixels, int Width, int Height) ReadSource(string path, CancellationToken cancellationToken)
         => DecodeSource(ReadSourceBytes(path, cancellationToken), cancellationToken);
 
@@ -479,7 +451,6 @@ internal static class GalleryMlService
         }
     }
 
-    /// <summary>向きを直した後の寸法を、画素を展開せずに読む。</summary>
     private static (int Width, int Height) OrientedSize(byte[] bytes)
     {
         using var data = SKData.CreateCopy(bytes);
@@ -488,10 +459,6 @@ internal static class GalleryMlService
         return (int)codec.EncodedOrigin >= 5 ? (codec.Info.Height, codec.Info.Width) : (codec.Info.Width, codec.Info.Height);
     }
 
-    /// <summary>
-    /// 4 倍にした画素が 1 つの配列に入らない画像を、展開と送信の前に断る。
-    /// 小さなファイルでも寸法は巨大にできるので、展開すると PC 全体のメモリが足りなくなる。
-    /// </summary>
     private static void CheckSourceSize(SKImageInfo info)
     {
         if ((long)info.Width * info.Height > Array.MaxLength / 64)
@@ -582,7 +549,6 @@ internal static class GalleryMlService
     internal static string TemporaryPath(string sourcePath)
         => Path.Combine(DirectoryOf(sourcePath), $".kiriha-ml-{Guid.NewGuid():N}.tmp");
 
-    /// <summary><see cref="TemporaryPath"/> が付ける名前か。</summary>
     internal static bool IsTemporaryName(string name)
         => name.StartsWith(".kiriha-ml-", StringComparison.Ordinal) && name.EndsWith(".tmp", StringComparison.Ordinal)
            && Guid.TryParseExact(name[11..^4], "N", out _);
@@ -591,7 +557,6 @@ internal static class GalleryMlService
         => Path.GetDirectoryName(Path.GetFullPath(sourcePath))
            ?? throw new IOException("元画像のフォルダーを特定できませんでした。");
 
-    /// <summary>ディスクへ確定済みの PNG を、元画像の隣の正式な名前へ変える。</summary>
     private static string Publish(string temporary, string sourcePath, string model, MlDenoise denoise, CancellationToken cancellationToken)
     {
         var label = model switch
@@ -603,7 +568,6 @@ internal static class GalleryMlService
         return PublishFile(temporary, sourcePath, $"ML-{label}{denoise.Label()}-x4", ".png", cancellationToken);
     }
 
-    /// <summary>完成した一時ファイルを、元のファイルの隣の「元の名前.ラベル」へ変える。既存のファイルは上書きしない。</summary>
     internal static string PublishFile(string temporary, string sourcePath, string label, string extension,
         CancellationToken cancellationToken)
     {
@@ -619,6 +583,7 @@ internal static class GalleryMlService
             try
             {
                 File.Move(temporary, destination, overwrite: false);
+                FileUndoService.Clear();
                 return destination;
             }
             catch (IOException ex) when (NetworkAuthenticationError.GetCode(ex) is null)
@@ -647,10 +612,6 @@ internal enum GalleryMlPhase
     Receiving,
 }
 
-/// <summary>超解像の進み具合。</summary>
-/// <param name="Computer">任せた PC の名前。この PC での演算なら null。</param>
-/// <param name="Completed">処理したタイルの数。順番待ちでは何番目か。</param>
-/// <param name="Unreachable">つながらずこの PC での演算へ切り替えたとき、その相手の名前。</param>
 internal sealed record GalleryMlProgress(GalleryMlPhase Phase, string? Computer, double Fraction = 0,
     int Completed = 0, int Total = 0, string? Unreachable = null);
 

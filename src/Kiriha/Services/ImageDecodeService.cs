@@ -5,54 +5,20 @@ using SkiaSharp;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// 画像の読み込みと、安全なデコードのための窓口。
-///
-/// Bitmap.DecodeToWidth(FileStream) のようにファイルストリームを直接渡すと、Skia の
-/// ネイティブコードから managed ストリームの Read がコールバックされる（SKManagedStream）。
-/// そこで I/O 例外が投げられると、ネイティブフレームを越えて巻き戻すことができず、
-/// 呼び出し側の try/catch には届かないまま未処理例外としてプロセスが即死する。
-/// Google ドライブなどの仮想ドライブでは実体取得の瞬断で「ファンクションが間違っています」
-/// （ERROR_INVALID_FUNCTION）「セマフォがタイムアウトしました」（ERROR_SEM_TIMEOUT）が実際に発生し、
-/// 画像フォルダーの閲覧中にクラッシュする事例があった。
-///
-/// 先に読み切っておけば I/O 失敗は通常の managed 例外として捕捉でき、デコードは読み取りが
-/// 失敗しない MemoryStream 上で行われるため、この経路でプロセスが落ちることはなくなる。
-/// 64 MiB か画素数の上限を超える PNG は例外として Skia のネイティブファイルストリームを使う。
-/// managed I/O のコールバックを伴わず、別の読み取りハンドルでサイズと変更禁止を保つ。
-/// </summary>
 internal static class ImageDecodeService
 {
-    /// <summary>ギャラリー・プレビューでメモリへ読み切る画像の上限。</summary>
     internal const long MaxFileBytes = 64 * 1024 * 1024;
 
-    /// <summary>ネイティブストリームで読む大容量 PNG のファイルサイズ上限。</summary>
     internal const long MaxLargePngBytes = int.MaxValue;
 
-    /// <summary>
-    /// ヘッダー上の元画像として許容する最大画素数。32bpp 換算で 512 MiB までにそろえ、
-    /// PNG 回転経路の展開前上限と同じ規模にする。
-    /// </summary>
     internal const long MaxSourcePixels = 128L * 1024 * 1024;
 
-    /// <summary>1 行ずつ縮小しながら読む PNG の最大画素数。高画質化で保存できる最大の画像に合わせる。</summary>
     internal static readonly long MaxStreamedPngPixels = Array.MaxLength / 4;
 
-    /// <summary>
-    /// 表示用にデコードする最大画素数。縦横比が極端な画像で指定幅が小さくても高さだけが
-    /// 膨らむケースを、実際のビットマップ確保前に止める。
-    /// </summary>
     internal const long MaxDecodedPixels = 16L * 1024 * 1024;
 
-    /// <summary>クラウド同期ドライブの瞬断向けに 1 回だけ置く待ち時間。</summary>
     private const int RetryDelayMilliseconds = 150;
 
-    /// <summary>指定幅でデコードする。通常はメモリへ読み切り、大容量 PNG はネイティブ I/O を使う。
-    /// 読み取りに失敗したら null。
-    /// Skia は Exif の Orientation を見ないため、ここで向きを適用してエクスプローラーの
-    /// サムネイル（シェル経由なので向きが効いている）と表示を揃える。
-    /// <paramref name="fitToPixelLimit"/> は高解像度のギャラリー用。画素数上限を超える要求を
-    /// 拒否する代わりに、上限内に収まる解像度へ縮小する。</summary>
     public static Bitmap? TryDecodeToWidth(string path, int width, CancellationToken token = default,
         bool fitToPixelLimit = false)
     {
@@ -111,7 +77,6 @@ internal static class ImageDecodeService
         }
     }
 
-    /// <summary>大容量 PNG の署名・IHDR・ファイル長を、コーデックの確保前に検証する。</summary>
     internal static bool TryGetLargePngSourceSize(long length, ReadOnlySpan<byte> header, out PixelSize source)
     {
         source = default;
@@ -237,7 +202,6 @@ internal static class ImageDecodeService
             && decoded.ScalePixels(destination, new SKSamplingOptions(SKFilterMode.Linear));
     }
 
-    /// <summary>画像ヘッダーから元の寸法を読む。対象はプレビュー対象の主要な形式だけ。</summary>
     internal static PixelSize? TryReadPixelSize(ReadOnlySpan<byte> bytes)
     {
         if (bytes.Length >= 24 && IsPng(bytes))
@@ -281,11 +245,9 @@ internal static class ImageDecodeService
         return null;
     }
 
-    /// <summary>元画像の自己申告寸法が、安全にデコードを始められる範囲か。</summary>
     internal static bool IsSourceSizeAllowed(PixelSize size)
         => IsPixelCountAllowed(size, MaxSourcePixels);
 
-    /// <summary>指定幅へ縮小した結果が安全な画素数に収まるとき、その寸法を返す。</summary>
     internal static bool TryGetDecodeTargetSize(PixelSize source, int requestedWidth, out PixelSize target,
         bool fitToPixelLimit = false)
     {
@@ -333,7 +295,6 @@ internal static class ImageDecodeService
            && size.Height > 0
            && ((long)size.Width * size.Height) <= maximumPixels;
 
-    /// <summary>JPEG のセグメントを辿って SOF（フレーム開始）の寸法を読む。</summary>
     private static PixelSize? ReadJpegSize(ReadOnlySpan<byte> bytes)
     {
         var offset = 2;
@@ -389,7 +350,6 @@ internal static class ImageDecodeService
         return null;
     }
 
-    /// <summary>WebP の 3 形式（可逆 VP8L / 非可逆 VP8 / 拡張 VP8X）から寸法を読む。</summary>
     private static PixelSize? ReadWebPSize(ReadOnlySpan<byte> bytes)
     {
         var chunk = bytes[12..16];
@@ -452,8 +412,6 @@ internal static class ImageDecodeService
     private static bool IsJpeg(ReadOnlySpan<byte> bytes)
         => bytes.Length >= 2 && bytes[0] == 0xFF && bytes[1] == 0xD8;
 
-    /// <summary>Exif の Orientation（2〜8）に従って画素を並べ替えた新しいビットマップを返す。
-    /// 元のビットマップはここで破棄する。</summary>
     private static unsafe Bitmap ApplyOrientation(Bitmap source, int orientation)
     {
         try
@@ -517,20 +475,14 @@ internal static class ImageDecodeService
         }
     }
 
-    /// <summary>ファイル全体をメモリへ読み込む。失敗したら（1 回だけ再試行したうえで）null を返す。</summary>
     public static byte[]? TryReadAllBytes(string path, CancellationToken token = default)
         => TryReadAllBytesCore(path, maxBytesExclusive: null, token, out _);
 
-    /// <summary>
-    /// 指定上限未満のファイルだけを全読み込みする。長さ確認後にファイルが増えた場合も、
-    /// 上限ぶんを超えて配列を拡張せず null を返す。
-    /// </summary>
     public static byte[]? TryReadAllBytes(string path, long maxBytesExclusive, CancellationToken token = default)
         => maxBytesExclusive > 0
             ? TryReadAllBytesCore(path, maxBytesExclusive, token, out _)
             : null;
 
-    /// <summary><see cref="TryReadAllBytes(string, long, CancellationToken)"/> と同じ。ただし、共有の認証の拒否は例外のまま返す。</summary>
     public static byte[]? ReadAllBytesUnlessDenied(string path, long maxBytesExclusive, CancellationToken token)
     {
         var bytes = TryReadAllBytesCore(path, maxBytesExclusive, token, out var denied);

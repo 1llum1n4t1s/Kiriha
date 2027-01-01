@@ -5,7 +5,6 @@ using System.Text.Json;
 
 namespace Kiriha.Services;
 
-/// <summary>同じネットワークで GPU を貸している Kiriha を探す。見つけた情報は候補に過ぎず、本人確認は接続時の TLS で行う。</summary>
 internal static class RemoteMlDiscovery
 {
     private const string Probe = "kiriha-ml-probe";
@@ -23,7 +22,6 @@ internal static class RemoteMlDiscovery
         return results.SelectMany(found => found).DistinctBy(peer => peer.Id).OrderBy(peer => peer.Name, StringComparer.CurrentCultureIgnoreCase).ToList();
     }
 
-    /// <summary>宛先が全体のブロードキャストは 1 つの接続にしか流れないため、使用中の接続ごとに送る。</summary>
     private static List<IPAddress> LocalAddresses()
     {
         try
@@ -77,7 +75,6 @@ internal static class RemoteMlDiscovery
         return found;
     }
 
-    /// <summary>問い合わせに答え続ける。受け付けをやめる（ソケットを閉じる）と終わる。</summary>
     public static async Task RespondAsync(Socket socket, string id, string name, int port, CancellationToken cancellationToken)
     {
         var reply = Serialize(new RemoteMlMessage { Kind = Here, Version = RemoteMlProtocol.Version, Id = id, Name = name, Port = port });

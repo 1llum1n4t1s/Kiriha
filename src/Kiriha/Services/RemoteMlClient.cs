@@ -7,21 +7,17 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace Kiriha.Services;
 
-/// <summary>超解像の演算を別の PC に任せる側。</summary>
 internal static partial class RemoteMlClient
 {
     private static readonly TimeSpan ConnectTimeout = TimeSpan.FromSeconds(2);
     private static readonly TimeSpan HandshakeTimeout = TimeSpan.FromSeconds(5);
     private static readonly TimeSpan DiscoveryDuration = TimeSpan.FromSeconds(1.5);
 
-    /// <summary>同じネットワークの PC 探し。テストで実際のネットワークへ問い合わせないよう差し替えられる。</summary>
     internal static Func<CancellationToken, Task<IReadOnlyList<RemoteMlPeer>>> FindPeersAsync { get; set; }
         = token => RemoteMlDiscovery.FindAsync(DiscoveryDuration, token);
 
-    /// <summary>登録した PC の住所が変わっていて、探し直して見つけたとき（識別子、新しい住所）。</summary>
     public static event Action<string, string>? AddressChanged;
 
-    /// <summary>元画像のファイルの中身を送り、できた PNG を <paramref name="openOutput"/> の書き込み先へ受け取る。</summary>
     public static async Task UpscaleAsync(RemoteMlIdentity identity, RemoteMlPeer peer, byte[] source, string model, int strength,
         long maximumResultBytes, Func<Stream> openOutput, IProgress<GalleryMlProgress>? progress, CancellationToken cancellationToken,
         string? foundAddress = null, MlDenoise denoise = MlDenoise.None)
@@ -78,10 +74,6 @@ internal static partial class RemoteMlClient
         }).ConfigureAwait(false);
     }
 
-    /// <summary>
-    /// 相手を登録する。両方の画面に同じ番号を出し、<paramref name="confirm"/>（こちらの利用者）と相手の利用者の
-    /// 両方が許可したときだけ成功する。どちらか一方だけの確認では、間に入った PC を見抜けない。
-    /// </summary>
     public static async Task<RemoteMlPeer> PairAsync(RemoteMlIdentity identity, string address,
         Func<string, string, CancellationToken, Task<bool>> confirm, CancellationToken cancellationToken)
     {
@@ -143,7 +135,6 @@ internal static partial class RemoteMlClient
         throw new RemoteMlException(error, computer, RemoteMlProtocol.Clean(message.Detail ?? message.Error, 200));
     }
 
-    /// <summary>通信の途中の失敗を、利用者に伝わる失敗へ置き換える。</summary>
     private static async Task<T> TranslateAsync<T>(string computer, Func<Task<T>> operation)
     {
         try
@@ -160,10 +151,6 @@ internal static partial class RemoteMlClient
         }
     }
 
-    /// <summary>
-    /// 登録した相手へつなぐ。登録した住所、前に見つけた住所の順に試し、どちらにも居なければ同じネットワークから
-    /// 同じ識別子の PC を探す。
-    /// </summary>
     private static async Task<RemoteMlChannel> ConnectToPeerAsync(RemoteMlIdentity identity, RemoteMlPeer peer, string? foundAddress,
         CancellationToken cancellationToken)
     {
@@ -258,7 +245,6 @@ internal static partial class RemoteMlClient
         }
     }
 
-    /// <summary>名前から得た全ての住所へ同時につなぎ、最初に成功したものを使う。つながらない住所を待って時間を使い切らないため。</summary>
     private static async Task<Socket> ConnectSocketAsync(string host, int port, CancellationToken cancellationToken)
     {
         var addresses = await Dns.GetHostAddressesAsync(host, cancellationToken).ConfigureAwait(false);

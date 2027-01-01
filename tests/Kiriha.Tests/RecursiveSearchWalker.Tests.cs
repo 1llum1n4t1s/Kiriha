@@ -5,7 +5,6 @@ using SysEntry = System.IO.Enumeration.FileSystemEntry;
 
 namespace Kiriha.Tests;
 
-/// <summary>並列の再帰検索（<see cref="RecursiveSearchWalker"/>）の走査規則。</summary>
 public sealed class RecursiveSearchWalkerTests
 {
     private static FileSystemEntry Make(ref SysEntry e) => new()
@@ -189,5 +188,37 @@ public sealed class RecursiveSearchWalkerTests
         var (paths, truncated) = await RunAsync(temp.Root, "needle", workers: 1);
 
         Assert.Equal((hit, false), (Assert.Single(paths), truncated));
+    }
+
+    [Theory]
+    [InlineData(0x9000001Au, false)]
+    [InlineData(0x80000013u, false)]
+    [InlineData(0xA0000003u, true)]
+    [InlineData(0xA000000Cu, true)]
+    [InlineData(0u, true)]
+    [InlineData(null, true)]
+    public void 別の場所を指す再解析ポイントだけをリンクとみなす(uint? tag, bool expected)
+        => Assert.Equal(expected, DirectoryLink.IsLinkTag(tag));
+
+    [Fact]
+    public void 長いパスでも再解析ポイントの種類を読める()
+    {
+        using var temp = new TempDirectory("long-reparse");
+        var target = temp.CreateSubDirectory("target");
+        var shortParent = temp.CreateSubDirectory("p");
+        TestJunction.Create(Path.Combine(shortParent, "link"), target);
+        var longParent = Path.Combine(temp.Root, new string('a', 120), new string('b', 120));
+        Directory.CreateDirectory(longParent);
+        Directory.Move(shortParent, Path.Combine(longParent, "p"));
+        var link = Path.Combine(longParent, "p", "link");
+
+        try
+        {
+            Assert.Equal(0xA0000003u, FileOperationDiagnostics.ReadReparseTag(link));
+        }
+        finally
+        {
+            Directory.Delete(link);
+        }
     }
 }

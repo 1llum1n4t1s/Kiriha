@@ -3,10 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// <see cref="SetupUserDataBackup"/> の公開入口（Initialize / Prepare / Commit）から、
-/// 保全先の採用・旧データの移動・保全記録の読み取りを確かめる。すべて一時ディレクトリの中で行う。
-/// </summary>
 public sealed class SetupUserDataBackupTests
 {
     private static string Write(string path, string content)
@@ -16,7 +12,6 @@ public sealed class SetupUserDataBackupTests
         return path;
     }
 
-    /// <summary>旧インストール（Update.exe が親直下にある配置）を作り、保存先を旧形式にする。</summary>
     private static void CreateLegacyInstall(string local) => Write(Path.Combine(StorageLayout.Root(local), "Update.exe"), "updater");
 
     [Fact]

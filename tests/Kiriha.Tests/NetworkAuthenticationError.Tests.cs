@@ -10,7 +10,6 @@ namespace Kiriha.Tests;
 [CollectionDefinition(NetworkAuthenticationCollection.Name, DisableParallelization = true)]
 public sealed class NetworkAuthenticationCollectionDefinition;
 
-/// <summary>認証の確認の差し替えはプロセス全体に効くので、差し替えるテストは他のテストと並べない。</summary>
 internal static class NetworkAuthenticationCollection
 {
     public const string Name = "NetworkAuthentication";
@@ -82,7 +81,8 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
             RaiseError(paths[0], LogonFailure(64));
             RaiseError(paths[1], LogonFailure(64));
 
-            await Task.Delay(1000);
+            await TestWait.WaitUntilAsync(() => Volatile.Read(ref attempts) == 1, "最初の再試行");
+            await Task.Delay(400);
             Assert.Equal(1, Volatile.Read(ref attempts));
 
             RaiseError(paths[0], LogonFailure(64));
@@ -93,7 +93,7 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
             NetworkAuthenticationError.ReadAttributes = _originalReadAttributes;
             Volatile.Write(ref accepting, true);
             DirectoryObservationService.ResumeAfterAuthentication(paths[1]);
-            await Task.WhenAll(reloads.Select(reload => reload.Task)).WaitAsync(TimeSpan.FromSeconds(10));
+            await Task.WhenAll(reloads.Select(reload => reload.Task)).WaitAsync(TestWait.Limit);
         }
         finally
         {
@@ -163,7 +163,7 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
             SynchronizationContext.SetSynchronizationContext(previous);
         }
 
-        Assert.IsNotType<MarkerContext>(await probed.Task.WaitAsync(TimeSpan.FromSeconds(10)));
+        Assert.IsNotType<MarkerContext>(await probed.Task.WaitAsync(TestWait.Limit));
     }
 
     [Fact]
@@ -235,7 +235,6 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
     private static void UseFakeShares()
         => NetworkAuthenticationError.IsLocalRoot = root => !root.StartsWith(@"\\", StringComparison.Ordinal);
 
-    /// <summary>架空のリンクだけを差し替え、読んだパスを控える。</summary>
     private static List<string> UseLinks(IReadOnlyDictionary<string, string> links)
     {
         var read = new List<string>();
@@ -412,7 +411,7 @@ public sealed class NetworkAuthenticationErrorTests : IDisposable
 
             DirectoryObservationService.ResumeAfterAuthentication(path);
 
-            await resumed.Task.WaitAsync(TimeSpan.FromSeconds(5), TestContext.Current.CancellationToken);
+            await resumed.Task.WaitAsync(TestWait.Limit, TestContext.Current.CancellationToken);
         }
         finally
         {

@@ -7,12 +7,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// テストプロセスには Avalonia の Application が無いため、そのままでは
-/// <see cref="LocalizationService.Text(string)"/> がキー文字列を返してしまう。
-/// リポジトリ内の ja_JP.axaml を読んで解決フックへ差し込み、実運用と同じ日本語表示を再現する
-/// （利用者向け文言を検証する既存テストの前提を保つため）。
-/// </summary>
 internal static class LocaleTestBootstrap
 {
     [ModuleInitializer]
@@ -29,7 +23,6 @@ internal static class LocaleTestBootstrap
     }
 }
 
-/// <summary>Assets/Locales の axaml をテストから直接読むためのヘルパー。</summary>
 internal static partial class LocaleResourceFiles
 {
     [GeneratedRegex("x:Key=\"([^\"]+)\"[^>]*>(.*?)</x:String>", RegexOptions.Singleline)]
@@ -41,7 +34,6 @@ internal static partial class LocaleResourceFiles
     [GeneratedRegex(@"\{(\d+)\}")]
     internal static partial Regex PlaceholderPattern();
 
-    /// <summary>ソースから遡ってリポジトリ内の Assets/Locales を探す。</summary>
     public static string? Directory([CallerFilePath] string sourceFile = "")
     {
         var dir = new DirectoryInfo(Path.GetDirectoryName(sourceFile)!);
@@ -71,7 +63,6 @@ internal static partial class LocaleResourceFiles
         return File.Exists(path) ? path : null;
     }
 
-    /// <summary>キー → 表示文字列。XML の実体参照は元の文字へ戻す。</summary>
     public static Dictionary<string, string> ReadEntries(string path)
         => EntryPattern().Matches(File.ReadAllText(path)).ToDictionary(
             m => m.Groups[1].Value,
@@ -84,10 +75,6 @@ internal static partial class LocaleResourceFiles
             StringComparer.Ordinal);
 }
 
-/// <summary>
-/// 自動判定のテスト。表示文字列の解決自体は Avalonia の Application が必要なので、
-/// ここでは純ロジック（カルチャ判定）を確認する。
-/// </summary>
 public sealed class LocaleDetectionTests
 {
     [Theory]
@@ -138,10 +125,6 @@ public sealed class LocaleDetectionTests
     }
 }
 
-/// <summary>
-/// Assets/Locales の各言語ファイルが同じキー集合を持つことを確かめる。
-/// 1 言語だけキーが欠けると、その言語でだけ画面にキー文字列が生で出てしまうため。
-/// </summary>
 public sealed class LocaleResourceTests
 {
     private static string? FindLocalesDirectory() => LocaleResourceFiles.Directory();
@@ -233,11 +216,6 @@ public sealed class LocaleResourceTests
         }
     }
 
-    /// <summary>
-    /// Avalonia 標準 TextBox の右クリックメニュー（アドレスバー・各ダイアログ）と
-    /// スクロールバーの右クリックメニューは、Fluent テーマがこれらのキーで文字列を引くため、
-    /// ロケール側で同じキーを定義して上書きしている。消すと英語表示に戻るので、キーの存在をここで固定する。
-    /// </summary>
     [Fact]
     public void Avalonia標準テキストメニューのキーを全言語が上書きしている()
     {

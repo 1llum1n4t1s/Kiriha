@@ -6,7 +6,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>ツールバーとギャラリーから始める画像の高画質化。適用量 0 にして、モデルを取得せずに通す。</summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class TabViewModelGalleryMlTests
 {

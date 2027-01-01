@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>末尾が「.」や空白の名前は、Shell の解析で隣の別項目になり得るため、操作を始めないことを確かめる。</summary>
 public sealed class TrailingNamePathTests : IDisposable
 {
     private readonly string _root = Directory.CreateTempSubdirectory("Kiriha.Tests-trailing-").FullName;

@@ -7,11 +7,6 @@ public sealed class UiThreadOwner
     public UiThreadOwner() => _ = UiThread.Instance;
 }
 
-/// <summary>
-/// Avalonia の変換オブジェクトは、最初に Dispatcher.UIThread に触れたスレッドしか操作できない。
-/// 専用の 1 スレッドへ集めて実行し、await の続きも同じスレッドへ戻す。
-/// 複数の移動・読み直しが重なるテストでも、本番と同じく続きを直列に走らせるために使う。
-/// </summary>
 internal sealed class UiThread
 {
     public static readonly UiThread Instance = new();

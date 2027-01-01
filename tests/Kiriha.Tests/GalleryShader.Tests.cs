@@ -5,22 +5,9 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// 動画に掛ける GPU シェーダー（<see cref="GalleryShaderService"/>）が、
-/// CPU 実装（<see cref="ContrastAdaptiveSharpenService"/> / <see cref="GammaAdjustService"/>）と
-/// 同じ絵を出すことを固定する。
-///
-/// 実機の画面はここでは見られないので、代わりに Skia のラスタ面へ同じシェーダーを流して
-/// 画素を突き合わせる。これが通っていれば、少なくとも「SkSL がコンパイルできて、
-/// アルゴリズムが CPU 版とずれていない」ことは保証できる。
-///
-/// 端の画素は比較しない。CPU 版は端をそのまま写すのに対し、シェーダーは
-/// タイルモード Clamp で端の画素を複製して参照するため、仕様として結果が違う。
-/// </summary>
 [Collection(SharpenSettingsCollection.Name)]
 public sealed class GalleryShaderTests
 {
-    /// <summary>8bit の丸めと half 精度のぶれを見込んだ許容差。</summary>
     private const int Tolerance = 2;
 
     public GalleryShaderTests()
@@ -76,7 +63,6 @@ public sealed class GalleryShaderTests
         AssertInteriorMatches(expected, actual, size);
     }
 
-    /// <summary>平坦部・段差・斜めの境目・グラデーションを 1 枚に詰めた不透明な絵。</summary>
     private static uint[] BuildPattern(int size)
     {
         var pixels = new uint[size * size];
@@ -118,7 +104,6 @@ public sealed class GalleryShaderTests
         }
     }
 
-    /// <summary>シェーダーを等倍（1 画素 = 1 画素）でラスタ面へ流し、BGRA を取り出す。</summary>
     private static uint[] RunShader(uint[] source, int size)
     {
         var effect = GalleryShaderService.Effect;

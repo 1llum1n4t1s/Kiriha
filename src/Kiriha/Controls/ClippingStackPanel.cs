@@ -4,7 +4,6 @@ using Avalonia.Input;
 
 namespace Kiriha.Controls;
 
-/// <summary>幅が足りないときに末尾側を切る横並び。切れた子には Tab で止まらせない。</summary>
 public sealed class ClippingStackPanel : StackPanel
 {
     public ClippingStackPanel()
@@ -24,9 +23,6 @@ public sealed class ClippingStackPanel : StackPanel
         return size;
     }
 
-    /// <summary>画面に出ていない子を Tab の移動先から外す。</summary>
-    /// <remarks>IsTabStop は子孫へ伝わらないので、中のボタンは TabNavigation で止める。
-    /// IsVisible は変えない（レイアウトの最中に変えると測り直しになるため）。</remarks>
     internal static void SetReachable(Control child, bool reachable)
     {
         child.IsTabStop = reachable;

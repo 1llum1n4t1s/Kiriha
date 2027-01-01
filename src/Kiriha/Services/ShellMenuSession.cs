@@ -7,21 +7,14 @@ using Avalonia.Platform;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// <see cref="ShellMenuSession"/> が吸い出したメニュー項目 1 件分。
-/// </summary>
 internal sealed class ShellMenuItem
 {
-    /// <summary>ニーモニック（&amp;）と加速キー表記を取り除いた表示名。</summary>
     public string Text { get; init; } = string.Empty;
 
-    /// <summary>表示名に "\t" で付いていた加速キー表記。シェル項目にはほぼ付かない。</summary>
     public string? Shortcut { get; init; }
 
-    /// <summary>QueryContextMenu を 1 起点で呼んだときのコマンド ID。0 はポップアップと区切り線。</summary>
     public int CommandId { get; init; }
 
-    /// <summary>正規 verb 名（"open" 等）。取得できない項目は null。シェル拡張は基本的に取れない。</summary>
     public string? Verb { get; init; }
 
     public bool IsSeparator { get; init; }
@@ -30,32 +23,13 @@ internal sealed class ShellMenuItem
 
     public bool IsChecked { get; init; }
 
-    /// <summary>エクスプローラーで太字になる既定の項目。</summary>
     public bool IsDefault { get; init; }
 
-    /// <summary>
-    /// HMENU が持つ <c>hbmpItem</c>。実際にメニューへ出すまで Avalonia のビットマップには変換しない。
-    /// 所有権はセッションにあり、ポップアップを閉じるまで有効。
-    /// </summary>
     internal nint BitmapHandle { get; init; }
 
     public IReadOnlyList<ShellMenuItem> Children { get; init; } = [];
 }
 
-/// <summary>
-/// シェルコンテキストメニュー（IContextMenu）の「中身」だけを取り出して保持するセッション。
-/// </summary>
-/// <remarks>
-/// 表示まで Win32 に任せる <see cref="ShellContextMenuService.Show"/> と違い、こちらは
-/// QueryContextMenu が組み立てた HMENU を走査して <see cref="ShellMenuItem"/> へ変換するだけで、
-/// 描画は Avalonia 側（<see cref="Controls.ExplorerContextMenu"/>）が行う。
-/// <para>
-/// 項目の実行にはシェル拡張の COM オブジェクトが生きている必要があるため、メニューを閉じて
-/// 実行し終えるまで <see cref="Dispose"/> してはいけない。項目と背景の COM 取得は
-/// <see cref="ShellContextMenuService.TryBindContextMenu"/> を Win32 表示と共有し、
-/// その後の HMENU 走査・描画用変換はこのセッションが担当する。
-/// </para>
-/// </remarks>
 internal sealed partial class ShellMenuSession : IDisposable
 {
     private static readonly Guid IidIDataObject = new("0000010E-0000-0000-C000-000000000046");
@@ -82,7 +56,6 @@ internal sealed partial class ShellMenuSession : IDisposable
 
     private const uint GcsVerbW = 4;
 
-    /// <summary>シェル拡張が暴走したときに無限ループしないための保険。</summary>
     private const int MaxDepth = 8;
     private const int MaxItemsPerMenu = 512;
 
@@ -120,44 +93,19 @@ internal sealed partial class ShellMenuSession : IDisposable
         Items = [];
     }
 
-    /// <summary>吸い出したメニュー項目（トップレベル）。</summary>
     public IReadOnlyList<ShellMenuItem> Items { get; private set; }
 
-    /// <summary>先読みを二重に走らせないための実行済みフラグ（0 = 未起動）。</summary>
     private static int _warmedUp;
 
-    /// <summary>先読みの完了（成功・失敗どちらでも）を待つための合図。</summary>
     private static readonly ManualResetEventSlim WarmUpCompleted = new(initialState: false);
 
-    /// <summary>先読み待ちが一度時間切れになったか（0 = まだ）。</summary>
     private static int _warmUpGivenUp;
 
-    /// <summary>いま実行中のスレッドが先読みスレッド自身か。先読みは <see cref="Create"/> を
-    /// 呼ぶので、これが無いと自分の完了を自分で待って永久に固まる。</summary>
     [ThreadStatic]
     private static bool _isWarmUpThread;
 
-    /// <summary>先読み待ちの上限。壊れたシェル拡張が固まっても UI を巻き込まないための保険で、
-    /// 待ち切れなかった場合は温まっていない可能性を承知でそのまま進む。</summary>
     private static readonly TimeSpan WarmUpWaitTimeout = TimeSpan.FromSeconds(5);
 
-    /// <summary>
-    /// シェルメニューの先読み。プロセス内で最初の <c>QueryContextMenu</c> だけ、Windows 11 系の
-    /// <c>IExplorerCommand</c> / パッケージ登録型ハンドラー（「ターミナルで開く」「Code で開く」等）が
-    /// 列挙に間に合わず結果から丸ごと抜け落ちる。2 回目以降は同じ引数でも全部そろうため、
-    /// 起動直後に捨て呼び出しを 1 回だけ済ませて、ユーザーの最初の右クリックを 2 回目にする。
-    /// </summary>
-    /// <remarks>
-    /// 実測（同一プロセス内で条件を変えて計測）:
-    /// 初回のみ 26 項目・240ms、2 回目以降は 30 項目・42〜51ms。CMF フラグや
-    /// <c>WM_INITMENUPOPUP</c> の有無は無関係で、「プロセス内で 2 回目かどうか」だけが効く。
-    /// 5 秒待ってから初回を呼んでも欠けたままなので、時間ではなく呼び出しが引き金。
-    /// 温まりはプロセス単位なので、対象パスは実際に右クリックするフォルダーでなくてよい。
-    /// <para>
-    /// シェル拡張は STA を要求するものが多いので専用 STA スレッドで動かす
-    /// （<see cref="QuickAccessService"/> と同じ理由）。起動を遅らせないため Join はしない。
-    /// </para>
-    /// </remarks>
     public static void WarmUp()
     {
         if (Interlocked.Exchange(ref _warmedUp, 1) != 0)
@@ -174,11 +122,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         thread.Start();
     }
 
-    /// <summary>
-    /// 先読みが走っている最中なら、その完了まで待つ。起動直後（先読みは実測 ~290ms）に
-    /// ユーザーが右クリックした場合だけ効き、それ以外は即座に返る。
-    /// 待たずに進むと、その 1 回だけ「ターミナルで開く」等が欠けたメニューになる。
-    /// </summary>
     internal static void WaitForWarmUp()
     {
         if (Volatile.Read(ref _warmedUp) == 0 || WarmUpCompleted.IsSet || _isWarmUpThread)
@@ -201,10 +144,6 @@ internal sealed partial class ShellMenuSession : IDisposable
             completed ? LogLevel.Info : LogLevel.Warning);
     }
 
-    /// <summary>
-    /// <paramref name="completed"/> を待つ。一度時間切れになったら <paramref name="givenUp"/> を立てて
-    /// 以後は待たない（固まったシェル拡張のために右クリックのたびに UI が止まるため）。
-    /// </summary>
     internal static bool WaitUnlessGivenUp(ManualResetEventSlim completed, TimeSpan timeout, ref int givenUp)
     {
         if (Volatile.Read(ref givenUp) != 0)
@@ -255,14 +194,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
     }
 
-    /// <summary>
-    /// 指定パス（同一フォルダー内の複数選択可）のシェルメニューを組み立てて中身を取り出す。
-    /// 失敗したら null を返すので、呼び出し側は Win32 表示へフォールバックする。
-    /// </summary>
-    /// <param name="extendedVerbs">Shift 押下時。エクスプローラーと同じく拡張 verb も含める。</param>
-    /// <param name="includeSubmenus">
-    /// シェルのサブメニューも表示モデルへ展開するか。Modern 表示はサブメニューを出さないため false にする。
-    /// </param>
     public static ShellMenuSession? Create(
         nint hwnd,
         IReadOnlyList<string> paths,
@@ -358,10 +289,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         return session;
     }
 
-    /// <summary>
-    /// Kiriha 自身が登録したエクスプローラー用 verb（「Kiriha で開く」）を落とす。判定は表示名ではなく
-    /// 正規 verb 名で行う（表示名は 17 言語で変わるが、verb 名はレジストリのキー名で固定）。
-    /// </summary>
     private void RemoveOwnVerbItems()
     {
         const uint mfByPosition = 0x0400;
@@ -376,7 +303,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
     }
 
-    /// <summary>HMENU を 1 段ぶん走査して項目データへ変換する（必要なときだけサブメニューも再帰する）。</summary>
     private unsafe List<ShellMenuItem> ReadMenu(nint hmenu, int depth)
     {
         var results = new List<ShellMenuItem>();
@@ -442,10 +368,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         return results;
     }
 
-    /// <summary>
-    /// サブメニューを読む。「送る」「新規作成」のように WM_INITMENUPOPUP を受けて初めて中身を作る
-    /// 実装があるため、IContextMenu2/3 を持っていれば先に通知してから走査する。
-    /// </summary>
     private List<ShellMenuItem> ReadSubMenu(nint hSubMenu, int position, int depth)
     {
         try
@@ -467,7 +389,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         return ReadMenu(hSubMenu, depth + 1);
     }
 
-    /// <summary>メニュー項目の文字列を読む（長さ問い合わせ → バッファ確保の 2 段階）。</summary>
     private static unsafe string? ReadMenuText(nint hmenu, int position)
     {
         var probe = new MenuItemInfoW
@@ -500,7 +421,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
     }
 
-    /// <summary>"名前(&amp;N)\tCtrl+N" のような表示名を、表示テキストとショートカット表記へ分ける。</summary>
     private static (string Text, string? Shortcut) SplitAccelerator(string raw)
     {
         var tab = raw.IndexOf('\t');
@@ -509,13 +429,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         return (StripMnemonic(text), string.IsNullOrWhiteSpace(shortcut) ? null : shortcut);
     }
 
-    /// <summary>
-    /// ニーモニック表記を取り除く（&amp;&amp; は文字としての &amp; なので 1 つに畳む）。
-    /// </summary>
-    /// <remarks>
-    /// 日本語・中国語・韓国語のメニューは「プログラムから開く(&amp;H)」のようにアクセスキーを括弧で後置する。
-    /// &amp; だけ落とすと "(H)" が本文として残り、Windows 11 のメニューと見た目が食い違うので括弧ごと外す。
-    /// </remarks>
     internal static string StripMnemonic(string text)
     {
         text = MnemonicSuffixRegex().Replace(text, string.Empty);
@@ -543,11 +456,9 @@ internal sealed partial class ShellMenuSession : IDisposable
         return sb.ToString().Trim();
     }
 
-    /// <summary>「(&amp;H)」「（&amp;H）」形式の後置ニーモニック。半角・全角どちらの括弧も対象にする。</summary>
     [GeneratedRegex(@"[(（]\s*&.\s*[)）]")]
     private static partial Regex MnemonicSuffixRegex();
 
-    /// <summary>メニュー項目 cmd の正規 verb 名。取得できなければ null（シェル拡張は大半が null）。</summary>
     private string? TryGetVerb(int cmd)
     {
         if (_menu is null || cmd <= 0)
@@ -575,12 +486,8 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
     }
 
-    /// <summary>
-    /// 表示するシェル項目だけ、HMENU が所有する HBITMAP を Avalonia のビットマップへ変換する。
-    /// </summary>
     internal Bitmap? GetIcon(ShellMenuItem item) => ConvertMenuBitmap(item.BitmapHandle);
 
-    /// <summary>オーナードロー項目の代替テキストとしてヘルプ文字列を試す。</summary>
     private string? TryGetHelpText(uint cmd)
     {
         const uint gcsHelpTextW = 5;
@@ -601,7 +508,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
     }
 
-    /// <summary>Win32 の NUL 終端バッファを文字列へ変換する。</summary>
     private static unsafe string? ReadNullTerminated(char* buffer, int capacity)
     {
         var length = 0;
@@ -613,13 +519,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         return length == 0 ? null : new string(buffer, 0, length);
     }
 
-    /// <summary>
-    /// メニュー項目の HBITMAP を Avalonia のビットマップへ起こす。
-    /// </summary>
-    /// <remarks>
-    /// アルファが全ピクセル 0 のものは「アルファ無しの 24bpp 相当」なので不透明として扱う。
-    /// これをしないと、アルファ付き前提で描くと何も見えないアイコンが出る。
-    /// </remarks>
     private unsafe Bitmap? ConvertMenuBitmap(nint hbitmap)
     {
         if (hbitmap is 0 || (hbitmap >= -1 && hbitmap <= 11))
@@ -687,11 +586,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         return bitmap;
     }
 
-    /// <summary>
-    /// BGRA の画素列を Skia が扱える乗算済みアルファへ直す。
-    /// アルファが全画素 0 のときは「アルファ無し」として全画素を不透明にする。
-    /// すでに乗算済みと読める画像は変えない。
-    /// </summary>
     internal static void NormalizeMenuBitmapAlpha(byte[] buffer)
     {
         var hasAlpha = false;
@@ -737,7 +631,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         }
     }
 
-    /// <summary>メニュー項目を実行する。ポップアップを閉じてから呼ぶこと。</summary>
     public bool Invoke(int commandId)
     {
         if (_disposed || _menu is null || commandId <= 0)
@@ -759,7 +652,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         return hr >= 0;
     }
 
-    /// <summary>verb 名を指定して実行する（自前項目からシェルの機能を借りるとき用）。</summary>
     public bool InvokeVerb(string verb)
     {
         if (_disposed || _menu is null)
@@ -776,11 +668,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         return hr >= 0;
     }
 
-    /// <summary>
-    /// 複数選択のプロパティを表示する。IContextMenu 経由だとカスタムプロパティシートを持つ
-    /// 特殊フォルダーが混ざったときに S_OK のまま何も出ないことがあるため、エクスプローラー自身が
-    /// 使う SHMultiFileProperties へ切り替える。
-    /// </summary>
     public unsafe bool TryShowMultiFileProperties()
     {
         if (_disposed || _folder is null || _pidls.Count <= 1)
@@ -928,10 +815,6 @@ internal sealed partial class ShellMenuSession : IDisposable
         nint bits, ref BitmapInfoHeader header, uint usage);
 }
 
-/// <summary>
-/// IContextMenu2。「送る」のように WM_INITMENUPOPUP で初めて中身を作るサブメニューがあるため、
-/// 中身を吸い出す前にこのインターフェイスで通知する。
-/// </summary>
 [GeneratedComInterface]
 [Guid("000214F4-0000-0000-C000-000000000046")]
 internal partial interface IContextMenu2 : IContextMenu
@@ -940,7 +823,6 @@ internal partial interface IContextMenu2 : IContextMenu
     int HandleMenuMsg(uint msg, nint wParam, nint lParam);
 }
 
-/// <summary>IContextMenu3。IContextMenu2 の戻り値付き版で、新しめのシェル拡張はこちらを実装する。</summary>
 [GeneratedComInterface]
 [Guid("BCFCE0A0-EC17-11D0-8D10-00A0C90F2719")]
 internal partial interface IContextMenu3 : IContextMenu2

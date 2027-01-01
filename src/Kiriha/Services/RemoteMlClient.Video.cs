@@ -1,9 +1,7 @@
 namespace Kiriha.Services;
 
-/// <summary>動画の高画質化を別の PC に任せる側の通信。</summary>
 internal static partial class RemoteMlClient
 {
-    /// <summary>元の動画を送り、相手が決めた変換の内容を受け取る。変換は <see cref="RemoteVideoJob.ReceiveAsync"/> で始まる。</summary>
     public static async Task<RemoteVideoJob> SendVideoAsync(RemoteMlIdentity identity, RemoteMlPeer peer, Stream source, long length,
         VideoEnhanceOptions options, IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken, string? foundAddress = null)
     {
@@ -52,10 +50,6 @@ internal static partial class RemoteMlClient
         }
     }
 
-    /// <summary>
-    /// 送りながら相手の返事も待つ。相手が途中で断ったとき（空き容量の不足など）に、送り終えるのを待たず、理由も取りこぼさない。
-    /// 戻り値は、送り終えた後に届く次の返事。
-    /// </summary>
     private static async Task<Task<RemoteMlMessage>> SendWhileListeningAsync(RemoteMlChannel channel, string computer, Stream source,
         long length, Action<double> progress, CancellationToken cancellationToken)
     {
@@ -84,7 +78,6 @@ internal static partial class RemoteMlClient
         throw new InvalidDataException("動画を送り終える前に想定しない通知を受信しました。");
     }
 
-    /// <summary>相手が示した理由を、この PC の言語の失敗にする。動画そのものの理由でなければ、どの PC で起きたかも添える。</summary>
     private static Exception? VideoFailure(string? key, string computer) => key switch
     {
         "Text.VideoEnhance.Unsupported" or "Text.VideoEnhance.TooLarge" or "Text.VideoEnhance.NotNeeded" or "Text.VideoEnhance.ReadFailed"
@@ -94,20 +87,14 @@ internal static partial class RemoteMlClient
         _ => null,
     };
 
-    /// <summary>元の動画を送り終え、変換の開始を待っている状態。破棄すると接続を閉じ、相手は変換をやめて受け取った動画を消す。</summary>
     internal sealed class RemoteVideoJob(RemoteMlChannel channel, string computer, VideoEnhanceSummary summary, bool lowSpace) : IAsyncDisposable
     {
         public string Computer { get; } = computer;
 
         public VideoEnhanceSummary Summary { get; } = summary;
 
-        /// <summary>相手の PC の空き容量が足りなくなる見込みか。</summary>
         public bool LowSpace { get; } = lowSpace;
 
-        /// <summary>
-        /// 変換を始めさせ、できた動画を <paramref name="output"/> へ受け取る。
-        /// 相手が元の動画を最後まで読み取れなかったと見たときは true を返す。
-        /// </summary>
         public Task<bool> ReceiveAsync(string output, IProgress<VideoEnhanceProgress>? progress, CancellationToken cancellationToken)
             => TranslateAsync(Computer, async () =>
             {

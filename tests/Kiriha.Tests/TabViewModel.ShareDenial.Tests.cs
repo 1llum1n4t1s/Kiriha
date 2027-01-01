@@ -8,8 +8,6 @@ using static Kiriha.Tests.TestWait;
 
 namespace Kiriha.Tests;
 
-/// <summary>認証を拒否する共有へは 1 回しか触れないこと、途中で切れた検索を完了にしないこと。
-/// 一時フォルダーを共有に見立て、属性の取得だけを差し替える。本物の共有へは触れない。</summary>
 [Collection(NetworkAuthenticationCollection.Name)]
 public sealed class TabViewModelShareDenialTests : IDisposable
 {
@@ -33,7 +31,6 @@ public sealed class TabViewModelShareDenialTests : IDisposable
 
     private static IOException Failure(int code) => new("失敗", unchecked((int)0x80070000) | code);
 
-    /// <summary><paramref name="denied"/> に当たるパス（省略時は一時フォルダー以下の全部）の認証を拒否する。</summary>
     private void Deny(Func<string, bool>? denied = null)
     {
         NetworkAuthenticationError.IsLocalRoot = _ => false;
@@ -217,13 +214,14 @@ public sealed class TabViewModelShareDenialTests : IDisposable
         {
             using var reached = new ManualResetEventSlim();
             using var navigated = new ManualResetEventSlim();
+            var releaseTimedOut = false;
             var moved = Path.Combine(destination, "folder");
             NetworkAuthenticationError.ReadAttributes = path =>
             {
                 if (path == moved && !reached.IsSet)
                 {
                     reached.Set();
-                    navigated.Wait(TimeSpan.FromSeconds(15));
+                    if (!navigated.Wait(TestWait.Limit)) Volatile.Write(ref releaseTimedOut, true);
                 }
 
                 return _originalReadAttributes(path);
@@ -235,6 +233,7 @@ public sealed class TabViewModelShareDenialTests : IDisposable
             navigated.Set();
             await drop;
 
+            Assert.False(Volatile.Read(ref releaseTimedOut));
             Assert.Equal(other, tab.CurrentPath);
         }
         finally { tab.Detach(); }
@@ -421,12 +420,13 @@ public sealed class TabViewModelShareDenialTests : IDisposable
         var options = new ShellOptions { IconSet = FileIconSet.Windows };
         var tab = new TabViewModel(_temp.Root, options);
         using var started = new ManualResetEventSlim();
+        var releaseTimedOut = false;
         try
         {
             await tab.NavigateToAsync(_temp.Root, record: false);
             NetworkAuthenticationError.ReadAttributes = path =>
             {
-                started.Wait(TimeSpan.FromSeconds(10));
+                if (!started.Wait(TestWait.Limit)) Volatile.Write(ref releaseTimedOut, true);
                 return _originalReadAttributes(path);
             };
             if (kind == "search") tab.SearchText = "a.txt";
@@ -447,7 +447,8 @@ public sealed class TabViewModelShareDenialTests : IDisposable
             Thread.Sleep(500);
             field.SetValue(null, new HashSet<string>(StringComparer.OrdinalIgnoreCase) { file });
             options.IconSet = FileIconSet.Material;
-            await loading.WaitAsync(TimeSpan.FromSeconds(10));
+            await loading.WaitAsync(TestWait.Limit);
+            Assert.False(Volatile.Read(ref releaseTimedOut));
 
             var entry = Assert.Single(tab.Entries);
             Assert.True(entry.IsCut);

@@ -8,15 +8,9 @@ using static Kiriha.Tests.TestWait;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// アクセス拒否のフォルダーを開くときの確認と権限付与の流れ。
-/// 実際の UAC・icacls・システムフォルダーの ACL には触れず、一時フォルダーに拒否規則を付けて再現し、
-/// 権限付与は差し替え（拒否規則を外すだけ）で模擬する。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class FolderAccessNavigationTests
 {
-    /// <summary>読み取り（一覧）拒否の規則。Directory.Exists は true のまま、列挙だけが拒否される。</summary>
     private static FileSystemAccessRule DenyListRule()
         => new(WindowsIdentity.GetCurrent().User!, FileSystemRights.ListDirectory,
             InheritanceFlags.None, PropagationFlags.None, AccessControlType.Deny);
@@ -39,16 +33,21 @@ public sealed class FolderAccessNavigationTests
     {
         private readonly TempDirectory _temp = new("folder-access");
 
-        public Scenario()
+        private Scenario()
         {
             var home = _temp.CreateSubDirectory("home");
             File.WriteAllText(Path.Combine(home, "a.txt"), "a");
             Denied = _temp.CreateSubDirectory("denied");
             File.WriteAllText(Path.Combine(Denied, "secret.txt"), "s");
             Tab = new TabViewModel(home, new ShellOptions(), folderViewSettings: null, initialViewSettings: null);
-            Assert.True(SpinWait.SpinUntil(() => Tab.Entries.Count == 1, TimeSpan.FromSeconds(5)),
-                "初期フォルダーが読み込まれませんでした。");
-            Deny(Denied);
+        }
+
+        public static async Task<Scenario> CreateAsync()
+        {
+            var scenario = new Scenario();
+            await WaitUntilAsync(() => scenario.Tab.Entries.Count == 1, "初期フォルダーの読み込み");
+            Deny(scenario.Denied);
+            return scenario;
         }
 
         public string Denied { get; }
@@ -99,7 +98,7 @@ public sealed class FolderAccessNavigationTests
     [Fact]
     public async Task 再解析ポイントは対象外で確認を出さず失敗を表示すること()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var link = s.Combine("link");
         TestJunction.Create(link, s.Denied);
         try
@@ -134,7 +133,7 @@ public sealed class FolderAccessNavigationTests
     [Fact]
     public async Task 権限の取得中は確認を伴わない読み直しを飛ばして付与後に移動すること()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var release = new TaskCompletionSource<FolderAccessGrantResult>(TaskCreationOptions.RunContinuationsAsynchronously);
         var granting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         s.Setup(confirm: true, FolderAccessGrantResult.Granted, removeDeny: true);
@@ -148,25 +147,23 @@ public sealed class FolderAccessNavigationTests
         };
 
         var navigation = s.Tab.NavigateToAsync(s.Denied);
-        await granting.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await granting.Task.WaitAsync(Limit);
         s.Tab.ReloadForExternalChange();
         s.Tab.EnsureCurrentPathAvailable();
         release.SetResult(FolderAccessGrantResult.Granted);
-        await navigation.WaitAsync(TimeSpan.FromSeconds(10));
+        await navigation.WaitAsync(Limit);
 
         Assert.Equal(s.Denied, s.Tab.CurrentPath);
         Assert.Single(s.Tab.Entries);
         Assert.Single(s.Confirmed);
     }
 
-    /// <summary>確認の表示中に飛ばされた読み直しは、取得が失敗に終わったあとに 1 回だけやり直され、
-    /// 失敗表示を消さない。読み直しが無ければ余分に流さない。</summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task 取得が失敗した後は飛ばした読み直しを1回だけやり直し失敗表示を残すこと(bool reloadDuringPrompt)
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var home = s.Tab.CurrentPath;
         s.Setup(confirm: false, FolderAccessGrantResult.Granted, removeDeny: false);
         var prompting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -179,14 +176,14 @@ public sealed class FolderAccessNavigationTests
         };
 
         var navigation = s.Tab.NavigateToAsync(s.Denied);
-        await prompting.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await prompting.Task.WaitAsync(Limit);
         var loadStartedDuringPrompt = s.Tab.LastListLoadStartUtc;
         if (reloadDuringPrompt)
         {
             s.Tab.ReloadForExternalChange();
         }
         answer.SetResult(false);
-        await navigation.WaitAsync(TimeSpan.FromSeconds(10));
+        await navigation.WaitAsync(Limit);
 
         Assert.Equal(home, s.Tab.CurrentPath);
         Assert.Contains(LocalizationService.Text("Text.Error.AccessDenied"), s.Tab.StatusText);
@@ -198,7 +195,6 @@ public sealed class FolderAccessNavigationTests
         Assert.True(s.Tab.LastListLoadStartUtc > before);
     }
 
-    /// <summary>確認を出したまま止まる移動を始める。</summary>
     private static async Task<(Task Navigation, TaskCompletionSource<bool> Answer)> StartPromptingAsync(Scenario s)
     {
         var prompting = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
@@ -210,14 +206,14 @@ public sealed class FolderAccessNavigationTests
         };
 
         var navigation = s.Tab.NavigateToAsync(s.Denied);
-        await prompting.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await prompting.Task.WaitAsync(Limit);
         return (navigation, answer);
     }
 
     [Fact]
     public async Task 確認中に見送った変更は別の移動が失敗しても一覧へ出ること()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         await UiThread.Instance.Run(async () =>
         {
             var (navigation, answer) = await StartPromptingAsync(s);
@@ -225,7 +221,7 @@ public sealed class FolderAccessNavigationTests
             s.Tab.ReloadForExternalChange();
             await s.Tab.NavigateToAsync(s.Combine("bad|name"));
             answer.SetResult(false);
-            await navigation.WaitAsync(TimeSpan.FromSeconds(10));
+            await navigation.WaitAsync(Limit);
 
             Assert.Equal(2, s.Tab.Entries.Count);
         });
@@ -234,7 +230,7 @@ public sealed class FolderAccessNavigationTests
     [Fact]
     public async Task 確認を残して移動した先の読み直しは見送られないこと()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var other = s.Combine("other");
         Directory.CreateDirectory(other);
         await UiThread.Instance.Run(async () =>
@@ -245,17 +241,16 @@ public sealed class FolderAccessNavigationTests
             await s.Tab.NavigateToAsync(other, record: false);
             var count = s.Tab.Entries.Count;
             answer.SetResult(false);
-            await navigation.WaitAsync(TimeSpan.FromSeconds(10));
+            await navigation.WaitAsync(Limit);
 
             Assert.Equal(1, count);
         });
     }
 
-    /// <summary>移動の途中で読み直しを見送ったら、消えたはずの行や名前入力の途中でない項目を操作の対象にしない。</summary>
     [Fact]
     public async Task 移動中に終わった新規作成は名前入力の取消で消えないこと()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var home = s.Tab.CurrentPath;
         await UiThread.Instance.Run(async () =>
         {
@@ -271,7 +266,7 @@ public sealed class FolderAccessNavigationTests
                 Name = Path.GetFileName(first), DisplayName = Path.GetFileName(first), FullPath = first, IsDirectory = true,
             });
             answer.SetResult(false);
-            await navigation.WaitAsync(TimeSpan.FromSeconds(10));
+            await navigation.WaitAsync(Limit);
 
             Assert.Equal((true, 0), (Directory.Exists(first), requested));
         });
@@ -280,7 +275,7 @@ public sealed class FolderAccessNavigationTests
     [Fact]
     public async Task 削除の途中で始めた移動は完了時の選択で妨げられないこと()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var nul = @"\\?\" + Path.Combine(s.Tab.CurrentPath, "NUL");
         File.WriteAllText(nul, "x");
         await UiThread.Instance.Run(async () =>
@@ -309,7 +304,7 @@ public sealed class FolderAccessNavigationTests
                 await s.Tab.DeleteCommand.ExecuteAsync(null);
                 var revealedDuringMove = revealed;
                 pending!.Value.Answer.SetResult(false);
-                await pending.Value.Navigation.WaitAsync(TimeSpan.FromSeconds(10));
+                await pending.Value.Navigation.WaitAsync(Limit);
 
                 Assert.Equal((false, 0, 1), (File.Exists(nul), revealedDuringMove, s.Tab.Entries.Count));
             }
@@ -322,12 +317,10 @@ public sealed class FolderAccessNavigationTests
         });
     }
 
-    /// <summary>取得中に別のパスへの <c>record: false</c> の移動（ドラッグ＆ドロップ後に移動先を開く等）が入ったら、
-    /// 取得が失敗に終わったあとにそのパスへ移り、元のフォルダーの失敗表示は残さない。</summary>
     [Fact]
     public async Task 取得中に入った別パスへの移動は取得が失敗した後にそのパスへ移ること()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var other = s.Combine("other");
         Directory.CreateDirectory(other);
         File.WriteAllText(Path.Combine(other, "x.txt"), "x");
@@ -342,19 +335,17 @@ public sealed class FolderAccessNavigationTests
         };
 
         var navigation = s.Tab.NavigateToAsync(s.Denied);
-        await prompting.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        await prompting.Task.WaitAsync(Limit);
         await s.Tab.NavigateToAsync(other, record: false);
         Assert.NotEqual(other, s.Tab.CurrentPath);
         answer.SetResult(false);
-        await navigation.WaitAsync(TimeSpan.FromSeconds(10));
+        await navigation.WaitAsync(Limit);
 
         Assert.Equal(other, s.Tab.CurrentPath);
         Assert.Equal(2, s.Tab.Entries.Count);
         Assert.DoesNotContain(LocalizationService.Text("Text.Error.AccessDenied"), s.Tab.StatusText);
     }
 
-    /// <summary>利用者が開いた新しいタブ（固定タブから委譲された移動を含む）の初回読み込みは確認を出す。
-    /// 確認は取り消して返すため、付与（UAC）は走らない。</summary>
     private static async Task<int> CountPromptsForNewTabAsync(string path, bool openedByUser, TabNavigationRequest? request)
     {
         var prompts = 0;
@@ -370,7 +361,7 @@ public sealed class FolderAccessNavigationTests
         {
             tab = new TabViewModel(path, new ShellOptions(), folderViewSettings: null, initialViewSettings: null,
                 navigationRequest: request, openedByUser: openedByUser);
-            await tab.InitialNavigationTask.WaitAsync(TimeSpan.FromSeconds(10));
+            await tab.InitialNavigationTask.WaitAsync(Limit);
             return Volatile.Read(ref prompts);
         }
         finally
@@ -383,12 +374,12 @@ public sealed class FolderAccessNavigationTests
     [Fact]
     public async Task 固定タブから委譲された新しいタブの初回読み込みは確認を出すこと()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var pinned = new TabViewModel(s.Combine("home"), new ShellOptions(), folderViewSettings: null,
             initialViewSettings: null, initiallyPinned: true);
         try
         {
-            Assert.True(SpinWait.SpinUntil(() => pinned.Entries.Count == 1, TimeSpan.FromSeconds(5)));
+            await WaitUntilAsync(() => pinned.Entries.Count == 1, "固定タブの読み込み");
             TabNavigationRequest? request = null;
             pinned.PinnedNavigationRequested += r => request = r;
 
@@ -407,7 +398,7 @@ public sealed class FolderAccessNavigationTests
     [Fact]
     public async Task 利用者が開いていない新しいタブの初回読み込みは確認を出さないこと()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
 
         Assert.Equal(0, await CountPromptsForNewTabAsync(s.Denied, openedByUser: false, request: null));
     }
@@ -415,7 +406,7 @@ public sealed class FolderAccessNavigationTests
     [Fact]
     public async Task 続行で権限を付与できたら同じフォルダーへ移動し直すこと()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         s.Setup(confirm: true, FolderAccessGrantResult.Granted, removeDeny: true);
 
         await s.Tab.NavigateToAsync(s.Denied);
@@ -429,7 +420,7 @@ public sealed class FolderAccessNavigationTests
     [Fact]
     public async Task 確認を取り消したら付与せず失敗を表示すること()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var home = s.Tab.CurrentPath;
         s.Setup(confirm: false, FolderAccessGrantResult.Granted, removeDeny: true);
 
@@ -446,7 +437,7 @@ public sealed class FolderAccessNavigationTests
     [InlineData(false)]
     public async Task 昇格の取消や失敗では確認を繰り返さず失敗を表示すること(bool uacCancelled)
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var home = s.Tab.CurrentPath;
         s.Setup(confirm: true,
             uacCancelled ? FolderAccessGrantResult.Cancelled : FolderAccessGrantResult.Failed,
@@ -463,7 +454,7 @@ public sealed class FolderAccessNavigationTests
     [Fact]
     public async Task 付与後も拒否される場合は確認を繰り返さず失敗を表示すること()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         var home = s.Tab.CurrentPath;
         s.Setup(confirm: true, FolderAccessGrantResult.Granted, removeDeny: false);
 
@@ -478,7 +469,7 @@ public sealed class FolderAccessNavigationTests
     [Fact]
     public async Task 利用者が明示していない移動では確認を出さないこと()
     {
-        using var s = new Scenario();
+        using var s = await Scenario.CreateAsync();
         s.Setup(confirm: true, FolderAccessGrantResult.Granted, removeDeny: true);
 
         await s.Tab.NavigateToAsync(s.Denied, record: false);

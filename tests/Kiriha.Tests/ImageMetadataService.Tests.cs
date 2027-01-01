@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>メタ情報の取得失敗経路。シェルのプロパティ値の整形は環境（ロケール・ハンドラー）に依存するため扱わない。</summary>
 public sealed class ImageMetadataServiceTests
 {
     [Fact]

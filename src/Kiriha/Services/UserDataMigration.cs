@@ -3,7 +3,6 @@ using System.Text;
 
 namespace Kiriha.Services;
 
-/// <summary>インストール先と共有していた旧データを、削除されない専用の保存先へ保全する。</summary>
 internal static class UserDataMigration
 {
     private static readonly HashSet<string> StateFiles = new(StringComparer.OrdinalIgnoreCase)
@@ -19,7 +18,6 @@ internal static class UserDataMigration
         return StorageLayout.Data(localAppData);
     }
 
-    /// <summary>原本と移行先の既存ファイルは変更しない。失敗時は起動せず、次回同じ処理を再開する。</summary>
     internal static void Migrate(string legacyDirectory, string dataDirectory)
         => Migrate(legacyDirectory, dataDirectory, allFiles: false);
 

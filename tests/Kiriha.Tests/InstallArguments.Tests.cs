@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>セットアップ引数の解釈。インストール先がユーザーデータや保全先と重なる指定は、保全前に拒否する。</summary>
 public sealed class InstallArgumentsTests
 {
     private const string Root = @"C:\InstallRoot";

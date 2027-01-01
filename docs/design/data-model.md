@@ -14,9 +14,9 @@
 
 ### 旧インストール先からの統合
 
-旧インストール先 `%LocalAppData%\Kiriha` からの統合は新しいSetupで行います。旧インストール全体を同一ボリュームの `%LocalAppData%\Kiriha.InstallMigration` へ移し、`Kiriha\App` へ収めてからVelopack Setupを実行します。退避中に中断した場合はSetupの再実行で再開します。Velopackは取消時にも終了コード0を返すため、成功コードに加えてアンインストール登録の `InstallLocation`・`UninstallString`・`QuietUninstallString` が新しい `App` を指すことを確認し、既存の自動起動・Shell登録の旧パスを補正してから `Kiriha\storage-layout.txt` に統合完了を記録します。補正は旧パスと一致する既存値だけに限定し、未登録の機能は有効にしません。確認が済むまではデータを従来の外側に保ちます。
+旧インストール先 `%LocalAppData%\Kiriha` からの統合は新しいSetupで行います。旧インストール全体を同一ボリュームの `%LocalAppData%\Kiriha.InstallMigration` へ移し、`Kiriha\App` へ収めてからVelopack Setupを実行します。退避中に中断した場合はSetupの再実行で再開します。Velopackは取消時にも終了コード0を返すため、成功コードに加えてアンインストール登録の `InstallLocation`・`UninstallString`・`QuietUninstallString` が新しい `App` を指すことを確認し、既存の自動起動・Shell登録の旧パスを補正してから `Kiriha\storage-layout.txt` に統合完了を記録します。補正は旧パスと一致する既存値だけに限定し、未登録の機能は有効にしません。確認が済むまではデータを従来の外側に保ちます。`Kiriha.SetupData` と `Kiriha\SetupData` が両方ある場合は、どちらの保全データも動かさず、Setup は何も変えずに止まります。このとき統合完了の記録が無ければ、アプリは従来の外側のデータで起動し、自動移行は行いません。記録があれば、起動時にもエラーを表示して止まります。
 
-自動更新後の通常起動でも、画面・ファイル操作・ML処理の開始前に `AutomaticStorageMigration` が同じアプリ版・CPUの公式Setupを取得します。Authenticodeの信頼・正規発行者・製品名・版・CPUを検証し、専用の `--migrate-storage` モードで引き継いで元プロセスは終了します。取得・検証に失敗した場合は旧保存先で起動し、次回起動で再試行します。Setupは `--silent` で内側を実行し、登録検証とデータ確定後に起動引数を引き継いで本体を再起動します。移行失敗時は自動モードでもエラーを表示します。専用モードの後続引数は本体の再起動専用で、内側のVelopack Setupへは渡しません。
+自動更新後の通常起動でも、画面・ファイル操作・ML処理の開始前に `AutomaticStorageMigration` が同じアプリ版・CPUの公式Setupを取得します。公式サイトが配るのは最新版だけなので、先に `releases.win.json`（ARM64 は `releases.win-arm64.json`）で配信中の版を確かめ、違えば Setup を取得せず次回起動に回します（確かめられないときは従来どおり取得へ進みます）。Authenticodeの信頼・正規発行者・製品名・版・CPUを検証し、専用の `--migrate-storage` モードで引き継いで元プロセスは終了します。取得・検証に失敗した場合は旧保存先で起動し、次回起動で再試行します。Setupは `--silent` で内側を実行し、登録検証とデータ確定後に起動引数を引き継いで本体を再起動します。移行失敗時は自動モードでもエラーを表示します。専用モードの後続引数は本体の再起動専用で、内側のVelopack Setupへは渡しません。
 
 `InstallArguments` はSetupの引数を保全前に検証し、インストール先がユーザーデータ・保全先・移行中の退避先と重なる指定やリンク経由の保存先を拒否します。旧既定ルートの指定は `App` へ正規化します。旧インストールが残る間は先に既定先へのSetupを必要とし、別のインストール先への変更は受け付けません。対応する引数はインストール先、silent、verbose、ログ指定とhelpで、未知の引数や `--` 以降のアプリ起動引数は保全前に拒否します。後者は使用中のVelopackで型不一致になるためです。
 

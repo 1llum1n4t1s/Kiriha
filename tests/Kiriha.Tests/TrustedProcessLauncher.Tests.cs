@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>PATH と PATHEXT は引数で渡し、プロセス全体の環境変数には触れない。</summary>
 public sealed class TrustedProcessLauncherResolveExecutableTests
 {
     [Theory]

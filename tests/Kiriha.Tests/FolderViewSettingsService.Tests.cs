@@ -5,16 +5,11 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// フォルダー別表示設定（<see cref="FolderViewSettingsService"/>）の壊れ耐性・世代移行・並行性・確定保存。
-/// 実ユーザーのデータは <see cref="AppStorageScope"/> で隔離する。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
 public class FolderViewSettingsServiceTests
 {
     private const string SamplePath = @"C:\Kiriha.Tests\folderview-sample";
 
-    /// @severity=high
     [Fact]
     public void 壊れたフォルダー別設定ファイルでも例外を投げず空として扱うこと()
     {
@@ -26,8 +21,6 @@ public class FolderViewSettingsServiceTests
         Assert.False(service.TryGet(SamplePath, out _));
     }
 
-    /// @severity=high
-    /// @description 保存との競合などによる一時的な共有違反で、古いバックアップへ戻らないこと。
     [Fact]
     public void 一時的な読み取り失敗の後は本体を採用すること()
     {
@@ -55,9 +48,6 @@ public class FolderViewSettingsServiceTests
         Assert.False(service.TryGet(@"C:\backup", out _));
     }
 
-    /// @severity=high
-    /// @description 新しい列幅モデルと整合しない既存ユーザーのフォルダー別設定は、
-    /// 個別変換せず全件切り捨て、現行世代の空ストアへ一度だけ移行する。
     [Theory]
     [InlineData(false)]
     [InlineData(true)]
@@ -89,9 +79,6 @@ public class FolderViewSettingsServiceTests
         Assert.Empty(migrated.Folders);
     }
 
-    /// @severity=high
-    /// @description 現行世代でも ColumnWidths を省略したエントリや手書きの null が混ざる可能性がある。
-    /// 読み込みで落ちず、空の列幅として正規化した後も列幅の変更を保存できること。
     [Fact]
     public void 現行世代で列幅を持たない設定でも読み書きできること()
     {
@@ -130,8 +117,6 @@ public class FolderViewSettingsServiceTests
         Assert.Equal(420, reloaded.ColumnWidths["Name"]);
     }
 
-    /// @severity=med
-    /// @description サイズ列の旧既定値だけを新しい既定値へ移し、手動調整済みの幅は維持する。
     [Fact]
     public void サイズ列の旧既定幅だけを60pxへ移行すること()
     {
@@ -155,10 +140,6 @@ public class FolderViewSettingsServiceTests
         Assert.Equal(140, customWidth.ColumnWidths["Size"]);
     }
 
-    /// @severity=high
-    /// @description 区切り文字統一の強化以前に C:/work と C:\work の両方が記録されていた場合、
-    /// 読み込み時に同じキーへ畳まれる。保存は新しい順に並ぶため素朴に代入すると古い方が勝ってしまう。
-    /// 並び順に関わらず更新日時が新しいエントリが残ること。
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -186,7 +167,6 @@ public class FolderViewSettingsServiceTests
         Assert.Equal(160, stored.IconSize);
     }
 
-    /// @severity=med
     [Fact]
     public void 壊れたフォルダー別設定はバックアップから復旧されること()
     {
@@ -205,9 +185,6 @@ public class FolderViewSettingsServiceTests
         Assert.False(stored.SortAscending);
     }
 
-    /// @severity=high
-    /// @description JSON としては有効でもルート配列が null の設定は破損扱いにし、
-    /// 起動を止めずバックアップへ切り替えること。
     [Fact]
     public void フォルダー配列がnullならバックアップから復旧されること()
     {
@@ -225,7 +202,6 @@ public class FolderViewSettingsServiceTests
         Assert.Equal(24, stored.IconSize);
     }
 
-    /// <summary>現行世代の項目が空 Path・null だと本体全体を破損扱いにし、辞書へ取り込む前にバックアップへ戻す。</summary>
     [Theory]
     [InlineData("""{"SchemaVersion":1,"Folders":[{"Path":"C:/primary","UpdatedUtcTicks":200},{"Path":"  ","UpdatedUtcTicks":100}]}""")]
     [InlineData("""{"SchemaVersion":1,"Folders":[{"Path":"C:/primary","UpdatedUtcTicks":200},null]}""")]
@@ -298,7 +274,6 @@ public class FolderViewSettingsServiceTests
         Assert.True(service.TryGet(@"C:\backup", out _));
     }
 
-    /// @description 重複を1件に畳んだ結果は、次の保存でファイルへも反映する。
     [Fact]
     public void 読み込みで畳んだ重複は保存で1件へ書き戻されること()
     {
@@ -354,7 +329,6 @@ public class FolderViewSettingsServiceTests
         Assert.False(File.Exists(scope.FolderViewsPath));
     }
 
-    /// @description 同じ内容の再設定は更新時刻を進めず、保存も走らせない（保存が走れば .bak ができる）。
     [Fact]
     public void 同じ内容を再設定しても更新時刻を変えず再保存しないこと()
     {
@@ -450,7 +424,6 @@ public class FolderViewSettingsServiceTests
         Assert.Equal(UnchangedStore, File.ReadAllText(scope.FolderViewsPath));
     }
 
-    /// @description 書けなかった分は保留のまま残し、次の Flush で書き直す。
     [Fact]
     public void 保存に失敗しても例外を投げず次のFlushで書き直すこと()
     {
@@ -469,7 +442,6 @@ public class FolderViewSettingsServiceTests
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.tmp"));
     }
 
-    /// @description 変更が無ければ二度目の Flush はファイルを書き換えない（書き換えれば .bak ができる）。
     [Fact]
     public void 続けてFlushしても二度目は書き込まないこと()
     {
@@ -483,7 +455,6 @@ public class FolderViewSettingsServiceTests
         Assert.False(File.Exists(scope.FolderViewsPath + ".bak"));
     }
 
-    /// @severity=high
     [Fact]
     public async Task 同一パスへ並行更新してもTryGetが一貫したスナップショットを返すこと()
     {
@@ -540,7 +511,6 @@ public class FolderViewSettingsServiceTests
         service.Flush();
     }
 
-    /// @severity=high
     [Fact]
     public async Task 並行更新後のFlushで保留中の全件がファイルへ書き出されること()
     {
@@ -567,7 +537,6 @@ public class FolderViewSettingsServiceTests
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.tmp"));
     }
 
-    /// @severity=med
     [Fact]
     public async Task 並行更新と全消去を混在させてもFlush後のファイルが整合していること()
     {
@@ -618,11 +587,6 @@ public class FolderViewSettingsServiceTests
         Assert.Empty(Directory.GetFiles(scope.Directory, "*.tmp"));
     }
 
-    /// @severity=high
-    /// @description 終了処理は ShutdownRequested で Dispose → その後 MainWindow.OnClosing 経由で
-    /// Flush が走る順序になり得る。破棄後の Flush / Set / Clear が例外を投げると終了処理が中断して
-    /// ウィンドウ位置などの保存が飛ぶため投げないこと。さらに、破棄時点の保留分が確実に書き出され、
-    /// 破棄後の Set / Clear が「書き切った内容」を上書きしないこと（特に Clear による全消去）。
     [Fact]
     public void 破棄後のFlushやSetが例外を投げず保存済みの内容を壊さないこと()
     {
@@ -652,7 +616,6 @@ public class FolderViewSettingsServiceTests
             folder => folder.Path.Equals(afterDispose, StringComparison.OrdinalIgnoreCase));
     }
 
-    /// @severity=low
     [Fact]
     public async Task 上限を超える並行更新でもエントリ数が上限以内に保たれること()
     {
@@ -681,7 +644,6 @@ public class FolderViewSettingsServiceTests
     }
 }
 
-/// <summary>FolderViewSettings の相関付きバリアントと、永続化ファイルの読み戻しヘルパー。</summary>
 internal static class TestFolderView
 {
     public static FolderViewSettings Variant(int seed)
@@ -696,7 +658,6 @@ internal static class TestFolderView
         };
     }
 
-    /// <summary>4つのプロパティが同一バリアント由来か（＝torn read が起きていないか）。</summary>
     public static bool IsConsistent(FolderViewSettings settings)
     {
         if (settings.ViewMode != "Icons" && settings.ViewMode != "List")

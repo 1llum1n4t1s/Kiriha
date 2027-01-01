@@ -2,13 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// Win32 クラシックメニュー（シェルコンテキストメニュー等）のダーク / ライト切替。
-/// Microsoft は公開 API を提供していないため、uxtheme.dll の非公開エクスポート
-/// （ordinal 135 = SetPreferredAppMode、ordinal 136 = FlushMenuThemes、Windows 10 1809+）を使う。
-/// Explorer 自身や多くのサードパーティ製アプリが用いる定番手法。
-/// 将来の Windows で取得できなくなった場合は何もしない（従来どおりのライト表示に戻るだけ）。
-/// </summary>
 internal static partial class ClassicMenuThemeService
 {
     private const int ForceDark = 2;
@@ -18,7 +11,6 @@ internal static partial class ClassicMenuThemeService
     private static unsafe delegate* unmanaged<int, int> _setPreferredAppMode;
     private static unsafe delegate* unmanaged<void> _flushMenuThemes;
 
-    /// <summary>以後に生成される Win32 メニューの配色を切り替える（表示中のメニューには影響しない）。</summary>
     public static void SetDark(bool dark)
     {
         unsafe

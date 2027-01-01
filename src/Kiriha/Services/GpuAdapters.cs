@@ -2,16 +2,11 @@ using System.Runtime.InteropServices;
 
 namespace Kiriha.Services;
 
-/// <summary>DirectML に渡す GPU の選択。</summary>
 internal static unsafe partial class GpuAdapters
 {
     private const int DescriptionBytes = 312, DedicatedOffset = 272, FlagsOffset = 304;
     private const uint SoftwareFlag = 2;
 
-    /// <summary>
-    /// 専用メモリが最も多い GPU の番号（DXGI の列挙順）と、その専用メモリの量。調べられなければどちらも 0。
-    /// 番号 0 は画面をつないだ GPU なので、内蔵 GPU と専用 GPU を持つノート PC では内蔵側になることがある。
-    /// </summary>
     public static (int Index, long DedicatedBytes) FindPreferred()
     {
         var preferred = (Index: 0, DedicatedBytes: 0L);

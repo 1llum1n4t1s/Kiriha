@@ -6,20 +6,11 @@ internal sealed record HistoryExecutionResult(
     FileHistoryEntry? Remaining,
     FileHistoryEntry? Counterpart,
     FileOperationResult OperationResult,
-    int CompletedCount);
+    int CompletedCount,
+    bool TouchedExisting = false);
 
-/// <summary>
-/// 元に戻す・やり直しの履歴 1 件を実行し、残り（未完了分）と反対操作の履歴を返す。
-/// 直列化、再読み込み、状態表示は呼び出し側が持つ。
-/// </summary>
 internal static class FileHistoryExecutor
 {
-    /// <summary>
-    /// 直近の履歴 1 件を取り出して実行し、残りと反対操作を履歴へ確定する。履歴が無ければ null。
-    /// 一覧とビューアーの両方から呼ぶ。同時に走らせないよう、呼び出し側が
-    /// <see cref="ViewModels.TabViewModel.FileHistoryGate"/> を取ってから呼ぶ。
-    /// </summary>
-    /// <param name="before">対象が決まってから実行するまでに呼ぶ処理（動画の掴みを解くなど）。</param>
     public static async Task<(FileHistoryEntry Entry, HistoryExecutionResult Execution)?> RunLatestAsync(
         bool undo, Action<FileHistoryEntry>? before = null)
     {
@@ -41,7 +32,18 @@ internal static class FileHistoryExecutor
             throw;
         }
 
-        Complete(transaction, undo, execution.Remaining, execution.Counterpart);
+        var counterpart = execution.Counterpart;
+        if (execution.TouchedExisting)
+        {
+            FileUndoService.ClearKeeping(transaction, counterpart is null
+                ? null
+                : counterpart with { Transfers = [.. counterpart.Transfers.Where(transfer => transfer.Undoable)] }, undo);
+        }
+        else
+        {
+            Complete(transaction, undo, execution.Remaining, counterpart);
+        }
+
         return (transaction.Entry, execution);
     }
 
@@ -77,12 +79,8 @@ internal static class FileHistoryExecutor
         };
     }
 
-    /// <summary>実行前の仕分け。<paramref name="Gone"/> は確実に無くなった項目、<paramref name="Blocked"/> は戻し先の
-    /// フォルダーが無い項目の数。<paramref name="Denied"/> があれば何も実行しない。</summary>
     private sealed record Triage<T>(List<T> Runnable, HashSet<T> Gone, int Blocked, FileOperationResult? Denied);
 
-    /// <summary>1 件が欠けるだけで Shell の操作全体が始まらないため、実行できる項目を先に選ぶ。
-    /// 認証の拒否は最初の 1 件で止める。</summary>
     private static Triage<T> Sort<T>(
         IReadOnlyList<T> items,
         Func<T, bool> isGone,
@@ -142,7 +140,6 @@ internal static class FileHistoryExecutor
         return new Triage<T>(runnable, gone, blocked, null);
     }
 
-    /// <summary>除いた項目があることを、成功にせず呼び出し側の失敗表示で伝える。</summary>
     private static FileOperationResult Conclude<T>(FileOperationResult? run, Triage<T> triage)
     {
         const int fileNotFound = 2;
@@ -159,6 +156,7 @@ internal static class FileHistoryExecutor
     {
         var restored = new List<FileOperationTransfer>();
         var existingBeforeRestore = new HashSet<string>(WindowsPathIdentity.Instance);
+        var existingFolders = new HashSet<string>(WindowsPathIdentity.Instance);
         FileOperationResult? run = null;
         var triage = await Task.Run(() =>
         {
@@ -170,9 +168,13 @@ internal static class FileHistoryExecutor
                 item => item.OriginalPath);
             foreach (var item in sorted.Runnable)
             {
-                if (File.Exists(item.OriginalPath) || Directory.Exists(item.OriginalPath))
+                if (!IsConfirmedAbsent(item.OriginalPath))
                 {
                     existingBeforeRestore.Add(item.OriginalPath);
+                    if (Directory.Exists(item.OriginalPath))
+                    {
+                        existingFolders.Add(item.OriginalPath);
+                    }
                 }
             }
 
@@ -219,7 +221,8 @@ internal static class FileHistoryExecutor
             remaining.Count > 0 ? FileHistoryEntry.Deleted(remaining) : null,
             restoredPaths.Count > 0 ? FileHistoryEntry.Created(restoredPaths) : null,
             result,
-            restoredCount);
+            restoredCount,
+            restoredPaths.Count < restoredCount || remaining.Any(item => existingFolders.Contains(item.OriginalPath)));
     }
 
     internal static bool IsSafeToRedoRestore(
@@ -252,18 +255,6 @@ internal static class FileHistoryExecutor
             entry.CreatedPaths.Count - remaining.Length);
     }
 
-    /// <summary>
-    /// 作成の取り消し（コピー・新規作成の Ctrl+Z）で、まだ取り消せていない作成パスを求める。
-    ///
-    /// ごみ箱へ入った項目は進捗シンクが元パスを報告するので完了とする。ごみ箱が使えないボリューム
-    /// （ごみ箱を使わない設定のドライブ等）では Windows が完全削除するため、シンクにごみ箱側の項目が
-    /// 届かず、従来はこれを未完了と見なして「元に戻せませんでした（エラー 0）」と誤って表示し、
-    /// 消えた項目を取り消し履歴に残していた。取り消しの目的は「作成した項目を無くすこと」なので、
-    /// 削除後にそのパスが確実に無いと確認できれば完了として扱う。再試行・シェル標準 UI での続行を経ても
-    /// 判定がずれないよう、通知の記録ではなく削除後の実在で判断する。
-    /// 「確認できない」（ネットワーク切断・メディア未挿入・アクセス拒否など）は完了にしない。
-    /// 実体が残っているのに履歴から消し、成功と表示してしまうのを防ぐため。
-    /// </summary>
     internal static string[] ResolveUndoneCreationRemaining(
         IReadOnlyList<string> createdPaths,
         IReadOnlyList<RecycledItem> recycled,
@@ -276,12 +267,6 @@ internal static class FileHistoryExecutor
             .ToArray();
     }
 
-    /// <summary>
-    /// パスが「確実に存在しない」と言えるときだけ true。File.Exists / Directory.Exists は到達できない
-    /// パスでも false を返すため使わない。属性取得が「ファイル / パスが見つからない」で失敗し、かつ
-    /// ボリュームのルート自体には到達できる場合だけを不在とみなす（ドライブごと外れている、ネットワーク
-    /// 共有に届かない、準備ができていない、アクセス拒否などは「確認できない」として false）。
-    /// </summary>
     internal static bool IsConfirmedAbsent(string path)
     {
         if (NetworkAuthenticationError.HasRecentAccessDenial(path))
@@ -305,8 +290,6 @@ internal static class FileHistoryExecutor
         }
     }
 
-    /// <summary>パスのルートまで届くか。配下だけに権限がある共有はルートの属性を読めないので、
-    /// アクセス拒否は届いたとみなす。切断・未接続・認証の拒否は届かない。</summary>
     private static bool IsRootReachable(string path)
     {
         if (Path.GetPathRoot(path) is not { Length: > 0 } root)
@@ -338,6 +321,7 @@ internal static class FileHistoryExecutor
                 : transfer)
             .ToArray();
         var completed = new List<FileOperationTransfer>();
+        var unfinished = new List<FileOperationTransfer>();
         FileOperationResult? run = null;
         var triage = await Task.Run(() =>
         {
@@ -350,7 +334,7 @@ internal static class FileHistoryExecutor
                     Path.GetDirectoryName(transfer.SourcePath), Path.GetDirectoryName(transfer.DestinationPath)));
             if (sorted.Runnable.Count > 0)
             {
-                run = FileOperationService.MoveToPaths(sorted.Runnable, completed);
+                run = FileOperationService.MoveToPaths(sorted.Runnable, completed, unfinished);
             }
 
             return sorted;
@@ -384,8 +368,8 @@ internal static class FileHistoryExecutor
             }
 
             counterpart.Add(undo
-                ? new FileOperationTransfer(actual.DestinationPath, transfer.DestinationPath)
-                : new FileOperationTransfer(transfer.SourcePath, actual.DestinationPath));
+                ? new FileOperationTransfer(actual.DestinationPath, transfer.DestinationPath, actual.Undoable)
+                : new FileOperationTransfer(transfer.SourcePath, actual.DestinationPath, actual.Undoable));
         }
 
         var result = Conclude(
@@ -394,7 +378,9 @@ internal static class FileHistoryExecutor
             remaining.Count > 0 ? FileHistoryEntry.Moved(remaining) : null,
             counterpart.Count > 0 ? FileHistoryEntry.Moved(counterpart) : null,
             result,
-            counterpart.Count);
+            counterpart.Count,
+            counterpart.Any(transfer => !transfer.Undoable)
+                || unfinished.Any(transfer => !undo || transfer.Target is { IsOccupied: true }));
     }
 
     private static FileOperationResult RequireTrackedCompletion(

@@ -2,7 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace Kiriha.Services;
 
-/// <summary>ウィンドウを表示する前でも利用できる、Windows のモニター配置判定。</summary>
 internal static partial class WindowPlacementService
 {
     private const uint MonitorDefaultToNull = 0;

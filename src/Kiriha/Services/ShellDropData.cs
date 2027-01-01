@@ -3,7 +3,6 @@ using Avalonia.Input;
 
 namespace Kiriha.Services;
 
-/// <summary>パスを持たない Shell 項目を、ドロップ後も有効な絶対 PIDL として取り出す。</summary>
 internal static class ShellDropData
 {
     private static readonly DataFormat<byte[]> IdListFormat =

@@ -3,7 +3,6 @@ using System.Text.Json.Serialization;
 
 namespace Kiriha.Services;
 
-/// <summary>1 フォルダー分の表示方法と並べ替え設定。</summary>
 internal sealed class FolderViewSettings
 {
     public string Path { get; set; } = "";
@@ -16,8 +15,6 @@ internal sealed class FolderViewSettings
 
     public bool SortAscending { get; set; } = true;
 
-    /// <summary>詳細表示の列幅（キーは DetailColumnViewModel.Key）。
-    /// 未保存のフォルダーでは空で、その場合は設定の既定幅を使う。</summary>
     public Dictionary<string, double> ColumnWidths { get; set; } = [];
 
     public long UpdatedUtcTicks { get; set; }
@@ -35,9 +32,6 @@ internal sealed class FolderViewSettingsStore
 [JsonSerializable(typeof(FolderViewSettingsStore))]
 internal sealed partial class FolderViewSettingsJsonContext : JsonSerializerContext;
 
-/// <summary>
-/// フォルダー別表示設定をメモリ上の辞書で管理し、変更をまとめて JSON へ永続化する。
-/// </summary>
 internal sealed class FolderViewSettingsService : IDisposable
 {
     private const int MaxEntries = 4096;
@@ -50,7 +44,6 @@ internal sealed class FolderViewSettingsService : IDisposable
     private readonly Lock _writeGate = new();
     private readonly Dictionary<string, FolderViewSettings> _settings = new(WindowsPathIdentity.Instance);
     private readonly Timer _saveTimer;
-    /// <summary>読み込めなかった、または壊れていて写せていないファイル。上書きする前に別名へ写す。</summary>
     private readonly HashSet<string> _unpreserved = new(StringComparer.OrdinalIgnoreCase);
     private bool _dirty;
     private bool _disposed;
@@ -60,7 +53,6 @@ internal sealed class FolderViewSettingsService : IDisposable
     {
     }
 
-    /// <summary>テストが一時的な読み取り失敗を時間差に頼らず再現できるよう、読み取り処理を差し替える入口。</summary>
     internal FolderViewSettingsService(Func<string, string> readText)
     {
         Load(readText);
@@ -138,10 +130,6 @@ internal sealed class FolderViewSettingsService : IDisposable
         }
     }
 
-    /// <summary>
-    /// 旧世代の既定値のまま保存された列幅だけを新しい既定値へ置き換える。
-    /// ユーザーが手動で変えた幅はそのまま残す。
-    /// </summary>
     public void ReplaceDefaultColumnWidth(string key, double oldDefault, double newDefault)
     {
         lock (_gate)
@@ -169,8 +157,6 @@ internal sealed class FolderViewSettingsService : IDisposable
         }
     }
 
-    /// <summary>遅延保存を予約する。呼び出し元は破棄済みを弾いているが、
-    /// タイマー操作の単一の出口として破棄済みガードもここに置く（_gate 内から呼ぶ）。</summary>
     private void ScheduleSave()
     {
         if (_disposed)
@@ -181,15 +167,9 @@ internal sealed class FolderViewSettingsService : IDisposable
         _saveTimer.Change(SaveDelay, Timeout.InfiniteTimeSpan);
     }
 
-    /// <summary>終了時などに保留中の変更を同期的に書き出す。</summary>
     public void Flush()
         => SavePending();
 
-    /// <summary>
-    /// 遅延保存タイマーを止め、保留中の変更を書き切る。多重呼び出しは安全。
-    /// 破棄後は Set / Clear を無視するため、書き切った内容が後から上書きされることはない。
-    /// 破棄後の Flush も（保留がないので）ファイルを変更しない。
-    /// </summary>
     public void Dispose()
     {
         lock (_gate)
@@ -332,7 +312,6 @@ internal sealed class FolderViewSettingsService : IDisposable
         }
     }
 
-    /// <summary>_writeGate の中から呼ぶ。</summary>
     private bool TrySave(FolderViewSettingsStore store)
     {
         try

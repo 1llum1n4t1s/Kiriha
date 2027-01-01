@@ -2,10 +2,6 @@ using System.Globalization;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// エクスプローラーに近い名前順（数字の並びは数値として比べ、大小を区別しない）の並べ替えキー。
-/// 文字列どうしの比較は丸数字などで順序が循環し得るので、項目ごとに 1 回作ったキーを比べる。
-/// </summary>
 internal sealed class NameSortKey : IComparable<NameSortKey>
 {
     private readonly CompareInfo _culture;
@@ -29,6 +25,5 @@ internal sealed class NameSortKey : IComparable<NameSortKey>
         return result != 0 ? result : SortKey.Compare(Plain, other.Plain);
     }
 
-    /// <summary>同値のときだけ要るので、そのときに作る。</summary>
     private SortKey Plain => _plain ??= _culture.GetSortKey(_name, CompareOptions.IgnoreCase);
 }

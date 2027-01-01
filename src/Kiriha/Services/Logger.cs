@@ -10,14 +10,11 @@ public enum LogLevel
     Error,
 }
 
-/// <summary>SuperLightLogger を使用したログ出力（AppStoragePaths.LogsDirectory、Lhamiel と同方式の簡易版）。</summary>
 public static class Logger
 {
     private static ILog? _logger;
     private static readonly Lock InitLock = new();
 
-    /// <param name="filePrefix">ログファイル名の先頭。起動中の本体はログを開いたまま書き続けるため、
-    /// 本体と同時に動く別プロセスは同じファイルへ書けない。別の名前を渡して分ける。</param>
     public static void Initialize(string filePrefix = "Kiriha")
     {
         lock (InitLock)

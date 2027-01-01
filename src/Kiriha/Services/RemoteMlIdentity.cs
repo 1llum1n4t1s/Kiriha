@@ -5,15 +5,10 @@ using System.Text;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// この PC を相手に示すための鍵と証明書。秘密鍵は Windows の利用者ごとの保護（DPAPI）を掛けて保存する。
-/// 別の PC へ設定ごとコピーしても開けず、その PC 用に作り直す。
-/// </summary>
 internal sealed partial class RemoteMlIdentity : IDisposable
 {
     private const string FileName = "remote-ml-identity.bin";
 
-    /// <summary>読み込み中の鍵の名前を控えるファイル。</summary>
     private const string KeyRecordName = "remote-ml-key.txt";
 
     private readonly KeyRecord _record;
@@ -32,7 +27,6 @@ internal sealed partial class RemoteMlIdentity : IDisposable
     public static string IdOf(X509Certificate certificate)
         => Convert.ToHexString(SHA256.HashData(certificate.GetRawCertData()));
 
-    /// <summary>保存済みの鍵を読む。無いか、この利用者では開けないときだけ作り直す（一時的に読めないときは例外のまま返す）。</summary>
     public static RemoteMlIdentity LoadOrCreate(string directory)
     {
         var record = KeyRecord.Open(directory);
@@ -111,11 +105,6 @@ internal sealed partial class RemoteMlIdentity : IDisposable
         _record.Forget();
     }
 
-    /// <summary>
-    /// 証明書を読み込むと Windows が利用者の鍵の置き場に 1 ファイル作り、証明書を放すと消す。異常終了で残らないよう、
-    /// その鍵の名前を保存先へ控え、次の読み込みで消す。控えに書いた名前の鍵だけを消す。
-    /// 同じ保存先を使うものが他に動いている間は、その鍵を使っている最中なので、控えに触れない。
-    /// </summary>
     private sealed class KeyRecord : IDisposable
     {
         private readonly string _path;
@@ -172,8 +161,7 @@ internal sealed partial class RemoteMlIdentity : IDisposable
                 if (privateKey is not ECDsaCng cng) return;
                 using var key = cng.Key;
                 if (key.KeyName is not { } name) return;
-                Directory.CreateDirectory(Path.GetDirectoryName(_path)!);
-                File.WriteAllText(_path, name);
+                AtomicFile.WriteAllBytes(_path, System.Text.Encoding.UTF8.GetBytes(name));
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or CryptographicException)
             {
@@ -181,7 +169,6 @@ internal sealed partial class RemoteMlIdentity : IDisposable
             }
         }
 
-        /// <summary>鍵を放した後に、控えを消して印を手放す。</summary>
         public void Forget()
         {
             if (_owner is null) return;

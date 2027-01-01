@@ -2,14 +2,12 @@ using Kiriha.Services;
 
 namespace Kiriha.ViewModels;
 
-/// <summary>画像の高画質化（超解像）の進捗。始めた画面がどれでも、アプリ全体で 1 件だけ進める。</summary>
 internal sealed class ImageEnhanceViewModel : EnhanceViewModel
 {
     public static ImageEnhanceViewModel Shared { get; } = new();
 
     private CancellationTokenSource? _cancellation;
 
-    /// <summary>始めたタブやビューアーを閉じた後の結果を、開いている画面へ出す処理（文言のキーと引数）。</summary>
     public Action<string, object?[]>? NoticeRequested { get; set; }
 
     private GalleryMlProgress? _progress;
@@ -46,8 +44,6 @@ internal sealed class ImageEnhanceViewModel : EnhanceViewModel
 
     public override void Cancel() => _cancellation?.Cancel();
 
-    /// <summary>画像を高画質化し、できたファイルのパスを返す。ほかの画像を処理中なら <see cref="GalleryMlBusyException"/>。
-    /// 動画と同じく、始めたタブやビューアーを閉じても続ける。</summary>
     public async Task<string> RunAsync(string path, string model)
     {
         if (IsBusy) throw new GalleryMlBusyException();

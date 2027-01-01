@@ -40,7 +40,6 @@ public partial class MainWindowViewModel
         }
     }
 
-    /// <summary>高画質化する動画の種類（General / Anime）。向いているモデルが違う。</summary>
     public string OptVideoEnhanceKind
     {
         get => _settings.VideoEnhanceKind == "Anime" ? "Anime" : "General";
@@ -55,7 +54,6 @@ public partial class MainWindowViewModel
         }
     }
 
-    /// <summary>高画質化した動画の保存形式（Mp4 / Lossless）。</summary>
     public string OptVideoEnhanceFormat
     {
         get => _settings.VideoEnhanceFormat == "Lossless" ? "Lossless" : "Mp4";
@@ -70,7 +68,6 @@ public partial class MainWindowViewModel
         }
     }
 
-    /// <summary>画像の超解像の前にノイズを除く強さ（None / Weak / Strong）。</summary>
     public string OptGalleryMlDenoise
     {
         get => MlDenoiseExtensions.Parse(_settings.GalleryMlDenoise).ToString();
@@ -85,7 +82,6 @@ public partial class MainWindowViewModel
         }
     }
 
-    /// <summary>動画の高画質化の前にノイズを除く強さ（None / Weak / Strong）。</summary>
     public string OptVideoEnhanceDenoise
     {
         get => MlDenoiseExtensions.Parse(_settings.VideoEnhanceDenoise).ToString();
@@ -100,7 +96,6 @@ public partial class MainWindowViewModel
         }
     }
 
-    /// <summary>スイッチの要求状態。取得が完了するまでは実行を許可しない。</summary>
     public bool OptGalleryMlEnabled
     {
         get => _mlEnableRequested;
@@ -118,6 +113,7 @@ public partial class MainWindowViewModel
             {
                 StopMlPreparation();
                 VideoEnhanceViewModel.Shared.Cancel();
+                ImageEnhanceViewModel.Shared.Cancel();
                 SetGalleryMlReady(false);
                 _settings.GalleryMlEnabled = false;
                 SaveSettings();
@@ -128,10 +124,8 @@ public partial class MainWindowViewModel
 
     public bool IsGalleryMlReady => GalleryMlService.Enabled;
 
-    /// <summary>動画の高画質化のボタンを出せるか。AI機能の準備中や切替中も、進行中の変換は中止できるようにする。</summary>
     public bool IsVideoEnhanceVisible => IsGalleryMlReady || VideoEnhanceViewModel.Shared.IsBusy;
 
-    /// <summary>画像の高画質化のボタンを出せるか。進行中は中止できるように出す。</summary>
     public bool IsImageEnhanceVisible => IsGalleryMlReady || ImageEnhanceViewModel.Shared.IsBusy;
 
     private void OnEnhanceChanged(object? sender, PropertyChangedEventArgs args)
@@ -153,7 +147,6 @@ public partial class MainWindowViewModel
     public string MlModelStatusText => BuildMlModelStatusText(
         _mlPreparationError, IsMlModelDownloading, _mlDownloadReported, MlModelDownloadFraction, IsGalleryMlReady);
 
-    /// <summary>モデル準備の状態から設定画面の案内文を選ぶ。失敗、取得中（進捗あり・なし）、準備完了、オフの順に優先する。</summary>
     internal static string BuildMlModelStatusText(
         string? error, bool isDownloading, bool downloadReported, double downloadFraction, bool isReady)
         => error is not null
@@ -164,11 +157,9 @@ public partial class MainWindowViewModel
                     : LocalizationService.Text("Text.Settings.MlPreparing")
                 : LocalizationService.Text(isReady ? "Text.Settings.MlReady" : "Text.Settings.MlOff");
 
-    /// <summary>モデルの取得処理。テストでネットワークへ出ないよう差し替えられる。</summary>
     internal Func<string, IProgress<SuperResolutionProgress>?, CancellationToken, Task> PrepareMlModel { get; set; }
         = GalleryMlService.PrepareModelAsync;
 
-    /// <summary>前回残った書きかけの片付け。テストが保存先を戻す前に完了を待つために持つ。</summary>
     internal Task LeftoverCleanup { get; private set; } = Task.CompletedTask;
 
     private void InitializeGalleryMl()
@@ -248,6 +239,7 @@ public partial class MainWindowViewModel
             SaveSettings();
             SetGalleryMlReady(false);
             VideoEnhanceViewModel.Shared.Cancel();
+            ImageEnhanceViewModel.Shared.Cancel();
             OnPropertyChanged(nameof(OptGalleryMlEnabled));
             Logger.LogException("MLモデルを準備できませんでした", ex);
         }

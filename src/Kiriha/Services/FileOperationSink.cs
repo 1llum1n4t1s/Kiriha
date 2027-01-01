@@ -3,21 +3,36 @@ using System.Runtime.InteropServices.Marshalling;
 
 namespace Kiriha.Services;
 
-/// <summary>ごみ箱へ入った項目 1 件。<see cref="RecycledParsingName"/> は「ごみ箱名前空間での」解析名で、
-/// 実ファイルパス（$R…）ではない。復元はごみ箱の項目のまま移動する必要があるため、こちらを持つ。</summary>
 internal sealed record RecycledItem(string OriginalPath, string RecycledParsingName);
 
-/// <summary>IFileOperation が実際に完了させた移動・コピー・名前変更 1 件。
-/// <see cref="DestinationPath"/> は名前衝突の自動改名を含む実際の出力先であるため、
-/// 元に戻す / やり直す履歴は要求時の推測パスではなくこちらを正本にする。
-/// <see cref="Undoable"/> が false の項目は、完了はしたが元に戻すと中身が別の場所へ戻るため履歴に積まない。</summary>
-internal sealed record FileOperationTransfer(string SourcePath, string DestinationPath, bool Undoable = true);
+internal sealed record FileOperationTransfer(string SourcePath, string DestinationPath, bool Undoable = true)
+{
+    public FileOperationTarget? Target { get; init; }
+}
 
-/// <summary>項目別の失敗 1 件。<see cref="Path"/> が null のときは、項目名を取れなかった通知の失敗。</summary>
+internal sealed record FileOperationTarget(string Path, bool IsOccupied, bool IsOccupiedByDirectory, bool SourceIsFolder)
+{
+    public static FileOperationTarget Inspect(string path, bool sourceIsFolder)
+    {
+        try
+        {
+            var attributes = File.GetAttributes(path);
+            return new FileOperationTarget(
+                System.IO.Path.GetFullPath(path), true, attributes.HasFlag(FileAttributes.Directory), sourceIsFolder);
+        }
+        catch (Exception ex) when (ex is FileNotFoundException or DirectoryNotFoundException)
+        {
+            return new FileOperationTarget(path, false, false, sourceIsFolder);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException)
+        {
+            return new FileOperationTarget(path, true, true, sourceIsFolder);
+        }
+    }
+}
+
 internal sealed record FileOperationItemFailure(string? Path, int HResult);
 
-/// <summary>シンクが受けた通知の集計（診断ログ用）。<see cref="Started"/> は StartOperations が呼ばれたか、
-/// <see cref="FinishHResult"/> は FinishOperations が失敗 HRESULT を渡したときだけ値を持つ。</summary>
 internal sealed record FileOperationSinkSummary(
     bool Started,
     int PreDeleteCount,
@@ -26,11 +41,6 @@ internal sealed record FileOperationSinkSummary(
     IReadOnlyList<FileOperationItemFailure> Failures,
     int? FinishHResult);
 
-/// <summary>
-/// IFileOperation の項目別完了通知を記録するシンク。成功した実パスは操作履歴に、失敗した HRESULT は
-/// 呼び出し側のエラー判定に渡す。PerformOperations の全体 HRESULT だけでは、FOF_NOERRORUI 中の
-/// 個別失敗を成功と取り違え得るため、必ず Post* の結果も正本にする。
-/// </summary>
 [GeneratedComClass]
 internal sealed partial class FileOperationTrackingSink : IFileOperationProgressSink
 {
@@ -45,8 +55,16 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
 
     public List<FileOperationTransfer> Renamed { get; } = [];
 
-    /// <summary>項目名を取れなかった失敗を内部で区別するキー。実パスには現れない NUL 文字を使い、
-    /// 空文字（取れなかった）と「失敗通知が無い」を外へ見せる値では混同させない（<see cref="Snapshot"/> で null に写す）。</summary>
+    private readonly HashSet<string> _trackedSources = new(WindowsPathIdentity.Instance);
+
+    public IReadOnlySet<string> TrackedSources => _trackedSources;
+
+    public void Track(IShellItem item) => _trackedSources.Add(GetName(item, SigdnDesktopAbsoluteParsing));
+
+    public IReadOnlyDictionary<string, FileOperationTarget> Targets => _targets;
+
+    private readonly Dictionary<string, FileOperationTarget> _targets = new(WindowsPathIdentity.Instance);
+
     private const string UnnamedKey = "\0";
 
     private readonly Lock _failureGate = new();
@@ -57,7 +75,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
     private int _postDeleteSucceeded;
     private int _postDeleteFailed;
 
-    /// <summary>項目別の失敗が発生した元パス。全体完了通知だけの失敗、または項目名を取れなかった失敗では空。</summary>
     public string? FirstFailurePath
     {
         get
@@ -70,7 +87,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         }
     }
 
-    /// <summary>診断ログ用に、これまでの通知の集計を取り出す。</summary>
     public FileOperationSinkSummary Snapshot()
     {
         lock (_failureGate)
@@ -87,7 +103,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         }
     }
 
-    /// <summary>まだ成功が確認できていない項目の失敗、または全体完了の失敗 HRESULT。</summary>
     public int? FirstFailureHResult
     {
         get
@@ -147,10 +162,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         return 0;
     }
 
-    /// <summary>
-    /// sink 引数の借用ポインターを一時的に RCW へ包んで処理し、終わったら RCW の参照だけを落とす。
-    /// 0 のポインターは null として渡す（例: 完全削除では newlyCreated が無い）。
-    /// </summary>
     private static void WithBorrowedItems(nint item, nint newlyCreated, Action<IShellItem?, IShellItem?> body)
     {
         IShellItem? shellItem = null;
@@ -185,7 +196,7 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
             return;
         }
 
-        target.Add(new FileOperationTransfer(source, destination));
+        target.Add(new FileOperationTransfer(source, destination) { Target = _targets.GetValueOrDefault(source) });
     }
 
     private void RememberItemResult(int result, IShellItem? item, IShellItem? newlyCreated)
@@ -246,11 +257,74 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
         return 0;
     }
 
-    public int PreRenameItem(uint flags, nint item, string newName) => 0;
+    public int PreRenameItem(uint flags, nint item, string newName)
+    {
+        if (TrackedSources.Count == 0)
+        {
+            return 0;
+        }
 
-    public int PreMoveItem(uint flags, nint item, nint destinationFolder, string? newName) => 0;
+        WithBorrowedItems(item, 0, (shellItem, _) =>
+        {
+            var source = GetName(shellItem, SigdnDesktopAbsoluteParsing);
+            if (TrackedSources.Contains(source) && Path.GetDirectoryName(source) is { Length: > 0 } parent)
+            {
+                var target = Path.Combine(parent, newName);
+                _targets[source] = WindowsPathIdentity.Instance.Equals(source, target)
+                    ? new FileOperationTarget(target, false, false, false)
+                    : FileOperationTarget.Inspect(target, IsFolder(shellItem));
+            }
+        });
+        return 0;
+    }
 
-    public int PreCopyItem(uint flags, nint item, nint destinationFolder, string? newName) => 0;
+    public int PreMoveItem(uint flags, nint item, nint destinationFolder, string? newName)
+    {
+        RememberTarget(item, destinationFolder, newName);
+        return 0;
+    }
+
+    public int PreCopyItem(uint flags, nint item, nint destinationFolder, string? newName)
+    {
+        RememberTarget(item, destinationFolder, newName);
+        return 0;
+    }
+
+    private void RememberTarget(nint item, nint destinationFolder, string? newName)
+    {
+        if (TrackedSources.Count == 0)
+        {
+            return;
+        }
+
+        WithBorrowedItems(item, destinationFolder, (shellItem, folder) =>
+        {
+            var source = GetName(shellItem, SigdnDesktopAbsoluteParsing);
+            if (!TrackedSources.Contains(source))
+            {
+                return;
+            }
+
+            var name = string.IsNullOrEmpty(newName) ? Path.GetFileName(source) : newName;
+            var parent = GetName(folder, SigdnFilesysPath);
+            if (name.Length == 0 || parent.Length == 0)
+            {
+                _targets.Remove(source);
+                return;
+            }
+
+            _targets[source] = FileOperationTarget.Inspect(Path.Combine(parent, name), IsFolder(shellItem));
+        });
+    }
+
+    private static bool IsFolder(IShellItem? item)
+    {
+        const uint folder = 0x20000000;
+        const uint stream = 0x00400000;
+        return item is not null
+            && item.GetAttributes(folder | stream, out var attributes) >= 0
+            && (attributes & (folder | stream)) == folder;
+    }
 
     public int PreDeleteItem(uint flags, nint item)
     {
@@ -274,9 +348,6 @@ internal sealed partial class FileOperationTrackingSink : IFileOperationProgress
     public int ResumeTimer() => 0;
 }
 
-/// <summary>IFileOperation の進捗通知。メソッドは vtable 順に並べる必要があるため、
-/// 使わないものも省略せず宣言する。IShellItem 引数は呼び出し元所有の借用ポインターなので nint で受け、
-/// 使う場合だけ <see cref="ComRelease.WrapBorrowed{T}"/> で包む（生成マーシャラー既定の RCW は解放できない）。</summary>
 [GeneratedComInterface(StringMarshalling = StringMarshalling.Utf16)]
 [Guid("04b0f1a7-9490-44bc-96e1-4296a31252e2")]
 internal partial interface IFileOperationProgressSink

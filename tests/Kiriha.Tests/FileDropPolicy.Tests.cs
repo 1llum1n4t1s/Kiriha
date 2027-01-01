@@ -41,4 +41,13 @@ public sealed class FileDropPolicyTests
     public void 許可されていない希望は使わない()
         => Assert.Equal(DragDropEffects.Copy, FileDropPolicy.Resolve(
             KeyModifiers.None, DragDropEffects.Move, DragDropEffects.Copy, DragDropEffects.Link));
+
+    [Theory]
+    [InlineData(DragDropEffects.Move, false, DragDropEffects.None)]
+    [InlineData(DragDropEffects.Move, true, DragDropEffects.Move)]
+    [InlineData(DragDropEffects.Copy, false, DragDropEffects.Copy)]
+    [InlineData(DragDropEffects.Link, false, DragDropEffects.Link)]
+    [InlineData(DragDropEffects.None, false, DragDropEffects.None)]
+    public void 自分で移動した項目は他のアプリへ移動と伝えない(DragDropEffects executed, bool ownDrag, DragDropEffects expected)
+        => Assert.Equal(expected, FileDropPolicy.GetReportedEffect(executed, FileDropPolicy.AllEffects, ownDrag));
 }

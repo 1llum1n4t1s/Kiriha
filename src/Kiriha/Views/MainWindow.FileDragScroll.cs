@@ -13,8 +13,6 @@ public partial class MainWindow
     private Vector _fileDragScrollStep;
     private DispatcherTimer? _fileDragScrollTimer;
 
-    /// <summary>OLE ドラッグ中も、一覧の端へ寄せたまま表示範囲を移動できるようにする。</summary>
-    /// <param name="files">呼び出し元（OnDragOver）が取得済みのドロップパス。再取得しないために受け取る。</param>
     private void UpdateFileDragAutoScroll(DragEventArgs e, IReadOnlyList<string> files)
     {
         var list = (e.Source as Visual)?.GetSelfAndVisualAncestors().OfType<ListBox>()
@@ -64,7 +62,6 @@ public partial class MainWindow
         _fileDragScrollTimer.Start();
     }
 
-    /// <summary>表示範囲の内側 32 DIP をスクロール領域とし、内容が収まる軸は動かさない。</summary>
     internal static double FileDragScrollStep(double position, double size, double extent, double viewport)
     {
         if (size <= 0 || position < 0 || position > size || extent <= viewport + 0.5)

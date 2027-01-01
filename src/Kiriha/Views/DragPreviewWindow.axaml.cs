@@ -7,10 +7,6 @@ using Kiriha.Services;
 
 namespace Kiriha.Views;
 
-/// <summary>
-/// アプリ外へ出てもカーソルへ追従する、ファイルD&D専用の非アクティブウィンドウ。
-/// ドロップ判定を邪魔しないよう、Windowsではマウス透過の拡張スタイルを付与する。
-/// </summary>
 public partial class DragPreviewWindow : Window
 {
     private const int GwlExStyle = -20;

@@ -3,10 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// <see cref="UserDataMigration"/> の公開入口（Migrate / MigrateAll / MigrateInstallState）から、
-/// 内部の列挙・コピー・公開の各段階を確かめる。すべて一時ディレクトリの中で行い、実データには触れない。
-/// </summary>
 public sealed class UserDataMigrationTests
 {
     private static string Write(string root, string relative, string content)
@@ -17,7 +13,6 @@ public sealed class UserDataMigrationTests
         return path;
     }
 
-    /// <summary>配下の全ファイルを、大文字小文字を区別せず並べた相対パスで返す。</summary>
     private static string[] Files(string root)
         => Sorted(Directory.Exists(root)
             ? Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories).Select(path => Path.GetRelativePath(root, path))

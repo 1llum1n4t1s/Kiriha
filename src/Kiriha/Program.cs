@@ -21,20 +21,14 @@ internal static partial class Program
     private const string LegacyStartMenuFolderName = "1llum1n4t1s";
     private static readonly ActivationInbox Activations = new();
 
-    /// <summary>受信側が UI の処理開始を待つ上限。超えたら UI が忙しいだけとみなして受領を返す。</summary>
     private static readonly TimeSpan ActivationUiWait = TimeSpan.FromSeconds(2);
 
-    /// <summary>送信側が受領を待つ上限。受信側の <see cref="ActivationUiWait"/> より長くする。</summary>
     private static readonly TimeSpan ActivationAckWait = TimeSpan.FromSeconds(5);
 
-    /// <summary>終了中の Kiriha がいるときなどに、送信側が起動要求を渡し直し続ける期限。</summary>
     private static readonly TimeSpan ActivationForwardDeadline = TimeSpan.FromSeconds(30);
 
-    /// <summary>移行時の再起動へ渡す引数の長さの上限。Windows のコマンドライン上限（32767 文字）から
-    /// 実行ファイルのパスと専用オプションの分を引いた値。</summary>
     internal const int MaxRestartArgumentsLength = 32767 - 2048;
 
-    /// <summary>Windows の拡張パス上限を超える入力を起動通知へ保持しない。</summary>
     private const int MaxActivationArgumentLength = 32767;
 
     private const string MediumIntegritySddl = "S:(ML;;NW;;;ME)";
@@ -42,7 +36,6 @@ internal static partial class Program
     private const int SeKernelObject = 6;
     private const uint LabelSecurityInformation = 0x00000010;
 
-    /// <summary>起動引数（フォルダーパスを渡すとそのフォルダーをタブで開く）。</summary>
     public static string[] StartupArgs { get; private set; } = [];
 
     internal static string[] MigrationRestartArguments()
@@ -57,7 +50,6 @@ internal static partial class Program
         return fitted;
     }
 
-    /// <summary>引用符を付けて 1 本のコマンドラインにしても <paramref name="maxLength"/> に収まる先頭からの引数を返す。</summary>
     internal static string[] FitCommandLine(string[] args, int maxLength)
     {
         var length = 0;
@@ -74,10 +66,6 @@ internal static partial class Program
         return args[..count];
     }
 
-    /// <summary>
-    /// Local\ の Mutex と同じく、起動通知も Windows セッション単位に隔離する。
-    /// 名前付きパイプ自体には Local\ 名前空間がないため、セッション ID を名前へ含める。
-    /// </summary>
     internal static string BuildActivationPipeName(int sessionId)
         => $"{ActivationPipeNamePrefix}.{sessionId}";
 
@@ -197,14 +185,6 @@ internal static partial class Program
         catch (AbandonedMutexException) { return true; }
     }
 
-    /// <summary>
-    /// 関連付けアプリなど、Kiriha が起動した子プロセスへ Velopack の <c>current</c> を
-    /// カレントディレクトリとして継承させない。
-    ///
-    /// Windows では子プロセスがこのディレクトリを保持したまま生存すると、Kiriha 自身が終了しても
-    /// Velopack が <c>current</c> を退避できず、更新後に旧版が再起動して更新通知を繰り返す。
-    /// Velopack のフック処理中は既定の配置を維持し、通常起動へ戻った直後にだけ移動する。
-    /// </summary>
     internal static void MoveCurrentDirectoryOutsideInstallTree()
     {
         var userProfile = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
@@ -249,12 +229,6 @@ internal static partial class Program
         throw new DirectoryNotFoundException("インストール先の外に利用可能なカレントディレクトリがありません");
     }
 
-    /// <summary>
-    /// 既定フォントは OS の UI フォント（日本語環境なら游ゴシック UI）にする。
-    /// <c>WithInterFont</c> だけだと欧文フォントの Inter が全体の既定になり、日本語だけが
-    /// フォールバックで別フォントになるうえ、区切りの U+005C が `\` の字形で描かれて
-    /// エクスプローラー（`¥`）と食い違う。Inter は埋め込みのまま最後のフォールバックに残す。
-    /// </summary>
     public static AppBuilder BuildAvaloniaApp()
         => AppBuilder.Configure<App>()
             .UsePlatformDetect()
@@ -264,25 +238,10 @@ internal static partial class Program
                 DefaultFamilyName = SystemUiFontService.FamilyName,
             });
 
-    /// <summary>起動要求のハンドラを登録する。ハンドラは UI へ Post し、UI 側は
-    /// <see cref="ActivationRequest.TryStart"/> が true のときだけ処理する。</summary>
     internal static void RegisterActivationHandler(Action<ActivationRequest> handler) => Activations.Register(handler);
 
-    /// <summary>終了処理の最初で呼ぶ。以後の要求と未実行の要求には受領を返さず、送信側に渡し直させる。</summary>
     internal static void StopAcceptingActivation() => Activations.Close();
 
-    /// <summary>
-    /// 起動通知パイプの所有者・アクセス許可に使う SID。
-    ///
-    /// <see cref="WindowsIdentity.User"/> を使う（<see cref="WindowsIdentity.Owner"/> ではない）。
-    /// 昇格したプロセスのトークンは Owner が <c>BUILTIN\Administrators</c>（S-1-5-32-544）になり、
-    /// 同じユーザーでも非昇格プロセスと値が食い違う（実測: Windows 11 / .NET 10）。
-    /// <see cref="PipeOptions.CurrentUserOnly"/> はこの Owner で照合するため、
-    /// タスクマネージャー（マニフェストに <c>autoElevate=true</c> があり管理者では昇格して動く）や
-    /// 管理者権限の Visual Studio から「このフォルダを開く」で起動された Kiriha は、
-    /// 常駐中の Kiriha へパスを渡せず「フォルダーが開かない」まま終了していた。
-    /// User SID は昇格の有無で変わらないので、こちらを唯一の判定材料にする。
-    /// </summary>
     private static SecurityIdentifier CurrentUserSid
     {
         get
@@ -293,14 +252,8 @@ internal static partial class Program
         }
     }
 
-    /// <summary>
-    /// 起動通知の待受パイプを作る。<see cref="PipeOptions.CurrentUserOnly"/> は使わず、
-    /// 同じ保護（同一ユーザー以外は読み書きできない）を User SID の ACL で自前に用意する
-    /// （理由は <see cref="CurrentUserSid"/> 参照）。
-    /// </summary>
     private static NamedPipeServerStream CreateActivationServer() => CreateActivationServer(ActivationPipeName);
 
-    /// <summary>本体。テストが実行中の Kiriha と衝突しないパイプ名で同じ設定を検証できるよう名前を受け取る。</summary>
     internal static NamedPipeServerStream CreateActivationServer(string pipeName)
     {
         var user = CurrentUserSid;
@@ -316,16 +269,6 @@ internal static partial class Program
         return server;
     }
 
-    /// <summary>
-    /// Kiriha 自身が昇格して常駐しているときに、非昇格プロセスからの起動通知も受け取れるようにする。
-    ///
-    /// 昇格プロセスが作ったカーネルオブジェクトには「高」の整合性ラベルが付き、Windows の
-    /// no-write-up により中程度のプロセス（＝通常のエクスプローラーやアプリ）は書き込めない。
-    /// ACL を User SID にしても、このラベルが残る限り逆向き（昇格 Kiriha ← 非昇格の呼び出し元）は塞がる。
-    /// パイプで受け取るのは開くフォルダーのパスだけなので、ラベルを「中」まで下げて通す。
-    /// 低整合性（ブラウザーのサンドボックス等）からは引き続き書き込めない。
-    /// 非昇格時は既定のラベルのままでよいので何もしない。
-    /// </summary>
     private static void TryAllowMediumIntegrityClients(SafePipeHandle handle)
     {
         try
@@ -362,10 +305,6 @@ internal static partial class Program
         }
     }
 
-    /// <summary>
-    /// 接続先が本当に同じユーザーの Kiriha か確かめる（<see cref="PipeOptions.CurrentUserOnly"/> の代替）。
-    /// 別ユーザーが同名パイプを先に作って起動引数を横取りするのを防ぐ。
-    /// </summary>
     internal static void EnsureActivationServerOwnedByCurrentUser(NamedPipeClientStream client)
     {
         var owner = client.GetAccessControl().GetOwner(typeof(SecurityIdentifier));
@@ -397,7 +336,6 @@ internal static partial class Program
         }
     }
 
-    /// <summary>接続済みの 1 件を読み、受け付けられたら受領の 1 バイトを返す。</summary>
     internal static async Task ServeActivationAsync(
         NamedPipeServerStream server, ActivationInbox inbox, TimeSpan uiWait)
     {
@@ -418,7 +356,6 @@ internal static partial class Program
         }
     }
 
-    /// <summary>引数の件数（1 行目、0〜32 件へ丸める）と、その件数ぶんの引数行を読む。件数が数値でなければ 0 件とする。</summary>
     internal static async Task<string[]> ReadActivationArgumentsAsync(
         StreamReader reader, CancellationToken cancellationToken)
     {
@@ -435,8 +372,6 @@ internal static partial class Program
         return args;
     }
 
-    /// <summary>改行までを上限付きで読む。同一ユーザーの異常なクライアントが巨大な1行で
-    /// <see cref="StreamReader"/> のバッファを際限なく増やさないため、超過時は接続を破棄する。</summary>
     internal static async Task<string?> ReadActivationLineAsync(
         StreamReader reader, int maxLength, CancellationToken cancellationToken)
     {
@@ -482,7 +417,6 @@ internal static partial class Program
         }
     }
 
-    /// <summary>既存の Kiriha へ起動要求を渡す。相手が終了して単一起動を引き継いだときは true。</summary>
     private static bool ForwardToExistingInstance(string[] args, Mutex instanceMutex)
     {
         Exception? failure = null;
@@ -524,10 +458,6 @@ internal static partial class Program
         return false;
     }
 
-    /// <summary>
-    /// 受領されるか、単一起動を引き継げるまで繰り返す。Setup の実行中は、Setup がこのプロセスの終了と
-    /// 単一起動 mutex を待つので、1 回だけ送って終える（mutex は取らない）。
-    /// </summary>
     internal static ActivationForwardResult ForwardActivation(
         Func<bool> isSetupRunning,
         Func<bool> tryBecomeFirst,
@@ -573,10 +503,6 @@ internal static partial class Program
         return false;
     }
 
-    /// <summary>
-    /// 起動要求を 1 回送る。受領が返るか、返事を待つ時間が切れたら（届いたが相手が忙しい）true。
-    /// 受領なしで切断されたら false。
-    /// </summary>
     internal static bool TrySendActivation(string pipeName, string[] args, TimeSpan ackWait)
     {
         var client = new NamedPipeClientStream(".", pipeName, PipeDirection.InOut, PipeOptions.Asynchronous);
@@ -631,15 +557,6 @@ internal static partial class Program
         }
     }
 
-    /// <summary>
-    /// 相対パスの引数を、送信側の作業ディレクトリを基準に絶対パスへ直す。
-    ///
-    /// 受け取った側は自分の作業ディレクトリで <c>Path.GetFullPath</c> を掛けるため、そのまま送ると
-    /// 「<c>kiriha .</c>」のような相対指定が既存インスタンスの
-    /// 作業ディレクトリとして解決され、別のフォルダーが開くか何も開かない。
-    /// ファイルシステムへの実在確認は切断中のネットワークでブロックするため、文字列として
-    /// 正規化できるものだけを変換し、実在確認は受信側タブの非同期列挙へ任せる。
-    /// </summary>
     private static string ToAbsoluteDirectoryArgument(string arg)
     {
         try
@@ -652,10 +569,6 @@ internal static partial class Program
         }
     }
 
-    /// <summary>
-    /// 接続先のプロセスへ前面化を許可する。接続先の PID を取れないときだけ、
-    /// 同じ Windows セッションの Kiriha をプロセス名で探す。
-    /// </summary>
     private static void AllowExistingInstanceForeground(SafePipeHandle pipe)
     {
         if (GetNamedPipeServerProcessId(pipe, out var serverProcessId))
@@ -753,7 +666,6 @@ internal enum ActivationForwardResult
     Expired,
 }
 
-/// <summary>受け付けた起動要求 1 件。受領を返すかと UI が実行するかを、先に決まった側にそろえる。</summary>
 internal sealed class ActivationRequest(string[] args, CancellationToken closing)
 {
     private const int Waiting = 0;
@@ -767,7 +679,6 @@ internal sealed class ActivationRequest(string[] args, CancellationToken closing
 
     public Task Started => _started.Task;
 
-    /// <summary>UI が処理を始めるときに呼ぶ。終了中か取り下げ済みなら false。</summary>
     public bool TryStart()
     {
         if (closing.IsCancellationRequested
@@ -776,17 +687,11 @@ internal sealed class ActivationRequest(string[] args, CancellationToken closing
         return true;
     }
 
-    /// <summary>未実行のまま取り下げる。UI が先に始めていたら false。</summary>
     public bool TryAbandon() => Interlocked.CompareExchange(ref _state, Abandoned, Waiting) == Waiting;
 }
 
-/// <summary>
-/// 起動要求の受け渡し。UI がハンドラを登録する前の要求は到着順に貯め、登録時にまとめて配送する。
-/// ハンドラ登録と受信の check-then-act は同じロックに入れ、起動直後の競合で要求が消えないようにする。
-/// </summary>
 internal sealed class ActivationInbox
 {
-    /// <summary>ハンドラが登録されないまま貯まり続けないようにする上限。</summary>
     internal const int MaxPending = 64;
 
     private readonly Lock _gate = new();
@@ -813,7 +718,6 @@ internal sealed class ActivationInbox
         }
     }
 
-    /// <summary>保留分を再起動の引数として返す。以後の要求は引き継げないので、<see cref="Resume"/> まで受領を返さない。</summary>
     public string[] PauseAndGetPending()
     {
         lock (_gate)
@@ -828,10 +732,6 @@ internal sealed class ActivationInbox
         lock (_gate) _paused = false;
     }
 
-    /// <summary>
-    /// 要求を UI へ渡すか保留に積む。受領を返してよければ true。終了中と、保留が上限のときは false
-    /// （送信側が渡し直す）。
-    /// </summary>
     public async Task<bool> DeliverAsync(string[] args, TimeSpan uiWait)
     {
         Action<ActivationRequest>? handler;
@@ -869,6 +769,5 @@ internal sealed class ActivationInbox
         }
     }
 
-    /// <summary>受付を止める。待受と、UI の実行を待っている要求の両方を打ち切る。</summary>
     public void Close() => _closing.Cancel();
 }

@@ -5,10 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// <see cref="MainWindowViewModel"/> のコンストラクター（起動時の復元と設定の正規化）と、
-/// タブの変更通知・タブを閉じる処理・タブの一括管理。インスタンスは隔離した保存先で作る。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class MainWindowViewModelInstanceTests
 {
@@ -524,7 +520,7 @@ public sealed class MainWindowViewModelInstanceTests
 
         vm.ExecuteTabManagement("tab.open-parent", child);
         var opened = vm.SelectedTab!;
-        for (var i = 0; i < 100 && opened.CurrentPath != parentPath; i++) await Task.Delay(50);
+        await TestWait.WaitUntilAsync(() => opened.CurrentPath == parentPath, "親フォルダーのタブ");
 
         Assert.Equal((before + 1, parentPath), (vm.Tabs.Count, opened.CurrentPath));
     }
@@ -583,6 +579,7 @@ public sealed class MainWindowViewModelInstanceTests
                 settings.ContextMenuStyle = nameof(ContextMenuStyle.System);
                 settings.GalleryMlStrengthPercent = 40;
                 settings.GalleryMlDenoise = "Strong";
+                settings.NewFileItems = [new NewFileItemSetting { Name = "ログ", Extension = ".log" }];
             });
             var vm = host.ViewModel;
             var notified = new System.Collections.Concurrent.ConcurrentQueue<string?>();
@@ -601,6 +598,9 @@ public sealed class MainWindowViewModelInstanceTests
             Assert.Contains(nameof(vm.OptDefaultViewMode), notified);
             Assert.Contains(nameof(vm.OptDefaultSortKey), notified);
             Assert.Contains(nameof(vm.OptDefaultSortOrder), notified);
+            string[] presets = ["Text", "Markdown", "Csv", "Sql", "Json", "Yaml", "Toml"];
+            Assert.Equal(presets, vm.NewFileItems.Select(item => item.Setting.Preset));
+            Assert.Equal(presets, saved.NewFileItems.Select(item => item.Preset));
         }
         finally
         {
@@ -691,7 +691,6 @@ public sealed class MainWindowViewModelInstanceTests
             host.ViewModel.Settings.QuickAccessOrder);
     }
 
-    /// <summary>名前ごとに一時フォルダーを作り、そのタブを背景で追加する。戻り値は追加順のタブと最後のタブ。</summary>
     private static (List<TabViewModel> Added, TabViewModel Last) AddTabs(MainWindowViewModelHost host, params string[] names)
     {
         var added = new List<TabViewModel>();
@@ -704,7 +703,6 @@ public sealed class MainWindowViewModelInstanceTests
         return (added, added[^1]);
     }
 
-    /// <summary>フォルダーを開いたタブを末尾に追加し、ナビゲーション完了（CurrentPath の確定）まで待つ。</summary>
     private static async Task<(string Path, TabViewModel Tab)> AddNavigatedTabAsync(MainWindowViewModelHost host, string name)
     {
         var path = host.Temp.CreateSubDirectory(name);

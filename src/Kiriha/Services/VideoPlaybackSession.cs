@@ -8,7 +8,6 @@ using Avalonia.Threading;
 
 namespace Kiriha.Services;
 
-/// <summary>Media Engine の読み込み状態（UI のボタン活性やメッセージ切り替えに使う）。</summary>
 internal enum VideoPlaybackState
 {
     Loading,
@@ -16,42 +15,16 @@ internal enum VideoPlaybackState
     Failed,
 }
 
-/// <summary>
-/// 1 本の動画を frame-server モードで再生するセッション。
-///
-/// デコードは Windows にインストール済みのコーデック（＝エクスプローラーがサムネイルを出せる形式）に
-/// 準ずる。フレームは <see cref="TryRenderNextFrame"/> が呼ばれたときにだけ WIC 経由で取り出して
-/// <see cref="CurrentFrame"/> へ差し替えるので、描画の駆動は呼び出し側のタイマーが握る。
-///
-/// COM の生成・破棄と <see cref="TryRenderNextFrame"/> は UI スレッドから呼ぶ前提。Media Engine からの
-/// 通知は MF のワーカースレッドで来るため、UI スレッドへ Post してから状態を触る。
-/// </summary>
 internal sealed partial class VideoPlaybackSession : IDisposable
 {
-    /// <summary>ギャラリーで再生対象にする拡張子（サムネイル生成対象と同じ範囲）。</summary>
     private static readonly string[] PlayableExtensions =
         [".mp4", ".m4v", ".mkv", ".avi", ".mov", ".wmv", ".webm", ".mpg", ".mpeg", ".mts", ".m2ts"];
 
-    /// <summary>フレーム転送先の最大幅。
-    ///
-    /// ここを下げるとソフトウェアコピーは軽くなるが、映像の解像度をそのまま捨てることになる。
-    /// 以前の 1280 では、フル HD の動画を 1280 へ縮めてから画面幅（高 DPI では 2560 前後）へ
-    /// 拡大し直していて、等倍で出せるはずの素材が明確にぼけていた。
-    /// 一般的な高 DPI ノートの物理解像度に合わせて 2560 とし、フル HD は等倍で通す。
-    /// これより大きい 4K 素材だけが縮小の対象になる。</summary>
     private const int MaxFrameWidth = 2560;
 
-    /// <summary>EngineNotify の CCW（GetOrCreateComInterfaceForObject）を作るためだけに使う。
-    /// RCW の生成には使わない（RCW は ComRelease.Wrap で UniqueInstance として作る）。</summary>
     private static readonly StrategyBasedComWrappers ComWrappers = new();
     private static readonly Lock MediaFoundationLock = new();
 
-    /// <summary>MFStartup 済みか。プロセスで 1 回だけ起こし、MFShutdown は呼ばない。
-    ///
-    /// 以前はセッションごとに参照カウントして 0 で MFShutdown していたが、動画を送るたびに
-    /// プラットフォームの停止と再起動が走り、その直後に作った Media Engine が
-    /// 「音は出るのに OnVideoStreamTick が永久に S_FALSE（＝映像が真っ黒）」になることがあった。
-    /// MF の停止は engine の非同期解放と競合するため、起動しっぱなしにして揺らぎを断つ。</summary>
     private static bool s_mediaFoundationStarted;
 
     private readonly EngineNotify _notify;
@@ -60,7 +33,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
     private readonly IWICImagingFactory _wicFactory;
 
     private IWICBitmap? _wicFrame;
-    /// <summary>_wicFrame のネイティブポインタ。TransferVideoFrame へ毎フレーム渡すため保持する。</summary>
     private nint _wicFramePointer;
     private VideoFrame? _frontBuffer;
     private VideoFrame? _backBuffer;
@@ -68,40 +40,28 @@ internal sealed partial class VideoPlaybackSession : IDisposable
     private PixelSize _frameSize;
     private bool _disposed;
 
-    /// <summary>次の 1 枚は OnVideoStreamTick の結果によらず取り出す。
-    /// 一時停止中はシークしても engine が「新しいフレームがある」と言ってこないため、
-    /// 読み込み完了とシーク完了のタイミングだけは強制的に取り直す（古い絵が残るのを防ぐ）。</summary>
     private bool _forceNextFrame;
 
-    /// <summary>フレーム取得失敗のログを 1 回だけに絞るためのフラグ。</summary>
     private bool _transferFailureLogged;
 
-    /// <summary>シーク要求を engine へ投げっぱなしにしているか（EventSeeked で下ろす）。</summary>
     private bool _seekInFlight;
 
-    /// <summary>実行中のシークが終わったら投げ直す位置。<see cref="_hasPendingSeek"/> が true のときだけ有効。</summary>
     private double _pendingSeek;
     private bool _hasPendingSeek;
 
-    /// <summary>実行中のシークを投げた時刻（Stopwatch のタイムスタンプ）。取りこぼし対策の番人に使う。</summary>
     private long _seekIssuedAt;
 
-    /// <summary>開いているソースの通し番号。前のファイルの通知を捨てるために、MF のスレッドからも読む。</summary>
     private int _sourceGeneration;
 
-    /// <summary>直近に要求したシーク位置。完了までの間はこれを <see cref="Position"/> として見せる。</summary>
     private double _seekTarget;
 
-    /// <summary>EventSeeked が来ないコーデックに備えた打ち切り時間。これを過ぎたら次のシークを許す。</summary>
     private static readonly long SeekWatchdogTicks = Stopwatch.Frequency * 3;
 
-    /// <summary>1 枚も絵が出ないまま経過したタイマー回数。原因調査用のログを 1 回だけ出すのに使う。</summary>
     private int _stallTicks;
     private bool _stallLogged;
     private int _lastTickResult;
     private long _framesRendered;
 
-    /// <summary>絵が出ないまま一定時間が過ぎたら、engine 側の状態をまとめて 1 回だけ残す。</summary>
     private void ReportStall(string reason)
     {
         if (_stallLogged || ++_stallTicks < 120)
@@ -127,31 +87,21 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         _notify.Owner = this;
     }
 
-    /// <summary>再生対象として扱う拡張子か（先頭のドット込み、小文字）。</summary>
     public static bool IsPlayable(string extension)
         => PlayableExtensions.Contains(extension, StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>映像を出せるか。コーデックが無い動画でも、音声だけは再生できることがある。</summary>
     public bool HasPicture => !_disposed && _engine.HasVideo() != 0;
 
-    /// <summary>読み込み状態。</summary>
     public VideoPlaybackState State { get; private set; } = VideoPlaybackState.Loading;
 
-    /// <summary>直近に取り出したフレーム。まだ 1 枚も来ていなければ null。</summary>
     public VideoFrame? CurrentFrame { get; private set; }
 
-    /// <summary>尺（秒）。取得前や不明な場合は 0。</summary>
     public double Duration { get; private set; }
 
-    /// <summary>状態が変わった（読み込み完了 / 再生・停止 / 尺確定）ときに UI スレッドで発火する。</summary>
     public event EventHandler? Changed;
 
-    /// <summary>末尾まで再生し終えたときに UI スレッドで発火する（ループ時は発火しない）。</summary>
     public event EventHandler? Ended;
 
-    /// <summary>
-    /// 指定ファイルの再生セッションを作る。コーデックが無い等で構築できなければ null。
-    /// </summary>
     public static VideoPlaybackSession? TryCreate(string path)
     {
         if (!EnsureMediaFoundation())
@@ -267,13 +217,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         }
     }
 
-    /// <summary>
-    /// このセッションで別のファイルを開き直す。
-    ///
-    /// ファイルを送るたびに engine を作り直すと、直前の engine の解放と新しい engine の初期化が競合し、
-    /// 「音は出るのに映像が真っ黒のまま」になることがあった（同じファイルでも、単独で開けば必ず映る）。
-    /// engine は 1 本を使い回し、ソースだけ差し替える。
-    /// </summary>
     public bool Open(string path)
     {
         if (_disposed)
@@ -303,33 +246,23 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         }
     }
 
-    /// <summary>再生を開始する。</summary>
     public void Play()
     {
         if (_disposed) return;
         _ = _engine.Play();
     }
 
-    /// <summary>一時停止する。</summary>
     public void Pause()
     {
         if (_disposed) return;
         _ = _engine.Pause();
     }
 
-    /// <summary>再生中かどうか。</summary>
     public bool IsPlaying => !_disposed && State != VideoPlaybackState.Failed && _engine.IsPaused() == 0 && _engine.IsEnded() == 0;
 
-    /// <summary>
-    /// 現在位置（秒）。シーク中は engine の現在位置ではなく要求位置を返す。
-    ///
-    /// engine はシークが終わるまで移動前の時刻を返し続けるため、そのまま公開すると
-    /// スライダーがつまみを離すまで元の位置へ引き戻され続ける（＝操作を受け付けていないように見える）。
-    /// </summary>
     public double Position
         => _disposed ? 0 : (IsSeekOutstanding() ? _seekTarget : Sanitize(_engine.GetCurrentTime()));
 
-    /// <summary>要求したシークがまだ終わっていないか。完了通知が来ないまま時間切れになった分は下ろす。</summary>
     private bool IsSeekOutstanding()
     {
         if (_seekInFlight && Stopwatch.GetTimestamp() - _seekIssuedAt >= SeekWatchdogTicks)
@@ -344,15 +277,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         return _seekInFlight || _hasPendingSeek;
     }
 
-    /// <summary>
-    /// 再生位置を移動する。
-    ///
-    /// スライダーのドラッグは 1 回の操作で数十回この呼び出しを起こす。engine の SetCurrentTime は
-    /// 要求ごとに正確なシーク（キーフレームまで戻ってデコードし直す）を行い、しかも実行中の要求を
-    /// 取り消さずに順番に処理するため、素通しすると要求が行列を作り、つまみを離してから実際に
-    /// その位置の絵が出るまで十数秒待たされていた。実行中は 1 本だけに絞り、途中の要求は
-    /// 最後の 1 つへ畳んで完了時（EventSeeked）に投げ直す。
-    /// </summary>
     public void Seek(double seconds)
     {
         if (_disposed) return;
@@ -380,7 +304,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         }
     }
 
-    /// <summary>シークの完了通知を受けて、畳んでおいた最後の要求を投げ直す。</summary>
     private void CompleteSeek()
     {
         _seekInFlight = false;
@@ -398,38 +321,30 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         _seekTarget = 0;
     }
 
-    /// <summary>音量（0.0〜1.0）。</summary>
     public void SetVolume(double volume)
     {
         if (_disposed) return;
         _ = _engine.SetVolume(Math.Clamp(volume, 0, 1));
     }
 
-    /// <summary>ミュートの切り替え。</summary>
     public void SetMuted(bool muted)
     {
         if (_disposed) return;
         _ = _engine.SetMuted(muted ? 1 : 0);
     }
 
-    /// <summary>ループ再生の切り替え。</summary>
     public void SetLoop(bool loop)
     {
         if (_disposed) return;
         _ = _engine.SetLoop(loop ? 1 : 0);
     }
 
-    /// <summary>再生速度（1.0 が等速）。</summary>
     public void SetRate(double rate)
     {
         if (_disposed) return;
         _ = _engine.SetPlaybackRate(Math.Clamp(rate, 0.25, 4.0));
     }
 
-    /// <summary>
-    /// 新しいフレームが来ていれば取り出して <see cref="CurrentFrame"/> を差し替える。
-    /// 差し替えたときだけ true を返す（呼び出し側はそのときだけ再描画すればよい）。
-    /// </summary>
     public bool TryRenderNextFrame()
     {
         if (_disposed)
@@ -494,20 +409,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         return true;
     }
 
-    /// <summary>
-    /// WIC ビットマップの中身を裏バッファへ写す。
-    ///
-    /// ここで <c>IWICBitmap::Lock</c> を使ってはいけない。返ってくる <c>IWICBitmapLock</c> の RCW は
-    /// <see cref="ComObject"/> で <see cref="IDisposable"/> を実装しておらず、
-    /// <c>(locked as IDisposable)?.Dispose()</c> は何もしない。結果としてロックが GC まで残り、
-    /// ロックされたままのビットマップには Media Foundation が書き込めないので、
-    /// <c>TransferVideoFrame</c> が S_OK を返し続けるのに中身が更新されない
-    /// （＝絵が止まり、GC が走ったときだけ数秒に 1 回だけ切り替わる）状態になる。実測で確認した。
-    /// <c>CopyPixels</c> ならロックオブジェクトを持たないので、この問題が起きない。
-    ///
-    /// 鮮鋭化とガンマ補正はここでは掛けない。描画時に GPU シェーダー
-    /// （<see cref="Controls.VideoFrameView"/>）が掛けるので、ここは素の画素を写すだけにする。
-    /// </summary>
     private bool CopyToBackBuffer()
     {
         if (_wicFrame is null || _backBuffer is null)
@@ -525,7 +426,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         }
     }
 
-    /// <summary>メタデータ確定時に映像サイズを確定し、転送先バッファを用意する。</summary>
     private void PrepareBuffers()
     {
         if (_disposed || _engine.HasVideo() == 0)
@@ -601,13 +501,11 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         _frameSize = default;
     }
 
-    /// <summary>2 以上の偶数へ丸める。</summary>
     private static int MakeEven(int value) => Math.Max(2, value - (value % 2));
 
     private static double Sanitize(double value)
         => double.IsFinite(value) && value > 0 ? value : 0;
 
-    /// <summary>MF のワーカースレッドから来た通知を UI スレッドで処理する。</summary>
     private void HandleEvent(uint mediaEvent, int generation)
     {
         if (_disposed || generation != _sourceGeneration)
@@ -698,7 +596,6 @@ internal sealed partial class VideoPlaybackSession : IDisposable
         }
     }
 
-    /// <summary>Media Engine へ渡すコールバック実体。engine が保持するため、セッションとは弱く結ぶ。</summary>
     [GeneratedComClass]
     internal sealed partial class EngineNotify : IMFMediaEngineNotify
     {

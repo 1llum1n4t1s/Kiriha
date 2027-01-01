@@ -1,29 +1,76 @@
 namespace Kiriha.Services;
 
-/// <summary>改名の実行結果の区分。</summary>
 internal enum RenameStatus
 {
     Renamed,
     Failed,
     Cancelled,
-    /// <summary>大文字・小文字の変更の 2 段目が失敗し、元の名前へ戻した。</summary>
     RevertedToOriginal,
-    /// <summary>元の名前へも戻せず、一時名のまま残った。</summary>
     StuckAsTemporary,
 }
 
-/// <param name="ActualPath">成功時の実際の改名先。</param>
-/// <param name="TemporaryName">一時名のまま残ったときのその名前。</param>
 internal sealed record RenameOutcome(
     RenameStatus Status, int NativeErrorCode = 0, string ActualPath = "", string TemporaryName = "");
 
-/// <summary>ファイル・フォルダーの改名の実行部分。入力の検査と存在確認、状態表示は呼び出し側が行う。</summary>
+internal enum RenamePlanStatus
+{
+    Unchanged,
+    InvalidChars,
+    NoFolder,
+    Ready,
+}
+
+internal sealed record RenamePlan(
+    RenamePlanStatus Status, string Name = "", string? Folder = null, string NewPath = "");
+
+internal enum RenameTargetStatus
+{
+    Available,
+    AlreadyExists,
+    Denied,
+}
+
+internal sealed record RenameTargetCheck(RenameTargetStatus Status, int NativeErrorCode = 0);
+
 internal static class RenameWorkflow
 {
-    /// <summary>
-    /// 入力された名前を、Windows が実際に付ける名前（前後の空白と、末尾の点を除いたもの）にする。変えなくてよければ null。
-    /// 末尾の点を残したまま既存の項目を探すと、自分自身を同名の別の項目と取り違える。
-    /// </summary>
+    public static RenamePlan PlanRename(string path, string input, string currentName)
+    {
+        if (NormalizeNewName(input, currentName) is not { } name) return new(RenamePlanStatus.Unchanged);
+
+        var folder = Path.GetDirectoryName(path);
+        if (name.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        {
+            return new(RenamePlanStatus.InvalidChars, name, folder);
+        }
+
+        return folder is null
+            ? new(RenamePlanStatus.NoFolder, name)
+            : new(RenamePlanStatus.Ready, name, folder, Path.Combine(folder, name));
+    }
+
+    public static async Task<RenameTargetCheck> CheckTargetAsync(
+        string path, RenamePlan plan, CancellationToken cancellationToken = default)
+    {
+        var newPath = plan.NewPath;
+        if (IsCaseOnly(path, newPath)) return new(RenameTargetStatus.Available);
+
+        try
+        {
+            var exists = await Task.Run(() =>
+            {
+                NetworkAuthenticationError.ThrowIfDenied(plan.Folder!, automatic: false);
+                return NetworkAuthenticationError.ItemExists(newPath);
+            }, cancellationToken);
+            return new(exists ? RenameTargetStatus.AlreadyExists : RenameTargetStatus.Available);
+        }
+        catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(newPath, ex))
+        {
+            Logger.LogException($"名前の変更先を確認できませんでした: {newPath}", ex);
+            return new(RenameTargetStatus.Denied, NetworkAuthenticationError.GetCode(ex) ?? 0);
+        }
+    }
+
     public static string? NormalizeNewName(string input, string currentName)
     {
         var name = input.Trim();
@@ -32,11 +79,9 @@ internal static class RenameWorkflow
         return name.Length == 0 || name == currentName ? null : name;
     }
 
-    /// <summary>大文字・小文字だけの変更か。同じ実体を指すため、移動先の存在確認はできない。</summary>
     public static bool IsCaseOnly(string path, string newPath)
         => string.Equals(path, newPath, StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>改名し、成功したら Ctrl+Z の履歴へ 1 件積む。</summary>
     public static async Task<RenameOutcome> RenameAsync(string path, string newPath)
     {
         if (!IsCaseOnly(path, newPath))

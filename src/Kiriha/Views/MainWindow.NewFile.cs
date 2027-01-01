@@ -9,16 +9,10 @@ using Kiriha.ViewModels;
 
 namespace Kiriha.Views;
 
-/// <summary>コマンドバーの「新規ファイル作成」ボタンが開く、作れる種類の一覧。</summary>
 public partial class MainWindow
 {
-    /// <summary>初回の走査（この PC の ShellNew 登録）が終わるのを、メニューを開くときに待つ上限。</summary>
     private static readonly TimeSpan NewFileFirstScanWait = TimeSpan.FromMilliseconds(500);
 
-    /// <summary>
-    /// 一覧を <paramref name="button"/> の下に開く。並びは利用者の項目（保存順）→ 区切り線 → Windows の項目。
-    /// 手元の結果で即表示し、前回の走査から時間が経っていれば背景で再走査して次回に反映する。
-    /// </summary>
     private async Task ShowNewFileMenuAsync(Button button, TabViewModel tab)
     {
         if (ViewModel is not { } viewModel)
@@ -63,12 +57,8 @@ public partial class MainWindow
         flyout.ShowAt(button);
     }
 
-    /// <summary>
-    /// メニューの見出しは「_」をアクセスキーとして解釈するので、利用者が付けた名前の「_」を「__」にしてそのまま見せる。
-    /// </summary>
     private static string EscapeAccessKey(string text) => text.Replace("_", "__", StringComparison.Ordinal);
 
-    /// <summary>メニュー項目の左のアイコン（16×16）。まだ取れていなければ Document のグリフで代用する。</summary>
     private static Control CreateNewFileMenuIcon(NewFileChoice choice)
     {
         if (choice.Icon is { } icon)
@@ -86,10 +76,6 @@ public partial class MainWindow
         return glyph;
     }
 
-    /// <summary>
-    /// 背景の右クリックメニュー（Modern）の「新規ファイル」サブメニュー。子の並びと区切りはコマンドバーの一覧と同じ。
-    /// 作れる種類が 1 件も無いときは、子を持たない無効項目にする。
-    /// </summary>
     private ExplorerMenuEntry BuildNewFileSubMenu(TabViewModel tab)
     {
         var catalog = ViewModel?.NewFileCatalog;
@@ -125,10 +111,6 @@ public partial class MainWindow
         };
     }
 
-    /// <summary>
-    /// 背景の右クリックメニュー（System = Win32 のメニュー）へ足す「新規ファイル作成」サブメニュー。
-    /// 子の並びと区切りは <see cref="BuildNewFileSubMenu"/> と同じ。アイコンは拡張子に登録された Windows のものを使う。
-    /// </summary>
     private ShellMenuExtraItem BuildNewFileShellItem(TabViewModel tab)
     {
         var catalog = ViewModel?.NewFileCatalog;
@@ -165,22 +147,18 @@ public partial class MainWindow
         };
     }
 
-    /// <summary>背景の右クリックメニュー（System）の「新規フォルダー作成」。Windows の「新規作成」を外す代わりに置く。</summary>
     private static ShellMenuExtraItem BuildNewFolderShellItem(TabViewModel tab)
         => new(LocalizationService.Text("Text.Command.NewFolder"), tab.CreateNewFolder, ShellContextMenuService.StockIconFolder)
         {
             IsEnabled = tab.CanCreateNew,
         };
 
-    /// <summary>ThemeService が入れた Windows のアクセントカラー（0xRRGGBB）。取れなければ Windows 既定の青。</summary>
     private static uint GetAccentRgb()
         => Application.Current?.Resources.TryGetValue("SystemAccentColor", out var value) == true && value is Color color
             ? (uint)(color.R << 16 | color.G << 8 | color.B)
             : 0x0078D4;
 
-    /// <summary>SIID_DOCNOASSOC。拡張子のアイコンや字形が取れないときの代わり。</summary>
     private const uint StockIconDocument = 0;
 
-    /// <summary>Win32 のメニューは「&amp;」をアクセスキーとして解釈するので、利用者が付けた名前の「&amp;」を重ねてそのまま見せる。</summary>
     private static string EscapeWin32AccessKey(string text) => text.Replace("&", "&&", StringComparison.Ordinal);
 }

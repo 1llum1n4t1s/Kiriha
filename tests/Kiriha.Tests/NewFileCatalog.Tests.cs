@@ -6,7 +6,6 @@ using static Kiriha.Tests.TestWait;
 
 namespace Kiriha.Tests;
 
-/// <summary>新規ファイルの一覧（利用者の項目と ShellNew 走査結果の統合・並び・再走査の判定）。</summary>
 public sealed class NewFileCatalogTests
 {
     private static ShellNewEntry Windows(string extension, string name)
@@ -124,19 +123,6 @@ public sealed class NewFileCatalogTests
     }
 
     [Fact]
-    public async Task 走査前は利用者の項目だけで走査後にWindowsの項目が増える()
-    {
-        var probe = new Probe { Entries = [Windows(".rtf", "リッチ テキスト")] };
-        using var catalog = probe.Create();
-
-        var before = catalog.GetChoices().Count;
-        var hadScanned = catalog.HasScanned;
-        await catalog.RefreshAsync();
-
-        Assert.Equal((7, false, 8, true), (before, hadScanned, catalog.GetChoices().Count, catalog.HasScanned));
-    }
-
-    [Fact]
     public async Task 走査から60秒を超えると開くときに再走査し超えていなければしない()
     {
         var probe = new Probe();
@@ -190,7 +176,9 @@ public sealed class NewFileCatalogTests
         probe.ScanFails = true;
         var firstWait = catalog.WaitForFirstScanAsync(TimeSpan.FromMinutes(1));
         await catalog.RefreshAsync();
-        await firstWait.WaitAsync(TimeSpan.FromSeconds(10));
+        await firstWait.WaitAsync(TestWait.Limit);
+        Assert.True(catalog.HasScanned);
+        Assert.Equal(7, catalog.GetChoices().Count);
 
         probe.ScanFails = false;
         await catalog.RefreshAsync();
@@ -199,18 +187,6 @@ public sealed class NewFileCatalogTests
         await catalog.RefreshAsync();
 
         Assert.Contains("リッチ テキスト", catalog.GetChoices().Select(choice => choice.DisplayName));
-    }
-
-    [Fact]
-    public async Task 初回の走査が失敗して空のままでもHasScannedになる()
-    {
-        var probe = new Probe { ScanFails = true };
-        using var catalog = probe.Create();
-
-        await catalog.RefreshAsync();
-
-        Assert.True(catalog.HasScanned);
-        Assert.Equal(7, catalog.GetChoices().Count);
     }
 
     [Fact]

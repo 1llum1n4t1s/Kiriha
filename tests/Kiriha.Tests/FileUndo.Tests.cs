@@ -11,10 +11,6 @@ internal static class FileHistoryCollection
     public const string Name = "FileOperationHistory";
 }
 
-/// <summary>
-/// Ctrl+Z / Ctrl+Y の履歴状態。実際の Shell 操作は別層なので、ここでは
-/// 完了済み項目だけが正しいスタックへ遷移することを固定する。
-/// </summary>
 [Collection(FileHistoryCollection.Name)]
 public class FileUndoTests
 {
@@ -261,5 +257,292 @@ public class FileUndoTests
         Assert.Equal(moved, movedEntry.Entry.Transfers);
         var deletedEntry = Assert.IsType<FileHistoryTransaction>(FileUndoService.TakeUndo());
         Assert.Equal(deleted, deletedEntry.Entry.RecycledItems);
+    }
+
+    [Theory]
+    [InlineData(@"D:\dest\a", @"D:\dest\a", false, true)]
+    [InlineData(@"D:\dest\a", @"D:\dest\a", true, false)]
+    [InlineData(@"D:\dest\a - コピー", @"D:\dest\a", true, true)]
+    [InlineData(@"D:\dest\b", @"D:\dest\a", false, false)]
+    [InlineData(@"D:\dest\a\sub", @"D:\dest\a\sub", false, false)]
+    [InlineData(@"D:\dest\a", null, false, false)]
+    public void 今回作ったと確かめられる直下の項目だけを元に戻せる(string destination, string? target, bool occupied, bool expected)
+    {
+        var transfer = new FileOperationTransfer(@"C:\src\a", destination)
+        {
+            Target = target is null ? null : new FileOperationTarget(target, occupied, occupied, true),
+        };
+
+        var marked = FileOperationService.MarkCreated([transfer], new Dictionary<string, FileOperationTarget>(), @"D:\dest\");
+
+        Assert.Equal(expected, Assert.Single(marked).Undoable);
+    }
+
+    [Theory]
+    [InlineData(true, 1)]
+    [InlineData(false, 0)]
+    public void 終わらなかったフォルダーの転送は宛先が変わったものとして扱う(bool folder, int expected)
+    {
+        var targets = new Dictionary<string, FileOperationTarget>
+        {
+            [@"C:\src\a"] = new(@"D:\dest\a", false, false, folder),
+        };
+
+        var marked = FileOperationService.MarkCreated([], targets, @"D:\dest", _ => false);
+
+        Assert.Equal(expected, marked.Count);
+        Assert.DoesNotContain(marked, transfer => transfer.Undoable);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 履歴に積めない転送があれば前の履歴を消し積める分だけを残す(bool move)
+    {
+        Reset();
+        FileUndoService.RecordCreated([@"D:\dest"]);
+
+        FileUndoService.RecordCompletedTransfers(
+            [
+                new FileOperationTransfer(@"C:\src\a", @"D:\dest\a", Undoable: false),
+                new FileOperationTransfer(@"C:\src\b", @"D:\dest\b"),
+            ],
+            move);
+
+        Assert.Equal(1, FileUndoService.TakeUndo()!.Entry.ItemCount);
+        Assert.False(FileUndoService.CanUndo);
+        Assert.False(FileUndoService.CanRedo);
+    }
+
+    [Fact]
+    public void 高画質化の結果を置いたら前の履歴を残さない()
+    {
+        Reset();
+        using var temp = new TempDirectory();
+        var source = temp.CreateFile("a.jpg");
+        FileUndoService.RecordCreated([temp.Combine("a.ML-x4.png")]);
+
+        GalleryMlService.PublishFile(temp.CreateFile("work.tmp"), source, "ML-x4", ".png", CancellationToken.None);
+
+        Assert.False(FileUndoService.CanUndo);
+    }
+
+    [Theory]
+    [InlineData(@"D:\a.txt", true, false)]
+    [InlineData(@"D:\a.txt", false, true)]
+    [InlineData(@"D:\a (2).txt", true, true)]
+    public void 履歴の移動で既存のファイルを置き換えたら元に戻せない(string destination, bool occupied, bool expected)
+    {
+        var transfer = new FileOperationTransfer(@"C:\a.txt", destination)
+        {
+            Target = new FileOperationTarget(@"D:\a.txt", occupied, false, false),
+        };
+
+        Assert.Equal(expected, FileOperationService.MarkMerged(transfer).Undoable);
+    }
+
+    [Fact]
+    public void 何も変えなかったやり直しに別の操作が割り込んでも履歴を残す()
+    {
+        Reset();
+        FileUndoService.RecordCreated([@"D:\old"]);
+        FileUndoService.RecordMoved([new(@"C:\z", @"D:\F\z")]);
+        var moved = FileUndoService.TakeUndo()!;
+        FileUndoService.CompleteUndo(moved, null, moved.Entry);
+        var copy = FileUndoService.MarkStart();
+        var redo = FileUndoService.TakeRedo()!;
+        FileUndoService.RecordCreated([@"D:\new"]);
+        FileUndoService.CompleteRedo(redo, redo.Entry, null);
+
+        FileUndoService.RecordCompletedTransfers([new(@"C:\big", @"D:\big")], move: false, copy);
+
+        Assert.Equal([@"D:\new"], FileUndoService.TakeUndo()!.Entry.CreatedPaths);
+        Assert.Equal([@"D:\big"], FileUndoService.TakeUndo()!.Entry.CreatedPaths);
+        Assert.Equal([@"D:\old"], FileUndoService.TakeUndo()!.Entry.CreatedPaths);
+    }
+
+    [Fact]
+    public void やり直しを積めなかったら先に始まったコピーも積まない()
+    {
+        Reset();
+        FileUndoService.RecordMoved([new(@"C:\z", @"D:\F\z")]);
+        var moved = FileUndoService.TakeUndo()!;
+        FileUndoService.CompleteUndo(moved, null, moved.Entry);
+        var copy = FileUndoService.MarkStart();
+        var redo = FileUndoService.TakeRedo()!;
+        FileUndoService.RecordCreated([@"D:\new"]);
+        FileUndoService.CompleteRedo(redo, null, redo.Entry);
+
+        FileUndoService.RecordCompletedTransfers([new(@"C:\F", @"D:\F")], move: false, copy);
+
+        Assert.False(FileUndoService.CanUndo);
+    }
+
+    [Fact]
+    public void 実行中に履歴が消されたコピーは積まない()
+    {
+        Reset();
+        var started = FileUndoService.MarkStart();
+        FileUndoService.RecordCompletedTransfers([new(@"C:\b\DCIM", @"D:\dest\DCIM", Undoable: false)], move: false);
+
+        FileUndoService.RecordCompletedTransfers([new(@"C:\a\DCIM", @"D:\dest\DCIM")], move: false, started);
+
+        Assert.False(FileUndoService.CanUndo);
+    }
+
+    [Fact]
+    public void 同時に動いた操作は後から始めたものを先に戻す()
+    {
+        Reset();
+        var started = FileUndoService.MarkStart();
+        FileUndoService.RecordCreated([@"D:\dest\a\later.txt"]);
+
+        FileUndoService.RecordCompletedTransfers([new(@"C:\a", @"D:\dest\a")], move: false, started);
+
+        Assert.Equal([@"D:\dest\a\later.txt"], FileUndoService.TakeUndo()!.Entry.CreatedPaths);
+        Assert.Equal([@"D:\dest\a"], FileUndoService.TakeUndo()!.Entry.CreatedPaths);
+    }
+
+    [Fact]
+    public void やり直し中に取り消した新規作成は古い履歴を残さない()
+    {
+        Reset();
+        FileUndoService.RecordCreated([@"D:\dest"]);
+        FileUndoService.RecordMoved([new(@"C:\src\a", @"D:\dest\a")]);
+        var moved = FileUndoService.TakeUndo()!;
+        FileUndoService.CompleteUndo(moved, null, moved.Entry);
+        var redo = FileUndoService.TakeRedo()!;
+        FileUndoService.RecordCreated([@"D:\new"]);
+        FileUndoService.ForgetCreatedPath(@"D:\new");
+
+        FileUndoService.CompleteRedo(redo, null, redo.Entry);
+
+        Assert.False(FileUndoService.CanUndo);
+    }
+
+    [Fact]
+    public void 同じ場所への移動では履歴を変えない()
+    {
+        Reset();
+        FileUndoService.RecordCreated([@"D:\dest"]);
+
+        FileUndoService.RecordCompletedTransfers([new(@"D:\a", @"D:\a", Undoable: false)], move: true);
+
+        Assert.True(FileUndoService.CanUndo);
+    }
+
+    [Fact]
+    public async Task 戻し先のドライブが無いやり直しでは履歴を変えない()
+    {
+        Reset();
+        using var temp = new TempDirectory();
+        var source = temp.CreateFile("a.txt");
+        FileUndoService.RecordCreated([temp.Combine("keep")]);
+        FileUndoService.RecordMoved([new(source, temp.Combine(@"gone\a.txt"))]);
+        var moved = FileUndoService.TakeUndo()!;
+        FileUndoService.CompleteUndo(moved, null, moved.Entry);
+
+        await FileHistoryExecutor.RunLatestAsync(undo: false);
+
+        Assert.True(FileUndoService.CanRedo);
+        Assert.True(FileUndoService.CanUndo);
+    }
+
+    [Theory]
+    [InlineData(false, true, 0)]
+    [InlineData(false, false, 1)]
+    [InlineData(true, false, 1)]
+    public void 何もできなかったフォルダーは触れたものに数えない(bool occupied, bool absent, int expected)
+    {
+        var targets = new Dictionary<string, FileOperationTarget> { [@"C:\src\a"] = new(@"D:\dest\a", occupied, occupied, true) };
+
+        Assert.Equal(expected, FileOperationService.FindUnfinishedFolders([], targets, _ => absent).Count());
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void 実行中に履歴が消されたら古い作成の履歴も残さない(bool undo)
+    {
+        Reset();
+        FileUndoService.RecordCreated([@"D:\dest"]);
+        FileUndoService.RecordMoved([new FileOperationTransfer(@"C:\src\a", @"D:\dest\a")]);
+        var transaction = FileUndoService.TakeUndo()!;
+        if (!undo)
+        {
+            FileUndoService.CompleteUndo(transaction, null, transaction.Entry);
+            transaction = FileUndoService.TakeRedo()!;
+        }
+
+        FileUndoService.Clear();
+        if (undo) FileUndoService.CompleteUndo(transaction, transaction.Entry, null);
+        else FileUndoService.CompleteRedo(transaction, null, transaction.Entry);
+
+        Assert.False(FileUndoService.CanUndo);
+        Assert.False(FileUndoService.CanRedo);
+    }
+
+    [Fact]
+    public void やり直し中に別の操作が終わったら古い作成の履歴を残さない()
+    {
+        Reset();
+        FileUndoService.RecordCreated([@"D:\dest"]);
+        FileUndoService.RecordMoved([new FileOperationTransfer(@"C:\src\a", @"D:\dest\a")]);
+        var moved = FileUndoService.TakeUndo()!;
+        FileUndoService.CompleteUndo(moved, null, moved.Entry);
+        var redo = FileUndoService.TakeRedo()!;
+        FileUndoService.RecordCreated([@"D:\other"]);
+
+        FileUndoService.CompleteRedo(redo, null, redo.Entry);
+
+        Assert.Equal([@"D:\other"], FileUndoService.TakeUndo()!.Entry.CreatedPaths);
+        Assert.False(FileUndoService.CanUndo);
+    }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task 元に戻した先で別のフォルダーと混ざったらやり直しに積まない(bool occupied)
+    {
+        using var temp = new TempDirectory("undo-merge");
+        var source = temp.Combine(@"src\A");
+        var moved = temp.Combine(@"dest\A");
+        Directory.CreateDirectory(temp.Combine("src"));
+        Directory.CreateDirectory(moved);
+        File.WriteAllText(Path.Combine(moved, "own.txt"), "own");
+        if (occupied)
+        {
+            Directory.CreateDirectory(source);
+            File.WriteAllText(Path.Combine(source, "precious.txt"), "old");
+        }
+
+        Reset();
+        FileUndoService.RecordMoved([new FileOperationTransfer(source, moved)]);
+        var run = await FileHistoryExecutor.RunLatestAsync(undo: true);
+
+        Assert.Equal(1, run!.Value.Execution.CompletedCount);
+        Assert.True(File.Exists(Path.Combine(source, "own.txt")));
+        Assert.Equal(!occupied, FileUndoService.CanRedo);
+        Reset();
+    }
+
+    [Fact]
+    public void フォルダーと中の項目を一緒にコピーしても元からあったフォルダーは履歴に入らない()
+    {
+        using var temp = new TempDirectory("nested-transfer");
+        var parent = temp.Combine(@"src\A");
+        var child = Path.Combine(parent, "sub");
+        var dest = temp.Combine("dest");
+        var existing = Path.Combine(dest, "A", "sub");
+        Directory.CreateDirectory(child);
+        Directory.CreateDirectory(existing);
+        File.WriteAllText(Path.Combine(child, "new.txt"), "new");
+        File.WriteAllText(Path.Combine(existing, "precious.txt"), "old");
+
+        var completed = new List<FileOperationTransfer>();
+        FileOperationService.CopyOrMove([parent, child], dest, move: false, completed: completed);
+
+        Assert.Equal([Path.Combine(dest, "sub")], completed.Where(transfer => transfer.Undoable).Select(transfer => transfer.DestinationPath));
+        Assert.True(File.Exists(Path.Combine(existing, "precious.txt")));
     }
 }

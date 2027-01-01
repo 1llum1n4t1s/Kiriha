@@ -4,7 +4,6 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Kiriha.Services;
 
-/// <summary>監視対象の祖先を移動できるよう、ハンドルはドライブまたは共有のルートだけに置く。</summary>
 internal static partial class DirectoryChangeSource
 {
     private static readonly Lock Gate = new();

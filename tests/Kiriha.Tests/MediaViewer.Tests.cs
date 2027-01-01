@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>ビューアーのウィンドウ配置の計算（純粋関数）。</summary>
 public sealed class MediaViewerPlacementTests
 {
     private static readonly (int X, int Y, int Width, int Height) WorkArea = (0, 0, 1920, 1040);
@@ -108,7 +107,6 @@ public sealed class MediaViewerPlacementTests
     }
 }
 
-/// <summary>ビューアーを閉じるときのサイズ保存。</summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class MediaViewerViewModelTests
 {

@@ -9,14 +9,12 @@ using System.Text.Json.Serialization;
 
 namespace Kiriha.Services;
 
-/// <summary>超解像の演算をやり取りする相手の PC。Id は相手の証明書の SHA-256 で、名前や住所が変わっても同じ PC を指す。</summary>
 public sealed class RemoteMlPeer
 {
     public string Id { get; set; } = "";
 
     public string Name { get; set; } = "";
 
-    /// <summary>接続先（PC 名または IP アドレス）。許可した側の一覧では使わない。</summary>
     public string Address { get; set; } = "";
 }
 
@@ -32,14 +30,12 @@ internal enum RemoteMlError
     Failed,
 }
 
-/// <summary>別の PC での演算の失敗。Message は利用者へそのまま見せる文言。</summary>
 internal sealed class RemoteMlException(RemoteMlError error, string computer, string? detail = null, Exception? inner = null)
     : Exception(LocalizationService.Text($"Text.MlRemote.{error}", computer, detail), inner)
 {
     public RemoteMlError Error { get; } = error;
 }
 
-/// <summary>制御用の 1 通。種類（Kind）ごとに使う項目だけを入れる。</summary>
 internal sealed class RemoteMlMessage
 {
     public string Kind { get; set; } = "";
@@ -58,31 +54,22 @@ internal sealed class RemoteMlMessage
     public string? Detail { get; set; }
     public byte[]? Value { get; set; }
 
-    /// <summary>動画を先に縮小する大きさ（1080 か 720）。縮小しなければ 0。</summary>
     public int Shrink { get; set; }
 
-    /// <summary>画像の超解像か動画の高画質化の前に、ノイズを除く強さ。</summary>
     public MlDenoise Denoise { get; set; }
 
-    /// <summary>動画を H.265 の MP4 で返してほしいか。違えば FFV1 の MKV。</summary>
     public bool Mp4 { get; set; }
 
-    /// <summary>動画をどう変換するか。</summary>
     public VideoEnhanceSummary? Video { get; set; }
 
-    /// <summary>残りの見込み（秒）。</summary>
     public double? Remaining { get; set; }
 
-    /// <summary>貸す側が GPU を使えず、CPU で処理しているか。</summary>
     public bool OnCpu { get; set; }
 
-    /// <summary>貸す側の空き容量が足りなくなる見込みか。</summary>
     public bool LowSpace { get; set; }
 
-    /// <summary>元の動画を最後まで読み取れなかったと見られるか。</summary>
     public bool Incomplete { get; set; }
 
-    /// <summary>動画を変換できない理由の文言のキー。受け取った側の言語で表示する。</summary>
     public string? Reason { get; set; }
 }
 
@@ -94,64 +81,39 @@ internal static class RemoteMlProtocol
 {
     public const int Version = 1;
 
-    /// <summary>
-    /// 動画の要求に付ける版。動画を知らない版の Kiriha は、版の違いとして断るので、利用者に更新が要ると伝わる。
-    /// </summary>
     public const int VideoVersion = 2;
 
-    /// <summary>
-    /// 先に縮小する動画の要求に付ける版。縮小を知らない版の Kiriha が、指定を読み飛ばして元の大きさのまま受け取らないよう、送る前に断らせる。
-    /// </summary>
     public const int VideoShrinkVersion = 3;
 
-    /// <summary>
-    /// MP4 で返してほしい動画の要求に付ける版。MP4 を知らない版の Kiriha が、指定を読み飛ばして MKV を返さないよう、送る前に断らせる。
-    /// </summary>
     public const int VideoMp4Version = 4;
 
-    /// <summary>
-    /// 720p に縮小する動画の要求に付ける版。前の版の Kiriha は 2 倍（約 1440p）で返し、3 倍の内容を受け取れないので、混ざる組み合わせは送る前に断らせる。
-    /// </summary>
     public const int VideoTripleVersion = 5;
 
-    /// <summary>
-    /// ノイズを除く画像と動画の要求に付ける版。ノイズ除去を知らない版の Kiriha が、指定を読み飛ばしてノイズの残るものを返さないよう、送る前に断らせる。
-    /// </summary>
     public const int DenoiseVersion = 6;
 
-    /// <summary>画像の要求に付ける版。</summary>
     public static int ImageRequestVersion(MlDenoise denoise) => denoise == MlDenoise.None ? Version : DenoiseVersion;
 
-    /// <summary>動画の要求に付ける版を、内容から決める。</summary>
     public static int VideoRequestVersion(VideoEnhanceOptions options)
         => options.Denoise != MlDenoise.None ? DenoiseVersion
             : options.Shrink == VideoEnhanceService.SmallShrinkSize ? VideoTripleVersion
             : options.Mp4 ? VideoMp4Version
             : options.Shrink == 0 ? VideoVersion : VideoShrinkVersion;
 
-    /// <summary>この PC で受けられる動画の要求の版か。</summary>
     public static bool IsVideoVersionSupported(int version, int shrink)
         => version == DenoiseVersion || (shrink == VideoEnhanceService.SmallShrinkSize ? version == VideoTripleVersion : version is VideoVersion or VideoShrinkVersion or VideoMp4Version);
 
-    /// <summary>TCP（演算）と UDP（同じネットワークの PC 探し）で共通の番号。</summary>
     public const int DefaultPort = 47623;
 
     public const int NonceBytes = 32;
 
-    /// <summary>番号を見比べて許可するまでの制限時間。長く待たせて番号の一致を何度も試させない。</summary>
     public static readonly TimeSpan PairingTimeout = TimeSpan.FromMinutes(2);
 
-    /// <summary>この PC の中の失敗ではなく、相手との接続が切れたことによる失敗か。</summary>
     public static bool IsDisconnect(Exception ex)
         => ex is EndOfStreamException
             or IOException { InnerException: System.Net.Sockets.SocketException or OperationCanceledException or ObjectDisposedException };
 
     public static byte[] Commit(byte[] nonce) => SHA256.HashData(nonce);
 
-    /// <summary>
-    /// 両方の画面に出す 6 桁の番号。双方の証明書と乱数から作るので、間に別の PC が割り込むと番号が食い違う。
-    /// 貸す側は相手の乱数を見る前に自分の乱数のハッシュを渡すため、番号を狙って合わせることもできない（偶然の一致を待つ繰り返しは、貸す側が失敗のたびに間を空けて防ぐ）。
-    /// </summary>
     public static string PairingCode(string hostId, string clientId, byte[] hostNonce, byte[] clientNonce)
     {
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
@@ -163,10 +125,8 @@ internal static class RemoteMlProtocol
         return $"{digits[..3]} {digits[3..]}";
     }
 
-    /// <summary>相手が名乗った名前を画面へ出せる形にする。制御文字や表示順を変える文字で文言を偽装させない。</summary>
     public static string CleanName(string? name) => Clean(name, 64) is { Length: > 0 } cleaned ? cleaned : "PC";
 
-    /// <summary>相手が送った文章を、1 行の短い文にする。</summary>
     public static string Clean(string? text, int maximumLength)
     {
         var builder = new StringBuilder();
@@ -182,7 +142,6 @@ internal static class RemoteMlProtocol
         return builder.ToString().Trim();
     }
 
-    /// <summary>「PC 名」「IP」「PC 名:番号」を接続先へ分ける。番号を省いたら既定を使う。</summary>
     public static (string Host, int Port) ParseAddress(string address)
     {
         address = address.Trim();
@@ -195,10 +154,6 @@ internal static class RemoteMlProtocol
     }
 }
 
-/// <summary>
-/// TLS の上で「制御の 1 通」と「データの塊」を送受信する。読み取りは同時に 1 つだけ、書き込みは内部で順番にする。
-/// 双方が定期的に生存確認を送り、一定時間なにも届かなければ切断とみなす。
-/// </summary>
 internal sealed class RemoteMlChannel(SslStream stream, string peerId) : IAsyncDisposable
 {
     private const byte ControlFrame = 1;
@@ -214,7 +169,6 @@ internal sealed class RemoteMlChannel(SslStream stream, string peerId) : IAsyncD
     private readonly CancellationTokenSource _closed = new();
     private readonly byte[] _header = new byte[HeaderBytes];
 
-    /// <summary>TLS で確かめた相手の識別子。</summary>
     public string PeerId { get; } = peerId;
 
     public void StartKeepAlive() => _ = KeepAliveAsync();
@@ -248,7 +202,6 @@ internal sealed class RemoteMlChannel(SslStream stream, string peerId) : IAsyncD
         }
     }
 
-    /// <summary>メモリに載らない大きさのデータを、読みながら送る。</summary>
     public async Task SendDataAsync(Stream source, long length, Action<double>? progress, CancellationToken cancellationToken)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(DataChunkBytes);
@@ -270,9 +223,6 @@ internal sealed class RemoteMlChannel(SslStream stream, string peerId) : IAsyncD
         }
     }
 
-    /// <summary>
-    /// 相手が閉じるまで、届くものを読み捨てる。読み残したまま閉じると、先に送った失敗の理由が相手へ届く前に消える。
-    /// </summary>
     public async Task DrainAsync(CancellationToken cancellationToken)
     {
         var buffer = new byte[DataChunkBytes];
@@ -311,7 +261,6 @@ internal sealed class RemoteMlChannel(SslStream stream, string peerId) : IAsyncD
         }
     }
 
-    /// <summary>次の制御の 1 通を待つ。生存確認は読み飛ばす。</summary>
     public async Task<RemoteMlMessage> ReceiveAsync(CancellationToken cancellationToken)
     {
         while (true)
@@ -323,7 +272,6 @@ internal sealed class RemoteMlChannel(SslStream stream, string peerId) : IAsyncD
         }
     }
 
-    /// <summary>予告された長さのデータを受け取って書き出す。</summary>
     public async Task ReceiveDataAsync(Stream destination, long length, Action<double>? progress, CancellationToken cancellationToken)
     {
         var buffer = ArrayPool<byte>.Shared.Rent(DataChunkBytes);
@@ -415,7 +363,6 @@ internal sealed class RemoteMlChannel(SslStream stream, string peerId) : IAsyncD
     }
 }
 
-/// <summary>最新の 1 通だけを順に送る。進捗が通信より速く出ても、古い進捗は捨てて演算を待たせない。</summary>
 internal sealed class RemoteMlLatestSender
 {
     private readonly System.Threading.Channels.Channel<RemoteMlMessage> _messages =
@@ -432,7 +379,6 @@ internal sealed class RemoteMlLatestSender
 
     public void Post(RemoteMlMessage message) => _messages.Writer.TryWrite(message);
 
-    /// <summary>送りかけを終えてから戻る。これより後の通知は送らない。</summary>
     public Task CompleteAsync()
     {
         _messages.Writer.TryComplete();

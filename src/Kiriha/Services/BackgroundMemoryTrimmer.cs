@@ -4,24 +4,8 @@ using Avalonia.Threading;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// メインウィンドウやビューアーが非アクティブになったまま、アプリのどのウィンドウも前面に来ないで一定時間たったら、
-/// マネージドヒープを圧縮して作業セットを OS へ返す。
-///
-/// タスクマネージャーなど他のアプリを見ている間や、トレイ・最小化で待機している間に、
-/// 一度膨らんだ作業セット（直前の操作で触ったページ）が居座り続けるのを防ぐ。
-/// 実測では非アクティブ時の作業セットが 380MB から 4MB まで下がり、復帰して操作すると 166MB（15 秒後 128MB）まで戻る。
-/// 戻るのは触ったページだけである。
-///
-/// 動画・スライドショーの再生中（<c>isBusy</c>）は整理しない。デコーダーとフレームバッファーのページまで追い出して、
-/// 再生が止まるのを避けるため。ギャラリー超解像の処理中も同様に整理しない。
-/// ファイル操作など、それ以外の裏の処理中は作業セットが一時的に落ち、再フォールトで少し遅くなる（制約）。
-///
-/// 判定とタイマーは UI スレッドで動かす（<see cref="DispatcherTimer"/>）。実際の GC と作業セット整理だけをスレッドプールで実行する。
-/// </summary>
 internal sealed partial class BackgroundMemoryTrimmer : IDisposable
 {
-    /// <summary>非アクティブになってから整理を始めるまでの待ち時間。短い切り替えで整理が走らないようにする。</summary>
     internal static readonly TimeSpan IdleDelay = TimeSpan.FromSeconds(20);
 
     private readonly DispatcherTimer _timer;
@@ -31,7 +15,6 @@ internal sealed partial class BackgroundMemoryTrimmer : IDisposable
     private bool _disposed;
     private int _trimming;
 
-    /// <param name="isBusy">動画・スライドショーなど、整理を見送る処理が動いているか（UI スレッドで評価する）。</param>
     public BackgroundMemoryTrimmer(Func<bool>? isBusy = null, Func<bool>? isAppForeground = null, Action? trim = null, TimeSpan? delay = null)
     {
         _isBusy = isBusy ?? (() => false);
@@ -41,7 +24,6 @@ internal sealed partial class BackgroundMemoryTrimmer : IDisposable
         _timer.Tick += OnTick;
     }
 
-    /// <summary>ウィンドウが非アクティブになった。待ち時間の後に整理する。</summary>
     public void OnDeactivated()
     {
         if (_disposed)
@@ -53,7 +35,6 @@ internal sealed partial class BackgroundMemoryTrimmer : IDisposable
         _timer.Start();
     }
 
-    /// <summary>ウィンドウが前面に戻った。予約済みの整理を取り消す。</summary>
     public void OnActivated()
     {
         if (_disposed)
@@ -120,7 +101,6 @@ internal sealed partial class BackgroundMemoryTrimmer : IDisposable
         }
     }
 
-    /// <summary>ヒープを圧縮して解放し、作業セットを OS へ返す。</summary>
     internal static void TrimNow()
     {
         GCSettings.LargeObjectHeapCompactionMode = GCLargeObjectHeapCompactionMode.CompactOnce;

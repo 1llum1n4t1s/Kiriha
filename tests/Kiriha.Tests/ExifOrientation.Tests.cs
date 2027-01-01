@@ -3,19 +3,11 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// Exif の Orientation を書き換える無劣化回転の回帰テスト。
-/// 画素に触れないこと（＝圧縮データ部分が 1 バイトも変わらないこと）まで含めて確認する。
-/// </summary>
 public class ExifOrientationTests
 {
-    /// <summary>Orientation だけを持つ最小の JPEG を組み立てる。</summary>
-    /// <param name="orientation">IFD0 に書き込む Orientation 値。</param>
-    /// <param name="bigEndian">true で TIFF ヘッダーをビッグエンディアン（MM）にする。</param>
     private static byte[] BuildJpeg(int orientation, bool bigEndian = false)
         => BuildJpegFromTiff(BuildTiff(orientation, bigEndian));
 
-    /// <summary>Orientation だけを持つ最小の TIFF（IFD0 に 1 エントリー）を組み立てる。</summary>
     private static byte[] BuildTiff(int orientation, bool bigEndian = false)
         => bigEndian
             ? new byte[]
@@ -35,7 +27,6 @@ public class ExifOrientationTests
                 0x00, 0x00, 0x00, 0x00,
             };
 
-    /// <summary>TIFF を Exif の APP1 に包み、SOI の後ろへ <paramref name="before"/> を挟んで JPEG にする。</summary>
     private static byte[] BuildJpegFromTiff(byte[] tiff, params byte[][] before)
     {
         var exif = new byte[] { 0x45, 0x78, 0x69, 0x66, 0x00, 0x00 };
@@ -50,15 +41,12 @@ public class ExifOrientationTests
             .ToArray();
     }
 
-    /// <summary>SOI の後ろへ任意のバイト列を並べ、SOS 以降を付けた JPEG。</summary>
     private static byte[] BuildJpegFromBytes(params byte[] afterSoi)
         => new byte[] { 0xFF, 0xD8 }.Concat(afterSoi).Concat(BuildScan()).ToArray();
 
-    /// <summary>JFIF 風の APP0（長さ 16）。Exif ではないので読み飛ばされる。</summary>
     private static byte[] App0()
         => [0xFF, 0xE0, 0x00, 0x10, 0x4A, 0x46, 0x49, 0x46, 0x00, 0x01, 0x01, 0x00, 0x00, 0x01, 0x00, 0x01, 0x00, 0x00];
 
-    /// <summary>SOS 以降の「圧縮データのつもり」の部分。回転で書き換わってはいけない。</summary>
     private static byte[] BuildScan()
         => [0xFF, 0xDA, 0x00, 0x04, 0x11, 0x22, 0x33, 0x44, 0x55, 0xFF, 0xD9];
 
@@ -306,4 +294,25 @@ public class ExifOrientationTests
         Assert.All([".JPG", ".PNG", ".TIFF"], extension => Assert.True(ImageRotationService.CanRotate(extension)));
         Assert.False(ExifOrientationService.TryRotate(path, clockwise: true));
     }
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void WebPのExifから向きを読む(bool withPrefix)
+    {
+        byte[] exif = [.. withPrefix ? "Exif\0\0"u8.ToArray() : [], .. BuildTiff(6)];
+        Assert.Equal(6, ExifOrientationService.ReadOrientation(BuildWebp(exif, (uint)exif.Length)));
+    }
+
+    [Fact]
+    public void WebPのチャンクの長さがファイルを超えたら向きなしとして扱う()
+        => Assert.Equal(1, ExifOrientationService.ReadOrientation(BuildWebp(BuildTiff(6), uint.MaxValue)));
+
+    private static byte[] BuildWebp(byte[] exif, uint exifLength)
+        =>
+        [
+            .. "RIFF"u8, 0, 0, 0, 0, .. "WEBP"u8,
+            .. "VP8 "u8, 3, 0, 0, 0, 1, 2, 3, 0,
+            .. "EXIF"u8, .. BitConverter.GetBytes(exifLength), .. exif,
+        ];
 }

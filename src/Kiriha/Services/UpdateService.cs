@@ -8,44 +8,22 @@ using Velopack.Sources;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// Velopack による自動更新（Lhamiel と同方式）。
-/// Cloudflare R2 の静的ホスティングを配信元とし、SimpleWebSource が
-/// {baseUrl}/releases.{channel}.json と nupkg を取得する。
-/// UI は VelopackUpdateDialog.Avalonia がダウンロード / 適用 / 再起動まで誘導する。
-/// </summary>
 public static class UpdateService
 {
-    /// <summary>
-    /// 更新配信元のベース URL。改ざん防止のためハードコード固定（Lhamiel と同方針）。
-    /// </summary>
     public const string CanonicalUpdateBaseUrl = "https://kiriha.kagayoi.com";
 
-    /// <summary>自動チェックのタイムアウト（半開き TCP / DNS 異常で長時間ロックされるのを防ぐ）。</summary>
     private static readonly TimeSpan AutomaticCheckTimeout = TimeSpan.FromSeconds(30);
 
-    /// <summary>起動時自動チェックと手動チェックの並走を防ぎ、待たせた手動の要求を控える。</summary>
     private static readonly UpdateCheckGate Gate = new();
 
-    /// <summary>更新ダイアログが開いたか。自動チェックが結果を見せたかの判定に使う。</summary>
     private static bool _dialogShown;
 
     static UpdateService()
         => Window.WindowOpenedEvent.AddClassHandler<VelopackUpdateDialog.UpdateDialogWindow>((_, _) => _dialogShown = true);
 
-    /// <summary>Settings から UpdateManager を組み立てる共通ファクトリ。</summary>
     private static UpdateManager BuildUpdateManager()
         => new IdleUpdateManager(new SimpleWebSource(CanonicalUpdateBaseUrl));
 
-    /// <summary>
-    /// 更新を確認し、更新がある場合は VelopackUpdateDialog でダウンロード / 適用までを誘導する。
-    /// </summary>
-    /// <param name="owner">ダイアログのオーナーウィンドウ。</param>
-    /// <param name="settings">共有 AppSettings（IgnoreUpdateTag の読み書きに使用）。</param>
-    /// <param name="manually">
-    /// true: 手動チェック（最新版でも結果ダイアログを表示、無視タグは無視、タイムアウト無し）。
-    /// false: 自動チェック（更新がある場合のみ表示、IgnoreUpdateTag と一致したら何も表示しない）。
-    /// </param>
     public static void Check4Update(Window? owner, AppSettings settings, bool manually = false)
     {
         if (!Gate.TryBegin(manually, () => Check4Update(owner, settings, manually: true)))
@@ -143,11 +121,6 @@ public static class UpdateService
         });
     }
 
-    /// <summary>
-    /// 自動確認。確認してから表示先を決める。ライブラリの一括呼び出しは確認前のオーナーを使うため、
-    /// 確認中にトレイへ格納されると <c>ShowDialog</c> が例外になり通知が出ない。
-    /// 更新があり、無視した版でないときだけ表示する。更新は確認なしで再起動するため、AI の処理中は次の確認へ回す。
-    /// </summary>
     private static async Task CheckAutomaticallyAsync(
         Window? owner,
         UpdateManager manager,
@@ -179,7 +152,6 @@ public static class UpdateService
         }
     }
 
-    /// <summary>無視した版か。前後の空白と先頭の v / V の有無は区別しない（ライブラリと同じ比較）。</summary>
     internal static bool IsIgnoredVersion(string? available, string? ignored)
     {
         if (string.IsNullOrEmpty(available) || string.IsNullOrEmpty(ignored)) return false;
@@ -192,10 +164,6 @@ public static class UpdateService
         }
     }
 
-    /// <summary>
-    /// オーナーが表示中ならモーダルで、非表示や未指定なら独立ウィンドウで開き、閉じるまで待つ。
-    /// 非表示のオーナーを前面へ戻すことはしない。
-    /// </summary>
     internal static async Task ShowUnderVisibleOwnerAsync(Window? owner, Window dialog)
     {
         if (owner is { IsVisible: true })
@@ -234,10 +202,6 @@ public static class UpdateService
     }
 }
 
-/// <summary>
-/// ダウンロードの後、AI の処理が終わるまで適用へ進ませない。更新ダイアログはダウンロードが終わるとすぐ確認なしで再起動するので、
-/// ダイアログを開いた後に始まった処理（別の PC から受けた演算を含む）が中断されるため。ダイアログを閉じると待つのをやめる。
-/// </summary>
 internal sealed class IdleUpdateManager(IUpdateSource source) : UpdateManager(source)
 {
     public override async Task DownloadUpdatesAsync(
@@ -251,7 +215,6 @@ internal sealed class IdleUpdateManager(IUpdateSource source) : UpdateManager(so
             cancelToken).ConfigureAwait(false);
     }
 
-    /// <summary>再起動してはいけない処理があるか。直前の判定なので、始まったばかりの操作も待つ。</summary>
     internal static bool IsBusyForRestart() => GalleryMlService.IsProcessing || FileOperationService.HasPending;
 
     internal static async Task WaitUntilIdleAsync(
@@ -274,8 +237,6 @@ internal sealed class IdleUpdateManager(IUpdateSource source) : UpdateManager(so
     }
 }
 
-/// <summary>更新確認を 1 件ずつにする。自動チェック中の手動の要求は控え、自動チェックが何も見せずに
-/// 終わったときだけ実行する（結果を見せたなら、もう一度確認してダイアログを重ねない）。</summary>
 internal sealed class UpdateCheckGate
 {
     private readonly Lock _lock = new();
@@ -299,7 +260,6 @@ internal sealed class UpdateCheckGate
         }
     }
 
-    /// <summary>確認を終え、続けて実行する手動の確認があれば返す。</summary>
     public Action? Complete(bool shownToUser)
     {
         lock (_lock)

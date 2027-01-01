@@ -6,24 +6,6 @@ using Kiriha.ViewModels;
 
 namespace Kiriha.Views;
 
-/// <summary>
-/// ファイル一覧の右クリックメニューのうち、Kiriha が自前で描画する分の組み立て。
-/// </summary>
-/// <remarks>
-/// 設定 <see cref="ContextMenuStyle"/> で 3 通りに分かれる。
-/// <list type="bullet">
-/// <item><see cref="ContextMenuStyle.Modern"/>: Windows 11 のメニューに合わせ、上部のアイコン行と
-/// 厳選した項目を Kiriha が自前で並べ、シェル側からは「Kiriha が用意しなかった項目」だけを取り込む。
-/// 末尾の「その他のオプションを確認」で Win32 メニューへ逃がせる。</item>
-/// <item><see cref="ContextMenuStyle.Shell"/>: シェルの項目をそのまま Windows 11 風の見た目で並べる。</item>
-/// <item><see cref="ContextMenuStyle.System"/>: 自前描画せず Win32 の TrackPopupMenuEx をそのまま使う。</item>
-/// </list>
-/// <para>
-/// Modern で「シェル側の何を落とすか」は正規 verb 名で判定し、しかも
-/// <c>excludedVerbs</c> へは Kiriha が実際に自前項目を足したときだけ登録する。表示名で判定すると
-/// 17 言語ぶんの対応表が要るうえ、条件で自前項目を出さなかったときに機能ごと消えてしまう。
-/// </para>
-/// </remarks>
 public partial class MainWindow
 {
     private const string GlyphCut = "\uE8C6";
@@ -49,31 +31,12 @@ public partial class MainWindow
     private const string GlyphAdmin = "\uE83D";
     private const string GlyphClose = "\uE8BB";
 
-    /// <summary>
-    /// Windows Terminal がシェルへ足す「ターミナルで開く」の正規 verb。Kiriha 側の同名項目を出すときは
-    /// こちらを落とす（同じ表示名が 2 行並ぶうえ、設定「ターミナルを管理者として開く」が効くのは
-    /// Kiriha の項目だけなので、どちらを押したかで挙動が変わってしまう）。
-    /// </summary>
-    /// <remarks>
-    /// Windows Terminal は IExplorerCommand のパッケージ登録型ハンドラーで、レジストリの
-    /// Directory\shell には出てこない。ただし GetCommandString(GCS_VERBW) はハンドラーの CLSID を返す
-    /// —— 実測（このリポジトリのフォルダーを対象に QueryContextMenu を 2 回）で、表示名
-    /// 「ターミナルで開く(&amp;T)」の verb が {9F156763-...} であることを確認した。表示名は Windows の
-    /// UI 言語で変わり、しかも Kiriha のロケール設定とは一致しないので、判定は必ずこの CLSID で行う。
-    /// 2 つ目は Windows Terminal Preview の CLSID（この環境には未インストールで未実測。外れていても
-    /// 「Preview の項目が残る」だけで害は無い）。
-    /// </remarks>
     private static readonly HashSet<string> WindowsTerminalVerbs = new(StringComparer.OrdinalIgnoreCase)
     {
         "{9F156763-7844-4DC4-B2B1-901F640F5155}",
         "{02DB545A-3E20-46DE-83A5-1329B1E88B6B}",
     };
 
-    /// <summary>
-    /// Windows 自身がシェルメニューへ足す項目の正規 verb。Modern モードでは
-    /// <see cref="KeptWindowsVerbs"/> に無いものを落とす（Windows 11 のメニューも出さないため）。
-    /// サードパーティのシェル拡張は verb が GUID か独自名なのでこの一覧に載らず、生き残る。
-    /// </summary>
     private static readonly HashSet<string> WindowsShellVerbs = new(StringComparer.OrdinalIgnoreCase)
     {
         "open", "opennewwindow", "opennewprocess", "explore", "find", "print", "printto", "runas",
@@ -83,16 +46,11 @@ public partial class MainWindow
         "restore", "undelete", "eject", "format", "mount", "burn", "sharing", "givetoall",
     };
 
-    /// <summary>Windows 11 のメニューにも並ぶので Modern でも残す Windows 標準 verb。</summary>
     private static readonly HashSet<string> KeptWindowsVerbs = new(StringComparer.OrdinalIgnoreCase)
     {
         "openas", "runas", "pintohome", "pintostartscreen", "pintohomefile",
     };
 
-    /// <summary>
-    /// 自前描画のコンテキストメニューを表示する。表示できたら true。
-    /// シェルメニューを組み立てられなかったときは false を返し、呼び出し側が Win32 表示へ落とす。
-    /// </summary>
     private bool TryShowCustomContextMenu(
         TabViewModel tab,
         IReadOnlyList<string> paths,
@@ -142,7 +100,6 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>シェルの項目をそのまま並べるモード。末尾に Kiriha 独自の項目だけ足す。</summary>
     private List<ExplorerMenuEntry> BuildShellStyleMenu(
         TabViewModel tab,
         ShellMenuSession session,
@@ -177,7 +134,6 @@ public partial class MainWindow
         return items;
     }
 
-    /// <summary>Windows 11 相当のモード。自前項目 → シェル拡張 → その他のオプション、の順で並べる。</summary>
     private List<ExplorerMenuEntry> BuildModernMenu(
         TabViewModel tab,
         ShellMenuSession? session,
@@ -237,12 +193,6 @@ public partial class MainWindow
         return items;
     }
 
-    /// <summary>ファイル一覧の右クリック対象を、統一メニュー（MainWindow.UnifiedMenu.cs）の形へ包む。</summary>
-    /// <param name="usesSelection">右クリック対象が今の選択と一致するか（背景クリックなら false）。</param>
-    /// <remarks>
-    /// <see cref="ContextMenuTarget.Entry"/> は単一選択のときだけ入れる。「開く」をギャラリー対応の
-    /// <see cref="TabViewModel.Open"/> に通すためで、他の 5 か所には対応する行が無い。
-    /// </remarks>
     private ContextMenuTarget CreateFileListTarget(
         TabViewModel tab,
         IReadOnlyList<string> paths,
@@ -261,18 +211,6 @@ public partial class MainWindow
             ExtendedVerbs = extendedVerbs,
         };
 
-    /// <summary>
-    /// 背景（何も無いところ）を右クリックしたときの、上部の横並びアイコン行
-    /// （貼り付け / すべて選択 / 新規フォルダー / 最新の情報に更新 / プロパティ）。
-    /// 新規ファイルは種類を選ぶ一覧になるため、アイコン行ではなく本文のサブメニュー（<see cref="BuildNewFileSubMenu"/>）に置く。
-    /// </summary>
-    /// <remarks>
-    /// 選択時のアイコン行がエクスプローラーの並びをなぞっているのに対し、こちらは Kiriha 独自。
-    /// Windows 11 の背景メニューにアイコン行は無いので手本が無く、
-    /// <b>「選択が要らない・引数も要らない・すぐ効く」操作だけ</b>を入れる方針で選んである。
-    /// 並べ替え / 表示は子メニューを開かないと決まらないのでアイコンにできず、本文側に残る。
-    /// ここへ入れた操作は本文から取り除く（同じ機能が 2 行に並ぶのを避ける。選択時と同じ扱い）。
-    /// </remarks>
     private void BuildBackgroundHeaderRow(
         TabViewModel tab,
         ShellMenuSession? session,
@@ -320,7 +258,6 @@ public partial class MainWindow
         excludedVerbs.Add("properties");
     }
 
-    /// <summary>背景メニュー（シェル）の「新規フォルダー作成」。Windows の「新規作成」を外す代わりに置く。</summary>
     private static ExplorerMenuEntry BuildNewFolderEntry(TabViewModel tab) => new()
     {
         Text = LocalizationService.Text("Text.Command.NewFolder"),
@@ -329,7 +266,6 @@ public partial class MainWindow
         Invoke = tab.CreateNewFolder,
     };
 
-    /// <summary>背景メニューの「並べ替え」。コマンドバーの並べ替えボタンと同じ中身。</summary>
     private static ExplorerMenuEntry BuildSortSubMenu(TabViewModel tab)
     {
         ExplorerMenuEntry SortKeyEntry(string textKey, string sortKey, bool isChecked) => new()
@@ -367,7 +303,6 @@ public partial class MainWindow
         };
     }
 
-    /// <summary>背景メニューの「表示」。表示方法の選択だけ（「PC」は並べて表示に固定なので無効化する）。</summary>
     private static ExplorerMenuEntry BuildViewSubMenu(TabViewModel tab)
     {
         var canChange = tab.CanChangeViewMode;
@@ -397,19 +332,6 @@ public partial class MainWindow
         };
     }
 
-    /// <summary>吸い出したシェル項目を表示用モデルへ変換する（サブメニューは再帰）。</summary>
-    /// <param name="excludedVerbs">落とす正規 verb 名。null なら何も落とさない。</param>
-    /// <param name="thirdPartyOnly">
-    /// Modern モード。サードパーティ拡張の項目だけを残し、Windows 自身の項目
-    /// （<see cref="KeptWindowsVerbs"/> を除く）とサブメニューを落とす。
-    /// <para>
-    /// サブメニューを一律で落としているのは、<b>Windows のサブメニューと拡張のサブメニューを
-    /// 区別する手掛かりがないから</b>。実測したところ「送る」「アクセスを許可する」の子も
-    /// サードパーティ（proCertum SmartSign）の子も verb を持たず、コマンド ID の範囲も重なる。
-    /// 誤って Windows 側を残すより、まとめて「その他のオプションを確認」へ委ねるほうが
-    /// 短く予測しやすいメニューになる（Windows 11 自身もサブメニューはそちら側へ寄せている）。
-    /// </para>
-    /// </param>
     private List<ExplorerMenuEntry> ConvertShellItems(
         ShellMenuSession session,
         IReadOnlyList<ShellMenuItem> source,
@@ -462,10 +384,6 @@ public partial class MainWindow
         return list;
     }
 
-    /// <summary>
-    /// Modern モードで残す価値のあるシェル項目か。サブメニューは持ち主を判別できないので落とし、
-    /// Windows 標準の verb も <see cref="KeptWindowsVerbs"/> 以外は落とす。
-    /// </summary>
     private static bool IsThirdPartyShellItem(ShellMenuItem item)
     {
         if (item.Children.Count > 0 || item.CommandId <= 0)
@@ -511,7 +429,6 @@ public partial class MainWindow
         };
     }
 
-    /// <summary>プロパティ表示。複数選択は SHMultiFileProperties を優先する（理由はセッション側の注記）。</summary>
     private static void ShowPropertiesFor(ShellMenuSession session, IReadOnlyList<string> paths)
     {
         if (paths.Count > 1 && session.TryShowMultiFileProperties())
@@ -525,7 +442,6 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>右クリック対象が「今の選択そのもの」かどうか。自前項目を選択ベースで動かしてよいかの判定。</summary>
     private static bool SelectionMatches(TabViewModel tab, IReadOnlyList<string> paths)
     {
         if (paths.Count == 0 || tab.Selection.Count != paths.Count)

@@ -2,10 +2,6 @@ using System.Runtime.InteropServices;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// Win32 クリップボードの CF_HDROP + "Preferred DropEffect" を直接読み書きし、
-/// エクスプローラーとの切り取り / コピー / 貼り付け完全互換を実現する。
-/// </summary>
 internal static partial class ClipboardFileService
 {
     private const uint CfHdrop = 15;
@@ -18,18 +14,12 @@ internal static partial class ClipboardFileService
 
     private const string FileGroupDescriptorW = "FileGroupDescriptorW";
 
-    /// <summary>この プロセスで切り取り中のパス集合（エクスプローラー同様の半透明表示用）。</summary>
     private static HashSet<string> _cutPaths = new(StringComparer.OrdinalIgnoreCase);
 
-    /// <summary>切り取り状態の変化通知（各タブが表示を更新する）。</summary>
     public static event EventHandler? CutStateChanged;
 
     public static bool IsCutPath(string path) => _cutPaths.Contains(path);
 
-    /// <summary>OS クリップボードの実状態から切り取り集合を再同期する。エクスプローラー側で別の
-    /// 切り取り/コピーが行われたときに、Kiriha 側の半透明表示が古いまま残らないようにする
-    /// （Kiriha がフォアグラウンドに戻ったタイミングで呼ぶ）。内容が変わったときだけ
-    /// CutStateChanged を発火する（自プロセスの操作での無駄な再描画を避ける）。</summary>
     public static void SyncFromClipboard()
     {
         HashSet<string> current;
@@ -56,18 +46,14 @@ internal static partial class ClipboardFileService
         }
     }
 
-    /// <summary>クリップボードにファイルがあるか（貼り付けボタンの活性制御用）。
-    /// 通常のパス一覧に加え、RDP や Outlook が提供する仮想ファイルも対象にする。</summary>
     public static bool HasFiles() => IsClipboardFormatAvailable(CfHdrop) || HasVirtualFiles();
 
-    /// <summary>RDP のファイル転送で使われる OLE 仮想ファイル形式があるか。</summary>
     public static bool HasVirtualFiles()
     {
         var format = RegisterClipboardFormatW(FileGroupDescriptorW);
         return format != 0 && IsClipboardFormatAvailable(format);
     }
 
-    /// <summary>ファイル一覧をクリップボードへ設定する（cut = true で切り取り）。</summary>
     public static bool SetFiles(IReadOnlyList<string> paths, bool cut)
     {
         if (paths.Count == 0 || !TryOpenClipboard())
@@ -127,14 +113,9 @@ internal static partial class ClipboardFileService
         }
     }
 
-    /// <summary>
-    /// クリップボードからファイル一覧を取得する。戻り値が false の場合は、CF_HDROP があるのに
-    /// クリップボードを開けないかデータを取得できなかった状態であり、空とは区別する。
-    /// </summary>
     public static bool TryGetFiles(out List<string> files, out bool isCut)
         => TryGetFiles(out files, out isCut, out _);
 
-    /// <summary>読み取った内容の世代も控え、貼り付け中の別のコピーを消さないようにする。</summary>
     public static bool TryGetFiles(out List<string> files, out bool isCut, out uint sequence)
     {
         files = [];
@@ -180,7 +161,7 @@ internal static partial class ClipboardFileService
 
                 if (len > 0)
                 {
-                    files.Add(new string(buffer, 0, (int)Math.Min(len, needed)));
+                    files.Add(Path.TrimEndingDirectorySeparator(new string(buffer, 0, (int)Math.Min(len, needed))));
                 }
             }
 
@@ -205,7 +186,6 @@ internal static partial class ClipboardFileService
         }
     }
 
-    /// <summary>切り取り → 貼り付け完了後にクリップボードを空にする（エクスプローラーと同じ挙動）。</summary>
     public static bool ClearIfUnchanged(uint sequence)
     {
         if (sequence == 0 || !TryOpenClipboard())
@@ -281,11 +261,9 @@ internal static partial class ClipboardFileService
         return handle;
     }
 
-    /// <summary>他プロセスが一時的にクリップボードを開いている場合だけ短時間再試行する。</summary>
     private static bool TryOpenClipboard()
         => OpenClipboardWithRetry(static () => OpenClipboard(0), Thread.Sleep);
 
-    /// <summary>ネイティブAPIを触らず再試行回数と待機を検証するための内部実装。</summary>
     internal static bool OpenClipboardWithRetry(Func<bool> tryOpen, Action<int> wait)
     {
         for (var attempt = 0; attempt < OpenClipboardAttempts; attempt++)
@@ -338,7 +316,6 @@ internal static partial class ClipboardFileService
     [LibraryImport("kernel32.dll")]
     private static partial nint GlobalAlloc(uint flags, nuint bytes);
 
-    /// <summary>クリップボードへ所有権が移らなかったときだけ呼ぶ（移った後に呼ぶと二重解放になる）。</summary>
     [LibraryImport("kernel32.dll")]
     private static partial nint GlobalFree(nint handle);
 

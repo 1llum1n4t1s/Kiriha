@@ -5,11 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// 進捗シンクが借用ポインターを扱っても COM の参照数が変わらないことを確かめる。
-/// CreateObjectFlags.None の RCW では FinalRelease が何もせず参照が GC まで残る、という欠陥の回帰防止。
-/// 対象は一時フォルダーの Shell 項目だけで、実ユーザーデータには触れない。
-/// </summary>
 public sealed partial class ComReleaseTests
 {
     private static readonly Guid IidIShellItem = new("43826d1e-e718-42ee-bc55-a1e261c37bfe");
@@ -27,7 +22,6 @@ public sealed partial class ComReleaseTests
             Assert.NotNull(sink.FirstFailurePath);
         });
 
-    /// <summary>参照数を読む。AddRef の戻り値は増やした後の値なので 1 引き、すぐ Release して戻す。</summary>
     private static uint ReadRefCount(nint pointer)
     {
         var count = Marshal.AddRef(pointer);
@@ -35,10 +29,6 @@ public sealed partial class ComReleaseTests
         return (uint)(count - 1);
     }
 
-    /// <summary>
-    /// 専用 STA スレッドで一時ファイルの IShellItem を取り、テスト本体へ渡す。
-    /// SHCreateItemFromParsingName が返した参照はここで最後に解放する。
-    /// </summary>
     private static void RunOnSta(string name, Action<nint> body)
     {
         using var temp = new TempDirectory(name);

@@ -9,27 +9,14 @@ using SkiaSharp;
 
 namespace Kiriha.Controls;
 
-/// <summary>
-/// ギャラリーの動画フレームを描く。<c>Image</c> の代わりに使う。
-///
-/// 鮮鋭化（RCAS / CAS）とガンマ補正を、CPU で画素を書き換えるのではなく描画時の
-/// SkSL シェーダー（<see cref="GalleryShaderService"/>）で掛けるためのコントロール。
-/// フル HD の 1 フレームに CPU で 8〜10ms 掛かっていたぶんがまるごと GPU へ移る。
-///
-/// レイアウトは <c>Stretch="Uniform"</c> の <c>Image</c> と同じ（映像の縦横比を保って領域に収める）。
-/// Skia のリースを取れない場合は何も描かない。SkSL のコンパイルに失敗した場合は、
-/// シェーダー無しでそのまま描画する（絵が出ないよりは効果が乗らないほうがまし）。
-/// </summary>
 internal sealed class VideoFrameView : Control
 {
     public static readonly StyledProperty<VideoFrame?> FrameProperty =
         AvaloniaProperty.Register<VideoFrameView, VideoFrame?>(nameof(Frame));
 
-    /// <summary>ガンマ補正の値（1.0 で素通し）。</summary>
     public static readonly StyledProperty<double> GammaProperty =
         AvaloniaProperty.Register<VideoFrameView, double>(nameof(Gamma), 1.0);
 
-    /// <summary>鮮鋭化設定など、フレーム以外の理由で描き直したいときに増やしてもらう値。</summary>
     public static readonly StyledProperty<int> RevisionProperty =
         AvaloniaProperty.Register<VideoFrameView, int>(nameof(Revision));
 
@@ -38,10 +25,6 @@ internal sealed class VideoFrameView : Control
         AffectsRender<VideoFrameView>(FrameProperty, GammaProperty, RevisionProperty);
     }
 
-    /// <summary>
-    /// フレームが差し替わるたびにレイアウトをやり直すと、30 回/秒で測定と配置が走る。
-    /// 映像の大きさは再生中は変わらないので、寸法が変わったときだけ測り直す。
-    /// </summary>
     protected override void OnPropertyChanged(AvaloniaPropertyChangedEventArgs change)
     {
         base.OnPropertyChanged(change);
@@ -74,7 +57,6 @@ internal sealed class VideoFrameView : Control
 
     protected override Size ArrangeOverride(Size finalSize) => Fit(finalSize, Frame?.Size);
 
-    /// <summary>映像の縦横比を保ったまま領域に収めた大きさ（Stretch=Uniform 相当）。</summary>
     private static Size Fit(Size available, PixelSize? source)
     {
         if (source is not { Width: > 0, Height: > 0 } size)
@@ -135,7 +117,6 @@ internal sealed class VideoFrameView : Control
         }
     }
 
-    /// <summary>Skia のキャンバスへ直接描く 1 回ぶんの描画。SKImage の破棄はここが持つ。</summary>
     private sealed class FrameDrawOperation(
         Rect bounds,
         SKImage image,

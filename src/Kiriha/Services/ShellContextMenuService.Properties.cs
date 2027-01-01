@@ -6,20 +6,15 @@ internal static partial class ShellContextMenuService
 {
     private static readonly Guid FolderIdDesktop = new("B4BFCC3A-DB2C-424C-B029-7FE99A87C641");
 
-    /// <summary>複数項目をまとめた 1 枚のプロパティ画面を出すための経路。</summary>
     internal enum PropertiesRoute
     {
-        /// <summary>ドライブだけの選択。「PC」の子として properties verb を実行する。</summary>
         DriveRoots,
 
-        /// <summary>同じ親フォルダーの項目。親の IShellFolder から IDataObject を作る。</summary>
         SameParent,
 
-        /// <summary>親が異なる項目・UNC ルート・仮想項目・混在。デスクトップ基準の IDataObject を作る。</summary>
         DesktopDataObject,
     }
 
-    /// <summary>2 件以上のパスをどの経路で表示するかを、ファイルシステムへ問い合わせずに決める。</summary>
     internal static PropertiesRoute ChoosePropertiesRoute(IReadOnlyList<string> paths)
     {
         if (paths.All(IsDriveLetterRoot))
@@ -35,11 +30,6 @@ internal static partial class ShellContextMenuService
     private static bool IsDriveLetterRoot(string path)
         => WindowsPathIdentity.IsRoot(path) && path[1] == ':';
 
-    /// <summary>
-    /// 選択全体のプロパティ画面を表示する。複数件はエクスプローラーと同じく 1 枚にまとめ、
-    /// まとめて表示できない場合は先頭 1 件の画面を出す。UI の STA スレッドから呼ぶ。
-    /// 対象が無ければ false。
-    /// </summary>
     internal static bool ShowProperties(nint hwnd, IReadOnlyList<string> paths)
     {
         var targets = paths.Where(path => path != FileSystemService.ComputerPath).ToList();
@@ -159,7 +149,6 @@ internal static partial class ShellContextMenuService
         }
     }
 
-    /// <summary>IDataObject のプロパティ画面を表示し、受け取った参照を解放する。</summary>
     private static bool ShowDataObjectProperties(nint dataObject)
     {
         try

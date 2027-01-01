@@ -4,13 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// エクスプローラー右クリックメニュー登録と既定フォルダーアプリ登録は
-/// <c>Directory\shell\Kiriha</c> という同じ verb キーを共有する。
-/// 以前は片方を OFF にするともう片方が必要とするキーまで消えて、
-/// 「既定値は Kiriha を指しているのに command が無い＝どのアプリからもフォルダーが開けない」
-/// 状態になった。全 4 組み合わせと往復で、共有キーが正しく生き残ることを固定する。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class ShellIntegrationTests
 {
@@ -94,10 +87,6 @@ public sealed class ShellIntegrationTests
         }
     }
 
-    /// <summary>
-    /// 共有キーの command が「どちらの設定を後に切り替えたか」で変わらないこと。
-    /// 以前は右クリック側が <c>%V</c>、既定アプリ側が <c>%1</c> を書いて上書きし合っていた。
-    /// </summary>
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
@@ -154,10 +143,6 @@ public sealed class ShellIntegrationTests
         Assert.Null(VerbCommand(DriveClass));
     }
 
-    /// <summary>
-    /// v1.0.79 以前に壊れた環境（既定値は Kiriha のまま verb キーだけ消えている）を
-    /// 起動時の点検が直すこと。直らないと、どのアプリからフォルダーを開いても無反応のままになる。
-    /// </summary>
     [Fact]
     public void 共有verbが失われた環境を起動時の点検で直すこと()
     {
@@ -175,10 +160,6 @@ public sealed class ShellIntegrationTests
         Assert.Null(VerbCommand(BackgroundClass));
     }
 
-    /// <summary>
-    /// 右クリックメニュー ON のまま既定アプリを OFF にして共有キーだけ失われた状態も、
-    /// 点検で戻ること（背景 verb が残っている＝メニューを使いたい意思がある）。
-    /// </summary>
     [Fact]
     public void 右クリックメニューの共有verbだけ失われた環境を点検で直すこと()
     {
@@ -193,10 +174,6 @@ public sealed class ShellIntegrationTests
         Assert.EndsWith(" \"%V\"", VerbCommand(DirectoryClass));
     }
 
-    /// <summary>
-    /// 利用者が別のアプリを既定に選び直した後で、点検がそれを Kiriha へ奪い返さないこと。
-    /// 点検で触ってよいのは「指されているのに中身が無い verb キー」だけ。
-    /// </summary>
     [Fact]
     public void 点検は他アプリが既定になった選択を奪い返さないこと()
     {

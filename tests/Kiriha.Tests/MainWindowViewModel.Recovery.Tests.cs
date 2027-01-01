@@ -8,7 +8,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>認証を拒否する共有、待ち時間中の操作、読めなかった設定で、利用者のデータと操作が保たれること。</summary>
 [Collection(NetworkAuthenticationCollection.Name)]
 public sealed class MainWindowViewModelRecoveryTests : IDisposable
 {
@@ -111,7 +110,7 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         var input = Assert.IsType<NewTreeItemNode>(folder.Children[0]);
 
         input.EditText = "x";
-        for (var i = 0; i < 100 && share.Attempts == 0; i++) await Task.Delay(50);
+        await TestWait.WaitUntilAsync(() => share.Attempts > 0, "共有の確認");
         input.EditText = "xy";
         await Task.Delay(500);
         input.EditText = "xyz";
@@ -132,11 +131,12 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         await vm.BeginNewTreeItemAsync(isFile: false, folder);
         var input = Assert.IsType<NewTreeItemNode>(folder.Children[0]);
         using var release = new ManualResetEventSlim();
+        var releaseTimedOut = false;
         var deny = NetworkAuthenticationError.ReadAttributes;
         NetworkAuthenticationError.ReadAttributes = path =>
         {
             if (!path.StartsWith(share.Root, StringComparison.OrdinalIgnoreCase)) return deny(path);
-            release.Wait(TimeSpan.FromSeconds(10));
+            if (!release.Wait(TestWait.Limit)) Volatile.Write(ref releaseTimedOut, true);
             return FileAttributes.Directory;
         };
         input.EditText = "new";
@@ -148,6 +148,7 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
 
         Assert.True(again);
         Assert.True(await commit);
+        Assert.False(Volatile.Read(ref releaseTimedOut));
         Assert.Empty(folder.Children);
     }
 
@@ -164,11 +165,12 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         await vm.BeginNewTreeItemAsync(isFile: false, folder);
         var input = Assert.IsType<NewTreeItemNode>(folder.Children[0]);
         using var release = new ManualResetEventSlim();
+        var releaseTimedOut = false;
         var deny = NetworkAuthenticationError.ReadAttributes;
         NetworkAuthenticationError.ReadAttributes = path =>
         {
             if (!path.StartsWith(share.Root, StringComparison.OrdinalIgnoreCase)) return deny(path);
-            release.Wait(TimeSpan.FromSeconds(10));
+            if (!release.Wait(TestWait.Limit)) Volatile.Write(ref releaseTimedOut, true);
             return FileAttributes.Directory;
         };
         input.EditText = "new";
@@ -183,6 +185,7 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
         Assert.True(Directory.Exists(host.Temp.Combine("second")));
         release.Set();
         await commit;
+        Assert.False(Volatile.Read(ref releaseTimedOut));
     }
 
     [Theory]
@@ -292,7 +295,7 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
 
         input.EditText = "exists";
         var immediately = input.ValidationError;
-        for (var i = 0; i < 100 && input.ValidationError is null; i++) await Task.Delay(50);
+        await TestWait.WaitUntilAsync(() => input.ValidationError is not null, "名前の検証");
 
         Assert.Null(immediately);
         Assert.Equal(LocalizationService.Text("Text.Tree.NewItemExists", "exists"), input.ValidationError);
@@ -320,7 +323,7 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
 
         vm.NewTabToRight(vm.Tabs[0]);
         var tab = vm.SelectedTab!;
-        for (var i = 0; i < 100 && tab.CurrentPath != host.Temp.Combine("startup"); i++) await Task.Delay(50);
+        await TestWait.WaitUntilAsync(() => tab.CurrentPath == host.Temp.Combine("startup"), "設定のフォルダー");
 
         Assert.Equal(host.Temp.Combine("startup"), tab.CurrentPath);
     }
@@ -372,32 +375,19 @@ public sealed class MainWindowViewModelRecoveryTests : IDisposable
     }
 
     [Fact]
-    public void 言語を変えるとフォルダー表示リセットの結果表示を消す()
+    public void 言語を変えるとフォルダー表示リセットの結果表示と新規作成の項目の入力エラーを消す()
     {
         using var host = new MainWindowViewModelHost();
         var vm = host.ViewModel;
         vm.ResetFolderViewSettingsCommand.Execute(null);
         Assert.NotEqual("", vm.FolderViewResetMessage);
-
-        typeof(MainWindowViewModel)
-            .GetMethod("OnLocalizationChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
-            .Invoke(vm, [null, EventArgs.Empty]);
-
-        Assert.Equal("", vm.FolderViewResetMessage);
-    }
-
-    [Fact]
-    public void 言語を変えると新規作成の項目の入力エラーを消す()
-    {
-        using var host = new MainWindowViewModelHost();
-        var vm = host.ViewModel;
         vm.NewFileItemError = "error";
 
         typeof(MainWindowViewModel)
             .GetMethod("OnLocalizationChanged", BindingFlags.Instance | BindingFlags.NonPublic)!
             .Invoke(vm, [null, EventArgs.Empty]);
 
-        Assert.Equal("", vm.NewFileItemError);
+        Assert.Equal(("", ""), (vm.FolderViewResetMessage, vm.NewFileItemError));
     }
 
     [Fact]

@@ -4,28 +4,12 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// ルート単位で共有する <see cref="DirectoryChangeSource"/>。
-/// cccc 判定: SubscribeCore=6・ResolveDirectory=6・Subscription.Deliver=6 はテストを書く。
-/// Subscribe=3 は低いため直接は書かず、SubscribeCore を通して確かめる。RootWatcher の各メソッド（max 1〜4）も同様に省く。
-/// 権限拒否のポーリング切り替えと、取得競合で監視が停止した場合の分岐は、実環境で再現できないため未テスト。
-/// </summary>
-/// <remarks>
-/// 監視はボリューム全体を見るため、無関係な実イベントも別スレッドから届く。
-/// 合成イベントはテストのスレッドへ同期配信されるので、記録はそのスレッドからの呼び出しだけに絞る。
-/// </remarks>
 [Collection(AppStorageCollection.Name)]
 public sealed class DirectoryChangeSourceTests
 {
-    /// <summary>
-    /// 先に走った別のテストが、閉じていない購読を残して終わることがある。
-    /// 残った購読が同じボリュームの監視を握り続けると「最後の購読を解除したら監視を閉じる」検証が崩れるため、
-    /// 各テストの前に、登録済みの監視が無くなるまで閉じる。
-    /// </summary>
     public DirectoryChangeSourceTests()
-        => Assert.True(SpinWait.SpinUntil(() => DrainRoots() == 0, TimeSpan.FromSeconds(15)), "残った監視を閉じ切れません");
+        => Assert.True(SpinWait.SpinUntil(() => DrainRoots() == 0, TestWait.Limit), "残った監視を閉じ切れません");
 
-    /// <returns>閉じた監視の数。</returns>
     private static int DrainRoots()
     {
         var type = typeof(DirectoryChangeSource);
@@ -110,7 +94,7 @@ public sealed class DirectoryChangeSourceTests
 
         File.SetAttributes(file, File.GetAttributes(file) | FileAttributes.Hidden);
 
-        await changed.Task.WaitAsync(TimeSpan.FromSeconds(10), TestContext.Current.CancellationToken);
+        await changed.Task.WaitAsync(TestWait.Limit, TestContext.Current.CancellationToken);
     }
 
     [Fact]

@@ -1,18 +1,9 @@
 namespace Kiriha.Services;
 
-/// <summary>Exif の Orientation（2〜8）に従う、32bpp 画素の並べ替え。座標対応の実装をここ 1 か所にまとめる。</summary>
 internal static class PixelOrientation
 {
-    /// <summary>Orientation が並べ替えを要する値（2〜8）か。</summary>
     internal static bool NeedsTransform(int orientation) => orientation is >= 2 and <= 8;
 
-    /// <summary>
-    /// <paramref name="source"/>（幅 <paramref name="width"/>・高さ <paramref name="height"/>、行の間隔は幅ちょうど）を
-    /// Orientation の定義どおりに並べ替えて <paramref name="destination"/> へ書く。
-    /// 5〜8 は 90 度成分を含むので、出力の縦横は入れ替わる。出力の行の間隔は <paramref name="destinationStride"/>（画素数）。
-    /// <paramref name="orientation"/> が 2〜8 でなければ何も書かず false を返す。
-    /// 取り消しは行ごとに確認する。
-    /// </summary>
     internal static bool TryTransform(
         ReadOnlySpan<uint> source,
         Span<uint> destination,

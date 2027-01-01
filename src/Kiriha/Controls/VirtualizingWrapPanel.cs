@@ -6,10 +6,6 @@ using Avalonia.Layout;
 
 namespace Kiriha.Controls;
 
-/// <summary>
-/// セルを折り返し配置し、必要に応じて内容に合わせた行高を確保しながら、表示行と前後のキャッシュ行だけを実体化するパネル。
-/// ListBox の選択・キーボード操作・ドラッグ＆ドロップを保つため、ItemsPanel として使用する。
-/// </summary>
 public sealed class VirtualizingWrapPanel : VirtualizingPanel
 {
     public static readonly StyledProperty<Orientation> OrientationProperty =
@@ -114,7 +110,6 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
         set => SetValue(CacheRowsProperty, value);
     }
 
-    /// <summary>横方向配置で、各行の内容に合わせて ItemHeight 以上の高さを確保する。</summary>
     public bool AutoItemHeight
     {
         get => GetValue(AutoItemHeightProperty);
@@ -477,10 +472,6 @@ public sealed class VirtualizingWrapPanel : VirtualizingPanel
         return target == current ? from : ScrollIntoView(target);
     }
 
-    /// <summary>キー移動の行き先を求める。</summary>
-    /// <param name="vertical">縦に詰めて列を右へ増やす並びか。</param>
-    /// <param name="lineLength">1 本の行（縦向きは列）に並ぶ項目数。</param>
-    /// <param name="visibleLines">画面に収まる行（縦向きは列）の数。</param>
     internal static int ResolveNavigationTarget(
         NavigationDirection direction,
         int current,

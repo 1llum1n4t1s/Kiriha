@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>シェル拡張へ転送するメニュー通知の判断（<see cref="ShellMenuMessageHook.TryHandleMessage"/>）。</summary>
 public sealed class ShellMenuMessageHookTests
 {
     [Theory]

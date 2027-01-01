@@ -3,14 +3,8 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// パス同一性の正本（<see cref="WindowsPathIdentity"/>）。タブ重複判定・選択復元・フォルダー監視キーが
-/// すべてここに依存するため、正規化の極端入力と同一視・別扱いの判定を確かめる。
-/// </summary>
 public class WindowsPathIdentityTests
 {
-    /// @severity=high
-    /// @description 区切りを \ へ統一 → 連続区切りを畳む → 末尾区切りを除去。ルートの区切りは維持する
     [Theory]
     [InlineData(@"C:\Users\", @"C:\Users")]
     [InlineData(@"C:\Users", @"C:\Users")]
@@ -27,7 +21,6 @@ public class WindowsPathIdentityTests
     public void 区切りを統一して連続区切りを畳み末尾区切りを除去すること(string input, string expected)
         => Assert.Equal(expected, WindowsPathIdentity.Normalize(input));
 
-    /// @severity=med
     [Fact]
     public void nullと空文字とComputerPathは等しいこと()
     {
@@ -46,9 +39,6 @@ public class WindowsPathIdentityTests
         Assert.False(WindowsPathIdentity.Instance.Equals(@"C:\Temp", @"D:\Temp"));
     }
 
-    /// @severity=high
-    /// @description 同じフォルダーを指す表記揺れ（区切り種類・連続区切り）は同一視され、ハッシュも一致すること。
-    /// 同一視されないと同じフォルダーが別タブ・別監視キー・別フォルダー別設定として扱われてしまう
     [Theory]
     [InlineData("C:/Users", @"C:\Users")]
     [InlineData(@"C:\a\\b", "c:/A/B/")]
@@ -59,8 +49,6 @@ public class WindowsPathIdentityTests
         Assert.Equal(comparer.GetHashCode(left), comparer.GetHashCode(right));
     }
 
-    /// @severity=med
-    /// @description UNC の先頭 \\ は意味を持つので畳まない
     [Fact]
     public void UNCの先頭の二重区切りは畳まれないこと()
     {

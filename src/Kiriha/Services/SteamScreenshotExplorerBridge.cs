@@ -5,10 +5,6 @@ using System.Runtime.InteropServices;
 
 namespace Kiriha.Services;
 
-/// <summary>
-/// Steam の「ディスクから開く」が直接起動した Explorer を検出し、同じ場所を Kiriha で開く。
-/// Steam は既定フォルダーアプリを経由せず SHOpenFolderAndSelectItems を呼ぶため、この経路だけを補う。
-/// </summary>
 internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
 {
     private const uint EventSystemForeground = 0x0003;
@@ -19,7 +15,6 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
     private const uint WineventOutOfContext = 0x0000;
     internal const uint WineventSkipOwnProcess = 0x0002;
 
-    /// <summary>Kiriha 自身が前面になったことも受け取り、Steam の起点を消す。</summary>
     internal const uint ForegroundHookFlags = WineventOutOfContext;
     private const uint WmClose = 0x0010;
     private const uint WmQuit = 0x0012;
@@ -79,7 +74,6 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
         }
     }
 
-    /// <summary>Explorer の LocationURL をローカルファイルシステムパスへ変換する。</summary>
     internal static bool TryConvertLocationUrlToPath(string? locationUrl, out string path)
     {
         path = "";
@@ -104,10 +98,6 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
         }
     }
 
-    /// <summary>
-    /// Steam スクリーンショットフォルダーかを判定する。インストール先のフォルダー名は任意とし、
-    /// userdata 以降の Steam 固有構造だけを大小文字を区別せず照合する。
-    /// </summary>
     internal static bool IsSteamScreenshotPath(string? path)
     {
         if (string.IsNullOrWhiteSpace(path) || !Path.IsPathFullyQualified(path))
@@ -145,18 +135,13 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
     private static bool IsAsciiDigits(string value)
         => value.Length > 0 && value.All(static character => character is >= '0' and <= '9');
 
-    /// <summary>Explorer を開く直前のプロセスが Steam 本体または Web UI か。</summary>
     internal static bool IsSteamForegroundProcess(string? processName)
         => string.Equals(processName, "steam.exe", StringComparison.OrdinalIgnoreCase)
            || string.Equals(processName, "steamwebhelper.exe", StringComparison.OrdinalIgnoreCase);
 
-    /// <summary>初回の Explorer foreground でパス未確定だった場合の再試行期限内か。</summary>
     internal static bool IsSteamProbeActive(long deadlineMilliseconds, long nowMilliseconds)
         => deadlineMilliseconds > 0 && nowMilliseconds <= deadlineMilliseconds;
 
-    /// <summary>
-    /// 「Steam の操作から開かれた Explorer か」を判断する起点の状態。既定値は起点なし。
-    /// </summary>
     internal readonly record struct SteamOrigin(string? LastForegroundProcessName, long ProbeDeadlineMilliseconds)
     {
         public bool IsDirect => IsSteamForegroundProcess(LastForegroundProcessName);
@@ -164,10 +149,8 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
         public bool IsActive(long nowMilliseconds)
             => IsDirect || IsSteamProbeActive(ProbeDeadlineMilliseconds, nowMilliseconds);
 
-        /// <summary>Explorer 以外が前面になった。Kiriha 自身を含め、直前の起点と probe を置き換える。</summary>
         public static SteamOrigin OtherForeground(string? processName) => new(processName, 0);
 
-        /// <summary>Explorer が前面になったが処理しなかった。直接の Steam 起点は期限付きの probe へ移す。</summary>
         public SteamOrigin AfterUnhandledExplorer(long nowMilliseconds)
             => new(null, IsDirect ? nowMilliseconds + SteamProbeWindowMilliseconds : ProbeDeadlineMilliseconds);
     }
@@ -591,7 +574,6 @@ internal sealed partial class SteamScreenshotExplorerBridge : IDisposable
         }
     }
 
-    /// <summary>生 COM ポインターを RCW を介さず解放する。</summary>
     private static unsafe void ReleaseComPointer(nint pointer)
     {
         if (pointer == 0)

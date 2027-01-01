@@ -7,8 +7,7 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>ツリーの更新の重なり・更新中の操作・仮の行の言語と、列幅の既定への反映。</summary>
-[Collection(AppStorageCollection.Name)]
+[Collection(NetworkAuthenticationCollection.Name)]
 public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
 {
     private static readonly FieldInfo LoadTaskField =
@@ -18,7 +17,6 @@ public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
     private readonly ConcurrentQueue<Action> _pending = new();
     private int _applied;
 
-    /// <summary>列挙結果の反映を止め、<see cref="ApplyNextAsync"/> で 1 件ずつ進める。</summary>
     public MainWindowViewModelTreeRefreshTests()
         => FolderTreeNode.RunOnUi = action =>
         {
@@ -197,7 +195,6 @@ public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
         Assert.True(Child(root, "sibling").IsExpanded);
     }
 
-    /// <summary>作成まで進むと列挙の反映を待つので、反映を進めながら期限つきで待つ。</summary>
     private async Task<bool> CommitAsync(MainWindowViewModelHost host)
     {
         var commit = host.ViewModel.CommitNewTreeItemAsync();
@@ -212,7 +209,7 @@ public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
         vm.SidebarTreeRoots.Add(root);
         vm.SidebarTreeSyncActive = false;
         vm.SidebarMode = SidebarMode.Tree;
-        await vm.BeginNewTreeItemAsync(isFile: true, root).WaitAsync(TimeSpan.FromSeconds(10));
+        await vm.BeginNewTreeItemAsync(isFile: true, root).WaitAsync(TestWait.Limit);
         return Assert.IsType<NewTreeItemNode>(root.Children[0]);
     }
 
@@ -241,7 +238,6 @@ public sealed class MainWindowViewModelTreeRefreshTests : IDisposable
     }
 }
 
-/// <summary>元に戻す・やり直しでの改名への追従。履歴は全体で 1 つなので直列にする。</summary>
 [Collection(FileHistoryCollection.Name)]
 public sealed class MainWindowViewModelRenameHistoryTests
 {
@@ -257,15 +253,15 @@ public sealed class MainWindowViewModelRenameHistoryTests
         var newPath = host.Temp.Combine("new");
         try
         {
-            await tab.NavigateToAsync(host.Temp.Root).WaitAsync(TimeSpan.FromSeconds(10));
+            await tab.NavigateToAsync(host.Temp.Root).WaitAsync(TestWait.Limit);
             var entry = tab.Entries.Single(e => e.Name == "old");
-            Assert.Equal(newPath, await tab.CommitRenameAsync(entry, "new").WaitAsync(TimeSpan.FromSeconds(10)));
+            Assert.Equal(newPath, await tab.CommitRenameAsync(entry, "new").WaitAsync(TestWait.Limit));
             vm.FollowRename(oldPath, newPath);
 
-            await tab.UndoLastOperationAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            await tab.UndoLastOperationAsync().WaitAsync(TestWait.Limit);
             Assert.Equal(oldPath, Assert.Single(host.LoadSaved().Bookmarks).Path);
 
-            await tab.RedoLastOperationAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            await tab.RedoLastOperationAsync().WaitAsync(TestWait.Limit);
             Assert.Equal(newPath, Assert.Single(host.LoadSaved().Bookmarks).Path);
         }
         finally { FileUndoService.ClearForTests(); }
@@ -281,15 +277,15 @@ public sealed class MainWindowViewModelRenameHistoryTests
         var newPath = host.Temp.Combine("FOO");
         try
         {
-            await tab.NavigateToAsync(host.Temp.Root).WaitAsync(TimeSpan.FromSeconds(10));
+            await tab.NavigateToAsync(host.Temp.Root).WaitAsync(TestWait.Limit);
             var entry = tab.Entries.Single(e => e.Name == "foo");
-            Assert.Equal(newPath, await tab.CommitRenameAsync(entry, "FOO").WaitAsync(TimeSpan.FromSeconds(10)));
-            await tab.NavigateToAsync(newPath).WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(newPath, await tab.CommitRenameAsync(entry, "FOO").WaitAsync(TestWait.Limit));
+            await tab.NavigateToAsync(newPath).WaitAsync(TestWait.Limit);
 
-            await tab.UndoLastOperationAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            await tab.UndoLastOperationAsync().WaitAsync(TestWait.Limit);
             await TestWait.WaitUntilAsync(() => tab.CurrentPath == oldPath, "元の表記");
 
-            await tab.RedoLastOperationAsync().WaitAsync(TimeSpan.FromSeconds(10));
+            await tab.RedoLastOperationAsync().WaitAsync(TestWait.Limit);
             await TestWait.WaitUntilAsync(() => tab.CurrentPath == newPath, "やり直した表記");
         }
         finally { FileUndoService.ClearForTests(); }
@@ -302,7 +298,7 @@ public sealed class MainWindowViewModelRenameHistoryTests
         var tab = host.ViewModel.Tabs[0];
         var oldPath = host.Temp.CreateSubDirectory("foo");
         var newPath = host.Temp.Combine("FOO");
-        await tab.NavigateToAsync(oldPath).WaitAsync(TimeSpan.FromSeconds(10));
+        await tab.NavigateToAsync(oldPath).WaitAsync(TestWait.Limit);
         tab.SearchText = "語";
 
         host.ViewModel.FollowRename(oldPath, newPath);
@@ -319,7 +315,7 @@ public sealed class MainWindowViewModelRenameHistoryTests
 
         var reload = tab.ReloadAfterOperationAsync();
         host.ViewModel.FollowRename(oldPath, newPath);
-        await reload.WaitAsync(TimeSpan.FromSeconds(10));
+        await reload.WaitAsync(TestWait.Limit);
 
         Assert.Equal((newPath, "FOO", "入力中"), (tab.CurrentPath, tab.Title, tab.PathText));
 
@@ -327,7 +323,7 @@ public sealed class MainWindowViewModelRenameHistoryTests
         tab.SearchText = "語";
         var refresh = tab.NavigateToAsync(newPath, record: false, forceRefresh: true);
         host.ViewModel.FollowRename(newPath, oldPath);
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TestWait.Limit);
         Assert.Equal((oldPath, "foo"), (tab.CurrentPath, tab.Title));
         host.ViewModel.FollowRename(oldPath, newPath);
         await TestWait.WaitUntilAsync(() => tab.CurrentPath == newPath, "明示更新での追従");
@@ -335,7 +331,7 @@ public sealed class MainWindowViewModelRenameHistoryTests
         var other = host.Temp.CreateSubDirectory("other");
         var moving = tab.NavigateToAsync(other);
         host.ViewModel.FollowRename(newPath, oldPath);
-        await moving.WaitAsync(TimeSpan.FromSeconds(10));
+        await moving.WaitAsync(TestWait.Limit);
 
         Assert.Equal(other, tab.CurrentPath);
     });
@@ -348,9 +344,9 @@ public sealed class MainWindowViewModelRenameHistoryTests
         var oldPath = host.Temp.CreateSubDirectory("foo");
         File.WriteAllText(Path.Combine(host.Temp.CreateSubDirectory(@"foo\sub"), "word.txt"), "x");
         var newPath = host.Temp.Combine("FOO");
-        await tab.NavigateToAsync(oldPath).WaitAsync(TimeSpan.FromSeconds(10));
+        await tab.NavigateToAsync(oldPath).WaitAsync(TestWait.Limit);
         tab.SearchText = "word";
-        await tab.SearchRecursiveAsync().WaitAsync(TimeSpan.FromSeconds(10));
+        await tab.SearchRecursiveAsync().WaitAsync(TestWait.Limit);
 
         host.ViewModel.FollowRename(oldPath, newPath);
 
@@ -359,12 +355,12 @@ public sealed class MainWindowViewModelRenameHistoryTests
 
         var searching = tab.SearchRecursiveAsync();
         host.ViewModel.FollowRename(newPath, oldPath);
-        await searching.WaitAsync(TimeSpan.FromSeconds(10));
+        await searching.WaitAsync(TestWait.Limit);
         Assert.Equal(Path.Combine(oldPath, "sub", "word.txt"), Assert.Single(tab.Entries).FullPath);
 
         var refresh = tab.NavigateToAsync(oldPath, record: false, forceRefresh: true);
         host.ViewModel.FollowRename(oldPath, newPath);
-        await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        await refresh.WaitAsync(TestWait.Limit);
         Assert.Equal(Path.Combine(newPath, "sub"), Assert.Single(tab.Entries).FullPath);
     });
 
@@ -383,7 +379,7 @@ public sealed class MainWindowViewModelRenameHistoryTests
         {
             var undo = tab.UndoLastOperationAsync();
             vm.CloseTabCommand.Execute(tab);
-            await undo.WaitAsync(TimeSpan.FromSeconds(10));
+            await undo.WaitAsync(TestWait.Limit);
 
             Assert.DoesNotContain(tab, vm.Tabs);
             Assert.Equal(oldPath, Assert.Single(vm.Settings.Bookmarks).Path);

@@ -4,7 +4,6 @@ using System.Security.Cryptography.X509Certificates;
 
 namespace Kiriha.Services;
 
-/// <summary>自動実行するSetupの信頼・発行者・アプリ版・CPUを確認する。</summary>
 internal static partial class SignedMigrationSetup
 {
     internal static void Verify(string file, Version version, Architecture architecture)

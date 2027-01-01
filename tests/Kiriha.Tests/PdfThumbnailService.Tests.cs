@@ -3,10 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// PDF サムネイルの失敗経路。描画の成功経路は Avalonia の Bitmap を要するため、ここでは扱わない。
-/// いずれも例外を外へ出さず null を返すこと（一覧の描画を止めない）を確認する。
-/// </summary>
 public sealed class PdfThumbnailServiceTests
 {
     [Theory]

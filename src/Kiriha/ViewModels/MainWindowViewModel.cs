@@ -9,7 +9,6 @@ using Kiriha.Services;
 
 namespace Kiriha.ViewModels;
 
-/// <summary>タブの集合・固定タブの永続化・共有表示オプションを管理するメインウィンドウの ViewModel。</summary>
 public partial class MainWindowViewModel : ObservableObject
 {
     private const int CurrentDetailColumnDefaultsVersion = 1;
@@ -20,38 +19,26 @@ public partial class MainWindowViewModel : ObservableObject
     private readonly FolderViewSettingsService _folderViewSettings;
     private DispatcherTimer? _settingsSaveTimer;
 
-    /// <summary>設定の一括リセット中は個々の保存を止め、最後に 1 回だけ書く。</summary>
     private bool _isResettingSettings;
 
-    /// <summary>コンパクトビューの全タブ伝播中に PropertyChanged の再入で多重処理しないためのフラグ。</summary>
     private bool _isPropagatingCompactView;
 
-    /// <summary>共有アプリ設定（UpdateService が IgnoreUpdateTag を読み書きする）。</summary>
     public AppSettings Settings => _settings;
 
     public ObservableCollection<TabViewModel> Tabs { get; } = new();
 
-    /// <summary>左ペイン項目（SidebarHeader / SidebarLink の混在リスト）。</summary>
     public ObservableCollection<object> SidebarItems { get; } = new();
 
-    /// <summary>全タブ共通の表示オプション（隠しファイル / 拡張子 / チェックボックス）。</summary>
     public ShellOptions Options { get; }
 
-    /// <summary>お気に入りの内容（settings.json に永続化。左ペインの「お気に入り」表示のツリーが束縛する）。</summary>
     public ObservableCollection<BookmarkNode> BookmarkItems { get; } = new();
 
     [ObservableProperty]
     private TabViewModel? _selectedTab;
 
-    /// <summary>ウィンドウタイトル（現在のフォルダー名 - Kiriha、タスクバー表示用）。</summary>
     public string WindowTitle
         => SelectedTab is { } tab && tab.Title.Length > 0 ? $"{tab.Title} - Kiriha" : "Kiriha";
 
-    /// <summary>選択タブが変わったときの処理をここへ集約する
-    /// （<c>[ObservableProperty]</c> は 1 引数版と 2 引数版の両方を呼ぶため、分けると追いにくい）。
-    ///
-    /// 離れるタブのギャラリー動画は止め、戻ってきたタブは再開する
-    /// （非表示のタブで音が鳴り続けるのを防ぐ）。</summary>
     partial void OnSelectedTabChanged(TabViewModel? oldValue, TabViewModel? newValue)
     {
         if (_isMovingTab)
@@ -77,36 +64,27 @@ public partial class MainWindowViewModel : ObservableObject
         NotifyGalleryEdgeToEdge();
     }
 
-    /// <summary>ステータスバーの表示状態（表示メニューで切替）。</summary>
     [ObservableProperty]
     private bool _showStatusBar = true;
 
     [RelayCommand]
     private void ToggleStatusBar() => ShowStatusBar = !ShowStatusBar;
 
-    /// <summary>プレビューペインの幅（Thumb ドラッグで変更）。</summary>
     [ObservableProperty]
     private double _previewWidth = AppSettings.DefaultPreviewWidth;
 
-    /// <summary>ギャラリー表示の下部サムネイルストリップの高さ（Thumb ドラッグで変更、全タブ共通で永続化）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(GalleryThumbSize))]
     private double _galleryStripHeight = AppSettings.DefaultGalleryStripHeight;
 
-    /// <summary>ストリップ高さに追従するサムネイル一辺のサイズ（枠・余白・スクロールバー分を差し引く）。</summary>
     public double GalleryThumbSize => Math.Clamp(GalleryStripHeight - 36, 18, 424);
 
-    /// <summary>ギャラリーの全画面表示。画像だけを画面いっぱいに出し、コントロールバーと
-    /// 閉じるボタンはマウスを動かしている間だけオーバーレイで見せる（永続化しない一時的な状態）。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsGalleryChromeVisible))]
     private bool _isGalleryFullScreen;
 
-    /// <summary>全画面表示でないこと。フィルムストリップやステータスバーなど、全画面で畳む
-    /// 部品の <c>IsVisible</c> 用（<c>MultiBinding</c> では否定を挟めないため肯定形で持つ）。</summary>
     public bool IsGalleryChromeVisible => !IsGalleryFullScreen;
 
-    /// <summary>ウィンドウが最大化されている。<c>MainWindow</c> が WindowState の変化ごとに書き込む。</summary>
     [ObservableProperty]
     private bool _isWindowMaximized;
 
@@ -114,27 +92,15 @@ public partial class MainWindowViewModel : ObservableObject
 
     partial void OnIsGalleryFullScreenChanged(bool value) => NotifyGalleryEdgeToEdge();
 
-    /// <summary>
-    /// ギャラリーを画面の端まで使う。
-    ///
-    /// 通常のコンテンツ島は Chrome ふうに 6px の余白と角丸・1px の輪郭を持つが、
-    /// 画面いっぱいに映像を見たいときはそれがディスプレイの端に走る「枠」に見える
-    /// （OS のウィンドウ枠ではなくアプリが描いているもの）。全画面表示のあいだと、
-    /// 最大化してギャラリーを見ているあいだだけ余白・角丸・輪郭を落とす。
-    /// </summary>
     public bool IsGalleryEdgeToEdge
         => IsGalleryFullScreen || (IsWindowMaximized && SelectedTab is { IsGalleryView: true });
 
-    /// <summary>コンテンツ島の外周余白。</summary>
     public Thickness ContentIslandMargin => IsGalleryEdgeToEdge ? default : new Thickness(0, 6, 6, 6);
 
-    /// <summary>コンテンツ島の角丸。</summary>
     public CornerRadius ContentIslandCornerRadius => IsGalleryEdgeToEdge ? default : new CornerRadius(10);
 
-    /// <summary>コンテンツ島の輪郭線を出すか。</summary>
     public bool IsContentIslandOutlineVisible => !IsGalleryEdgeToEdge;
 
-    /// <summary>ギャラリーのメイン画像領域の余白。</summary>
     public Thickness GalleryImageMargin => IsGalleryEdgeToEdge ? default : new Thickness(18, 18, 18, 6);
 
     private void NotifyGalleryEdgeToEdge()
@@ -146,22 +112,17 @@ public partial class MainWindowViewModel : ObservableObject
         OnPropertyChanged(nameof(GalleryImageMargin));
     }
 
-    /// <summary>閉じたタブのパス履歴（Ctrl+Shift+T で開き直す）。</summary>
     private readonly Stack<string> _closedTabPaths = new();
 
-    /// <summary>左ペインの表示状態。</summary>
     [ObservableProperty]
     private bool _showSidebar = true;
 
-    /// <summary>左ペインの幅（Thumb ドラッグで変更、永続化）。</summary>
     [ObservableProperty]
     private double _sidebarWidth = AppSettings.DefaultSidebarWidth;
 
-    /// <summary>垂直タブバーの幅（Thumb ドラッグで変更、永続化）。</summary>
     [ObservableProperty]
     private double _verticalTabWidth = AppSettings.DefaultVerticalTabWidth;
 
-    /// <summary>プレビューペインの表示状態（Alt+P）。</summary>
     [ObservableProperty]
     private bool _showPreviewPane;
 
@@ -177,16 +138,12 @@ public partial class MainWindowViewModel : ObservableObject
         SaveSettings();
     }
 
-    /// <summary>左ペインの表示内容（クイックアクセス / ツリー / お気に入りの 3 択、永続化）。
-    /// bool を並べると「ツリーかつお気に入り」という不正状態を作れてしまうため単一の列挙で持つ。</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(IsSidebarQuickAccess))]
     [NotifyPropertyChangedFor(nameof(IsSidebarTree))]
     [NotifyPropertyChangedFor(nameof(IsSidebarBookmarks))]
     private Models.SidebarMode _sidebarMode;
 
-    /// <summary>チップ（ToggleButton）用の 1 モード 1 プロパティ。true を書いたときだけモードを移す
-    /// （選択中のチップをもう一度押しても外れない = ラジオボタン相当の振る舞い）。</summary>
     public bool IsSidebarQuickAccess
     {
         get => SidebarMode == Models.SidebarMode.QuickAccess;
@@ -205,17 +162,12 @@ public partial class MainWindowViewModel : ObservableObject
         set { if (value) { SidebarMode = Models.SidebarMode.Bookmarks; } else { OnPropertyChanged(); } }
     }
 
-    /// <summary>ツリー表示のルート（デスクトップ 1 ノード。子は展開時に遅延列挙）。</summary>
     public ObservableCollection<Models.FolderTreeNode> SidebarTreeRoots { get; } = [];
 
-    /// <summary>ツリーに表示する行（展開状態どおりに <see cref="SidebarTreeRoots"/> を深さ優先で並べたもの）。</summary>
     public FolderTreeRows SidebarTreeRows { get; } = [];
 
     private Models.FolderTreeNode? _sidebarTreeSelectedItem;
 
-    /// <summary>ツリービューの選択ノード（画面側の SelectedItem と双方向。プログラム側からの現在地同期にも使う）。
-    /// 画面側は選択中の行が一覧から消えると null を書き戻すため、null の代入は無視して選択を保つ。
-    /// 行が戻ったら画面側が <see cref="RestoreSidebarTreeSelection"/> で選び直す。</summary>
     public Models.FolderTreeNode? SidebarTreeSelectedItem
     {
         get => _sidebarTreeSelectedItem;
@@ -228,8 +180,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>保持している選択の行が一覧にあれば、同期中（<see cref="IsSyncingSidebarTree"/>）として
-    /// <paramref name="select"/> を呼ぶ。画面側が行の追加後や一覧の生成時に、選択を表示へ戻すために使う。</summary>
     internal void RestoreSidebarTreeSelection(Action<Models.FolderTreeNode> select)
     {
         if (SidebarTreeSelectedItem is not { } node || !SidebarTreeRows.Contains(node))
@@ -248,7 +198,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>再列挙で外れたノードは選び直せないので、選択に残さない。</summary>
     private void ClearDiscardedTreeSelection()
     {
         if (_sidebarTreeSelectedItem is { IsDiscarded: true })
@@ -271,8 +220,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>ツリーを現在のフォルダーへ自動追従させる（VS のソリューションエクスプローラーの
-    /// 「アクティブ ドキュメントとの同期」と同じトグル）。オンにした瞬間にも 1 回同期する。</summary>
     [ObservableProperty]
     private bool _sidebarTreeSyncActive = true;
 
@@ -286,27 +233,14 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>同期処理の世代。ナビゲーション連打時に古い同期結果で選択を上書きしない。</summary>
     private int _treeSyncGeneration;
 
-    /// <summary>「現在地同期」でアプリ側からツリー選択を動かしている間の入れ子数。
-    /// TreeView.SelectionChanged はユーザーのクリックだけでなく、この同期やノード展開に伴う
-    /// 再通知でも発火する。ユーザー操作と取り違えると選択中タブが別フォルダーへ移動し、
-    /// 固定タブでは「移動先を新しいタブで開く」規則が働いてタブが増えてしまう。
-    /// TreeView は SelectedItem の代入中に同期的に SelectionChanged を通知するため、
-    /// アプリ側の選択の折り返しはこの区間内かどうかだけで判定できる。</summary>
     private int _sidebarTreeSyncDepth;
 
-    /// <summary>同期中（アプリ側がツリー選択を動かしている最中）かどうか。</summary>
     internal bool IsSyncingSidebarTree => _sidebarTreeSyncDepth > 0 || SidebarTreeRows.IsChanging;
 
-    /// <summary>利用者がツリーの選択を変えた回数。列挙を待つ間の選択を、完了時に上書きしないために見る。</summary>
     private int _treeUserSelectionVersion;
 
-    /// <summary>選択中タブの現在フォルダーまでツリーを展開して選択状態にする。
-    /// 呼び出し元は「アクティブ ドキュメントとの同期」（<see cref="SidebarTreeSyncActive"/>）が
-    /// オンのときのナビゲーション・タブ切り替え、トグルをオンへ切り替えた瞬間、
-    /// ツリー表示をオンにした瞬間の初期位置決め。</summary>
     public async Task SyncSidebarTreeToCurrentPathAsync()
     {
         try
@@ -393,8 +327,6 @@ public partial class MainWindowViewModel : ObservableObject
         SelectTreeNode(node);
     }
 
-    /// <summary>path へ降りる直下の 1 段が、ツリーに出る条件を満たして実在するか（背景で呼ぶ）。
-    /// PC の下は準備済みのドライブだけを対象にする。</summary>
     private static bool HasUnlistedTreeChild(Models.FolderTreeNode node, string path, bool showHidden)
     {
         if (node.Kind == Models.FolderTreeNode.NodeKind.Computer)
@@ -429,7 +361,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>path のドライブが準備済みか。移動先と関係のないドライブは、切断や認証の拒否があり得るので調べない。</summary>
     internal static bool HasUnlistedDrive(string path, Func<string, bool> isReady)
     {
         if (Path.GetPathRoot(path) is not [var letter, ':', '\\'] root || !char.IsAsciiLetter(letter))
@@ -468,7 +399,6 @@ public partial class MainWindowViewModel : ObservableObject
         AssignTreeSelection(node);
     }
 
-    /// <summary>アプリ側の選択の代入。折り返しの SelectionChanged を移動として扱わせない。</summary>
     private void AssignTreeSelection(Models.FolderTreeNode node)
     {
         _sidebarTreeSyncDepth++;
@@ -482,7 +412,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>再列挙で同じパスのノードが作り直されていれば、選択を付け替える。</summary>
     private void ReselectTreeNodeByPath(Models.FolderTreeNode root)
     {
         if (SidebarTreeSelectedItem?.Path is { Length: > 0 } path
@@ -494,7 +423,6 @@ public partial class MainWindowViewModel : ObservableObject
         ClearDiscardedTreeSelection();
     }
 
-    /// <summary>candidate が target 自身またはその祖先ディレクトリかどうか。</summary>
     private static bool IsSelfOrAncestorOf(string candidate, string target)
         => WindowsPathIdentity.IsSelfOrDescendant(candidate, target);
 
@@ -518,34 +446,18 @@ public partial class MainWindowViewModel : ObservableObject
         root.IsExpanded = true;
     }
 
-    /// <summary>表示中のインライン新規作成入力行（無ければ null）。</summary>
     private Models.NewTreeItemNode? _treeInputNode;
 
-    /// <summary>入力行を挿入した親ノード（作成先フォルダー）。</summary>
     private Models.FolderTreeNode? _treeInputParent;
 
-    /// <summary>入力の開始と取り消しの世代。</summary>
     private int _treeInputGeneration;
 
-    /// <summary>入力中の存在確認の世代。最後の打鍵の結果だけを反映する。</summary>
     private int _treeValidationGeneration;
 
-    /// <summary>打鍵が続く間は存在確認を始めないための待ち時間。</summary>
     private static readonly TimeSpan TreeValidationDelay = TimeSpan.FromMilliseconds(150);
 
-    /// <summary>確定中の入力行。Enter の確定中に LostFocus の確定が重ならないようにする。
-    /// 取り消して始めた別の入力の確定は止めないよう、行で区別する。</summary>
     private Models.NewTreeItemNode? _committingTreeItem;
 
-    /// <summary>
-    /// 「新しいファイル / 新しいフォルダー」の入力行をツリーへ挿入する。
-    /// VSCode と同じく、選択中のフォルダーの直下へ作成する。ルートの PC はドライブ一覧であって
-    /// 実在するフォルダーではないため、そこが選択されているときは何もしない。
-    /// </summary>
-    /// <param name="node">
-    /// 作成先フォルダー。右クリックメニューから呼ぶときは、選択とは別の対象になり得るため明示する。
-    /// null なら従来どおり選択中のノードへ作成する。
-    /// </param>
     public async Task BeginNewTreeItemAsync(bool isFile, Models.FolderTreeNode? node = null)
     {
         if (!IsSidebarTree || SidebarTreeRoots.Count == 0)
@@ -589,7 +501,6 @@ public partial class MainWindowViewModel : ObservableObject
         target.Children.Insert(0, input);
     }
 
-    /// <summary>入力中の逐次検証（VSCode と同じく、無効な名前や重複はその場でエラー表示する）。</summary>
     private void TreeInputNode_PropertyChanged(object? sender, System.ComponentModel.PropertyChangedEventArgs e)
     {
         if (e.PropertyName == nameof(Models.NewTreeItemNode.EditText)
@@ -634,7 +545,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>入力行を確定せずに取り除く（Esc・別操作の開始時）。</summary>
     public void CancelNewTreeItem()
     {
         _treeInputGeneration++;
@@ -643,6 +553,8 @@ public partial class MainWindowViewModel : ObservableObject
             RemoveTreeInput(node);
         }
     }
+
+    public bool IsNewTreeItem(Models.NewTreeItemNode node) => ReferenceEquals(node, _treeInputNode);
 
     private void RemoveTreeInput(Models.NewTreeItemNode node)
     {
@@ -658,10 +570,6 @@ public partial class MainWindowViewModel : ObservableObject
         parent?.Children.Remove(node);
     }
 
-    /// <summary>
-    /// 入力行を確定して実際に作成する。VSCode と同じく「a/b/c」のような入力は中間フォルダーごと作る。
-    /// 戻り値 false は入力継続（検証エラーや作成失敗をその場に表示したまま）。
-    /// </summary>
     public async Task<bool> CommitNewTreeItemAsync()
     {
         if (_treeInputNode is not { } node || _treeInputParent is not { } parent
@@ -808,7 +716,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     private static readonly char[] TreeInputSeparators = ['/', '\\'];
 
-    /// <summary>Windows で予約されているデバイス名（拡張子を付けても不可）。</summary>
     private static readonly string[] ReservedDeviceNames =
     [
         "CON", "PRN", "AUX", "NUL",
@@ -816,14 +723,12 @@ public partial class MainWindowViewModel : ObservableObject
         "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9",
     ];
 
-    /// <summary>作成先に同じ名前の項目があるか。認証の拒否は「無い」に変えず例外のまま返す。</summary>
     internal static bool NewTreeItemExists(string parentPath, string name)
     {
         var fullPath = Path.Combine([parentPath, .. name.Split(TreeInputSeparators, StringSplitOptions.RemoveEmptyEntries)]);
         return NetworkAuthenticationError.ItemExists(fullPath);
     }
 
-    /// <summary>名前の形式だけの検査（VSCode と同じ観点の空 / 無効文字 / 予約名。ディスクを読まない）。問題なければ null。</summary>
     internal static string? ValidateNewTreeItemFormat(string input)
     {
         var name = input.Trim();
@@ -853,10 +758,6 @@ public partial class MainWindowViewModel : ObservableObject
         return null;
     }
 
-    /// <summary>
-    /// ツリーを再列挙する（「最新の情報に更新」）。展開状態と選択パスは可能な範囲で引き継ぐ。
-    /// ツリーはファイルシステムの監視を持たないため、これが唯一の内容更新経路。
-    /// </summary>
     public Task RefreshSidebarTreeAsync()
     {
         if (SidebarTreeRoots.Count == 0)
@@ -874,10 +775,6 @@ public partial class MainWindowViewModel : ObservableObject
         return _treeRefreshTask;
     }
 
-    /// <summary>
-    /// 1 つのノードを、開いている階層を保って列挙し直す。全体の更新と重ならないよう 1 本ずつ行い、
-    /// 今のツリーにある同じ場所のノードを返す。
-    /// </summary>
     private async Task<Models.FolderTreeNode> ReloadTreeNodeAsync(Models.FolderTreeNode node)
     {
         while (_treeRefreshTask is { IsCompleted: false } running) await running;
@@ -925,9 +822,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>fresh の子を列挙し直し、previous（再列挙前の同じパスのノード）の展開状態を
-    /// 同じパスの新しい子へ引き継ぐ。列挙済みだった子は同様に再帰で列挙し直す。
-    /// 兄弟は、認証を拒否する共有へ同時に試さないよう 1 つずつ処理する。</summary>
     internal static async Task ReloadNodeRecursivelyAsync(
         Models.FolderTreeNode fresh, Models.FolderTreeNode previous)
     {
@@ -977,15 +871,11 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>再列挙の前後でノードを対応付けるキー。マイ コンピュータは Path が空
-    /// （<see cref="FileSystemService.ComputerPath"/>）なので Kind で照合する。
-    /// プレースホルダーや入力行（どちらも Path が空の Folder）は対応付けない。</summary>
     private static string? ReloadKeyOf(Models.FolderTreeNode node)
         => node.Path.Length > 0
             ? node.Path
             : node.Kind == Models.FolderTreeNode.NodeKind.Computer ? "\0computer" : null;
 
-    /// <summary>読み込み済みのノードから path に一致するものを探す（見つからなければ null）。</summary>
     internal static Models.FolderTreeNode? FindLoadedNodeByPath(Models.FolderTreeNode node, string path)
     {
         if (node.Path.Length > 0 && WindowsPathIdentity.Instance.Equals(node.Path, path))
@@ -1004,8 +894,6 @@ public partial class MainWindowViewModel : ObservableObject
         return null;
     }
 
-    /// <summary>ツリーの全ノードを畳む。ルートのデスクトップは VSCode のワークスペースルートに
-    /// 相当するため展開したまま残す（VSCode の「フォルダーを折りたたむ」と同じ見え方）。</summary>
     public void CollapseSidebarTree()
     {
         CancelNewTreeItem();
@@ -1026,7 +914,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>親から先に畳む（行の一覧は部分木を 1 回で外せて、隠れた子孫の変更を処理しない）。</summary>
     private static void CollapseRecursively(Models.FolderTreeNode node)
     {
         node.IsExpanded = false;
@@ -1051,9 +938,6 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.SidebarWidth = value;
     }
 
-    /// <summary>垂直タブバーの幅の下限。ファイル一覧を広く使いたいときのために、
-    /// タブ名がほとんど読めなくなるところまで縮められるようにしてある
-    /// （アイコンと閉じるボタンが並ぶ幅が実質の下限）。</summary>
     public const double MinVerticalTabWidth = 96;
 
     public const double MaxVerticalTabWidth = 420;
@@ -1063,15 +947,10 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.VerticalTabWidth = value;
     }
 
-    /// <summary>タブ 1 行の高さの下限。行の中身（18px の閉じるボタン、14px のピン、12.5px の文字）が
-    /// 潰れずに収まるところまで詰められるようにしてある。</summary>
     public const double MinVerticalTabHeight = 26;
 
-    /// <summary>タブ 1 行の高さの上限。これ以上は 1 画面に並ぶタブが減るだけで実用にならない。</summary>
     public const double MaxVerticalTabHeight = 60;
 
-    /// <summary>設定タブ: タブ 1 行の高さ（厚み）。幅と違ってドラッグでは変えられないので、
-    /// 幅（終了時にまとめて保存）とは別に、変更のたびその場で保存する。</summary>
     public double VerticalTabHeight
     {
         get => _settings.VerticalTabHeight;
@@ -1106,7 +985,6 @@ public partial class MainWindowViewModel : ObservableObject
     [RelayCommand]
     private void TogglePreviewPane() => ShowPreviewPane = !ShowPreviewPane;
 
-    /// <summary>テーマ設定（System / Light / Dark）。設定タブの ComboBox から変更。</summary>
     public string OptTheme
     {
         get => _settings.ThemePreference;
@@ -1136,7 +1014,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: ウィンドウのアクリル（半透明ぼかし）効果（Lhamiel / RealTimeTranslator 同等）。</summary>
     public bool OptUseAcrylicBackground
     {
         get => _settings.UseAcrylicBackground;
@@ -1153,10 +1030,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// 設定タブ: ターミナルを管理者として開く。Kiriha 自身は昇格せず、起動するターミナルだけを
-    /// ShellExecuteEx の "runas" で昇格させる（詳細は <see cref="Services.TerminalLauncher.RunAsAdmin"/>）。
-    /// </summary>
     public bool OptRunTerminalAsAdmin
     {
         get => _settings.RunTerminalAsAdmin;
@@ -1174,7 +1047,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: ギャラリー表示の鮮鋭化（RCAS）。切り替えたら、見ている画像にも即座に反映する。</summary>
     public bool OptSharpenGallery
     {
         get => _settings.SharpenGallery;
@@ -1192,7 +1064,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: 鮮鋭化の強さ（Low / Normal / High）。切り替えたら今の画像へも即座に反映する。</summary>
     public string OptSharpenStrength
     {
         get => _settings.SharpenStrength;
@@ -1210,7 +1081,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: ギャラリーの超解像モデル。</summary>
     public string OptGalleryMlModel
     {
         get => Services.GalleryMlService.NormalizeModel(_settings.GalleryMlModel);
@@ -1226,7 +1096,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: 動画の早送り・巻き戻し 1 回あたりの秒数（コントロールバーのボタンと ← / →）。</summary>
     public double OptVideoSeekSeconds
     {
         get => _settings.VideoSeekSeconds;
@@ -1240,7 +1109,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: Kiriha 内で画像をダブルクリックしたら別ウィンドウのビューアーで開く。</summary>
     public bool OptOpenImagesInGallery
     {
         get => _settings.OpenImagesInGallery;
@@ -1252,7 +1120,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: Kiriha 内で動画をダブルクリックしたら別ウィンドウのビューアーで開く。</summary>
     public bool OptOpenVideosInGallery
     {
         get => _settings.OpenVideosInGallery;
@@ -1264,13 +1131,11 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定文字列から強さへ。未知の値（手書きされた settings.json）は標準に倒す。</summary>
     private static Services.SharpenStrength ParseSharpenStrength(string value)
         => Enum.TryParse<Services.SharpenStrength>(value, ignoreCase: true, out var parsed)
             ? parsed
             : Services.SharpenStrength.Normal;
 
-    /// <summary>設定タブ: タブのダブルクリック動作（None / Pin / Close）。</summary>
     public string OptTabDoubleClickAction
     {
         get => _settings.TabDoubleClickAction;
@@ -1282,7 +1147,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: タブのホイールクリック動作（None / Pin / Close）。</summary>
     public string OptTabMiddleClickAction
     {
         get => _settings.TabMiddleClickAction;
@@ -1294,7 +1158,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: 通常タブを同じパスの固定タブへ統合する。</summary>
     public bool OptAvoidDuplicateTabs
     {
         get => _settings.AvoidDuplicateTabs;
@@ -1306,7 +1169,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: フォルダー背景のダブルクリック動作（None / Up / Refresh）。</summary>
     public string OptBackgroundDoubleClickAction
     {
         get => _settings.BackgroundDoubleClickAction;
@@ -1318,7 +1180,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: フォルダー背景のホイールクリック動作（None / Up / Refresh）。</summary>
     public string OptBackgroundMiddleClickAction
     {
         get => _settings.BackgroundMiddleClickAction;
@@ -1330,7 +1191,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: フォルダーツリーからのドラッグを禁止。</summary>
     public bool OptSidebarTreeDragDisabled
     {
         get => _settings.SidebarTreeDragDisabled;
@@ -1342,7 +1202,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: フォルダーツリーへのドロップを禁止。</summary>
     public bool OptSidebarTreeDropDisabled
     {
         get => _settings.SidebarTreeDropDisabled;
@@ -1356,7 +1215,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     private string? _startupPathInput;
 
-    /// <summary>設定タブ: 起動フォルダー。</summary>
     public string OptStartupPath
     {
         get => _startupPathInput is { } input && input.Trim() == _settings.StartupPath ? input : _settings.StartupPath;
@@ -1369,7 +1227,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: 前回のタブを復元。</summary>
     public bool OptRestoreAllTabs
     {
         get => _settings.RestoreAllTabs;
@@ -1381,7 +1238,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: ウィンドウのサイズと位置を保存して次回復元する。</summary>
     public bool OptRememberWindowBounds
     {
         get => _settings.RememberWindowBounds;
@@ -1393,7 +1249,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: 最小化時にタスクバーではなくタスクトレイに格納する（Discord 相当）。</summary>
     public bool OptMinimizeToTray
     {
         get => _settings.MinimizeToTray;
@@ -1405,7 +1260,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: 起動時にウィンドウを表示せずタスクトレイに格納した状態で開始する（Discord 相当）。</summary>
     public bool OptStartMinimizedToTray
     {
         get => _settings.StartMinimizedToTray;
@@ -1417,7 +1271,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: Windows のスタートアップに登録する（真実の源は HKCU Run キー）。</summary>
     public bool OptRunAtStartup
     {
         get => WindowsIntegrationService.IsStartupEnabled();
@@ -1428,7 +1281,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: エクスプローラーの右クリックメニューに「Kiriha で開く」を追加する（真実の源は HKCU レジストリ）。</summary>
     public bool OptExplorerContextMenu
     {
         get => WindowsIntegrationService.IsExplorerMenuEnabled();
@@ -1439,7 +1291,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: フォルダーとドライブを開く既定アプリを Kiriha にする。</summary>
     public bool OptDefaultFolderApp
     {
         get => WindowsIntegrationService.IsDefaultFolderAppEnabled();
@@ -1455,8 +1306,6 @@ public partial class MainWindowViewModel : ObservableObject
         ? LocalizationService.Text("Text.Settings.DefaultFolderApp.On")
         : LocalizationService.Text("Text.Settings.DefaultFolderApp.Off");
 
-    /// <summary>設定タブ: 設定を既定値に戻す（固定タブとお気に入りは保持）。
-    /// 表示言語も保持する。戻すと画面の言語が切り替わり、利用者が読めなくなることがあるため。</summary>
     [RelayCommand]
     private void ResetSettings()
     {
@@ -1568,7 +1417,6 @@ public partial class MainWindowViewModel : ObservableObject
         _folderViewSettings.Flush();
     }
 
-    /// <summary>設定タブ: ログフォルダーを開く。</summary>
     [RelayCommand]
     private void OpenLogFolder()
     {
@@ -1584,7 +1432,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: クイックアクセスを再読み込み。</summary>
     [RelayCommand]
     private void ReloadSidebar() => RefreshSidebar();
 
@@ -1606,8 +1453,6 @@ public partial class MainWindowViewModel : ObservableObject
         set { Options.ShowCheckBoxes = value; OnPropertyChanged(); }
     }
 
-    /// <summary>設定タブのアイコンセット選択（表示ラベルは XAML 側の ComboBoxItem、
-    /// ここで扱うのは enum 名の文字列。テーマ設定と同じ Tag 方式）。</summary>
     public string? OptIconSet
     {
         get => Options.IconSet.ToString();
@@ -1620,10 +1465,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// 右クリックメニューの実装方式。表示ラベルは XAML 側の ComboBoxItem が持ち、
-    /// ここで扱うのは enum 名の文字列（アイコンセット・テーマ設定と同じ Tag 方式）。
-    /// </summary>
     public string? OptContextMenuStyle
     {
         get => ContextMenuStyle.ToString();
@@ -1638,7 +1479,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>右クリックメニューの実装方式（View が右クリック時に読む）。</summary>
     public ContextMenuStyle ContextMenuStyle { get; private set; } = Models.ContextMenuStyle.Modern;
 
     public string? OptDefaultViewMode
@@ -1674,7 +1514,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>昇順 / 降順。ドロップダウンで扱うため bool ではなく文字列で持つ。</summary>
     public string? OptDefaultSortOrder
     {
         get => _settings.DefaultSortAscending ? "Ascending" : "Descending";
@@ -1689,12 +1528,9 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>フォルダー別表示設定のリセット結果（設定画面に出す一言）。</summary>
     [ObservableProperty]
     private string _folderViewResetMessage = "";
 
-    /// <summary>フォルダーごとに覚えた表示方法・並べ替え・列幅をすべて捨てる。
-    /// 開いているタブにも既定を当て直して、その場で結果が見えるようにする。</summary>
     [RelayCommand]
     private void ResetFolderViewSettings()
     {
@@ -1703,7 +1539,6 @@ public partial class MainWindowViewModel : ObservableObject
         FolderViewResetMessage = LocalizationService.Text("Text.Settings.DefaultView.ResetDone");
     }
 
-    /// <summary>開いているタブの表示方法・並べ替え・列幅を既定に戻す。</summary>
     private void ApplyDefaultFolderViewToTabs()
     {
         foreach (var tab in Tabs.Where(tab => !tab.IsSettingsTab))
@@ -1719,11 +1554,8 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定タブ: 表示言語のドロップダウン項目（対応言語の一覧そのもの）。</summary>
     public IReadOnlyList<Models.Locale> LocaleOptions { get; } = Models.Locale.Supported;
 
-    /// <summary>設定タブ: UI 表示言語。settings.json が空文字（初回インストール直後）のときは
-    /// OS の UI 言語から自動判定した言語が選択済みとして見える。</summary>
     public Models.Locale? OptLocale
     {
         get => Models.Locale.Supported.FirstOrDefault(l => l.Key == LocalizationService.CurrentLocale);
@@ -1750,7 +1582,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     public string VersionText => $"Kiriha {typeof(MainWindowViewModel).Assembly.GetName().Version?.ToString(3) ?? "?"}";
 
-    /// <summary>Chrome の chrome://settings と同じく、設定を専用タブとして開く（既存があれば選択）。</summary>
     [RelayCommand]
     private void OpenSettings()
     {
@@ -1765,14 +1596,11 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedTab = tab;
     }
 
-    /// <summary>設定タブで表示中のカテゴリ（SettingsView の TabControl の並び）。</summary>
     [ObservableProperty]
     private int _settingsCategoryIndex;
 
-    /// <summary>SettingsView の「アプリ情報」の位置。</summary>
     internal const int AboutSettingsCategoryIndex = 7;
 
-    /// <summary>「Kiriha について」: 設定タブを開いて「アプリ情報」を選ぶ。</summary>
     [RelayCommand]
     private void OpenAbout()
     {
@@ -1780,7 +1608,6 @@ public partial class MainWindowViewModel : ObservableObject
         SettingsCategoryIndex = AboutSettingsCategoryIndex;
     }
 
-    /// <summary>Ctrl+Shift+T: 最後に閉じたタブを開き直す（Chrome 互換）。</summary>
     [RelayCommand]
     private void ReopenClosedTab()
     {
@@ -1791,8 +1618,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>Ctrl+Shift+B。左ペインの「お気に入り」表示と、その前に見ていた表示を行き来する
-    /// （旧「お気に入りバーの表示切替」の置き換え。ペイン自体が隠れているときは開く）。</summary>
     [RelayCommand]
     private void ToggleBookmarksPane()
     {
@@ -1800,17 +1625,12 @@ public partial class MainWindowViewModel : ObservableObject
         SidebarMode = IsSidebarBookmarks ? Models.SidebarMode.QuickAccess : Models.SidebarMode.Bookmarks;
     }
 
-    /// <summary>お気に入りへ追加したことが分かるように、左ペインをお気に入り表示にして見せる。</summary>
     public void ShowBookmarksPane()
     {
         ShowSidebar = true;
         SidebarMode = Models.SidebarMode.Bookmarks;
     }
 
-    /// <summary>
-    /// v1.0.71 以前の既定値 100px が保存された「サイズ」列だけを 60px へ移す。
-    /// 既定値以外はユーザーが調整した幅なので変更しない。
-    /// </summary>
     private void MigrateDetailColumnDefaults()
     {
         if (_settings.DetailColumnDefaultsVersion >= CurrentDetailColumnDefaultsVersion)
@@ -1996,7 +1816,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     }
 
-    /// <summary>新しいタブの既定フォルダー（設定 > 起動フォルダー、無効ならユーザーフォルダー）。</summary>
     private string NewTabPath
         => _settings.StartupPath is { Length: > 0 } p
             && WindowsPathIdentity.TryNormalizeShellPath(p, out var normalized)
@@ -2054,8 +1873,6 @@ public partial class MainWindowViewModel : ObservableObject
         return tab;
     }
 
-    /// <summary>設定画面で決めた「フォルダーの既定表示」。表示設定を保存していないフォルダーで使う。
-    /// 列幅は設定画面に項目が無いので、直近の幅（AppSettings の Col*Width）を全体の既定として載せる。</summary>
     private FolderViewSettings CreateDefaultFolderViewSettings(string path)
         => new()
         {
@@ -2089,7 +1906,6 @@ public partial class MainWindowViewModel : ObservableObject
         return tab;
     }
 
-    /// <summary>元に戻す・やり直しでの改名にも、通常の改名と同じ追従をする。</summary>
     private void Tab_RenamedByHistory(string oldPath, string newPath)
     {
         FollowRename(oldPath, newPath);
@@ -2184,7 +2000,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>Chrome と同じく、固定タブは左端の固定ブロックへ移動する。</summary>
     private void ReorderPinned(TabViewModel tab)
     {
         var index = Tabs.IndexOf(tab);
@@ -2200,10 +2015,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>ObservableCollection.Move の通知を ListBox の SelectedItem 双方向バインディングが
-    /// 正しく維持しないことがあり、並べ替えで SelectedTab が null になる。null になると
-    /// SelectedTab を参照する IsVisible バインディングが軒並み既定値（表示）へ戻り、
-    /// タブ一覧とギャラリーの Exif パネルが同時に出るなど表示が壊れるため、移動後に明示的に復元する。</summary>
     private void MoveTabPreservingSelection(int from, int to)
         => MutateTabsPreservingSelection(() => Tabs.Move(from, to));
 
@@ -2231,7 +2042,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>MoveTabPreservingSelection 実行中の印（OnSelectedTabChanged の副作用抑止用）。</summary>
     private bool _isMovingTab;
 
     private void SavePinned()
@@ -2241,7 +2051,6 @@ public partial class MainWindowViewModel : ObservableObject
         SaveSettings();
     }
 
-    /// <summary>移動完了した通常タブと同じ場所の固定タブがあれば、通常タブを閉じて固定タブへ統合する。</summary>
     internal TabViewModel? MergeDuplicateTabIntoPinned(TabViewModel navigatedTab)
     {
         var pinnedTab = FindPinnedDuplicateTab(Tabs, navigatedTab, _settings.AvoidDuplicateTabs);
@@ -2265,7 +2074,6 @@ public partial class MainWindowViewModel : ObservableObject
         return pinnedTab;
     }
 
-    /// <summary>統合先にできる、同じ実パスの固定タブを返す。</summary>
     internal static TabViewModel? FindPinnedDuplicateTab(
         IEnumerable<TabViewModel> tabs,
         TabViewModel navigatedTab,
@@ -2323,8 +2131,9 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool HasNoBookmarks => BookmarkItems.Count == 0;
 
-    /// <summary>settings の Bookmarks から表示用コレクションを再構築する。</summary>
-    public void RefreshBookmarks()
+    internal Action<Action>? RebuildBookmarks { get; set; }
+
+    private void FillBookmarkItems()
     {
         BookmarkItems.Clear();
         foreach (var node in _settings.Bookmarks)
@@ -2333,12 +2142,15 @@ public partial class MainWindowViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(HasNoBookmarks));
+    }
+
+    public void RefreshBookmarks()
+    {
+        if (RebuildBookmarks is { } rebuild) rebuild(FillBookmarkItems);
+        else FillBookmarkItems();
         _ = RefreshBookmarkIconsAsync();
     }
 
-    /// <summary>お気に入りの表示アイコンを、いまのアイコンセット設定で付け直す。
-    /// 実体がフォルダーかファイルかの判定（切断中のネットワークパスでブロックしうる）と
-    /// シェルアイコンの取得はバックグラウンドで行い、結果だけを各ノードへ書き戻す。</summary>
     public async Task RefreshBookmarkIconsAsync()
     {
         ApplyComputerBookmarkIcons(_settings.Bookmarks);
@@ -2378,10 +2190,8 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>連続呼び出し時に古い結果が新しい結果を上書きしないための世代番号。</summary>
     private int _bookmarkIconGeneration;
 
-    /// <summary>お気に入りのうちリンク（パスを持つ項目）だけを、ツリー順に集める。</summary>
     private static void CollectBookmarkLinks(List<BookmarkNode> nodes, List<BookmarkNode> into)
     {
         foreach (var node in nodes)
@@ -2397,10 +2207,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>「PC」（ドライブ一覧）のお気に入り項目へアイコンを付ける。
-    /// <see cref="CollectBookmarkLinks"/> は実体のあるパスだけを集めるため、ここを通さないと
-    /// 既定の 📁 のままになり、ただのフォルダーと見分けが付かなくなる。絵文字はサイドバーの「PC」と同じ。
-    /// アイコンセットが Material / Windows でも実体が無く画像は引けないので、絵文字のまま出す。</summary>
     private static void ApplyComputerBookmarkIcons(List<BookmarkNode> nodes)
     {
         foreach (var node in nodes)
@@ -2416,7 +2222,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>UI スレッド外で実行する部分。パスごとに（絵文字, 画像アイコン, フォルダーか）を返す。</summary>
     private static List<(string? DisplayName, string Icon, Avalonia.Media.IImage? Image, bool IsDirectory)> ResolveBookmarkIcons(
         List<string> paths,
         List<(string? DisplayName, bool IsDirectory)> known,
@@ -2443,8 +2248,6 @@ public partial class MainWindowViewModel : ObservableObject
         return result;
     }
 
-    /// <summary>お気に入りとフォルダーツリーで共通の画像アイコン解決。絵文字セット、または対応する画像が
-    /// 無ければ null。Windows Shell アイコンは呼び出し側が所有し、Material はキャッシュ共有。</summary>
     private static Avalonia.Media.IImage? ResolveIconImage(
         string path,
         string name,
@@ -2460,8 +2263,6 @@ public partial class MainWindowViewModel : ObservableObject
             _ => null,
         };
 
-    /// <summary>共有へ触れる直前に呼ぶ。認証を拒否した共有なら true で、同じ共有の残りは試さない。
-    /// Shell 経由の取得は拒否を控えられないので、項目ごとにここを通す。</summary>
     internal static bool IsShareDenied(string path)
     {
         try
@@ -2494,12 +2295,9 @@ public partial class MainWindowViewModel : ObservableObject
         RefreshBookmarks();
     }
 
-    /// <summary>お気に入りへ追加（parent が null ならルート）。
-    /// 「PC」（ドライブ一覧＝空文字パス）も登録できる。実体が無いだけで移動先としては有効な場所のため。</summary>
     public void AddBookmark(string path, BookmarkNode? parent = null)
         => AddBookmarks([path], parent);
 
-    /// <summary>未登録のパスだけをまとめてお気に入りへ追加し、保存と表示更新を一度に行う。</summary>
     public void AddBookmarks(IReadOnlyList<string> paths, BookmarkNode? parent = null)
     {
         var missing = MissingBookmarkPaths(_settings.Bookmarks, paths);
@@ -2517,7 +2315,6 @@ public partial class MainWindowViewModel : ObservableObject
         SaveBookmarks();
     }
 
-    /// <summary>既存ツリー全体と入力内の重複を除き、追加が必要なパスを入力順で返す。</summary>
     internal static List<string> MissingBookmarkPaths(List<BookmarkNode> existing, IEnumerable<string> paths)
     {
         var missing = new List<string>();
@@ -2551,7 +2348,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>＋ボタンでは一覧の選択を優先し、未選択時だけ現在の場所を登録対象にする。</summary>
     internal static List<string> ResolveBookmarkAddPaths(
         string currentPath,
         IReadOnlyList<FileSystemEntry> selection)
@@ -2559,8 +2355,6 @@ public partial class MainWindowViewModel : ObservableObject
             ? selection.Select(entry => entry.FullPath).ToList()
             : [currentPath];
 
-    /// <summary>お気に入りの新規リンク項目。名前は実体から導く（<see cref="BookmarkNode.DisplayName"/>）ので持たせない。
-    /// 実体を持たない「PC」（Path が空文字）だけは表示名が必要なので Name に入れる。</summary>
     private static BookmarkNode NewBookmark(string path)
         => new()
         {
@@ -2568,23 +2362,12 @@ public partial class MainWindowViewModel : ObservableObject
             Path = path,
         };
 
-    /// <summary>
-    /// ドラッグ＆ドロップで示された位置へお気に入りを挿入する。
-    /// reference が null（項目の無い余白へのドロップ）なら末尾へ足す。
-    /// 既に同じパスが登録されているときは、その項目を指定位置へ移動する
-    /// （追加できずに何も起きないと、ユーザーからは並べ替えに失敗したように見えるため）。
-    /// </summary>
     public void InsertBookmark(string path, BookmarkNode? reference, BookmarkDropMark mark)
     {
         InsertBookmarkCore(_settings.Bookmarks, path, reference, mark);
         SaveBookmarks();
     }
 
-    /// <summary>
-    /// <see cref="InsertBookmark"/> の挿入本体（保存と表示更新はしない）。
-    /// 登録済みならその項目を指定位置へ移動し、未登録なら新規項目を指定位置へ足す。
-    /// 保存を呼び出し側へ任せることで、複数件の挿入でも保存と再構築を 1 回にまとめられる。
-    /// </summary>
     private static void InsertBookmarkCore(
         List<BookmarkNode> bookmarks, string path, BookmarkNode? reference, BookmarkDropMark mark)
     {
@@ -2606,18 +2389,6 @@ public partial class MainWindowViewModel : ObservableObject
         target.Insert(Math.Clamp(index, 0, target.Count), NewBookmark(path));
     }
 
-    /// <summary>
-    /// ドラッグ＆ドロップで示された位置へ複数のお気に入りをまとめて挿入する。
-    /// <para>
-    /// 2 件以上のときは<b>登録済みのパスを飛ばし、不足分だけを足す</b>。A/B/C が登録済みの状態で
-    /// A/B/C/D を落としたら D だけが増える、という動き。まとめて落とすのは「この一式を入れておきたい」
-    /// という操作なので、既にあるものを移動させると並びが崩れるだけで得がない。
-    /// </para>
-    /// <para>
-    /// 1 件だけのときは <see cref="InsertBookmark"/> にそのまま任せる。こちらは登録済みなら
-    /// 指定位置へ移動する（お気に入りペインを並べ替えの受け皿にしている経路なので変えない）。
-    /// </para>
-    /// </summary>
     public void InsertBookmarks(IReadOnlyList<string> paths, BookmarkNode? reference, BookmarkDropMark mark)
     {
         if (paths.Count == 1)
@@ -2632,13 +2403,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>
-    /// <see cref="InsertBookmarks"/>（2 件以上）の挿入本体。保存はしない。
-    /// 登録済みのパスを飛ばし、未登録のものだけを掴んだ順に指定位置へ続けて足す。
-    /// 入力内の重複は、直前の挿入を <see cref="FindBookmarkByPath"/> が拾うので 2 回目以降が飛ばされる。
-    /// テストから直接叩けるよう internal static にしてある。
-    /// </summary>
-    /// <returns>1 件以上挿入したら true（＝保存が必要）。</returns>
     internal static bool InsertMissingBookmarks(
         List<BookmarkNode> bookmarks, IReadOnlyList<string> paths, BookmarkNode? reference, BookmarkDropMark mark)
     {
@@ -2662,7 +2426,6 @@ public partial class MainWindowViewModel : ObservableObject
         return inserted;
     }
 
-    /// <summary>目印の付いた項目から「どのリストの何番目か」を求める。</summary>
     internal static (List<BookmarkNode> Target, int Index) ResolveBookmarkInsertion(
         List<BookmarkNode> bookmarks, BookmarkNode? reference, BookmarkDropMark mark)
     {
@@ -2704,7 +2467,6 @@ public partial class MainWindowViewModel : ObservableObject
         return null;
     }
 
-    /// <summary>お気に入りツリーからそのパスの項目を探す。テストから直接叩けるよう internal にしてある。</summary>
     internal static BookmarkNode? FindBookmarkByPath(List<BookmarkNode> list, string path)
     {
         foreach (var node in list)
@@ -2725,10 +2487,8 @@ public partial class MainWindowViewModel : ObservableObject
         return null;
     }
 
-    /// <summary>登録済みのお気に入りから、そのパスの項目を探す（連続ドロップの基準点に使う）。</summary>
     public BookmarkNode? FindBookmark(string path) => FindBookmarkByPath(_settings.Bookmarks, path);
 
-    /// <summary>ドラッグ終了時に、全項目の挿入位置の目印を消す。</summary>
     public void ClearBookmarkDropMarks() => ClearBookmarkDropMarks(_settings.Bookmarks);
 
     private static void ClearBookmarkDropMarks(List<BookmarkNode> list)
@@ -2743,7 +2503,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>指定の項目だけに目印を付け、他は消す。</summary>
     public void SetBookmarkDropMark(BookmarkNode? node, BookmarkDropMark mark)
     {
         ClearBookmarkDropMarks();
@@ -2759,7 +2518,6 @@ public partial class MainWindowViewModel : ObservableObject
         SaveBookmarks();
     }
 
-    /// <summary>選択した複数のお気に入りをまとめて削除する（保存と再構築は最後に 1 回だけ）。</summary>
     public void RemoveBookmarks(IReadOnlyList<BookmarkNode> nodes)
     {
         if (RemoveBookmarksRecursive(_settings.Bookmarks, nodes))
@@ -2768,9 +2526,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>複数ノードの削除本体。グループフォルダーとその子が同時に選ばれていても、
-    /// 先に親が消えた時点で子の削除は空振りするだけなので順序を気にしなくてよい。
-    /// 1 件でも消えたら true を返す（何も消えなければ保存しない）。</summary>
     internal static bool RemoveBookmarksRecursive(List<BookmarkNode> list, IReadOnlyList<BookmarkNode> nodes)
     {
         var removed = false;
@@ -2792,15 +2547,6 @@ public partial class MainWindowViewModel : ObservableObject
         return list.Any(child => child.Children is not null && RemoveBookmarkRecursive(child.Children, node));
     }
 
-    /// <summary>
-    /// リネームでパスが変わったお気に入りを追従させる。<paramref name="oldPath"/> 自身と、
-    /// その配下を指す登録（親フォルダーをリネームしたとき）の両方を書き換える。
-    /// </summary>
-    /// <remarks>
-    /// お気に入りは名前を持たず実体名を表示する（<see cref="BookmarkNode.DisplayName"/>）ので、
-    /// パスを放置すると表示名が古いまま、しかもリンク切れになる。呼び出し元は
-    /// ファイル一覧とそれ以外の場所の改名が共通で通る <see cref="FollowRename"/>。
-    /// </remarks>
     public void UpdateBookmarkPaths(string oldPath, string newPath)
     {
         if (oldPath.Length == 0 || newPath.Length == 0)
@@ -2814,7 +2560,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>付け替えの本体。テストから直接叩けるよう internal にしてある。</summary>
     internal static bool UpdateBookmarkPaths(List<BookmarkNode> list, string oldPath, string newPath)
     {
         var changed = false;
@@ -2841,7 +2586,6 @@ public partial class MainWindowViewModel : ObservableObject
         return changed;
     }
 
-    /// <summary><paramref name="path"/> が改名した項目かその配下なら、新しい表記へ付け替えたパスを返す。</summary>
     private static string? RebasePath(string path, string oldPath, string newPath)
     {
         if (WindowsPathIdentity.Instance.Equals(path, oldPath))
@@ -2856,7 +2600,6 @@ public partial class MainWindowViewModel : ObservableObject
             : null;
     }
 
-    /// <summary>改名したフォルダーがクイックアクセスの末尾へ移らないよう、保存した並び順のパスを付け替える。</summary>
     private void UpdateQuickAccessOrder(string oldPath, string newPath)
     {
         var changed = false;
@@ -2871,7 +2614,6 @@ public partial class MainWindowViewModel : ObservableObject
         if (changed) SaveSettings();
     }
 
-    /// <summary>アプリ内の改名のあと、元のパスを持つ表示を新しいパスへ追従させる。</summary>
     public void FollowRename(string oldPath, string newPath)
     {
         UpdateBookmarkPaths(oldPath, newPath);
@@ -2910,16 +2652,12 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>Chrome の「名前順で並べ替え / パス名順で並べ替え」（フォルダー優先、ネスト内も再帰的に）。
-    /// <paramref name="ascending"/> が false なら同じ基準の降順。</summary>
     public void SortBookmarks(bool byPath, bool ascending = true)
     {
         _settings.Bookmarks = SortBookmarkList(_settings.Bookmarks, byPath, ascending);
         SaveBookmarks();
     }
 
-    /// <summary>並べ替えの本体。グループフォルダーを先頭に集める規則は昇順・降順で変えない
-    /// （降順で反転させるとフォルダーが下に落ち、ツリーの見え方が別物になるため）。</summary>
     internal static List<BookmarkNode> SortBookmarkList(List<BookmarkNode> list, bool byPath, bool ascending)
     {
         foreach (var folder in list.Where(b => b.Children is not null))
@@ -2936,7 +2674,6 @@ public partial class MainWindowViewModel : ObservableObject
         string Key(BookmarkNode node) => byPath ? node.Path ?? "" : node.DisplayName;
     }
 
-    /// <summary>ウィンドウの位置・サイズ・最大化状態・開いていたタブの保存（終了時に呼ばれる）。</summary>
     public void SaveWindowBounds(
         double width,
         double height,
@@ -2962,8 +2699,6 @@ public partial class MainWindowViewModel : ObservableObject
         SaveOpenTabsAndSettings();
     }
 
-    /// <summary>最小化中に閉じられた場合の保存（Win32 は最小化中の座標をセンチネル値 (-32000,-32000)
-    /// で返すため、位置・サイズは前回保存済みの値を維持し最大化フラグだけ更新する）。</summary>
     public void SaveWindowMaximizedFlag(
         bool maximized,
         (int X, int Y, int Width, int Height)? monitorWorkingArea)
@@ -2990,12 +2725,12 @@ public partial class MainWindowViewModel : ObservableObject
         _settings.WindowMonitorHeight = monitor.Height;
     }
 
-    /// <summary>プロセス終了時に呼ぶ。保留中の記憶を書き切って遅延保存タイマーを止める。</summary>
     public void Shutdown()
     {
         if (_settingsSaveTimer is { IsEnabled: true }) SaveSettings();
         StopMlPreparation();
         GalleryMlService.Enabled = false;
+        _ = GalleryMlService.CancelForShutdown();
         VideoEnhanceService.Shutdown();
         ShutdownRemoteMl();
         LocalizationService.Changed -= OnLocalizationChanged;
@@ -3011,7 +2746,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>設定を今すぐ保存する。全設定をまとめて書くので、保留中の遅延保存は取り消す。</summary>
     private void SaveSettings()
     {
         if (_isResettingSettings) return;
@@ -3019,7 +2753,6 @@ public partial class MainWindowViewModel : ObservableObject
         SettingsService.Save(_settings);
     }
 
-    /// <summary>連続して届く変更を、落ち着いてから 1 回だけ保存する。</summary>
     private void ScheduleSettingsSave()
     {
         if (_isResettingSettings) return;
@@ -3048,13 +2781,11 @@ public partial class MainWindowViewModel : ObservableObject
         SaveSettings();
     }
 
-    /// <summary>前回のウィンドウサイズ（未保存なら null）。</summary>
     public (double Width, double Height)? SavedWindowSize
         => _settings.WindowWidth > 200 && _settings.WindowHeight > 200
             ? (_settings.WindowWidth, _settings.WindowHeight)
             : null;
 
-    /// <summary>前回のウィンドウ位置（未保存なら null）。</summary>
     public (int X, int Y)? SavedWindowPosition
         => _settings.WindowX != int.MinValue && _settings.WindowY != int.MinValue
             ? (_settings.WindowX, _settings.WindowY)
@@ -3062,7 +2793,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     public bool SavedWindowMaximized => _settings.WindowMaximized;
 
-    /// <summary>終了時にウィンドウが表示されていたモニターの作業領域。</summary>
     public (int X, int Y, int Width, int Height)? SavedWindowMonitorWorkingArea
         => _settings.WindowMonitorX != int.MinValue
            && _settings.WindowMonitorY != int.MinValue
@@ -3072,10 +2802,6 @@ public partial class MainWindowViewModel : ObservableObject
                 _settings.WindowMonitorWidth, _settings.WindowMonitorHeight)
             : null;
 
-    /// <summary>
-    /// ビューアーを開くときの保存済み配置。「ウィンドウのサイズと位置を保存する」が OFF なら null
-    /// （既定サイズで中央に開く）。
-    /// </summary>
     internal MediaViewerSavedPlacement? MediaViewerPlacement
         => _settings.RememberWindowBounds
             ? new MediaViewerSavedPlacement(
@@ -3086,10 +2812,6 @@ public partial class MainWindowViewModel : ObservableObject
                 _settings.ViewerWindowMaximized)
             : null;
 
-    /// <summary>
-    /// ビューアーを閉じるときのサイズ・位置・最大化の保存。
-    /// 「ウィンドウのサイズと位置を保存する」が OFF なら何もしない。
-    /// </summary>
     public void SaveMediaViewerBounds(double width, double height, int x, int y, bool maximized)
     {
         if (!_settings.RememberWindowBounds)
@@ -3105,37 +2827,27 @@ public partial class MainWindowViewModel : ObservableObject
         SaveSettings();
     }
 
-    /// <summary>
-    /// ダブルクリックを別ウィンドウのビューアーで受けるか。設定が ON の種類の画像・動画だけ true
-    /// （フォルダーは除く）。Kiriha の中だけの動作で、Windows の関連付けには触らない
-    /// （関連付けを取ると、他のアプリで開きたいファイルまで奪ってしまうため）。
-    /// </summary>
     public bool ShouldOpenInViewer(FileSystemEntry entry)
         => !entry.IsDirectory
            && ((OptOpenImagesInGallery && TabViewModel.IsGalleryImage(entry.FullPath))
                || (OptOpenVideosInGallery && TabViewModel.IsGalleryVideo(entry.FullPath)));
 
-    /// <summary>指定パスを新しいタブで開く（サイドバー / お気に入りの中クリックなど）。</summary>
     public void OpenInNewTab(string path)
     {
         var tab = AddTab(path, pinned: false, openedByUser: true);
         SelectedTab = tab;
     }
 
-    /// <summary>固定タブの階層を維持したまま、移動先を選択状態の通常タブとして開く。</summary>
     private void OpenPinnedNavigationInNewTab(TabNavigationRequest request)
     {
         var tab = AddTab(request.Path, pinned: false, navigationRequest: request, openedByUser: true);
         SelectedTab = tab;
     }
 
-    /// <summary>バックグラウンドの新しいタブで開く（Chrome の中クリックと同じく選択を移さない）。</summary>
     public void OpenInNewTabBackground(string path) => AddTab(path, pinned: false);
 
-    /// <summary>最近閉じたタブの一覧（新しい順、最大 10 件）。</summary>
     public IReadOnlyList<string> ClosedTabPaths => _closedTabPaths.Take(10).ToList();
 
-    /// <summary>「最近閉じたタブ」メニューから特定のパスを開き直す。</summary>
     public void ReopenClosedPath(string path)
     {
         var list = _closedTabPaths.ToList();
@@ -3151,7 +2863,6 @@ public partial class MainWindowViewModel : ObservableObject
         OpenInNewTab(path);
     }
 
-    /// <summary>タブを上下に 1 つ移動する（Ctrl+Shift+PgUp/PgDn）。</summary>
     public void MoveSelectedTab(int direction)
     {
         if (SelectedTab is { } tab)
@@ -3160,7 +2871,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>ウィンドウのアクティブ化で全タブの貼り付け活性を再評価する。</summary>
     public void NotifyClipboardChanged()
     {
         foreach (var tab in Tabs)
@@ -3169,7 +2879,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>「新しいタブを下に開く」。</summary>
     public void NewTabToRight(TabViewModel anchor)
     {
         var tab = AddTab(NewTabPath, pinned: false);
@@ -3178,7 +2887,6 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedTab = tab;
     }
 
-    /// <summary>次 / 前のタブへ切り替える（Ctrl+Tab / Ctrl+Shift+Tab）。</summary>
     public void SelectAdjacentTab(int direction)
     {
         if (Tabs.Count == 0 || SelectedTab is null)
@@ -3190,7 +2898,6 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedTab = Tabs[index];
     }
 
-    /// <summary>タブを複製する。</summary>
     public void DuplicateTab(TabViewModel source)
     {
         if (source.IsSettingsTab)
@@ -3204,7 +2911,6 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedTab = tab;
     }
 
-    /// <summary>下側のタブを閉じる（固定タブは残す）。</summary>
     public void CloseTabsToRight(TabViewModel anchor)
     {
         var index = Tabs.IndexOf(anchor);
@@ -3214,7 +2920,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>他のタブを閉じる（固定タブは残す）。</summary>
     public void CloseOtherTabs(TabViewModel keep)
     {
         foreach (var tab in Tabs.Where(t => t != keep && !t.IsPinned).ToList())
@@ -3225,7 +2930,6 @@ public partial class MainWindowViewModel : ObservableObject
         SelectedTab = keep;
     }
 
-    /// <summary>タブのドラッグ並べ替え（固定 / 非固定の境界を越えない）。</summary>
     public void MoveTab(TabViewModel tab, int targetIndex)
     {
         var from = Tabs.IndexOf(tab);
@@ -3243,8 +2947,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>タブの移動先を、固定 / 非固定の境界を越えない位置へ丸める。動かさないなら -1。
-    /// テストから直接叩けるよう internal static にしてある。</summary>
     internal static int ResolveTabMoveTarget(int from, int targetIndex, int tabCount, int pinnedCount, bool isPinned)
     {
         if (from < 0 || targetIndex < 0 || targetIndex >= tabCount || from == targetIndex)
@@ -3264,8 +2966,6 @@ public partial class MainWindowViewModel : ObservableObject
         return from == targetIndex ? -1 : targetIndex;
     }
 
-    /// <summary>フォルダー群を指定位置へ新しいタブとして開いて選択する（タブバーへのドロップ用）。
-    /// 固定タブブロックより前には挿入しない。</summary>
     public async Task OpenFolderTabsAtAsync(IEnumerable<string> paths, int index)
     {
         var snapshot = paths.ToArray();
@@ -3292,8 +2992,6 @@ public partial class MainWindowViewModel : ObservableObject
             .Distinct(WindowsPathIdentity.Instance)
             .ToList();
 
-    /// <summary>選択したフォルダー群をまとめて末尾のタブとして開く（ファイル一覧の右クリック用）。
-    /// 開いた順に並べ、最後の 1 つを選択状態にする。</summary>
     public void OpenFolderTabs(IEnumerable<string> paths)
     {
         TabViewModel? last = null;
@@ -3308,11 +3006,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>選択したフォルダー群を固定タブとして追加する（ファイル一覧の右クリック用）。
-    /// 固定タブは「そこに常駐させて後から参照する」ための置き場なので、開いても選択は移さない
-    /// （今の作業タブから離れず、複数まとめて固定しても最後の 1 つへ飛ばされない）。
-    /// AddTab の pinned 指定で固定ブロックへの並べ替えがタブごとに走り、固定タブ一覧の保存は
-    /// 最後に 1 回だけ明示的に行う（1 件も追加しなかったときは保存しない）。</summary>
     public void PinFolderTabs(IEnumerable<string> paths)
     {
         var added = false;
@@ -3328,11 +3021,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>Explorer または二重起動から渡されたパスを新しいタブで開く。
-    /// ファイルなら TabViewModel が親フォルダーを開き、その項目を選択する。
-    /// <c>kiriha C:</c> のようなドライブ相対表記は、エクスプローラー同様ドライブ直下として扱う
-    /// （素の <see cref="Path.GetFullPath(string)"/> だとインストール先が開いてしまう。
-    /// <see cref="WindowsPathIdentity.ExpandDriveRelative"/> 参照）。</summary>
     public bool OpenShellPaths(IEnumerable<string> paths)
     {
         var opened = false;
@@ -3367,8 +3055,6 @@ public partial class MainWindowViewModel : ObservableObject
         RefreshSidebar();
     }
 
-    /// <summary>起動・DnD・一括操作のパスを I/O 無しで正規化する。存在確認は各タブの
-    /// NavigateToAsync がバックグラウンドで行い、消失済みなら PC へフォールバックする。</summary>
     private static IEnumerable<string> NormalizeShellPaths(IEnumerable<string> paths)
     {
         foreach (var path in paths)
@@ -3380,7 +3066,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>タブ右クリックに追加した一括管理操作を実行する。</summary>
     public void ExecuteTabManagement(string actionId, TabViewModel anchor)
     {
         if (!Tabs.Contains(anchor)) return;
@@ -3420,21 +3105,18 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>タブ一覧下部の並べ替えボタン用。固定タブ・通常タブそれぞれのブロック内で名前順に並べる。</summary>
     [RelayCommand]
     private void SortTabsByName()
         => ReorderTabs(Tabs.Where(t => !t.IsSettingsTab)
             .OrderBy(t => t.Title, StringComparer.CurrentCultureIgnoreCase)
             .ToList());
 
-    /// <summary>同じくパス順。同じ親フォルダーのタブが隣り合うので、階層で揃えたいときはこちら。</summary>
     [RelayCommand]
     private void SortTabsByPath()
         => ReorderTabs(Tabs.Where(t => !t.IsSettingsTab)
             .OrderBy(t => t.CurrentPath, StringComparer.OrdinalIgnoreCase)
             .ToList());
 
-    /// <summary>並び順の反転。並べ替えた直後に押せば降順になる。</summary>
     [RelayCommand]
     private void ReverseTabOrder()
         => ReorderTabs(Tabs.Where(t => !t.IsSettingsTab).Reverse().ToList());
@@ -3459,14 +3141,8 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>まとめて固定・解除する間は、保存を最後の 1 回にする。</summary>
     private bool _isPinningTabs;
 
-    /// <summary>並べ替えの本体。固定タブと通常タブはそれぞれのブロック内だけで並び替え、
-    /// ブロックの境界（固定タブが必ず上）は動かさない。
-    /// 設定タブは並べ替えの対象外（パスも表示名の意味も他のタブと違う）だが、
-    /// 固定されているなら固定ブロックの末尾に残す。ここを一律で全体の末尾へ送ると、
-    /// 固定した設定タブが並べ替えのたびに固定ブロックから弾き出されてしまう。</summary>
     private void ReorderTabs(IEnumerable<TabViewModel> ordered)
     {
         var orderedList = ordered.ToList();
@@ -3486,12 +3162,9 @@ public partial class MainWindowViewModel : ObservableObject
         SavePinned();
     }
 
-    /// <summary>クイックアクセスのピン留め変更後などに左ペインを再構築する。</summary>
     public void RefreshSidebar()
         => _ = RefreshSidebarAsync();
 
-    /// <summary>クイックアクセス内の現在の表示位置へパスを置き、順序を保存する。
-    /// Windows Shell の反映を待つ間も行が即座に見えるよう、未表示なら仮の行を追加する。</summary>
     public void PlaceQuickAccessPath(string path, int insertionIndex)
     {
         var currentPaths = SidebarItems.OfType<SidebarLink>()
@@ -3534,7 +3207,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     private bool _quickAccessShownIsLive;
 
-    /// <summary>displayed の順を保ち、saved にしかないパスは saved で直前にあったパスの後ろへ残す。</summary>
     internal static List<string> MergeQuickAccessOrder(IReadOnlyList<string> saved, IReadOnlyList<string> displayed)
     {
         var result = displayed.ToList();
@@ -3555,7 +3227,6 @@ public partial class MainWindowViewModel : ObservableObject
         return result;
     }
 
-    /// <summary>ピン留め解除の成功を一覧と保存順へ即座に反映する。</summary>
     public void RemoveQuickAccessPath(string path)
     {
         _settings.QuickAccessOrder.RemoveAll(item => WindowsPathIdentity.Instance.Equals(item, path));
@@ -3576,7 +3247,6 @@ public partial class MainWindowViewModel : ObservableObject
         SidebarItems.Remove(link);
     }
 
-    /// <summary>現在の表示にまだ無いパスだけを、入力順と大小文字を保って返す。</summary>
     public List<string> GetNewQuickAccessPaths(IEnumerable<string> paths)
         => SelectNewQuickAccessPaths(
             SidebarItems.OfType<SidebarLink>()
@@ -3601,7 +3271,6 @@ public partial class MainWindowViewModel : ObservableObject
         return result;
     }
 
-    /// <summary>既存パスの移動と新規パスの挿入を、同じ境界インデックス規則で解決する。</summary>
     internal static List<string> ReorderQuickAccessPaths(
         IReadOnlyList<string> currentPaths,
         string path,
@@ -3623,7 +3292,6 @@ public partial class MainWindowViewModel : ObservableObject
         return result;
     }
 
-    /// <summary>Windows 側の項目集合を保ちつつ、Kiriha で保存したパスだけを保存順へ戻す。</summary>
     internal static List<(string Name, string Path)> OrderQuickAccessFolders(
         IReadOnlyList<(string Name, string Path)> folders,
         IReadOnlyList<string> preferredOrder)
@@ -3658,18 +3326,14 @@ public partial class MainWindowViewModel : ObservableObject
         => Path.GetFileName(path.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar))
             is { Length: > 0 } name ? name : path;
 
-    /// <summary>連続呼び出し時に古い結果が新しい結果を上書きしないための世代番号。</summary>
     private int _sidebarRefreshGeneration;
 
     public Task RefreshSidebarAsync()
         => RefreshSidebarAsync(awaitShell: false);
 
-    /// <summary>Shell verb の反映完了を待ってから再列挙する。期限内に反映されなくても、
-    /// 成功済みの操作結果を一覧から消さないよう期待状態を最終スナップショットへ補う。</summary>
     public Task RefreshSidebarAfterQuickAccessChangeAsync(string path, bool expectedPresent)
         => RefreshSidebarAfterQuickAccessChangeAsync([path], expectedPresent);
 
-    /// <summary>複数選択の Shell verb も全対象が反映されるまで待ち、未反映分をまとめて補正する。</summary>
     public Task RefreshSidebarAfterQuickAccessChangeAsync(
         IEnumerable<string> paths,
         bool expectedPresent)
@@ -3684,10 +3348,8 @@ public partial class MainWindowViewModel : ObservableObject
         return RefreshSidebarAsync(awaitShell: added);
     }
 
-    /// <summary>Shell への反映をまだ確かめていないピン留め・解除。後から始まった再構築にも引き継ぐ。</summary>
     private readonly Dictionary<string, PendingQuickAccess> _pendingQuickAccess = new(WindowsPathIdentity.Instance);
 
-    /// <summary>反映を確かめられないまま補い続ける再構築の回数。</summary>
     private const int PendingQuickAccessLimit = 5;
 
     private sealed class PendingQuickAccess(bool expectedPresent)
@@ -3811,7 +3473,6 @@ public partial class MainWindowViewModel : ObservableObject
         }
     }
 
-    /// <summary>サイドバー項目のパス→画像アイコン対応表を、現在のアイコンセット設定で構築する。</summary>
     internal static Dictionary<string, Avalonia.Media.IImage> BuildSidebarIconImages(
         QuickAccessService.Snapshot quickAccess,
         IReadOnlyList<DriveDisplay> drives,
@@ -3859,8 +3520,6 @@ public partial class MainWindowViewModel : ObservableObject
         return icons;
     }
 
-    /// <summary>左ペインに並べるドライブ情報。DriveInfo へのアクセスは UI スレッドをブロックしうるため
-    /// 必ずバックグラウンドスレッドで生成し、この不変データだけを UI スレッドへ渡す。</summary>
     internal readonly record struct DriveDisplay(string Name, string Path, string Tooltip);
 
     private static List<DriveDisplay> GetDriveDisplays()
@@ -3955,12 +3614,6 @@ public partial class MainWindowViewModel : ObservableObject
 
     private static string IconFor(string path) => IconFor(path, ResolveSpecialFolderIcons());
 
-    /// <summary>
-    /// 特殊フォルダーのパスと絵文字アイコンの対応を、判定順（デスクトップ → ダウンロード → ドキュメント →
-    /// ピクチャ → ミュージック → ビデオ）に並べて返す。<see cref="BuildSidebar"/> では構築 1 回につき 1 度だけ作り、
-    /// クイックアクセスの各行で使い回す（行ごとに <see cref="Environment.GetFolderPath(Environment.SpecialFolder)"/> を
-    /// 最大 6 回呼ばないため）。既知フォルダーは実行中にユーザーが移動し得るので static にはキャッシュしない。
-    /// </summary>
     private static (string Path, string Icon)[] ResolveSpecialFolderIcons()
     {
         static string Known(Environment.SpecialFolder folder)
@@ -3977,7 +3630,6 @@ public partial class MainWindowViewModel : ObservableObject
         ];
     }
 
-    /// <summary>解決済みの特殊フォルダー対応から、先頭一致のアイコンを返す（どれでもなければフォルダー）。</summary>
     private static string IconFor(string path, (string Path, string Icon)[] specialFolders)
     {
         foreach (var (folder, icon) in specialFolders)

@@ -4,12 +4,10 @@ using SharpCompress.Archives.SevenZip;
 
 namespace Kiriha.Services;
 
-/// <summary>動画の高画質化に使う外部ファイル（ffmpeg とモデル）を、固定した URL と SHA-256 で取得する。</summary>
 internal static class VideoEnhanceFiles
 {
     private sealed record Download(string Url, long Size, string Sha256);
 
-    /// <param name="Entry">書庫の中のパス。書庫でなければ null。</param>
     private sealed record Item(string FileName, string Sha256, Download Source, string? Entry = null);
 
     private const string FfmpegFolder = "ffmpeg-9.1-essentials_build/";
@@ -41,10 +39,8 @@ internal static class VideoEnhanceFiles
 
     private static readonly HttpClient Client = new() { Timeout = Timeout.InfiniteTimeSpan };
 
-    /// <summary>取得と検証は同時に 1 件だけ。自分の変換と別の PC から受けた変換が重なると、互いの一時ファイルを消してしまう。</summary>
     private static readonly SemaphoreSlim Gate = new(1, 1);
 
-    /// <summary>テストで取得済みのファイルを使うために差し替える。</summary>
     internal static string? DirectoryOverride { get; set; }
 
     public static string Directory => DirectoryOverride ?? Path.Combine(AppStoragePaths.Directory, "video-enhance");
@@ -57,11 +53,9 @@ internal static class VideoEnhanceFiles
 
     private static string PathOf(Item item) => Path.Combine(Directory, item.FileName);
 
-    /// <summary>足りないファイルの取得に要る通信量。0 なら取得は要らない。</summary>
     public static long MissingDownloadBytes()
         => All.Where(item => !File.Exists(PathOf(item))).Select(item => item.Source).Distinct().Sum(source => source.Size);
 
-    /// <summary>全ファイルのハッシュを確かめ、無いものと壊れたものを取得し直す。</summary>
     public static async Task EnsureAsync(IProgress<double>? progress, CancellationToken cancellationToken)
     {
         await Gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -129,7 +123,6 @@ internal static class VideoEnhanceFiles
             throw Invalid($"取得したファイルのハッシュが一致しません: {source.Url}");
     }
 
-    /// <summary>検証済みの取得物から 1 つを取り出し、中身のハッシュも確かめてから正式な名前にする。</summary>
     private static async Task InstallAsync(string archive, Item item, CancellationToken cancellationToken)
     {
         var temporary = Path.Combine(Directory, $".install-{Guid.NewGuid():N}.tmp");

@@ -3,45 +3,17 @@ using Microsoft.Win32.SafeHandles;
 
 namespace Kiriha.Services;
 
-/// <summary>完全削除で消せなかった項目 1 件。<paramref name="Win32Error"/> は Win32 エラー番号。</summary>
 internal readonly record struct ExtendedDeleteFailure(string Path, int Win32Error);
 
-/// <summary>完全削除の結果。<see cref="Failures"/> が空なら、渡した対象は全て消えている。</summary>
 internal sealed record ExtendedDeleteResult(IReadOnlyList<ExtendedDeleteFailure> Failures)
 {
     public bool IsSuccess => Failures.Count == 0;
 }
 
-/// <summary>事前の列挙の結果。<paramref name="Paths"/> は葉の名前が NUL の項目のパス。
-/// <paramref name="LimitReached"/> が true なら、上限で打ち切ったので、それより先の NUL は含まれない。</summary>
 internal sealed record NulScanResult(IReadOnlyList<string> Paths, bool LimitReached);
 
-/// <summary>NUL のディレクトリの数（<paramref name="Directories"/>）と、その中身の件数（<paramref name="Items"/>）。
-/// <paramref name="LimitReached"/> が true なら、件数は上限までで、実際はそれ以上ある。</summary>
 internal sealed record NulContents(int Directories, int Items, bool LimitReached);
 
-/// <summary>
-/// Shell（IFileOperation）で消せなかった項目を、<c>\\?\</c> 接頭辞付きの Win32 API で完全に削除する。
-/// 葉の名前が NUL の項目（Shell は削除できない。AUX・CON などは Shell でも消える）や 260 文字を超えるパスは、
-/// Shell を通る正規化では扱えないが、<c>\\?\</c> では通常の名前として扱える。ごみ箱へは送らないので元に戻せない。
-/// 安全規則:
-/// <list type="bullet">
-/// <item>再解析点（Junction・シンボリックリンク・マウントポイント）の中へは入らない。リンク自体だけを消す。
-/// 判定は列挙時の属性ではなく、<c>FILE_FLAG_OPEN_REPARSE_POINT</c> で開いたハンドルの属性で行う。
-/// 展開するディレクトリは、中身を処理し終えるまで <c>FILE_SHARE_DELETE</c> なしで開いたままにし、
-/// 判定の後に Junction へ差し替えられないようにする。</item>
-/// <item>削除はハンドル基準（<c>FileDispositionInfoEx</c>、POSIX_SEMANTICS | IGNORE_READONLY_ATTRIBUTE）で行う。
-/// 通常の流れでは ReadOnly 属性を触らないので、木の外にあるハードリンクの属性も変わらない
-/// （POSIX 削除が使えない環境の代わりの処理だけが属性を外し、リンク数が 2 以上なら外さず失敗にする）。</item>
-/// <item>ドライブのルート、Windows・System・Program Files・ProgramData の自身と配下、
-/// ユーザープロファイルとその親（<c>C:\Users</c> など）は拒否する（プロファイルの配下は拒否しない）。
-/// 判定は渡されたパスと、ハンドルから求めた実パス（8.3 短縮名・Junction・subst を解決した形）の両方で行い、
-/// 実パスを求められなければ拒否する。</item>
-/// <item>失敗した項目は集めて返し、消せる分は続ける。例外は外へ出さない。</item>
-/// </list>
-/// 残る競合: 対象の親（渡されたパスの途中）の差し替えは、OS が途中の Junction を辿るため防げない
-/// （対象の中のディレクトリは、上記のとおり保持したハンドルで差し替えを防ぐ）。
-/// </summary>
 internal static partial class ExtendedPathDeleter
 {
     private const uint InvalidFileAttributes = 0xFFFFFFFF;
@@ -55,7 +27,6 @@ internal static partial class ExtendedPathDeleter
     private const int ErrorPathNotFound = 3;
     private const int ErrorAccessDenied = 5;
 
-    /// <summary>保護された場所を拒否したときに失敗として返すエラー番号（<see cref="DeleteAll"/> と同じ）。</summary>
     internal const int ProtectedErrorCode = ErrorAccessDenied;
     private const int ErrorNotSupported = 50;
     private const int ErrorInvalidParameter = 87;
@@ -89,8 +60,6 @@ internal static partial class ExtendedPathDeleter
     private const string ExtendedPrefix = @"\\?\";
     private const string ExtendedUncPrefix = @"\\?\UNC\";
 
-    /// <summary>パスを <c>\\?\</c> 形式へ直す（<see cref="NormalizeFullPath"/> で正規化してから接頭辞を付ける）。
-    /// 認識できない形のときは null。</summary>
     internal static string? ToExtendedPath(string path)
     {
         var full = NormalizeFullPath(path);
@@ -104,13 +73,6 @@ internal static partial class ExtendedPathDeleter
             : ExtendedPrefix + full;
     }
 
-    /// <summary>
-    /// 完全パス（<c>C:\a\b</c> / <c>\\server\share\a</c>、<c>\\?\C:\…</c> / <c>\\?\UNC\…</c> も可）を、区切りを <c>\</c> に揃え、
-    /// <c>.</c> / <c>..</c> と末尾の区切りを解決した形にする（ルートの区切りだけ残す）。
-    /// <see cref="Path.GetFullPath(string)"/> は最後の名前が NUL などの予約名だと別の名前空間へ変換し得るため、
-    /// 文字列として自前で正規化する。認識できない形（相対パス、<c>C:foo</c>・<c>C:</c>、<c>\\.\…</c>、
-    /// <c>\\?\Volume{GUID}\…</c>、<c>\\?\GLOBALROOT\…</c>）は null を返し、呼び出し側は拒否する。
-    /// </summary>
     internal static string? NormalizeFullPath(string path)
     {
         var text = path.Replace('/', '\\');
@@ -181,10 +143,6 @@ internal static partial class ExtendedPathDeleter
     private static bool IsDriveAbsolute(string text)
         => text.Length >= 3 && char.IsAsciiLetter(text[0]) && text[1] == ':' && text[2] == '\\';
 
-    /// <summary>項目が存在するか。名前が NUL でも <c>\\?\</c> で確認する。
-    /// 「無い」と確認できたとき（ERROR_FILE_NOT_FOUND / ERROR_PATH_NOT_FOUND）だけ false。
-    /// アクセス拒否など確認できない場合や、認識できないパスは、消えたと見なさず true を返す。
-    /// リンク切れのリンクも存在する扱い。</summary>
     internal static bool Exists(string path)
     {
         try
@@ -207,8 +165,6 @@ internal static partial class ExtendedPathDeleter
         }
     }
 
-    /// <summary>完全削除を拒否する場所か（ドライブのルート、Windows・System・Program Files・ProgramData の自身と配下、
-    /// ユーザープロファイルとその親）。認識できないパスや判定で例外が出たものは拒否側に倒す。</summary>
     internal static bool IsProtected(string path)
     {
         try
@@ -221,12 +177,6 @@ internal static partial class ExtendedPathDeleter
         }
     }
 
-    /// <summary>
-    /// <paramref name="criticalFolders"/>（重要な場所）と <paramref name="protectedTrees"/>（配下ごと拒否する場所）に対する判定。
-    /// ルート、Windows フォルダー配下、<paramref name="protectedTrees"/> の自身・配下、
-    /// <paramref name="criticalFolders"/> の自身とそれを含む親（例: <c>C:\Users</c>）を拒否する。
-    /// 認識できない形のパスは拒否する。
-    /// </summary>
     internal static bool IsProtected(
         string path,
         IReadOnlyList<string> criticalFolders,
@@ -267,7 +217,6 @@ internal static partial class ExtendedPathDeleter
         return false;
     }
 
-    /// <summary>配下ごと拒否する場所（ユーザープロファイルは配下に利用者のファイルがあるので含めない）。</summary>
     internal static List<string> ProtectedTrees()
     {
         var folders = new List<string>();
@@ -290,14 +239,6 @@ internal static partial class ExtendedPathDeleter
         return folders;
     }
 
-    /// <summary>
-    /// 対象それぞれについて、<c>\\?\</c> の列挙で葉の名前が NUL の項目のパスをすべて集める（Shell に渡す前の事前の列挙）。
-    /// 対象自身が NUL ならそれも含める。NUL の項目の中へは入らない（消すときにまとめて消える）。
-    /// 再解析点の中へは入らない。列挙中のアクセス拒否などは飛ばす。
-    /// 上限（<paramref name="limit"/> 件）は全対象で共有する残り件数で、<see cref="ListChildren"/> にも渡し、
-    /// 上限に達したらその場で打ち切る（直下に大量の項目があるディレクトリでも全件を読み込まない）。
-    /// 打ち切った場合は <see cref="NulScanResult.LimitReached"/> が true（それより先の NUL は見つからない）。
-    /// </summary>
     internal static NulScanResult FindNulLeaves(IReadOnlyList<string> targets, int limit = NulScanLimit)
     {
         var found = new List<string>();
@@ -317,7 +258,6 @@ internal static partial class ExtendedPathDeleter
         return new NulScanResult(found.Distinct(StringComparer.OrdinalIgnoreCase).ToList(), limitReached);
     }
 
-    /// <summary><see cref="FindNulLeaves"/> が調べる項目数の上限（全対象で共有）。</summary>
     internal const int NulScanLimit = 10000;
 
     private static void ScanTargetForNul(string target, List<string> found, ref int remaining, ref bool limitReached)
@@ -372,7 +312,6 @@ internal static partial class ExtendedPathDeleter
         }
     }
 
-    /// <summary>再解析点でないディレクトリか（中へ入ってよいか）。</summary>
     private static bool IsPlainDirectory(string extendedPath)
     {
         var attributes = GetFileAttributesW(extendedPath);
@@ -381,15 +320,8 @@ internal static partial class ExtendedPathDeleter
             && (attributes & AttributeReparsePoint) == 0;
     }
 
-    /// <summary><see cref="CountNulContents"/> が数える項目数の上限（全対象で共有）。</summary>
     internal const int ContentsCountLimit = 10000;
 
-    /// <summary>
-    /// NUL の項目の完全削除の確認に出す、NUL のディレクトリの数と、その中身（配下の全項目）の件数。
-    /// <see cref="DeleteAll"/> と同じく再解析点の中へは入らない（リンク自身は 1 件と数える）。
-    /// 件数は <paramref name="limit"/> までで、超える分があれば <see cref="NulContents.LimitReached"/> が true。
-    /// 列挙できない項目は飛ばす。
-    /// </summary>
     internal static NulContents CountNulContents(IReadOnlyList<string> nulPaths, int limit = ContentsCountLimit)
     {
         var directories = 0;
@@ -427,7 +359,6 @@ internal static partial class ExtendedPathDeleter
         return new NulContents(directories, limit - remaining, limitReached);
     }
 
-    /// <summary>自身とその親を拒否する場所（<see cref="ProtectedTrees"/> とユーザープロファイル）。</summary>
     internal static List<string> CriticalFolders()
     {
         var folders = ProtectedTrees();
@@ -440,12 +371,6 @@ internal static partial class ExtendedPathDeleter
         return folders;
     }
 
-    /// <summary>
-    /// 対象を再帰的に完全削除する。再解析点は中へ入らずリンクだけを消す。
-    /// 失敗した項目はパスと Win32 エラーを <see cref="ExtendedDeleteResult.Failures"/> へ集め、消せる分は続ける。
-    /// <paramref name="isProtected"/>（テスト用の差し替え口。既定は <see cref="IsProtected(string)"/>）は、
-    /// 渡されたパスとハンドルから求めた実パスの両方に適用し、どちらかが当たれば拒否する。
-    /// </summary>
     internal static ExtendedDeleteResult DeleteAll(
         IReadOnlyList<string> paths,
         Func<string, bool>? isProtected = null,
@@ -468,8 +393,6 @@ internal static partial class ExtendedPathDeleter
         return new ExtendedDeleteResult(failures);
     }
 
-    /// <summary>1 回の削除の設定。<paramref name="ForceClassicDisposition"/> は、POSIX 削除が使えない環境の
-    /// 代わりの処理をテストで通すための指定。</summary>
     private sealed record DeleteContext(Func<string, bool> Guard, bool ForceClassicDisposition);
 
     private static void DeleteOne(string path, DeleteContext context, List<ExtendedDeleteFailure> failures)
@@ -489,8 +412,6 @@ internal static partial class ExtendedPathDeleter
         DeleteTree(extended, path, context, failures);
     }
 
-    /// <summary>開いたハンドルから実パス（<c>\\?\</c> 付き）を求める。リンクは辿らず、リンク自身の位置を返す。
-    /// 求められなければ null を返し、<paramref name="error"/> に Win32 エラーを入れる（0 は原因不明）。</summary>
     private static unsafe string? FinalPath(SafeFileHandle handle, out int error)
     {
         var buffer = new char[1024];
@@ -521,29 +442,23 @@ internal static partial class ExtendedPathDeleter
         return null;
     }
 
-    /// <summary>木の 1 項目。展開済みのディレクトリは、中身を処理し終えるまで <see cref="Handle"/> を開いたまま持つ。</summary>
     private sealed class Entry(string path, uint hint, bool isRoot = false)
     {
         public string Path { get; } = path;
 
-        /// <summary>列挙時の属性（ハンドルを開く共有モードを選ぶ手掛かりだけに使い、判定には使わない）。</summary>
         public uint Hint { get; } = hint;
 
-        /// <summary>対象の根か。根のハンドルから求めた実パスで保護の判定をする。</summary>
         public bool IsRoot { get; } = isRoot;
 
         public SafeFileHandle? Handle { get; set; }
 
-        /// <summary><see cref="Open"/> が返した、ハンドルの属性（再解析点・読み取り専用の判定に使う）。</summary>
         public uint Attributes { get; set; }
 
-        /// <summary><see cref="Open"/> が返した、ハンドルが DELETE 付きで開けたか。</summary>
         public bool HasDelete { get; set; }
 
         public bool Expanded { get; set; }
     }
 
-    /// <summary>1 つの対象の木を、明示的なスタックで後順に消す（深い木でもスタックを使い切らない）。</summary>
     private static void DeleteTree(string rootExtended, string rootDisplay, DeleteContext context, List<ExtendedDeleteFailure> failures)
     {
         var baseline = failures.Count;
@@ -625,8 +540,6 @@ internal static partial class ExtendedPathDeleter
         }
     }
 
-    /// <summary>対象の根のハンドルから実パスを求めて保護の判定をする。実パスを求められなければ、
-    /// 「既に無い」とは区別して失敗として記録し、拒否側に倒す（ハンドルは既に開けているので、無いことはあり得ない）。</summary>
     private static bool IsRootAllowed(
         SafeFileHandle handle,
         string rootDisplay,
@@ -649,14 +562,6 @@ internal static partial class ExtendedPathDeleter
         return true;
     }
 
-    /// <summary>
-    /// 項目を再解析点のまま（<c>FILE_FLAG_OPEN_REPARSE_POINT</c>）開き、ハンドルの属性を返す。
-    /// 展開するディレクトリ（列挙時の手掛かりがディレクトリ）は <c>FILE_SHARE_DELETE</c> なしで開き、
-    /// 差し替えを防ぐ。手掛かりと実際が食い違ったときは、共有モードを変えて 1 回だけ開き直す。
-    /// 読み取り専用のファイルで DELETE 付きで開けないときだけ、DELETE なし・FILE_WRITE_ATTRIBUTES 付きで開き
-    /// （hasDelete = false）、属性を外してパス基準で消す代わりの処理にフォールバックする。
-    /// 通常の（POSIX 削除を使う）流れは FILE_WRITE_ATTRIBUTES を要求しない。
-    /// </summary>
     private static bool Open(
         string path,
         uint hint,
@@ -732,8 +637,6 @@ internal static partial class ExtendedPathDeleter
         return false;
     }
 
-    /// <summary>開いたハンドルの項目（ファイル・リンク・空にしたディレクトリ）を消す。
-    /// ディレクトリのリンク（Junction 等）もリンク自身だけが消える。</summary>
     private static void RemoveOpened(
         string path,
         SafeFileHandle handle,
@@ -794,8 +697,6 @@ internal static partial class ExtendedPathDeleter
         failures.Add(new ExtendedDeleteFailure(DisplayPath(path), error));
     }
 
-    /// <summary>ハンドル基準で削除する。POSIX 意味論と読み取り専用の無視を使い、
-    /// 使えない環境（ERROR_INVALID_PARAMETER など）では従来の削除指定にフォールバックする。</summary>
     private static bool DeleteByHandle(SafeFileHandle handle, bool forceClassic, out int error)
     {
         if (!forceClassic)
@@ -828,12 +729,6 @@ internal static partial class ExtendedPathDeleter
         return false;
     }
 
-    /// <summary>
-    /// POSIX 削除が使えない環境の代わりの処理。読み取り専用の属性を外して従来の削除指定で消し、失敗したら属性を戻す。
-    /// 属性は同じ実体を指す他のハードリンクの名前にも及ぶので、リンク数が 2 以上なら属性を外さず失敗として返す。
-    /// 属性の書き込みには FILE_WRITE_ATTRIBUTES が要るが、通常の流れでは要求しないため、この処理のときだけ
-    /// 開いたハンドルから開き直す（<c>ReOpenFile</c>。パスを引き直さないので、別の実体にはならない）。
-    /// </summary>
     private static int DeleteAfterClearingReadOnly(SafeFileHandle handle, uint attributes)
     {
         if (HasOtherLinks(handle))
@@ -864,7 +759,6 @@ internal static partial class ExtendedPathDeleter
         return error;
     }
 
-    /// <summary>同じ実体を指すハードリンクが 2 つ以上あるか。調べられないときも、安全側に true を返す。</summary>
     private static bool HasOtherLinks(SafeFileHandle handle)
         => !GetStandardInfo(handle, FileStandardInfoClass, out var info, (uint)Marshal.SizeOf<FileStandardInfo>())
             || info.NumberOfLinks >= 2;
@@ -882,10 +776,6 @@ internal static partial class ExtendedPathDeleter
                 ? extendedPath[ExtendedPrefix.Length..]
                 : extendedPath;
 
-    /// <summary>直下の項目を列挙する（. と .. は除く）。削除では、列挙の後に削除するため全て読み切る。
-    /// <paramref name="limit"/> 件を読んだ後にまだ項目があれば、残りを読まずに打ち切る（事前の列挙の上限。削除では指定しない）。
-    /// <paramref name="truncated"/> は、実際に読み残しがあって打ち切ったときだけ true
-    /// （ちょうど <paramref name="limit"/> 件で読み終えたときは false）。</summary>
     private static unsafe List<Entry> ListChildren(
         string directory,
         List<ExtendedDeleteFailure> failures,

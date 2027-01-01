@@ -5,7 +5,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>開いたドロップダウンへのキーを、ウィンドウのショートカット（削除など）が横取りしないための判定。</summary>
 public class OpenDropDownKeysTests
 {
     [Fact]
@@ -28,8 +27,6 @@ public class OpenDropDownKeysTests
         Assert.False(MediaViewerWindow.IsForOpenDropDown(new Button(), null));
     }
 
-    /// <summary>項目の論理上の親だけをつなぐ。<c>Items</c> への追加は UI スレッドを要求し、
-    /// Headless の無いテストでは実行順で失敗するため。</summary>
     private static (ComboBox Combo, ComboBoxItem Item) ComboWithItem()
     {
         var combo = new ComboBox();

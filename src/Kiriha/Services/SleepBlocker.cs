@@ -2,14 +2,12 @@ using System.Runtime.InteropServices;
 
 namespace Kiriha.Services;
 
-/// <summary>破棄するまで、操作が無いことによる PC のスリープを防ぐ。</summary>
 internal sealed partial class SleepBlocker : IDisposable
 {
     private const int DisplayRequired = 0;
     private const int SystemRequired = 1;
     private nint _request;
 
-    /// <param name="display">画面の消灯も防ぐか。</param>
     public SleepBlocker(string reason, bool display = false)
     {
         var text = Marshal.StringToHGlobalUni(reason);
@@ -39,7 +37,6 @@ internal sealed partial class SleepBlocker : IDisposable
         if (request != 0) CloseHandle(request);
     }
 
-    /// <summary>REASON_CONTEXT。後半は共用体の残り（詳細な理由を渡すときだけ使う）。</summary>
     [StructLayout(LayoutKind.Sequential)]
     private struct ReasonContext
     {

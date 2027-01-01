@@ -4,29 +4,11 @@ using Avalonia.VisualTree;
 
 namespace Kiriha.Controls;
 
-/// <summary>
-/// アドレスバーのパンくずを横一列に並べ、幅が足りないときは<b>先頭側（浅い階層）から畳む</b>パネル。
-///
-/// 以前は横スクロールビューに左詰めで並べていたため、パスが長くなると末尾＝いま開いている
-/// フォルダー側が右へはみ出して押せなくなっていた（スクロールバーも Hidden なので、
-/// はみ出していること自体が画面から分からなかった）。エクスプローラーと同じく、
-/// 削るのは浅い側にして現在フォルダーは必ず残す。
-///
-/// 畳んだ数は先祖の <see cref="ItemsControl"/> へ添付プロパティで載せる。パネルは
-/// <c>ItemsPanelTemplate</c> の中にいて独自の名前スコープを持つため、XAML から直接
-/// 名前で参照できない。ItemsControl 側に載せておけば、兄弟の「畳んだ分を開く」ボタンが
-/// <c>{Binding #Crumbs.(c:BreadcrumbPanel.HasOverflow)}</c> で拾える。
-///
-/// 幅の再計算が振動しないのは、ボタンが出ると使える幅が減る方向にしか動かないため。
-/// ボタンを出した状態（＝狭いほう）で収まるなら、ボタンを消して広くなっても必ず収まる。
-/// </summary>
 public sealed class BreadcrumbPanel : Panel
 {
-    /// <summary>畳まれたパンくずがあるか（「畳んだ分を開く」ボタンの表示切り替え用）。</summary>
     public static readonly AttachedProperty<bool> HasOverflowProperty =
         AvaloniaProperty.RegisterAttached<BreadcrumbPanel, Control, bool>("HasOverflow");
 
-    /// <summary>畳まれた個数。先頭からこの数だけが隠れている。</summary>
     public static readonly AttachedProperty<int> OverflowCountProperty =
         AvaloniaProperty.RegisterAttached<BreadcrumbPanel, Control, int>("OverflowCount");
 
@@ -38,7 +20,6 @@ public sealed class BreadcrumbPanel : Panel
 
     public static void SetOverflowCount(Control element, int value) => element.SetValue(OverflowCountProperty, value);
 
-    /// <summary>最初に表示するパンくずの位置。これより前は畳む。</summary>
     private int _firstVisible;
 
     public BreadcrumbPanel()
@@ -108,7 +89,6 @@ public sealed class BreadcrumbPanel : Panel
         return finalSize;
     }
 
-    /// <summary>畳んだ個数を先祖の ItemsControl へ載せる（値が変わったときだけ書く）。</summary>
     private void PublishOverflow(int count)
     {
         if (this.FindAncestorOfType<ItemsControl>() is not { } owner)

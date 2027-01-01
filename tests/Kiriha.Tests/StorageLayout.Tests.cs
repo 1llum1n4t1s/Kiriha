@@ -149,4 +149,38 @@ public sealed class StorageLayoutTests
         using var temp = new TempDirectory();
         Assert.Null(Record.Exception(() => StorageLayout.EnsureSafePath(Path.Combine(temp.Root, "missing", "child"))));
     }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public void 移行済みの保全先があればアプリの場所だけで旧配置とみなさない(bool migrated, bool expected)
+    {
+        using var temp = new TempDirectory();
+        Directory.CreateDirectory(StorageLayout.App(temp.Root));
+        if (migrated) Directory.CreateDirectory(Path.Combine(StorageLayout.Root(temp.Root), "SetupData"));
+        Assert.Equal(expected, StorageLayout.UsesLegacyStorage(temp.Root));
+    }
+
+    [Fact]
+    public void 新旧の保全先が並ぶ状態では旧配置のまま起動しSetupと自動移行は何も変えずに止まる()
+    {
+        using var temp = new TempDirectory();
+        var app = StorageLayout.App(temp.Root);
+        var nested = Directory.CreateDirectory(Path.Combine(StorageLayout.Root(temp.Root), "SetupData")).FullName;
+        var flat = Directory.CreateDirectory(Path.Combine(temp.Root, "Kiriha.SetupData")).FullName;
+        var data = Directory.CreateDirectory(Path.Combine(temp.Root, "Kiriha.UserData")).FullName;
+        Directory.CreateDirectory(app);
+        File.WriteAllText(Path.Combine(app, "Update.exe"), "");
+        File.WriteAllText(Path.Combine(data, "settings.json"), "current");
+
+        SetupUserDataBackup.Initialize(temp.Root);
+        Assert.Equal(data, StorageLayout.Data(temp.Root));
+        Assert.False(AutomaticStorageMigration.IsRequired(temp.Root, Path.Combine(app, "current", "Kiriha.exe")));
+        Assert.Throws<IOException>(() => SetupUserDataBackup.Prepare(temp.Root));
+
+        Assert.Equal("current", File.ReadAllText(Path.Combine(data, "settings.json")));
+        Assert.Empty(Directory.GetFiles(nested));
+        Assert.DoesNotContain(Directory.GetFiles(flat), path => path.EndsWith("pending.txt", StringComparison.Ordinal));
+        Assert.True(StorageLayout.UsesLegacyStorage(temp.Root));
+    }
 }

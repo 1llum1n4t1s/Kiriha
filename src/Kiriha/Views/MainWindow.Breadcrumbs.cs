@@ -12,15 +12,10 @@ using Kiriha.ViewModels;
 
 namespace Kiriha.Views;
 
-/// <summary>アドレスバーのパンくずから開くドロップダウン（「›」のサブフォルダーと「…」の上位フォルダー）。
-/// 挙動はエクスプローラーに合わせる。</summary>
 public partial class MainWindow
 {
-    /// <summary>ドロップダウンに並べる上限。メニューは仮想化されないため、WinSxS のような
-    /// 数万件のフォルダーで画面が固まらないように止める。</summary>
     private const int MaxCrumbMenuItems = 1000;
 
-    /// <summary>ドロップダウンを閉じた押下が、そのまま同じボタンのクリックとして届くまでの猶予。</summary>
     private const long CrumbReopenGuardMs = 500;
 
     private MenuFlyout? _crumbFlyout;
@@ -28,13 +23,11 @@ public partial class MainWindow
     private Button? _crumbClosedOwner;
     private long _crumbClosedAt;
 
-    /// <summary>ドロップダウンを開く要求の世代。列挙を待つ間に別の「›」が押されたら古い結果を捨てる。</summary>
     private int _crumbMenuRequest;
 
     private static Button? FindBreadcrumbButton(Visual? source)
         => source?.FindAncestorOfType<Button>(true) is { DataContext: BreadcrumbSegment } button ? button : null;
 
-    /// <summary>「›」「…」のクリック。開いているボタンをもう一度押したときは閉じるだけにする。</summary>
     private void CrumbMenu_Click(object? sender, RoutedEventArgs e)
     {
         if (sender is not Button button)
@@ -58,7 +51,6 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>ドロップダウンを開いたまま隣の「›」へ移ると、そちらのドロップダウンに切り替える。</summary>
     private void CrumbMenu_PointerEntered(object? sender, PointerEventArgs e)
     {
         if (sender is Button button && _crumbFlyout is not null && !ReferenceEquals(_crumbFlyoutOwner, button))
@@ -75,7 +67,6 @@ public partial class MainWindow
         flyout?.Hide();
     }
 
-    /// <param name="automatic">ポインター移動で開いたか。直前に認証を拒否された共有へは試し直さない。</param>
     private async Task OpenCrumbMenuAsync(Button button, bool automatic)
     {
         var request = ++_crumbMenuRequest;
@@ -133,13 +124,6 @@ public partial class MainWindow
         items.FirstOrDefault(item => item.Classes.Contains("current"))?.BringIntoView();
     }
 
-    /// <summary>
-    /// 幅に収まらず畳まれた上位フォルダーを、近い階層から順に並べる。
-    ///
-    /// 畳んだ個数は <see cref="BreadcrumbPanel"/> が兄弟の ItemsControl へ添付プロパティで
-    /// 載せている。ここはアドレスバー（＝タブごとの DataTemplate の中）なので、コードから
-    /// x:Name で ItemsControl を引けない。同じ Grid の子から型で拾う。
-    /// </summary>
     private static List<MenuItem> BuildOverflowItems(TabViewModel tab, Button button)
     {
         if ((button.Parent as Grid)?.Children.OfType<ItemsControl>().FirstOrDefault() is not { } crumbs)
@@ -155,8 +139,6 @@ public partial class MainWindow
             .ToList();
     }
 
-    /// <summary>指定した階層のサブフォルダーを、一覧と同じ表示条件・名前順で並べる。
-    /// いま通っている階層は太字にする。</summary>
     private async Task<IReadOnlyList<MenuItem>> BuildSubfolderItemsAsync(
         TabViewModel tab, BreadcrumbSegment segment, bool automatic)
     {
@@ -197,7 +179,6 @@ public partial class MainWindow
         });
     }
 
-    /// <summary>ドロップダウンに並べるフォルダーを読む。共有は認証の拒否を確かめてから列挙し、拒否は控える。</summary>
     internal static List<FileSystemEntry> LoadCrumbFolders(
         string path, bool automatic, Func<string, IEnumerable<FileSystemEntry>> getFolders)
     {
@@ -221,7 +202,6 @@ public partial class MainWindow
         }
     }
 
-    /// <summary>フォルダーアイコン付きの移動用メニュー項目を作る。「›」「…」と「上へ」の祖先メニューで共用する。</summary>
     private static MenuItem CreateFolderNavigationItem(string name, Action navigate, string icon = "📁")
     {
         var item = new MenuItem

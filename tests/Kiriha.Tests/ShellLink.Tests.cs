@@ -3,10 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// 右ボタンドラッグの「ショートカットをここに作成」で作る .lnk のファイル名規則。
-/// エクスプローラーと同じく「元の名前 - ショートカット.lnk」、重複時は「 (2)」を足す。
-/// </summary>
 public class ShellLinkTests
 {
     [Fact]

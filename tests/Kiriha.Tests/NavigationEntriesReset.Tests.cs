@@ -5,16 +5,30 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>
-/// 一覧（Entries）の更新が行の差分（Add / Remove）になるか一括置換（Reset）になるかを、
-/// 発火した CollectionChanged の種類で確かめる。対象は TabViewModel の ReplaceEntries / TryPatchEntries。
-/// </summary>
 [Collection(AppStorageCollection.Name)]
-public sealed class NavigationEntriesResetTests
+public sealed class NavigationEntriesResetTests : IDisposable
 {
-    /// <summary>指定フォルダーを開いて読み込み済みにし、以後の通知だけを記録する。</summary>
-    private static async Task<(TabViewModel Tab, List<NotifyCollectionChangedAction> Actions)> OpenAsync(string folder)
+    private readonly Func<string, Action<DirectoryChangeKind, string>, Action<Exception>, Action, IDisposable> _createSource =
+        DirectoryObservationService.CreateSource;
+
+    private string? _unwatchedFolder;
+
+    public NavigationEntriesResetTests()
+        => DirectoryObservationService.CreateSource = (path, changed, error, invalidated) =>
+            path == _unwatchedFolder ? new NoWatcher() : _createSource(path, changed, error, invalidated);
+
+    public void Dispose() => DirectoryObservationService.CreateSource = _createSource;
+
+    private sealed class NoWatcher : IDisposable
     {
+        public void Dispose()
+        {
+        }
+    }
+
+    private async Task<(TabViewModel Tab, List<NotifyCollectionChangedAction> Actions)> OpenAsync(string folder)
+    {
+        _unwatchedFolder = folder;
         var tab = new TabViewModel(folder, new ShellOptions());
         await tab.NavigateToAsync(folder, record: false);
         var actions = new List<NotifyCollectionChangedAction>();

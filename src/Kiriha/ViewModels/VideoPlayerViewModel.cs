@@ -5,16 +5,6 @@ using Kiriha.Services;
 
 namespace Kiriha.ViewModels;
 
-/// <summary>
-/// 動画 1 本ぶんの再生と操作部の状態。ギャラリー（<see cref="TabViewModel"/>）と
-/// 別ウィンドウのビューアー（<see cref="MediaViewerViewModel"/>）がそれぞれ 1 つ持つ。
-///
-/// Media Foundation の frame-server 再生（<see cref="VideoPlaybackSession"/>）を、描画フレーム同期の
-/// ループで駆動する（<see cref="StartPump"/> 参照）。フレームは 2 枚のバッファを交互に差し替えて見せる。
-///
-/// 音量・ミュート・ループ・速度は全画面共通の設定として静的に持ち回り、ループ以外は settings.json へも
-/// 保存する（起動のたびに音量や速度が既定へ戻ると使いづらいため）。ループはファイル単位の一時的な指定。
-/// </summary>
 public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
 {
     private static double s_volume = 0.7;
@@ -22,22 +12,14 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     private static bool s_looping;
     private static double s_rate = 1.0;
 
-    /// <summary>速度ドロップダウンに並べる倍率。</summary>
     private static readonly double[] Rates = [0.25, 0.5, 0.75, 1.0, 1.25, 1.5, 2.0, 4.0];
 
     private static readonly string[] s_rateOptions = [.. Rates.Select(rate => $"{rate:0.##}x")];
 
-    /// <summary>
-    /// 共通の設定を片方の画面で変えたことを、もう片方へ伝える（引数は変更元とプロパティ名）。
-    /// static なので、購読するのは <see cref="Start"/> から <see cref="Stop"/> / <see cref="Dispose"/> の間だけにする。
-    /// </summary>
     private static event Action<VideoPlayerViewModel, string>? SharedPreferenceChanged;
 
-    /// <summary>音量・ミュート・速度が変わったときに呼ばれる。永続化は MainWindowViewModel が担う
-    /// （再生側は AppSettings を持たないため、保存経路をコールバックで受け取る）。</summary>
     internal static Action<double, bool, double>? VideoPreferencesChanged;
 
-    /// <summary>保存済みの音量・ミュート・速度を起動時に流し込む。</summary>
     internal static void LoadVideoPreferences(double volume, bool muted, double rate)
     {
         s_volume = double.IsFinite(volume) ? Math.Clamp(volume, 0, 1) : 0.7;
@@ -48,54 +30,38 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     private static void SaveVideoPreferences()
         => VideoPreferencesChanged?.Invoke(s_volume, s_muted, s_rate);
 
-    /// <summary>早送り・巻き戻しの 1 回あたりの秒数（設定 &gt; 表示 で変更。全画面共通）。</summary>
     public static double SeekStepSeconds { get; set; } = 1.0;
 
-    /// <summary>
-    /// 一時停止中のコマ送り幅（秒）。Media Engine には「1 フレーム進める」API が無いので、
-    /// 一般的な 30fps 相当の時間だけ動かす（＝実フレーム境界には合わせない）。
-    /// 一時停止中のシークは EventSeeked で強制的に絵を取り直すので、止まったまま絵だけが変わる。
-    /// </summary>
     public const double FrameStepSeconds = 1.0 / 30.0;
 
-    /// <summary>次の描画フレームでコールバックを呼ぶ予約。供給元のウィンドウが無ければ false。</summary>
     private readonly Func<Action<TimeSpan>, bool> _requestAnimationFrame;
 
     private VideoPlaybackSession? _session;
     private bool _started;
     private bool _suppressSeek;
 
-    /// <summary>描画フレームごとの取り出しループが回っているか。</summary>
     private bool _pumpActive;
 
-    /// <summary>取り出しループの世代。止めるたびに進め、予約済みの古いコールバックがループをつなぎ直さないようにする。</summary>
     private int _pumpGeneration;
 
-    /// <summary>再生位置をスライダーへ書き戻した最後の時刻（Stopwatch のタイムスタンプ）。</summary>
     private long _lastUiSync;
 
     public VideoPlayerViewModel(Func<Action<TimeSpan>, bool> requestAnimationFrame)
         => _requestAnimationFrame = requestAnimationFrame;
 
-    /// <summary>末尾まで再生し終えた。</summary>
     public event EventHandler? Ended;
 
-    /// <summary>映像の大きさが変わった（最初の 1 枚と、映像が消えたときを含む）。</summary>
     public event EventHandler? FrameSizeChanged;
 
-    /// <summary>動画を表示中（操作部の表示条件）。</summary>
     [ObservableProperty]
     private bool _isVideoPreview;
 
-    /// <summary>コーデックが無い等で再生できなかった。</summary>
     [ObservableProperty]
     private bool _isVideoUnavailable;
 
-    /// <summary>音声だけを再生していて、映像を出せない（映像が無いか、コーデックが無い）。</summary>
     [ObservableProperty]
     private bool _isPictureMissing;
 
-    /// <summary>いま画面に出すフレーム。</summary>
     [ObservableProperty]
     private VideoFrame? _videoFrame;
 
@@ -132,16 +98,13 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     [ObservableProperty]
     private string _videoDurationText = "0:00";
 
-    /// <summary>再生できる状態のセッションを持っている。</summary>
     internal bool HasSession => _session is not null;
 
-    /// <summary>一度再生が始まり、位置を動かせる。読み込み中と再生できない動画では false。</summary>
     internal bool IsPlaybackReady => CanSeek(HasSession, _started, IsVideoUnavailable);
 
     internal static bool CanSeek(bool hasSession, bool started, bool unavailable)
         => hasSession && started && !unavailable;
 
-    /// <summary>再生できる動画が止まっている（一時停止・再生終了後）。</summary>
     internal bool IsSessionPaused => IsPlaybackReady && _session is { IsPlaying: false };
 
     public double VideoVolume
@@ -180,7 +143,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>再生速度。ドロップダウン（<see cref="VideoRateOptions"/>）から選ぶ。</summary>
     public double VideoRate
     {
         get => s_rate;
@@ -193,13 +155,8 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>速度ドロップダウンの選択肢。ComboBox へ直接流せるよう表示文字列で持つ
-    /// （数値のまま流すとコンパイル済みバインディングで項目テンプレートの型指定が要るため）。</summary>
     public IReadOnlyList<string> VideoRateOptions => s_rateOptions;
 
-    /// <summary>ドロップダウンで選択中の速度（<see cref="VideoRateOptions"/> の添字）。
-    /// ComboBox とは SelectedIndex でつなぐ。SelectedItem（object 型）へ string の
-    /// プロパティを双方向で結ぶと選択が書き戻らなかったため。</summary>
     public int VideoRateIndex
     {
         get
@@ -230,7 +187,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>共通の設定を自分の再生と操作部の表示へ反映する。</summary>
     private void ApplyPreference(string name)
     {
         switch (name)
@@ -253,7 +209,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         OnPropertyChanged(name);
     }
 
-    /// <summary>再生 / 一時停止の切り替え（Space とボタンの両方から呼ぶ）。</summary>
     [RelayCommand]
     public void ToggleVideoPlayback()
     {
@@ -281,7 +236,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
     [RelayCommand]
     private void ToggleVideoLoop() => IsVideoLooping = !IsVideoLooping;
 
-    /// <summary>現在位置を相対移動する（Shift+← / →）。</summary>
     public void SeekVideoBy(double deltaSeconds)
     {
         if (_session is null) return;
@@ -289,22 +243,18 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         SyncPosition();
     }
 
-    /// <summary>コントロールバーの「巻き戻し」。設定の秒数だけ戻す。</summary>
     [RelayCommand]
     private void SeekVideoBackward() => SeekVideoBy(-SeekStepSeconds);
 
-    /// <summary>コントロールバーの「早送り」。設定の秒数だけ進める。</summary>
     [RelayCommand]
     private void SeekVideoForward() => SeekVideoBy(SeekStepSeconds);
 
-    /// <summary>一時停止中のコマ送り。<paramref name="direction"/> は -1 で戻る、+1 で進む。</summary>
     public void StepVideoFrame(int direction)
     {
         _session?.Pause();
         SeekVideoBy(direction * FrameStepSeconds);
     }
 
-    /// <summary>スライダー操作での明示シーク。タイマー由来の書き戻しでは走らせない。</summary>
     partial void OnVideoPositionSecondsChanged(double value)
     {
         if (_suppressSeek || _session is null) return;
@@ -312,7 +262,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         VideoPositionText = FormatDuration(value);
     }
 
-    /// <summary>指定ファイルの再生を始める。構築できなければ <see cref="IsVideoUnavailable"/> になる。</summary>
     public void Start(string path)
     {
         Open(path);
@@ -361,7 +310,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         StartPump();
     }
 
-    /// <summary>再生を畳み、操作部の表示値を初期状態へ戻す。</summary>
     public void Stop()
     {
         Dispose();
@@ -369,10 +317,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         IsVideoPreview = false;
     }
 
-    /// <summary>
-    /// 再生の後始末だけを行い、表示値は戻さない。順序は、フレーム取得ループの停止 → イベント解除 →
-    /// セッションの破棄。
-    /// </summary>
     public void Dispose()
     {
         SharedPreferenceChanged -= OnSharedPreferenceChanged;
@@ -390,7 +334,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         }
     }
 
-    /// <summary>コントロールバーの表示値を初期状態へ戻す（セッション自体は畳まない）。</summary>
     private void ResetUiState()
     {
         VideoFrame = null;
@@ -406,20 +349,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         VideoPositionText = FormatDuration(0);
     }
 
-    /// <summary>
-    /// フレームの取り出しをコンポジターの描画フレーム（＝垂直同期）に合わせて回す。
-    ///
-    /// 以前は 16ms 間隔の DispatcherTimer で回していたが、Win32 のディスパッチャーは
-    /// タイマーを WM_TIMER で実装しているためシステムのタイマー分解能（約 15.6ms）へ丸められ、
-    /// 実測で毎秒 35 回前後（約 28ms 間隔）しか回らなかった。30fps の動画を 28ms 間隔で取りに行くと、
-    /// 1 枚を 1 回分だけ出したり 2 回分続けて出したりする（＝28ms と 57ms が混ざる）ため、
-    /// 毎秒 30 枚を取れていても表示間隔がばらついてカクついて見える。
-    /// 描画フレームへ同期させると毎秒 60 回まで上がり、30fps なら常に 2 フレーム保持で揃う。
-    ///
-    /// なお <see cref="VideoPlaybackSession.TryRenderNextFrame"/> は色変換と転送で 1 枚あたり
-    /// 3ms 前後かかるため、描画パスの都合で毎秒 数フレームは 1 描画分ずれる。ここを詰めるには
-    /// 転送を UI スレッド外へ出す必要があり、engine の生成スレッドと apartment の問題を伴う。
-    /// </summary>
     private void StartPump()
     {
         if (_pumpActive) return;
@@ -511,7 +440,6 @@ public sealed partial class VideoPlayerViewModel : ObservableObject, IDisposable
         Ended?.Invoke(this, EventArgs.Empty);
     }
 
-    /// <summary>秒数を m:ss / h:mm:ss へ整形する。</summary>
     internal static string FormatDuration(double seconds)
     {
         if (!double.IsFinite(seconds) || seconds < 0)

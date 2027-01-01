@@ -2,7 +2,7 @@
 
 ## 基本
 
-- 完了の条件は、警告 0 件のビルド、`dotnet test` の成功、そして XAML や操作に触れた変更では[画面を占有しない確認](#画面を占有しない確認)。ビルドとテストが通っても、画面で動く保証にはならない。
+- 完了の条件は、警告 0 件のビルド、全テストの成功、そして XAML や操作に触れた変更では[画面を占有しない確認](#画面を占有しない確認)。ビルドとテストが通っても、画面で動く保証にはならない。
 - テストの対象は、純粋なロジック、パスと書式、設定のシリアライズ、ロケールリソース、隔離した一時データでの Windows 連携（ディレクトリ監視の復旧、Shell アイコン取得を含む）。実ユーザーデータと実 UI には触れない。
 - テストは xUnit 4 と Microsoft Testing Platform で動く（ランナーは `global.json` で選ぶ）。
 
@@ -11,6 +11,8 @@ dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj
 dotnet test --project tests/Kiriha.Tests/Kiriha.Tests.csproj --filter "FullyQualifiedName~LocaleDetectionTests"
 ```
 
+- 全件を流すときは `pwsh -NoProfile -File tests/Kiriha.Tests/Run.ps1` を使う（CI とリリースも同じ）。1回ビルドし、3プロセスに分けて同時に流すので、`dotnet test` の全件より短い。分け方はスクリプトの `$groups` にあり、どの組にも入らないクラスは `remaining` が受け持つので、テストを足しても漏れない。
+- 待ちの上限は `TestWait` の共通定数を使い、実時間の短い上限で成否を決めない。同時実行や4コアの CI で遅れると、正しい実装でも失敗するため。
 - PATH 上に PowerShell 7 の `pwsh.exe` が必要。`tests/Kiriha.Tests/Support/FileLockHolder.cs` がファイルをロックする独立プロセスとして起動する（`ProcessLockServiceTests` などが使う）。アプリ利用者の必須環境ではない。
 - ビルド出力先の違いで古いアセンブリを実行しないよう、`dotnet test` にビルドさせる（詳細は [build-run.md](build-run.md)）。
 - `xUnit1051` はテスト csproj で意図的に抑制している。並行性のテストは `Barrier` / `CountdownEvent` で同期するため、キャンセルトークンを尊重すると失敗がハングに変わる。

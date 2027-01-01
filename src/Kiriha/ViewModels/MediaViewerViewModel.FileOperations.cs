@@ -5,10 +5,8 @@ namespace Kiriha.ViewModels;
 
 internal sealed partial class MediaViewerViewModel
 {
-    /// <summary>ごみ箱へ送った項目の元の位置。元に戻したときに同じ所へ並べ直す。</summary>
     private readonly List<(string Path, int Position)> _removed = [];
 
-    /// <summary>表示中のファイルを切り取る（貼り付けた先へ移動する）。</summary>
     public void CutCurrent()
     {
         if (Current is { } entry)
@@ -19,10 +17,6 @@ internal sealed partial class MediaViewerViewModel
         }
     }
 
-    /// <summary>
-    /// <paramref name="entry"/> の名前を変える。入力の検査はファイル一覧（<see cref="TabViewModel.CommitRenameAsync"/>）と同じ。
-    /// </summary>
-    /// <returns>実際に変わったときは新しいパス、そうでなければ null。</returns>
     public async Task<string?> RenameAsync(FileSystemEntry entry, string newName)
     {
         if (_disposed || IsFileBusy || !_items.Contains(entry))
@@ -30,13 +24,13 @@ internal sealed partial class MediaViewerViewModel
             return null;
         }
 
-        if (RenameWorkflow.NormalizeNewName(newName, entry.Name) is not { } normalized || Path.GetDirectoryName(entry.FullPath) is not { } folder)
+        var plan = RenameWorkflow.PlanRename(entry.FullPath, newName, entry.Name);
+        if (plan.Folder is null)
         {
             return null;
         }
 
-        newName = normalized;
-        if (newName.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0)
+        if (plan.Status == RenamePlanStatus.InvalidChars)
         {
             ShowNotice(LocalizationService.Text("Text.Rename.InvalidChars"));
             return null;
@@ -45,31 +39,19 @@ internal sealed partial class MediaViewerViewModel
         IsFileBusy = true;
         try
         {
-            var newPath = Path.Combine(folder, newName);
-            if (!RenameWorkflow.IsCaseOnly(entry.FullPath, newPath))
+            var newPath = plan.NewPath;
+            var target = await RenameWorkflow.CheckTargetAsync(entry.FullPath, plan);
+            if (target.Status == RenameTargetStatus.Denied)
             {
-                bool exists;
-                try
-                {
-                    exists = await Task.Run(() =>
-                    {
-                        NetworkAuthenticationError.ThrowIfDenied(folder, automatic: false);
-                        return NetworkAuthenticationError.ItemExists(newPath);
-                    });
-                }
-                catch (Exception ex) when (NetworkAuthenticationError.RecordAccessDenial(newPath, ex))
-                {
-                    Logger.LogException($"名前の変更先を確認できませんでした: {newPath}", ex);
-                    ShowNotice(LocalizationService.Text(
-                        "Text.Op.RenameFailed", DeleteWorkflow.FormatOpError(NetworkAuthenticationError.GetCode(ex) ?? 0)));
-                    return null;
-                }
+                ShowNotice(LocalizationService.Text(
+                    "Text.Op.RenameFailed", DeleteWorkflow.FormatOpError(target.NativeErrorCode)));
+                return null;
+            }
 
-                if (exists)
-                {
-                    ShowNotice(LocalizationService.Text("Text.Rename.AlreadyExists", newName));
-                    return null;
-                }
+            if (target.Status == RenameTargetStatus.AlreadyExists)
+            {
+                ShowNotice(LocalizationService.Text("Text.Rename.AlreadyExists", plan.Name));
+                return null;
             }
 
             var released = ReferenceEquals(Current, entry) && ReleaseVideoForExternalOperation();
@@ -112,13 +94,8 @@ internal sealed partial class MediaViewerViewModel
         }
     }
 
-    /// <summary>元に戻す・やり直すで名前が変わった（旧パス、新パス）。お気に入りや開いているタブの追従に使う。</summary>
     public event Action<string, string>? RenamedByHistory;
 
-    /// <summary>
-    /// 直近のファイル操作を元に戻す（Ctrl+Z）・やり直す（Ctrl+Y）。履歴はアプリ全体で 1 本なので、
-    /// 一覧で行った操作も対象になる。結果に合わせて送り先の一覧も直し、戻した画像を表示する。
-    /// </summary>
     public async Task ExecuteHistoryAsync(bool undo)
     {
         if (_disposed || IsFileBusy)
@@ -206,7 +183,6 @@ internal sealed partial class MediaViewerViewModel
         }
     }
 
-    /// <summary>実行した履歴に並びを合わせる。共有の認証が拒否されて表示できない項目があれば、その理由を返す。</summary>
     private async Task<string?> ApplyHistoryAsync(FileHistoryEntry history, HistoryExecutionResult execution, bool undo)
     {
         string? denial = null;
@@ -282,10 +258,8 @@ internal sealed partial class MediaViewerViewModel
         }
     }
 
-    /// <summary>送り先に並べる項目を作る処理。テストでは認証を拒否する共有の代わりに差し替える。</summary>
     internal Func<string, Task<FileSystemEntry?>> CreateItem { get; set; } = CreateItemAsync;
 
-    /// <summary>送り先に並べる項目を作る。画像・動画でない、または読めなければ null。共有の認証の拒否は例外のまま返す。</summary>
     private static Task<FileSystemEntry?> CreateItemAsync(string path) => Task.Run(() =>
     {
         if (!TabViewModel.IsGalleryImage(path) && !TabViewModel.IsGalleryVideo(path))
@@ -318,7 +292,6 @@ internal sealed partial class MediaViewerViewModel
         }
     });
 
-    /// <summary>項目を差し込み、その位置を返す。表示中のファイルは変えない。</summary>
     private int InsertEntry(int position, FileSystemEntry entry)
     {
         position = Math.Clamp(position, 0, _items.Count);
@@ -337,10 +310,6 @@ internal sealed partial class MediaViewerViewModel
         return position;
     }
 
-    /// <summary>
-    /// パスが変わった項目を差し替える。画像・動画でなくなったら送り先から外す。共有の認証が拒否されたら、
-    /// 表示できない項目として並べ、理由を返す。<paramref name="deniedRoots"/> の共有は、もう試さない。
-    /// </summary>
     private async Task<string?> ReplaceEntryAsync(FileSystemEntry entry, string newPath, HashSet<string> deniedRoots)
     {
         FileSystemEntry? item = null;

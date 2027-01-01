@@ -6,7 +6,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>ビューアーでの名前の変更と、元に戻す・やり直すに合わせた並びの更新。</summary>
 [Collection(FileHistoryCollection.Name)]
 public sealed class MediaViewerViewModelFileOperationsTests : IDisposable
 {

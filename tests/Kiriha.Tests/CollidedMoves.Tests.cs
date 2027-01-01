@@ -3,7 +3,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>同じ宛先へ重なった移動を、元に戻す履歴から外す判定。</summary>
 public sealed class CollidedMovesTests
 {
     private static List<bool> Undoable(string[] destinations, string[] sourceFolders, bool isDirectory)

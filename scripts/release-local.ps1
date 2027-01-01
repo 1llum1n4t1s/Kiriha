@@ -164,10 +164,16 @@ if (-not $version) { throw 'Directory.Build.props からバージョンを取得
 Write-Host "バージョン: $version"
 $WorkDir = Join-Path (Join-Path $RepoRoot 'local-release') $version
 $ArtifactsDir = Join-Path $WorkDir 'artifacts'
-if (-not $VerificationRoot) {
+$OwnsVerificationRoot = -not $VerificationRoot
+if ($OwnsVerificationRoot) {
     $VerificationRoot = Join-Path ([IO.Path]::GetTempPath()) ('Codex\Kiriha\release-' + [Guid]::NewGuid().ToString('N'))
 }
 $VerificationRoot = [IO.Path]::GetFullPath($VerificationRoot)
+function Remove-OwnVerificationRoot {
+    if ($OwnsVerificationRoot -and (Test-Path -LiteralPath $VerificationRoot)) {
+        Remove-Item -LiteralPath $VerificationRoot -Recurse -Force -ErrorAction Continue
+    }
+}
 
 if (-not $UploadOnly -or $PreflightOnly) {
     . (Join-Path $PSScriptRoot 'Sigilune.Common.ps1')
@@ -336,6 +342,7 @@ if ($SkipUpload) {
     Write-Host "`n✅ -SkipUpload 指定のためここで終了。成果物: $ArtifactsDir" -ForegroundColor Green
     Write-Host ("⏱️  合計: {0:N1} 秒" -f $ReleaseStopwatch.Elapsed.TotalSeconds)
     Get-ChildItem $ArtifactsDir | Format-Table Name, @{n='Size(MB)'; e={[math]::Round($_.Length/1MB,1)}}
+    Remove-OwnVerificationRoot
     return
 }
 
@@ -480,3 +487,4 @@ Write-Host ("  ⏱️  旧成果物クリーンアップ: {0:N1} 秒" -f $cleanu
 $ReleaseStopwatch.Stop()
 Write-Host "`n🎉 リリース完了: v$version → $BaseUrl" -ForegroundColor Green
 Write-Host ("⏱️  合計: {0:N1} 秒" -f $ReleaseStopwatch.Elapsed.TotalSeconds)
+Remove-OwnVerificationRoot

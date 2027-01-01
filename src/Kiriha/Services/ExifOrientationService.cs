@@ -1,52 +1,62 @@
 namespace Kiriha.Services;
 
-/// <summary>
-/// Exif の Orientation（向き）タグを読み書きする。
-///
-/// ギャラリーの回転は「無劣化で即時保存」が要件なので、画素には一切触れない。
-/// JPEG を回転させる一般的な方法は「デコード → 回転 → 再エンコード」だが、それでは
-/// 非可逆圧縮をやり直すことになり、回転のたびに画質が落ちる。ここでは代わりに
-/// Exif の Orientation（IFD0 タグ 0x0112、SHORT 1 個）だけを書き換える。実体は
-/// ファイル内の 2 バイトの上書きなので、圧縮データは 1 バイトも変わらず、書き込みも一瞬で終わる。
-/// エクスプローラー・フォト・各種ビューアーはこのタグを尊重するため、見た目は即座に回る。
-///
-/// Orientation を持たない JPEG（スクリーンショット等）には、Orientation だけを含む
-/// 最小限の Exif APP1 セグメントを SOI 直後へ挿入する。圧縮データ本体は移動するだけで
-/// 書き換えないので、こちらも無劣化。
-///
-/// Exif APP1 はあるのに Orientation タグが無い場合は、IFD へエントリーを挿入すると
-/// TIFF 内のオフセットを全て貼り直す必要があり（サブ IFD も含む）、失敗時の破損リスクが
-/// 割に合わないため対象外にする。呼び出し側は false を受けてエラー表示へ回す。
-/// </summary>
 internal static class ExifOrientationService
 {
-    /// <summary>Exif Orientation を持てる（＝無劣化回転できる）拡張子。</summary>
     private static readonly string[] RotatableExtensions =
         [".jpg", ".jpeg", ".jpe", ".jfif", ".tif", ".tiff"];
 
-    /// <summary>Exif の Orientation タグ（IFD0）。</summary>
     private const ushort OrientationTag = 0x0112;
 
-    /// <summary>SHORT 型（2 バイト）。Orientation は必ずこの型。</summary>
     private const ushort TypeShort = 3;
 
-    /// <summary>右 90 度回転で Orientation がどう遷移するか（添字 1..8）。</summary>
     private static readonly int[] ClockwiseMap = [0, 6, 7, 8, 5, 2, 3, 4, 1];
 
-    /// <summary>左 90 度回転で Orientation がどう遷移するか（添字 1..8）。</summary>
     private static readonly int[] CounterClockwiseMap = [0, 8, 5, 6, 7, 4, 1, 2, 3];
 
-    /// <summary>この拡張子を無劣化回転の対象にできるか（実際に回せるかはファイル内容次第）。</summary>
     public static bool CanRotate(string extension)
         => Array.IndexOf(RotatableExtensions, extension) >= 0;
 
-    /// <summary>Exif の Orientation を読む。無い / 未対応形式なら 1（正立）を返す。</summary>
     public static int ReadOrientation(byte[] bytes)
-        => TryLocate(bytes, out var location) ? location.Value : 1;
+        => TryLocate(bytes, out var location)
+            || (TryFindWebpTiffHeader(bytes, out var tiffStart) && TryReadOrientationEntry(bytes, tiffStart, out location))
+                ? location.Value
+                : 1;
 
-    /// <summary>Orientation を右 / 左 90 度ぶん進めた値へ書き換える。成功したら true。</summary>
-    /// <param name="path">対象ファイル。</param>
-    /// <param name="clockwise">true で右回り、false で左回り。</param>
+    private static bool TryFindWebpTiffHeader(byte[] bytes, out int tiffStart)
+    {
+        tiffStart = 0;
+        if (bytes.Length < 12 || !bytes.AsSpan(0, 4).SequenceEqual("RIFF"u8) || !bytes.AsSpan(8, 4).SequenceEqual("WEBP"u8))
+        {
+            return false;
+        }
+
+        long position = 12;
+        while (position + 8 <= bytes.Length)
+        {
+            var chunk = (int)position;
+            var length = ReadUInt32(bytes, chunk + 4, bigEndian: false);
+            if (position + 8 + length > bytes.Length)
+            {
+                return false;
+            }
+
+            if (bytes.AsSpan(chunk, 4).SequenceEqual("EXIF"u8))
+            {
+                tiffStart = chunk + 8;
+                if (bytes.AsSpan(tiffStart, (int)length).StartsWith("Exif\0\0"u8))
+                {
+                    tiffStart += 6;
+                }
+
+                return true;
+            }
+
+            position += 8 + length + (length & 1);
+        }
+
+        return false;
+    }
+
     public static bool TryRotate(string path, bool clockwise)
     {
         try
@@ -81,14 +91,12 @@ internal static class ExifOrientationService
         }
     }
 
-    /// <summary>Orientation 値を 90 度ぶん進める。</summary>
     private static int Advance(int current, bool clockwise)
     {
         var value = current is >= 1 and <= 8 ? current : 1;
         return clockwise ? ClockwiseMap[value] : CounterClockwiseMap[value];
     }
 
-    /// <summary>読み込み済みバイト列上の Orientation 値 2 バイトだけを書き換える。</summary>
     private static void WriteOrientationValue(byte[] bytes, int valueOffset, bool bigEndian, int value)
     {
         if (bigEndian)
@@ -103,7 +111,6 @@ internal static class ExifOrientationService
         }
     }
 
-    /// <summary>Orientation だけを持つ最小の Exif APP1 を SOI 直後へ挿入して書き戻す。</summary>
     private static void InsertOrientationApp1(string path, byte[] bytes, int value)
     {
         var segment = new byte[]
@@ -125,7 +132,6 @@ internal static class ExifOrientationService
         AtomicFile.WriteAllBytes(path, output);
     }
 
-    /// <summary>Exif Orientation の位置と現在値。</summary>
     private readonly record struct OrientationLocation(int ValueOffset, bool BigEndian, int Value);
 
     private static bool IsJpeg(byte[] bytes)
@@ -135,18 +141,15 @@ internal static class ExifOrientationService
         => bytes.Length >= 8
            && ((bytes[0] == 0x49 && bytes[1] == 0x49) || (bytes[0] == 0x4D && bytes[1] == 0x4D));
 
-    /// <summary>Exif の APP1 セグメントが存在するか（挿入して良いかの判定用）。</summary>
     private static bool HasExifSegment(byte[] bytes)
         => TryFindTiffHeader(bytes, out _);
 
-    /// <summary>Orientation タグの位置を探す。</summary>
     private static bool TryLocate(byte[] bytes, out OrientationLocation location)
     {
         location = default;
         return TryFindTiffHeader(bytes, out var tiffStart) && TryReadOrientationEntry(bytes, tiffStart, out location);
     }
 
-    /// <summary>TIFF ヘッダー（Exif 本体）の先頭位置を求める。</summary>
     private static bool TryFindTiffHeader(byte[] bytes, out int tiffStart)
     {
         tiffStart = 0;
@@ -207,7 +210,6 @@ internal static class ExifOrientationService
         return false;
     }
 
-    /// <summary>TIFF の IFD0 から Orientation エントリーを探す。</summary>
     private static bool TryReadOrientationEntry(byte[] bytes, int tiffStart, out OrientationLocation location)
     {
         location = default;

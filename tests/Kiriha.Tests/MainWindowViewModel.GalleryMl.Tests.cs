@@ -4,7 +4,6 @@ using Xunit;
 
 namespace Kiriha.Tests;
 
-/// <summary>ギャラリー ML の準備状態の案内文と、モデル準備の成功・失敗・取り消しの扱い。</summary>
 [Collection(AppStorageCollection.Name)]
 public sealed class MainWindowViewModelGalleryMlTests
 {
@@ -150,7 +149,7 @@ public sealed class MainWindowViewModelGalleryMlTests
         {
             GalleryMlService.Enabled = true;
             var running = shared.ToggleCommand.ExecuteAsync(files.Combine("a.mp4"));
-            await asked.Task.WaitAsync(TimeSpan.FromSeconds(30));
+            await asked.Task.WaitAsync(TestWait.Limit);
             GalleryMlService.Enabled = false;
             Assert.True(vm.IsVideoEnhanceVisible);
 
@@ -257,5 +256,33 @@ public sealed class MainWindowViewModelGalleryMlTests
 
         Assert.Empty(host.LoadSaved().GalleryMlClients);
         Assert.False(vm.HasMlLendClients);
+    }
+
+    [Fact]
+    public async Task 準備に失敗してオフへ戻るときは画像の高画質化も中止する()
+    {
+        using var host = new MainWindowViewModelHost((s, _) => s.GalleryMlEnabled = true);
+        var vm = host.ViewModel;
+        using var files = new TempDirectory("image-cancel");
+        var shared = ImageEnhanceViewModel.Shared;
+        vm.PrepareMlModel = (_, _, _) => throw new InvalidOperationException("boom");
+        try
+        {
+            GalleryMlService.Enabled = true;
+            using (await GalleryMlService.AcquireComputeAsync(CancellationToken.None))
+            {
+                var running = shared.RunAsync(files.CreateFile("a.png"), vm.OptGalleryMlModel);
+                Assert.True(shared.IsBusy);
+
+                await vm.PrepareGalleryMlAsync();
+
+                await Assert.ThrowsAnyAsync<OperationCanceledException>(() => running.WaitAsync(TestWait.Limit));
+            }
+        }
+        finally
+        {
+            shared.Cancel();
+            GalleryMlService.Enabled = false;
+        }
     }
 }

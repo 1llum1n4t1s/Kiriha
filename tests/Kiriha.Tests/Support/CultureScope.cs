@@ -4,11 +4,6 @@ namespace Kiriha.Tests;
 
 internal static class CultureScope
 {
-    /// <summary>
-    /// 指定カルチャを固定した専用スレッド上で検証を実行する。
-    /// CurrentCulture は非同期フローへ伝播するため、専用スレッドに閉じ込めて他テストへ漏らさない。
-    /// 空文字を渡すと ja-JP（本アプリの配布ロケール）を使う。
-    /// </summary>
     public static void With(string cultureName, Action action)
     {
         Exception? error = null;
