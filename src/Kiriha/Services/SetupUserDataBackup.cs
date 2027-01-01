@@ -233,19 +233,18 @@ internal static class SetupUserDataBackup
     private static void WithLock(string root, Action action)
     {
         var identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(root.ToUpperInvariant())));
-        using var mutex = new Mutex(false, @"Global\Kiriha.SetupUserDataBackup." + identity);
+        using var mutex = new SharedMutex(@"Global\Kiriha.SetupUserDataBackup." + identity);
         var acquired = false;
         try
         {
-            try { acquired = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
-            catch (AbandonedMutexException) { acquired = true; }
+            acquired = mutex.TryAcquire(TimeSpan.FromSeconds(30));
             if (!acquired)
                 throw StartupErrorReporter.Tag(new IOException("別のプロセスがセットアップ用データを保全しています。"), "Text.Startup.Detail.Busy");
             action();
         }
         finally
         {
-            if (acquired) mutex.ReleaseMutex();
+            if (acquired) mutex.Release();
         }
     }
 

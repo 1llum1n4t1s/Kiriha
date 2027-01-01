@@ -1,5 +1,8 @@
 using System.IO.Pipes;
+using System.Security.AccessControl;
+using System.Security.Principal;
 using System.Text;
+using Kiriha.Services;
 using Xunit;
 
 namespace Kiriha.Tests;
@@ -215,6 +218,25 @@ public sealed class ActivationTests
         release.Set();
         holder.Join();
         Assert.Equal(expected, running);
+    }
+
+    [Fact]
+    public void 開く権限のない排他は保持中とみなし解放後に取得できること()
+    {
+        var name = $@"Local\Kiriha.Tests.Denied.{Guid.NewGuid():N}";
+        using var identity = WindowsIdentity.GetCurrent();
+        var security = new MutexSecurity();
+        security.AddAccessRule(new MutexAccessRule(identity.User!, MutexRights.ReadPermissions, AccessControlType.Allow));
+        using var waiting = new SharedMutex(name);
+        using (MutexAcl.Create(initiallyOwned: false, name, out _, security))
+        {
+            Assert.Throws<UnauthorizedAccessException>(() => new Mutex(initiallyOwned: false, name));
+            Assert.False(waiting.TryAcquire(TimeSpan.Zero));
+            Assert.True(Program.IsMutexHeld(name, waitMilliseconds: 50));
+        }
+
+        Assert.True(waiting.TryAcquire(TimeSpan.Zero));
+        waiting.Release();
     }
 
     [Fact]

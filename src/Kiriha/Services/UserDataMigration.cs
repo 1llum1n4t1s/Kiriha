@@ -39,12 +39,11 @@ internal static class UserDataMigration
             throw StartupErrorReporter.Tag(new IOException("旧データと新データの保存先が同じ、または入れ子になっています。"));
 
         var identity = Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(destination.ToUpperInvariant())));
-        using var mutex = new Mutex(false, @"Global\Kiriha.UserDataMigration." + identity);
+        using var mutex = new SharedMutex(@"Global\Kiriha.UserDataMigration." + identity);
         var acquired = false;
         try
         {
-            try { acquired = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
-            catch (AbandonedMutexException) { acquired = true; }
+            acquired = mutex.TryAcquire(TimeSpan.FromSeconds(30));
             if (!acquired)
                 throw StartupErrorReporter.Tag(new IOException("別のプロセスがユーザーデータを移行しています。"), "Text.Startup.Detail.Busy");
 
@@ -61,7 +60,7 @@ internal static class UserDataMigration
         }
         finally
         {
-            if (acquired) mutex.ReleaseMutex();
+            if (acquired) mutex.Release();
         }
     }
 

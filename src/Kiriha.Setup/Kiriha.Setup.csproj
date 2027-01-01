@@ -17,6 +17,7 @@
     <Compile Include="..\Kiriha\Services\InstallRegistrationMigration.cs" Link="Services\InstallRegistrationMigration.cs" />
     <Compile Include="..\Kiriha\Services\InstallArguments.cs" Link="Services\InstallArguments.cs" />
     <Compile Include="..\Kiriha\Services\SetupUserDataBackup.cs" Link="Services\SetupUserDataBackup.cs" />
+    <Compile Include="..\Kiriha\Services\SharedMutex.cs" Link="Services\SharedMutex.cs" />
     <Compile Include="..\Kiriha\Services\StartupErrorReporter.cs" Link="Services\StartupErrorReporter.cs" />
     <Compile Include="..\Kiriha\Models\Locale.cs" Link="Models\Locale.cs" />
     <EmbeddedResource Include="$(SetupPayloadPath)" LogicalName="Kiriha.Setup.Payload.exe" Condition="Exists('$(SetupPayloadPath)')" />

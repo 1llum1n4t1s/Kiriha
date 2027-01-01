@@ -124,8 +124,8 @@ internal static partial class Program
 
         MigrateLegacyStartMenuShortcut();
 
-        using var instanceMutex = new Mutex(initiallyOwned: false, InstanceMutexName);
-        var isFirstInstance = TryAcquireInstanceMutex(instanceMutex);
+        using var instanceMutex = new SharedMutex(InstanceMutexName);
+        var isFirstInstance = instanceMutex.TryAcquire(TimeSpan.Zero);
         if (!isFirstInstance && !ForwardToExistingInstance(args, instanceMutex))
         {
             return;
@@ -170,19 +170,10 @@ internal static partial class Program
 
     private static void WaitForSetup()
     {
-        using var setup = new Mutex(initiallyOwned: false, "Local\\Kiriha.Setup");
-        bool acquired;
-        try { acquired = setup.WaitOne(TimeSpan.FromMinutes(3)); }
-        catch (AbandonedMutexException) { acquired = true; }
-        if (!acquired)
+        using var setup = new SharedMutex("Local\\Kiriha.Setup");
+        if (!setup.TryAcquire(TimeSpan.FromMinutes(3)))
             throw StartupErrorReporter.Tag(new TimeoutException("実行中の Kiriha Setup の完了を確認できませんでした。"), "Text.Startup.Detail.Busy");
-        setup.ReleaseMutex();
-    }
-
-    internal static bool TryAcquireInstanceMutex(Mutex mutex)
-    {
-        try { return mutex.WaitOne(0); }
-        catch (AbandonedMutexException) { return true; }
+        setup.Release();
     }
 
     internal static void MoveCurrentDirectoryOutsideInstallTree()
@@ -417,7 +408,7 @@ internal static partial class Program
         }
     }
 
-    private static bool ForwardToExistingInstance(string[] args, Mutex instanceMutex)
+    private static bool ForwardToExistingInstance(string[] args, SharedMutex instanceMutex)
     {
         Exception? failure = null;
         try
@@ -425,8 +416,8 @@ internal static partial class Program
             var elapsed = Stopwatch.StartNew();
             var result = ForwardActivation(
                 IsSetupRunning,
-                () => TryAcquireInstanceMutex(instanceMutex),
-                instanceMutex.ReleaseMutex,
+                () => instanceMutex.TryAcquire(TimeSpan.Zero),
+                instanceMutex.Release,
                 () =>
                 {
                     try
@@ -490,16 +481,9 @@ internal static partial class Program
 
     internal static bool IsMutexHeld(string name, int waitMilliseconds = 250)
     {
-        using var setup = new Mutex(initiallyOwned: false, name);
-        try
-        {
-            if (!setup.WaitOne(waitMilliseconds)) return true;
-        }
-        catch (AbandonedMutexException)
-        {
-        }
-
-        setup.ReleaseMutex();
+        using var mutex = new SharedMutex(name);
+        if (!mutex.TryAcquire(TimeSpan.FromMilliseconds(waitMilliseconds))) return true;
+        mutex.Release();
         return false;
     }
 

@@ -96,19 +96,16 @@ internal static partial class Program
 
     private sealed class MutexLease : IDisposable
     {
-        private readonly Mutex _mutex;
+        private readonly SharedMutex _mutex;
 
-        private MutexLease(Mutex mutex) => _mutex = mutex;
+        private MutexLease(SharedMutex mutex) => _mutex = mutex;
 
         internal static MutexLease Acquire(string name)
         {
-            var mutex = new Mutex(false, name);
+            var mutex = new SharedMutex(name);
             try
             {
-                bool acquired;
-                try { acquired = mutex.WaitOne(TimeSpan.FromSeconds(30)); }
-                catch (AbandonedMutexException) { acquired = true; }
-                if (!acquired)
+                if (!mutex.TryAcquire(TimeSpan.FromSeconds(30)))
                     throw StartupErrorReporter.Tag(new IOException($"セットアップの排他待機が時間切れになりました: {name}"), "Text.Startup.Detail.Busy");
                 return new MutexLease(mutex);
             }
@@ -117,7 +114,7 @@ internal static partial class Program
 
         public void Dispose()
         {
-            try { _mutex.ReleaseMutex(); }
+            try { _mutex.Release(); }
             finally { _mutex.Dispose(); }
         }
     }
