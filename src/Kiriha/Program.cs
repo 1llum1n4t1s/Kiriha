@@ -558,12 +558,12 @@ internal static partial class Program
 
     private static bool IsSetupRunning() => IsMutexHeld("Local\\Kiriha.Setup");
 
-    internal static bool IsMutexHeld(string name)
+    internal static bool IsMutexHeld(string name, int waitMilliseconds = 250)
     {
         using var setup = new Mutex(initiallyOwned: false, name);
         try
         {
-            if (!setup.WaitOne(250)) return true;
+            if (!setup.WaitOne(waitMilliseconds)) return true;
         }
         catch (AbandonedMutexException)
         {

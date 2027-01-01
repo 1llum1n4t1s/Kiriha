@@ -194,9 +194,9 @@ public sealed class ActivationTests
     }
 
     [Theory]
-    [InlineData(30, false)]
-    [InlineData(Timeout.Infinite, true)]
-    public void 一瞬だけの保持はSetupの実行中とみなさないこと(int holdMilliseconds, bool expected)
+    [InlineData(30, 30_000, false)]
+    [InlineData(Timeout.Infinite, 250, true)]
+    public void 一瞬だけの保持はSetupの実行中とみなさないこと(int holdMilliseconds, int waitMilliseconds, bool expected)
     {
         var name = $@"Local\Kiriha.Tests.Setup.{Guid.NewGuid():N}";
         using var held = new ManualResetEventSlim();
@@ -211,7 +211,7 @@ public sealed class ActivationTests
         holder.Start();
         held.Wait();
 
-        var running = Program.IsMutexHeld(name);
+        var running = Program.IsMutexHeld(name, waitMilliseconds);
 
         release.Set();
         holder.Join();

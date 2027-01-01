@@ -1,5 +1,6 @@
 using Avalonia;
 using Kiriha.Services;
+using SkiaSharp;
 using Xunit;
 
 namespace Kiriha.Tests;
@@ -96,7 +97,7 @@ public sealed class DecodeSizeLimitTests
     {
         using var temp = new TempDirectory("decode-oversize");
         var path = temp.Combine("huge-dimensions.png");
-        File.WriteAllBytes(path, PngHeader(20000, 20000));
+        File.WriteAllBytes(path, [.. PngHeader(23171, 23171), 8, 6, 0, 0, 0]);
 
         Assert.Null(ImageDecodeService.TryDecodeToWidth(path, 32));
     }
@@ -114,6 +115,132 @@ public sealed class DecodeSizeLimitTests
 
         Assert.Null(ImageDecodeService.TryDecodeToWidth(path, 32));
     }
+
+    [Fact]
+    public unsafe void PNGを行ごとに読んで縮小できること()
+    {
+        using var temp = new TempDirectory("decode-streamed");
+        var path = temp.Combine("streamed.png");
+        const int width = 512, height = 1040;
+        using (var source = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888, SKAlphaType.Unpremul)))
+        {
+            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(source.GetPixelSpan())[..(width * (height / 2))].Fill(0xFF000000u);
+            System.Runtime.InteropServices.MemoryMarshal.Cast<byte, uint>(source.GetPixelSpan())[(width * (height / 2))..].Fill(0xFF0A64C8u);
+            using var output = File.Create(path);
+            Assert.True(source.Encode(output, SKEncodedImageFormat.Png, 100));
+        }
+
+        var size = new PixelSize(width, height);
+        using var png = File.OpenRead(path);
+        var header = new byte[29];
+        png.ReadExactly(header);
+        Assert.True(ImageDecodeService.TryGetLargePngSourceSize(png.Length, header, out var actualSize));
+        Assert.Equal(size, actualSize);
+        var pixels = new uint[32 * 65];
+        fixed (uint* address = pixels)
+        {
+            Assert.True(ImageDecodeService.DecodeByRows(png, header, size, new PixelSize(32, 65), (nint)address, 32 * 4, CancellationToken.None));
+        }
+        Assert.Equal(0xFF000000u, pixels[0]);
+        Assert.Equal(0xFF643205u, pixels[(32 * 32) + 7]);
+        Assert.Equal(0xFFC8640Au, pixels[^1]);
+    }
+
+    [Theory]
+    [InlineData(23168, 23168, 0, true)]
+    [InlineData(23171, 23171, 0, false)]
+    [InlineData(11585, 11585, 1, true)]
+    [InlineData(11586, 11586, 1, false)]
+    public void 大容量PNGの画素数の上限は読み方に応じて決まること(int width, int height, byte interlace, bool expected)
+    {
+        byte[] header = [.. PngHeader(width, height), 8, 6, 0, 0, interlace];
+
+        Assert.Equal(expected, ImageDecodeService.TryGetLargePngSourceSize(header.Length, header, out _));
+    }
+
+    [Theory]
+    [InlineData(true, SKPngEncoderFilterFlags.NoFilters)]
+    [InlineData(true, SKPngEncoderFilterFlags.Sub)]
+    [InlineData(true, SKPngEncoderFilterFlags.Up)]
+    [InlineData(true, SKPngEncoderFilterFlags.Avg)]
+    [InlineData(true, SKPngEncoderFilterFlags.Paeth)]
+    [InlineData(false, SKPngEncoderFilterFlags.Sub)]
+    [InlineData(false, SKPngEncoderFilterFlags.Up)]
+    [InlineData(false, SKPngEncoderFilterFlags.Avg)]
+    [InlineData(false, SKPngEncoderFilterFlags.Paeth)]
+    public void 一行ずつ読んだ画素はSkiaのデコード結果と一致すること(bool hasAlpha, SKPngEncoderFilterFlags filter)
+    {
+        const int width = 131, height = 97;
+        using var source = new SKBitmap(new SKImageInfo(width, height, SKColorType.Rgba8888,
+            hasAlpha ? SKAlphaType.Unpremul : SKAlphaType.Opaque));
+        new Random(20270101).NextBytes(source.GetPixelSpan());
+        using var pixmap = source.PeekPixels();
+        using var encoded = pixmap.Encode(new SKPngEncoderOptions(filter, 6));
+        var bytes = encoded!.ToArray();
+        Assert.Equal(hasAlpha ? 6 : 2, bytes[25]);
+        using var codec = SKCodec.Create(new MemoryStream(bytes));
+        using var expected = new SKBitmap(new SKImageInfo(width, height, SKColorType.Bgra8888, SKAlphaType.Premul));
+        Assert.Equal(SKCodecResult.Success, codec.GetPixels(expected.Info, expected.GetPixels()));
+        using var reader = PngRowReader.TryOpen(new MemoryStream(bytes), bytes.AsSpan(0, 29));
+        Assert.NotNull(reader);
+
+        var row = new uint[width];
+        for (var y = 0; y < height; y++)
+        {
+            reader.ReadPremultipliedBgra(row);
+            var actualBytes = System.Runtime.InteropServices.MemoryMarshal.AsBytes(row.AsSpan());
+            var expectedBytes = expected.GetPixelSpan().Slice(y * expected.RowBytes, width * 4);
+            for (var i = 0; i < actualBytes.Length; i++) Assert.InRange(actualBytes[i] - expectedBytes[i], -1, 1);
+        }
+    }
+
+    [Fact]
+    public void 途中で切れたPNGの行は例外で知らせること()
+    {
+        using var source = new SKBitmap(new SKImageInfo(64, 64, SKColorType.Rgba8888, SKAlphaType.Unpremul));
+        new Random(1).NextBytes(source.GetPixelSpan());
+        using var encoded = source.Encode(SKEncodedImageFormat.Png, 100);
+        var bytes = encoded.ToArray()[..2000];
+        using var reader = PngRowReader.TryOpen(new MemoryStream(bytes), bytes.AsSpan(0, 29))!;
+        var row = new uint[64];
+
+        Assert.Throws<EndOfStreamException>(() =>
+        {
+            for (var y = 0; y < 64; y++) reader.ReadPremultipliedBgra(row);
+        });
+    }
+
+    [Theory]
+    [InlineData(1, 1)]
+    [InlineData(2, 3)]
+    [InlineData(5, 4)]
+    [InlineData(7, 5)]
+    public void 行ごとの縮小は面積平均と一致すること(int targetWidth, int targetHeight)
+    {
+        const int width = 7, height = 5;
+        var source = new uint[width * height];
+        for (var i = 0; i < source.Length; i++) source[i] = (uint)((i * 7) | ((i * 3) << 8) | ((255 - i) << 16)) | 0xFF000000u;
+        var stride = targetWidth + 2;
+        var actual = new uint[stride * targetHeight];
+        var downscaler = new ScanlineDownscaler(new PixelSize(width, height), new PixelSize(targetWidth, targetHeight));
+
+        for (var y = 0; y < height; y++) downscaler.AddRow(source.AsSpan(y * width, width), actual, stride);
+
+        for (var ty = 0; ty < targetHeight; ty++)
+        for (var tx = 0; tx < targetWidth; tx++)
+        for (var shift = 0; shift < 32; shift += 8)
+        {
+            double expected = 0;
+            for (var y = 0; y < height; y++)
+            for (var x = 0; x < width; x++)
+                expected += ((source[(y * width) + x] >> shift) & 255) * Overlap(x, tx, width, targetWidth) * Overlap(y, ty, height, targetHeight);
+            Assert.InRange((double)((actual[(ty * stride) + tx] >> shift) & 255), expected - 0.51, expected + 0.51);
+        }
+    }
+
+    private static double Overlap(int source, int target, int sourceLength, int targetLength)
+        => Math.Max(0, Math.Min((source + 1) * targetLength, (target + 1) * sourceLength)
+            - Math.Max(source * targetLength, target * sourceLength)) / (double)sourceLength;
 
     [Fact]
     public void 画像として解釈できない内容は例外にせずnullを返すこと()

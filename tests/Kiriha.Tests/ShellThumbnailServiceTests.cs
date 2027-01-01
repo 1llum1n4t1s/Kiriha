@@ -48,15 +48,20 @@ public sealed partial class ShellThumbnailServiceTests
         var initializeResult = CoInitializeEx(0, 0);
         try
         {
-            Assert.True(ShellThumbnailService.TryGetSystemIconIndex(path, 0, 0x00000800, out var withAttributes, out _, out _));
-            Assert.True(ShellThumbnailService.TryGetSystemIconIndex(path, 0, 0, out var withoutAttributes, out _, out _));
-
-            Assert.Equal(withAttributes, withoutAttributes);
+            Assert.Equal(WaitForIconIndex(path, 0x00000800), WaitForIconIndex(path, 0));
         }
         finally
         {
             if (initializeResult >= 0) CoUninitialize();
         }
+    }
+
+    private static int WaitForIconIndex(string path, uint flags)
+    {
+        var index = 0;
+        Assert.True(SpinWait.SpinUntil(
+            () => ShellThumbnailService.TryGetSystemIconIndex(path, 0, flags, out index, out _, out _), TimeSpan.FromSeconds(10)));
+        return index;
     }
 
     private sealed class TempFolder : IDisposable

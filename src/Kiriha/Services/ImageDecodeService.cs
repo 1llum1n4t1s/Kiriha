@@ -18,7 +18,7 @@ namespace Kiriha.Services;
 ///
 /// 先に読み切っておけば I/O 失敗は通常の managed 例外として捕捉でき、デコードは読み取りが
 /// 失敗しない MemoryStream 上で行われるため、この経路でプロセスが落ちることはなくなる。
-/// 64 MiB を超える PNG は例外として Skia のネイティブファイルストリームを使う。
+/// 64 MiB か画素数の上限を超える PNG は例外として Skia のネイティブファイルストリームを使う。
 /// managed I/O のコールバックを伴わず、別の読み取りハンドルでサイズと変更禁止を保つ。
 /// </summary>
 internal static class ImageDecodeService
@@ -27,13 +27,16 @@ internal static class ImageDecodeService
     internal const long MaxFileBytes = 64 * 1024 * 1024;
 
     /// <summary>ネイティブストリームで読む大容量 PNG のファイルサイズ上限。</summary>
-    internal const long MaxLargePngBytes = 512L * 1024 * 1024;
+    internal const long MaxLargePngBytes = int.MaxValue;
 
     /// <summary>
     /// ヘッダー上の元画像として許容する最大画素数。32bpp 換算で 512 MiB までにそろえ、
     /// PNG 回転経路の展開前上限と同じ規模にする。
     /// </summary>
     internal const long MaxSourcePixels = 128L * 1024 * 1024;
+
+    /// <summary>1 行ずつ縮小しながら読む PNG の最大画素数。高画質化で保存できる最大の画像に合わせる。</summary>
+    internal static readonly long MaxStreamedPngPixels = Array.MaxLength / 4;
 
     /// <summary>
     /// 表示用にデコードする最大画素数。縦横比が極端な画像で指定幅が小さくても高さだけが
@@ -69,6 +72,11 @@ internal static class ImageDecodeService
             var target = fitToPixelLimit ? Math.Min(width, 2560) : width;
             if (source is { } sourceSize)
             {
+                if (!IsSourceSizeAllowed(sourceSize) && IsPng(bytes))
+                {
+                    return TryDecodeLargePng(path, width, token, fitToPixelLimit);
+                }
+
                 if (!IsSourceSizeAllowed(sourceSize)
                     || !TryGetDecodeTargetSize(sourceSize, width, out var targetSize, fitToPixelLimit))
                 {
@@ -107,11 +115,12 @@ internal static class ImageDecodeService
     internal static bool TryGetLargePngSourceSize(long length, ReadOnlySpan<byte> header, out PixelSize source)
     {
         source = default;
-        if (length <= MaxFileBytes || length > MaxLargePngBytes || header.Length < 24
+        if (length > MaxLargePngBytes || header.Length < PngHeaderBytes
             || !IsPng(header) || !header[4..8].SequenceEqual("\r\n\x1a\n"u8)
             || ReadBigEndian32(header[8..12]) != 13
             || !header[12..16].SequenceEqual("IHDR"u8)
-            || TryReadPixelSize(header) is not { } size || !IsSourceSizeAllowed(size))
+            || TryReadPixelSize(header) is not { } size || size.Width > MaxSourcePixels
+            || !IsPixelCountAllowed(size, PngRowReader.SupportsFormat(header) ? MaxStreamedPngPixels : MaxSourcePixels))
         {
             return false;
         }
@@ -120,6 +129,8 @@ internal static class ImageDecodeService
         return true;
     }
 
+    private const int PngHeaderBytes = 29;
+
     private static Bitmap? TryDecodeLargePng(string path, int width, CancellationToken token, bool fitToPixelLimit)
     {
         if (token.IsCancellationRequested) return null;
@@ -127,14 +138,17 @@ internal static class ImageDecodeService
         try
         {
             using var guard = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.Read);
-            Span<byte> header = stackalloc byte[24];
-            if (guard.Length <= MaxFileBytes || guard.Length > MaxLargePngBytes) return null;
+            Span<byte> header = stackalloc byte[PngHeaderBytes];
+            if (guard.Length > MaxLargePngBytes) return null;
             guard.ReadExactly(header);
             if (!TryGetLargePngSourceSize(guard.Length, header, out var source)
                 || !TryGetDecodeTargetSize(source, width, out var target, fitToPixelLimit))
             {
+                Logger.Log($"大容量 PNG の寸法か形式に対応していないためデコードしません: {path} ({TryReadPixelSize(header)})", LogLevel.Debug);
                 return null;
             }
+
+            if (guard.Length <= MaxFileBytes && IsSourceSizeAllowed(source)) return null;
 
             using var stream = new SKFileStream(path);
             if (!stream.IsValid || token.IsCancellationRequested) return null;
@@ -145,35 +159,24 @@ internal static class ImageDecodeService
                 return null;
             }
 
-            var scale = Math.Max((float)target.Width / source.Width, (float)target.Height / source.Height);
-            var scaled = codec.GetScaledDimensions(scale);
-            if (scaled.Width < target.Width || scaled.Height < target.Height
-                || scaled.Width > source.Width || scaled.Height > source.Height)
-            {
-                scaled = new SKSizeI(source.Width, source.Height);
-            }
-            var decodeInfo = new SKImageInfo(scaled.Width, scaled.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
-            using var decoded = new SKBitmap(decodeInfo);
-            if (decoded.GetPixels() == IntPtr.Zero || token.IsCancellationRequested
-                || codec.GetPixels(decodeInfo, decoded.GetPixels()) != SKCodecResult.Success)
-            {
-                return null;
-            }
-
             var result = new WriteableBitmap(target, new Vector(96, 96), PixelFormat.Bgra8888, AlphaFormat.Premul);
             try
             {
                 bool success;
                 using (var buffer = result.Lock())
-                using (var destination = new SKPixmap(
-                    new SKImageInfo(target.Width, target.Height, SKColorType.Bgra8888, SKAlphaType.Premul),
-                    buffer.Address, buffer.RowBytes))
                 {
-                    success = !token.IsCancellationRequested
-                        && decoded.ScalePixels(destination, new SKSamplingOptions(SKFilterMode.Linear));
+                    success = IsSourceSizeAllowed(source)
+                        ? DecodeWhole(codec, source, target, buffer, token)
+                        : DecodeByRows(guard, header, source, target, buffer.Address, buffer.RowBytes, token);
                 }
 
-                if (!success) { result.Dispose(); return null; }
+                if (!success)
+                {
+                    result.Dispose();
+                    if (!token.IsCancellationRequested)
+                        Logger.Log($"大容量 PNG の画素を読めませんでした: {path} ({source})", LogLevel.Debug);
+                    return null;
+                }
 
                 return (int)codec.EncodedOrigin <= 1 ? result : ApplyOrientation(result, (int)codec.EncodedOrigin);
             }
@@ -188,6 +191,50 @@ internal static class ImageDecodeService
             Logger.Log($"大容量 PNG をデコードできませんでした: {path} ({ex.GetType().Name}: {ex.Message})", LogLevel.Debug);
             return null;
         }
+    }
+
+    internal static unsafe bool DecodeByRows(Stream png, ReadOnlySpan<byte> header, PixelSize source, PixelSize target,
+        nint pixels, int rowBytes, CancellationToken token)
+    {
+        using var reader = PngRowReader.TryOpen(png, header);
+        if (reader is null) return false;
+        var downscaler = new ScanlineDownscaler(source, target);
+        var row = new uint[source.Width];
+        var stride = rowBytes / 4;
+        var destination = new Span<uint>((void*)pixels, checked(stride * target.Height));
+        for (var y = 0; y < source.Height; y++)
+        {
+            if (token.IsCancellationRequested) return false;
+            reader.ReadPremultipliedBgra(row);
+            downscaler.AddRow(row, destination, stride);
+        }
+
+        return true;
+    }
+
+    private static bool DecodeWhole(SKCodec codec, PixelSize source, PixelSize target, ILockedFramebuffer buffer,
+        CancellationToken token)
+    {
+        var scale = Math.Max((float)target.Width / source.Width, (float)target.Height / source.Height);
+        var scaled = codec.GetScaledDimensions(scale);
+        if (scaled.Width < target.Width || scaled.Height < target.Height
+            || scaled.Width > source.Width || scaled.Height > source.Height)
+        {
+            scaled = new SKSizeI(source.Width, source.Height);
+        }
+        var decodeInfo = new SKImageInfo(scaled.Width, scaled.Height, SKColorType.Bgra8888, SKAlphaType.Premul);
+        using var decoded = new SKBitmap(decodeInfo);
+        if (decoded.GetPixels() == IntPtr.Zero || token.IsCancellationRequested
+            || codec.GetPixels(decodeInfo, decoded.GetPixels()) != SKCodecResult.Success)
+        {
+            return false;
+        }
+
+        using var destination = new SKPixmap(
+            new SKImageInfo(target.Width, target.Height, SKColorType.Bgra8888, SKAlphaType.Premul),
+            buffer.Address, buffer.RowBytes);
+        return !token.IsCancellationRequested
+            && decoded.ScalePixels(destination, new SKSamplingOptions(SKFilterMode.Linear));
     }
 
     /// <summary>画像ヘッダーから元の寸法を読む。対象はプレビュー対象の主要な形式だけ。</summary>
